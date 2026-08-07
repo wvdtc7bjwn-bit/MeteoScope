@@ -1,11 +1,13 @@
 {
+  "id": "./",
   "name": "MeteoScope",
   "short_name": "MeteoScope",
-  "description": "気象庁データを可視化するウェブアプリ",
+  "description": "気象庁データを可視化する防災・気象情報ウェブアプリ",
   "start_url": ".",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#050914",
-  "theme_color": "#050914",
+  "background_color": "#eaf1f8",
+  "theme_color": "#eaf1f8",
   "icons": [
     {
       "src": "icons/icon-192.png",
