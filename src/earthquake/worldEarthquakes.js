@@ -6,7 +6,23 @@ export const WORLD_EARTHQUAKE_SOURCE_URL = "https://earthquake.usgs.gov/earthqua
 export const WORLD_EARTHQUAKE_MIN_MAGNITUDE = 4.5;
 export const WORLD_EARTHQUAKE_REFRESH_MS = 60_000;
 export const WORLD_EARTHQUAKE_MARKER_COLOR = "#eaa850";
+export const WORLD_EARTHQUAKE_RECENT_COLOR = "#f14c52";
 export const WORLD_EARTHQUAKE_SELECTED_COLOR = "#54c7fa";
+const WORLD_EARTHQUAKE_RECENT_MS = 60 * 60_000;
+
+export function isRecentWorldEarthquake(time, now) {
+  const age = now - time;
+  return age >= 0 && age <= WORLD_EARTHQUAKE_RECENT_MS;
+}
+
+export function getNextWorldEarthquakeColorChange(events, now) {
+  let next = Infinity;
+  for (const { time } of events) {
+    const change = time > now ? time : time + WORLD_EARTHQUAKE_RECENT_MS + 1;
+    if (change > now && change < next) next = change;
+  }
+  return Number.isFinite(next) ? next : 0;
+}
 
 function isEarthquakeFeed(value) {
   return value?.type === "FeatureCollection" && Array.isArray(value.features);

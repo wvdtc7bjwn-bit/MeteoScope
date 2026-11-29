@@ -9,6 +9,8 @@ import {
   publicCommunityReport
 } from "../../_shared/communityReports.js";
 import { requireD1 } from "../../_shared/d1Store.js";
+import { decodeProfileAvatar } from "../../../src/domain/profileImagePolicy.js";
+import { isCommunityReportId } from "../../../src/domain/communityReportFormatting.js";
 
 const MAX_REQUEST_BYTES = 8 * 1024;
 const MAX_REPORTS = 300;
@@ -25,6 +27,9 @@ export async function onRequest({ request, env }) {
     let response;
     if ((route === "" || route === "reports") && method === "GET") response = await listReports(request, env);
     else if ((route === "" || route === "reports") && method === "POST") response = await createReport(request, env);
+    else if (method === "GET" && /^reports\/[^/]+\/avatar$/u.test(route)) {
+      response = await getReportAvatar(env, route.split("/")[1]);
+    }
     else if (route.startsWith("reports/") && method === "DELETE") {
       response = await deleteReport(request, env, decodeURIComponent(route.slice("reports/".length)));
     } else if (route.startsWith("reports/") && route.endsWith("/flag") && method === "POST") {
@@ -83,9 +88,16 @@ async function createReport(request, env) {
   const id = crypto.randomUUID();
   const activityDate = createdAt.toISOString().slice(0, 10);
   const counterExpiresAt = new Date(createdAt.getTime() + 2 * 24 * 60 * 60 * 1000).toISOString();
+  // Bind consent to the saved image revision. Later profile edits cannot publish a new image through this post.
+  const profile = input.shareAccountAvatar
+    ? await db.prepare("SELECT updated_at FROM app_records WHERE key = ?1")
+      .bind(`account-profile:${auth.account.id}`).first()
+    : null;
+  const accountAvatarRevision = profile?.updated_at ?? null;
   const inserted = await insertCommunityReportWithQuota(db, {
     id,
     accountID: auth.account.id,
+    accountAvatarRevision,
     weather: input.weather,
     comment: input.comment,
     sensation: input.sensation,
@@ -109,6 +121,7 @@ async function createReport(request, env) {
   return json({ report: publicCommunityReport({
     id,
     display_name: auth.account.display_name,
+    account_avatar_revision: accountAvatarRevision,
     ...toDatabaseInput(input),
     created_at: createdAt.toISOString(),
     expires_at: expiresAt.toISOString(),
@@ -116,8 +129,29 @@ async function createReport(request, env) {
   }) }, { status: 201 });
 }
 
+async function getReportAvatar(env, reportID) {
+  const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+  if (!isCommunityReportId(reportID)) return new Response(null, { status: 404, headers });
+  const db = requireD1(env.NOTIFICATIONS_DB);
+  const profile = await db.prepare(
+    `SELECT profile.value
+     FROM community_reports AS report
+     JOIN app_records AS profile ON profile.key = 'account-profile:' || report.account_id
+       AND profile.updated_at = report.account_avatar_revision
+     WHERE report.id = ?1 AND report.expires_at > ?2`
+  ).bind(reportID, new Date().toISOString()).first();
+  try {
+    const avatar = profile?.value ? JSON.parse(profile.value).avatarDataUrl ?? null : null;
+    const bytes = decodeProfileAvatar(avatar);
+    if (bytes) return new Response(bytes, { headers: { ...headers, "Content-Type": "image/jpeg" } });
+  } catch {
+    // Invalid stored images use the same fallback as a removed image.
+  }
+  return new Response(null, { status: 404, headers });
+}
+
 async function deleteReport(request, env, reportID) {
-  if (!isUUID(reportID)) throw json({ error: "投稿IDが正しくありません。" }, { status: 400 });
+  if (!isCommunityReportId(reportID)) throw json({ error: "投稿IDが正しくありません。" }, { status: 400 });
   const db = requireD1(env.NOTIFICATIONS_DB);
   const auth = await requireAccountAuthentication(request, db, "投稿の削除にはログインが必要です。");
   const result = await db.prepare(
@@ -130,7 +164,7 @@ async function deleteReport(request, env, reportID) {
 }
 
 async function flagReport(request, env, reportID) {
-  if (!isUUID(reportID)) throw json({ error: "投稿IDが正しくありません。" }, { status: 400 });
+  if (!isCommunityReportId(reportID)) throw json({ error: "投稿IDが正しくありません。" }, { status: 400 });
   const db = requireD1(env.NOTIFICATIONS_DB);
   const auth = await requireAccountAuthentication(request, db, "通報にはログインが必要です。");
   const payload = await readJSON(request);
@@ -209,10 +243,6 @@ async function readJSON(request) {
   }
   try { return JSON.parse(text || "{}"); }
   catch { throw json({ error: "JSONが正しくありません。" }, { status: 400 }); }
-}
-
-function isUUID(value) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(String(value));
 }
 
 function corsHeaders(request) {

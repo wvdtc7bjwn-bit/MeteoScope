@@ -53,6 +53,7 @@ export function normalizeCommunityReportInput(payload) {
     comment: commentResult.comment,
     sensation,
     temperatureTenths,
+    shareAccountAvatar: payload?.shareAccountAvatar === true,
     hazards,
     latitude: roundCommunityCoordinate(latitude),
     longitude: roundCommunityCoordinate(longitude),
@@ -110,8 +111,8 @@ export async function insertCommunityReportWithQuota(db, report) {
     db.prepare(
       `INSERT INTO community_reports
        (id, account_id, weather, comment, sensation, temperature_tenths, hazards_json,
-        latitude, longitude, area_code, area_name, created_at, expires_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13
+        latitude, longitude, area_code, area_name, created_at, expires_at, account_avatar_revision)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?15
        WHERE EXISTS (
          SELECT 1 FROM community_post_totals
          WHERE activity_date = ?14 AND last_reservation_id = ?1
@@ -122,7 +123,8 @@ export async function insertCommunityReportWithQuota(db, report) {
     ).bind(
       report.id, report.accountID, report.weather, report.comment, report.sensation,
       report.temperatureTenths, report.hazardsJSON, report.latitude, report.longitude,
-      report.areaCode, report.areaName, report.createdAt, report.expiresAt, report.activityDate
+      report.areaCode, report.areaName, report.createdAt, report.expiresAt, report.activityDate,
+      report.accountAvatarRevision ?? null
     ),
     db.prepare(
       `UPDATE community_post_totals
@@ -196,6 +198,7 @@ export function publicCommunityReport(row) {
   return {
     id: String(row?.id || ""),
     displayName: String(row?.display_name || ""),
+    hasAccountAvatar: Boolean(row?.account_avatar_revision),
     weather: String(row?.weather || ""),
     comment: row?.comment ? String(row.comment) : null,
     sensation: row?.sensation ? String(row.sensation) : null,

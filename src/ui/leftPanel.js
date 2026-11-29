@@ -3,7 +3,7 @@ import { buildLocalTemperatureButton, updateLocalTemperatureView } from "./local
 import { renderMobileWeatherTimelineToolbar, getMobileWeatherFocusSelector } from "./mobileWeatherTimeline.js";
 import { renderLightningLegendSymbol } from "./lightningLegend.js";
 import { buildRecentEarthquakeScopeToggle, buildWorldEarthquakesList, getWorldEarthquakeStatusText } from "./panels/worldEarthquakesPanel.js";
-import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
+import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
 import { VOLCANO_ALERT_LEVEL_GUIDE, renderVolcanoList } from "./panels/volcanoPanel.js";
 import { updateWeatherBulletinsPanel } from "./panels/weatherBulletinsPanel.js";
 import { getWarningLegendBackground } from "../warningMapColors.js";
@@ -2289,7 +2289,8 @@ if (tabId === "warnings" && warningView === "early") {
     ];
     if (data?.earthquakeMapView === "world") {
       return [
-        ["世界の震央（USGS）", "", WORLD_EARTHQUAKE_MARKER_COLOR],
+        ["発生から1時間以内（USGS）", "", WORLD_EARTHQUAKE_RECENT_COLOR],
+        ["発生から1時間超（USGS）", "", WORLD_EARTHQUAKE_MARKER_COLOR],
         ["選択中の震央", "", WORLD_EARTHQUAKE_SELECTED_COLOR],
         ...mapLayerLegend
       ];
@@ -2778,6 +2779,11 @@ function renderMobileContextDock(tab, state, context = {}) {
   const showAmedasChart = tab.id === "amedas" && Boolean(state.selectedAmedasStationId && state.amedasSummaryChartVisible);
   root.classList.toggle("has-amedas-chart", showAmedasChart);
   const focusSelector = ["radar", "typhoon"].includes(tab.id) ? getMobileWeatherFocusSelector(root) : "";
+  const previousEarthquakeHeader = tab.id === "earthquake"
+    ? root.querySelector(".mobile-dock-earthquake-view-header") : null;
+  const previousScope = previousEarthquakeHeader?.querySelector(".mobile-dock-earthquake-scope-slot");
+  const previousScopeWidth = previousScope?.getBoundingClientRect().width ?? 0;
+  const previousScopeOpacity = previousScope ? Number(getComputedStyle(previousScope).opacity) : 0;
   root.innerHTML = buildMobileContextDockContent(tab, state, context);
   const summaryChart = root.querySelector("#amedas-summary-chart");
   if (summaryChart) renderAmedasDailyChart(tab, state, context.amedasMetric ?? getAmedasMetric(state.amedasMetric), summaryChart, { compact: true });
@@ -2793,6 +2799,45 @@ function renderMobileContextDock(tab, state, context = {}) {
   else delete root.dataset.mobileTyphoonSummaryPage;
   if (focusSelector) root.querySelector(focusSelector)?.focus({ preventScroll: true });
   initializeMobileDockSegmentIndicators(root);
+  if (previousEarthquakeHeader) {
+    animateMobileEarthquakeScope(root, previousScope, previousScopeWidth, previousScopeOpacity);
+  }
+}
+
+function animateMobileEarthquakeScope(root, previousScope, previousWidth, previousOpacity) {
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+  const header = root.querySelector('.mobile-dock-earthquake-summary-page:not([aria-hidden="true"]) .mobile-dock-earthquake-view-header');
+  if (!header || typeof header.animate !== "function") return;
+  const nextScope = header.querySelector(".mobile-dock-earthquake-scope-slot");
+  const nextWidth = nextScope?.getBoundingClientRect().width ?? 0;
+  if (Math.abs(previousWidth - nextWidth) < 0.5) return;
+
+  // Keep the outgoing controls visible during collapse while removing them from keyboard and pointer navigation.
+  const slot = nextScope ?? previousScope.cloneNode(true);
+  if (!nextScope) {
+    slot.inert = true;
+    slot.setAttribute("aria-hidden", "true");
+    header.append(slot);
+  }
+
+  const viewSwitch = header.querySelector(".mobile-dock-earthquake-view-switch");
+  header.classList.add("is-scope-changing");
+  const animation = slot.animate([
+    { width: `${previousWidth}px`, opacity: previousOpacity },
+    { width: `${nextWidth}px`, opacity: nextScope ? 1 : 0 }
+  ], { duration: 230, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" });
+  const refreshIndicator = () => {
+    if (!slot.isConnected || animation.playState === "finished" || animation.playState === "idle") return;
+    if (!viewSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(viewSwitch);
+    window.requestAnimationFrame(refreshIndicator);
+  };
+  animation.onfinish = () => {
+    if (!nextScope) slot.remove();
+    animation.cancel();
+    header.classList.remove("is-scope-changing");
+    if (header.isConnected && !viewSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(viewSwitch);
+  };
+  refreshIndicator();
 }
 
 function initializeMobileDockSegmentIndicators(root) {
@@ -3733,10 +3778,10 @@ function buildEarthquakeMobileContextMarkup(
         statusLabel: isInfoOverride ? earthquake?.reportTitle || "地震情報" : "発生時刻：",
         time, place: formatEarthquakeHypocenterText(earthquake), magnitude, depth,
         longPeriodMarkup: renderLongPeriodSummary(earthquake.longPeriod),
-        noticeMarkup: eewConnectionNotice, tsunamiMarkup
+        actionMarkup: nearbyAction, noticeMarkup: eewConnectionNotice, tsunamiMarkup
       })}
     </div>
-  `, nearbyAction);
+  `);
   return buildMobileEarthquakeSummaryCarousel({
     containerClass: "mobile-dock-content mobile-dock-earthquake mobile-dock-earthquake-carousel",
     containerStyle: `--mobile-earthquake-intensity-bg: ${escapeHtml(intensityColor)};`,
@@ -3799,17 +3844,8 @@ function buildWorldEarthquakeEventSummary(state, selectedId) {
   </div>`;
 }
 
-function buildEarthquakeMobileRecentContent(scope, summaryMarkup, actionMarkup = "") {
-  return `
-    ${buildEarthquakeMobileViewSwitch("recent")}
-    <div class="mobile-dock-earthquake-recent-body">
-      ${summaryMarkup}
-      <div class="mobile-dock-earthquake-recent-actions">
-        ${buildRecentEarthquakeScopeToggle(scope, true)}
-        ${actionMarkup}
-      </div>
-    </div>
-  `;
+function buildEarthquakeMobileRecentContent(scope, summaryMarkup) {
+  return `${buildEarthquakeMobileViewSwitch("recent", scope)}${summaryMarkup}`;
 }
 
 function getTyphoonClassificationItems(details = {}) {
@@ -7595,12 +7631,16 @@ function buildHypocenterPresentationToggle(is3D, compact = false) {
   `;
 }
 
-function buildEarthquakeMobileViewSwitch(activeView) {
+function buildEarthquakeMobileViewSwitch(activeView, scope = "japan") {
+  const hasScope = activeView === "recent";
   return `
-    <div class="mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented mobile-dock-earthquake-view-switch" role="tablist" aria-label="地震情報の表示">
-      <button type="button" role="tab" class="mobile-dock-action${activeView === "recent" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="recent" aria-selected="${activeView === "recent"}">最近の地震</button>
-      <button type="button" role="tab" class="mobile-dock-action${activeView === "distribution" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="distribution" aria-selected="${activeView === "distribution"}">震央分布</button>
-      <button type="button" role="tab" class="mobile-dock-action${activeView === "history" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="history" aria-selected="${activeView === "history"}">過去の地震</button>
+    <div class="mobile-dock-earthquake-view-header${hasScope ? " has-scope" : ""}">
+      <div class="mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented mobile-dock-earthquake-view-switch" role="tablist" aria-label="地震情報の表示">
+        <button type="button" role="tab" class="mobile-dock-action${activeView === "recent" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="recent" aria-selected="${activeView === "recent"}">最近の地震</button>
+        <button type="button" role="tab" class="mobile-dock-action${activeView === "distribution" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="distribution" aria-selected="${activeView === "distribution"}">震央分布</button>
+        <button type="button" role="tab" class="mobile-dock-action${activeView === "history" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="history" aria-selected="${activeView === "history"}">過去の地震</button>
+      </div>
+      ${hasScope ? `<div class="mobile-dock-earthquake-scope-slot">${buildRecentEarthquakeScopeToggle(scope, true)}</div>` : ""}
     </div>
   `;
 }
