@@ -5,6 +5,13 @@ import {
   readJmaXmlDailyCounts,
   readJmaXmlDay
 } from "./jmaXmlHypocenters.js";
+import {
+  compressJmaDailyPayload,
+  JMA_DAILY_PAYLOAD_FORMATS,
+  JMA_DAILY_PAYLOAD_FORMATS_HEADER,
+  MAX_JMA_DAILY_PAYLOAD_BYTES,
+  readJmaDailyPayload
+} from "./jmaDailyPayload.js";
 
 const JMA_DAILY_BASE_URL = "https://www.data.jma.go.jp/eqev/data/daily_map";
 const FETCH_TIMEOUT_MS = 10_000;
@@ -22,7 +29,6 @@ const JMA_DAILY_RECENT_CHECK_DAYS = JMA_DAILY_SOURCE_LAG_BUFFER_DAYS + 1;
 const JMA_DAILY_PUBLICATION_LAG_DAYS = 2;
 const RETRY_COOLDOWN_MS = 6 * 60 * 60 * 1000;
 const MAX_RECORDS_PER_DAY = 5_000;
-const MAX_PAYLOAD_BYTES = 1_500_000;
 const SUMMARY_CACHE_SECONDS = 60;
 const SUMMARY_CACHE_VERSION = "jma-combined-summary-v1";
 const FAST_BACKFILL_COMPLETE_CACHE_SECONDS = 6 * 60 * 60;
@@ -88,7 +94,7 @@ export function buildJmaDailyPayload(items) {
   }
   const json = JSON.stringify(items);
   const bytes = new TextEncoder().encode(json).byteLength;
-  if (bytes > MAX_PAYLOAD_BYTES) {
+  if (bytes > MAX_JMA_DAILY_PAYLOAD_BYTES) {
     throw new Error("jma_daily_payload_too_large");
   }
   return { json, bytes };
@@ -191,7 +197,9 @@ async function syncNextJmaDailyHypocenter(env, options = {}) {
     };
   }
 
-  const result = await syncOneDate(db, candidate, options.fetchImpl ?? fetch);
+  const result = await syncOneDate(
+    db, candidate, options.fetchImpl ?? fetch, env.JMA_DAILY_GZIP_WRITES === "true"
+  );
   const newlyStoredDayCount = result.ok ? 1 : 0;
   return {
     attempted: 1,
@@ -345,10 +353,13 @@ export async function readJmaDailyHypocenterDistribution(request, env, ctx) {
     requestedEndDate,
     requestedBounds,
     ...snapshot
-  }, 200, { "cache-control": "public, max-age=60, s-maxage=60" });
+  }, 200, {
+    "cache-control": "public, max-age=60, s-maxage=60",
+    [JMA_DAILY_PAYLOAD_FORMATS_HEADER]: JMA_DAILY_PAYLOAD_FORMATS
+  });
 }
 
-async function syncOneDate(db, date, fetchImpl) {
+async function syncOneDate(db, date, fetchImpl, gzipWrites) {
   const compactDate = date.replaceAll("-", "");
   const sourceUrl = `${JMA_DAILY_BASE_URL}/${compactDate}.html`;
   const fetchedAt = new Date().toISOString();
@@ -369,6 +380,15 @@ async function syncOneDate(db, date, fetchImpl) {
     }
     const items = parseJmaDailyHypocenterHtml(html, date);
     const payload = buildJmaDailyPayload(items);
+    let storedPayload = payload.json;
+    if (gzipWrites) {
+      try {
+        const compressed = await compressJmaDailyPayload(payload.json);
+        if (compressed.length < payload.bytes) storedPayload = compressed;
+      } catch {
+        console.warn("[jma-daily] gzip encoding failed; saved as JSON", date);
+      }
+    }
     await db.batch([
       db.prepare(`
         INSERT INTO jma_daily_hypocenter_days (
@@ -379,7 +399,7 @@ async function syncOneDate(db, date, fetchImpl) {
           payload_bytes = excluded.payload_bytes,
           payload_json = excluded.payload_json,
           fetched_at = excluded.fetched_at
-      `).bind(date, items.length, payload.bytes, payload.json, fetchedAt),
+      `).bind(date, items.length, payload.bytes, storedPayload, fetchedAt),
       db.prepare(`
         INSERT INTO jma_daily_hypocenter_sync (source_date, status, record_count, fetched_at, error)
         VALUES (?, 'ok', ?, ?, NULL)
@@ -500,10 +520,10 @@ async function readDistributionDay(db, sourceDate) {
     return await readJmaXmlDay(db, sourceDate);
   }
   const row = await db.prepare(`
-    SELECT payload_json FROM jma_daily_hypocenter_days
+    SELECT payload_json, payload_bytes FROM jma_daily_hypocenter_days
     WHERE source_date = ? LIMIT 1
   `).bind(sourceDate).first();
-  return parseStoredPayload(row?.payload_json);
+  return parseStoredPayload(await readJmaDailyPayload(row?.payload_json, row?.payload_bytes));
 }
 
 async function readDistributionRange(db, rangeDates) {
@@ -513,17 +533,19 @@ async function readDistributionRange(db, rangeDates) {
     Promise.all(xmlDates.map((date) => readJmaXmlDay(db, date))),
     dailyDates.length
       ? db.prepare(`
-          SELECT source_date, payload_json
+          SELECT source_date, payload_json, payload_bytes
           FROM jma_daily_hypocenter_days
           WHERE source_date BETWEEN ? AND ?
           ORDER BY source_date DESC
         `).bind(dailyDates.at(-1), dailyDates[0]).all()
       : Promise.resolve({ results: [] })
   ]);
-  return [
-    ...xmlItems.flat(),
-    ...(dailyRows?.results ?? []).flatMap((row) => parseStoredPayload(row.payload_json))
-  ];
+  const items = xmlItems.flat();
+  for (const row of dailyRows?.results ?? []) {
+    const json = await readJmaDailyPayload(row.payload_json, row.payload_bytes);
+    items.push(...parseStoredPayload(json));
+  }
+  return items;
 }
 
 function filterDistributionItems(items, minMagnitude, maxDepth, bounds) {
