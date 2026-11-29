@@ -1061,7 +1061,7 @@ html[data-theme="light"] :is(.mobile-dock-row, .mobile-dock-warning-text, .mobil
   color: #14283f;
 }
 
-html[data-theme="light"] :is(.mobile-dock-kicker, .mobile-dock-row span, .mobile-dock-warning-text span, .mobile-dock-kikikuru-label) {
+html[data-theme="light"] :is(.mobile-dock-kicker, .mobile-dock-row span, .mobile-dock-warning-text span) {
   color: #60758b;
 }
 

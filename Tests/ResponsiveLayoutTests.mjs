@@ -372,7 +372,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.mobile-context-dock\s+\.mobile-dock-content:has\(\.mobile-dock-mode-switch\)\s*\{[\s\S]*?top:\s*-4px;/
+  /\.mobile-context-dock\s+\.mobile-dock-content:not\(\.mobile-dock-warning\):has\(\.mobile-dock-mode-switch\)\s*\{[\s\S]*?top:\s*-4px;/
 );
 assert.doesNotMatch(styles, /\.mobile-context-dock\[data-tab="typhoon"\]\s*\{/);
 assert.match(styles, /#map-attribution\s*\{[\s\S]*?max-height:\s*24px;[\s\S]*?white-space:\s*nowrap;/);
