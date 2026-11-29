@@ -53,6 +53,13 @@ export async function openCommunityReportModal() {
   document.body.classList.add("modal-open");
   setStatus("利用条件を確認しています…", "checking");
   setSubmitEnabled(false);
+  const avatarOption = document.getElementById("community-report-avatar-option");
+  const avatarInput = avatarOption?.querySelector("input");
+  if (avatarInput) {
+    avatarInput.checked = false;
+    avatarInput.disabled = true;
+    avatarOption.hidden = true;
+  }
   const location = contextProvider()?.currentLocation;
   renderLocation(location);
   let account = null;
@@ -69,6 +76,10 @@ export async function openCommunityReportModal() {
   if (location?.status !== "found" || !Array.isArray(location.coordinates)) {
     setStatus("投稿するには現在地を取得してください。位置情報はサーバーで約2km単位に丸めます。", "error");
     return;
+  }
+  if (avatarInput && account.avatarDataUrl) {
+    avatarInput.disabled = false;
+    avatarOption.hidden = false;
   }
   setSubmitEnabled(true);
   setStatus(
@@ -107,6 +118,7 @@ async function submitReport(event) {
       sensation: data.get("sensation") || null,
       temperature: data.get("temperature") || null,
       hazards: data.getAll("hazards"),
+      shareAccountAvatar: data.has("shareAccountAvatar"),
       longitude: roundReportCoordinate(location.coordinates[0]),
       latitude: roundReportCoordinate(location.coordinates[1]),
       areaCode: location.areaCode || "",

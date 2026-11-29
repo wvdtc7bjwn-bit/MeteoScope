@@ -12,7 +12,7 @@ import { JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint, r
 import { normalizeTerrainCoverage, normalizeTerrainLayerColorMode } from "../preferences/mapPreferences.js";
 import { createSimulationMapOverlay } from "./simulationOverlay.js";
 import { createSimulationWaveCanvas } from "./simulationWaveCanvas.js";
-import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
+import { formatWorldEarthquakeDepth, getNextWorldEarthquakeColorChange, getWorldEarthquakePlace, isRecentWorldEarthquake, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
 import { syncTsunamiInundationLayer } from "./tsunamiInundationLayer.js";
 import { EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID } from "./earthquakeMarkerIds.js";
 import { exposedWavefrontArcs } from "../simulation/wavefrontGeometry.js";
@@ -81,6 +81,7 @@ import {
 } from "../jma/volcanoXml.js";
 import { groupHypocenterItemsByCoordinate } from "../domain/hypocenterDistribution.js";
 import { formatCommunityReportTemperature } from "../domain/communityReportFormatting.js";
+import { getCommunityReportAvatarURL } from "../domain/communityReportClient.js";
 import { getRecoloredEstimatedIntensityImageData } from "../jma/estimatedIntensity.js";
 import {
   getVolcanoAshfallLevel,
@@ -506,6 +507,8 @@ export function createWeatherMap(elementId, options = {}) {
   });
   let sampleDataMode = null;
   let recentEarthquakeCollectionCache = null;
+  let worldEarthquakeColorTimer = 0;
+  let worldEarthquakeNextColorChange = 0;
   let eewAreaSignature = "";
   let eewAreaLoadGeneration = 0;
   let eewAreaGeometryPromise = null;
@@ -1158,12 +1161,29 @@ export function createWeatherMap(elementId, options = {}) {
     }, beforeLayerId);
   }
 
+  function scheduleWorldEarthquakeColorChange(nextChange) {
+    if (nextChange === worldEarthquakeNextColorChange) return;
+    window.clearTimeout(worldEarthquakeColorTimer);
+    worldEarthquakeNextColorChange = nextChange;
+    if (!nextChange) return;
+    worldEarthquakeColorTimer = window.setTimeout(() => {
+      worldEarthquakeNextColorChange = 0;
+      if (activeMode === "earthquake" && lastRenderedMode === "earthquake" && lastRenderedData?.earthquakeMapView === "world") {
+        renderData(lastRenderedMode, lastRenderedData);
+      }
+    }, Math.min(Math.max(0, nextChange - Date.now()), 2_147_483_647));
+  }
+
   function renderData(mode, data) {
     if (!map || !map.getSource(SAMPLE_SOURCE_ID)) {
       pendingRender = { mode, data };
       return;
     }
     const worldEarthquakeView = mode === "earthquake" && data?.earthquakeMapView === "world";
+    const worldEarthquakeNow = worldEarthquakeView ? Date.now() : 0;
+    const nextWorldEarthquakeColorChange = worldEarthquakeView
+      ? getNextWorldEarthquakeColorChange(data.worldEarthquakes ?? [], worldEarthquakeNow) : 0;
+    scheduleWorldEarthquakeColorChange(nextWorldEarthquakeColorChange);
     if (worldEarthquakeView !== (lastRenderedData?.earthquakeMapView === "world")) hideMapInfo("earthquake-distribution");
     lastRenderedMode = mode;
     lastRenderedData = data;
@@ -1197,7 +1217,7 @@ export function createWeatherMap(elementId, options = {}) {
           ?? data.earthquakes?.find((item) => String(item.id) === String(data.selectedEarthquakeId ?? ""))
           ?? data.earthquakes?.[0];
         const inputs = worldEarthquakeView
-          ? ["world", data.worldEarthquakes, data.selectedWorldEarthquakeId]
+          ? ["world", data.worldEarthquakes, data.selectedWorldEarthquakeId, nextWorldEarthquakeColorChange]
           : [
               "recent", earthquake?.id, earthquake?.coordinates, earthquake?.coordinateDecimalPlaces, earthquake?.intensityStations,
               earthquake?.intensityAreaFeatures, Boolean(earthquake?.estimatedIntensity?.images?.length),
@@ -1209,7 +1229,7 @@ export function createWeatherMap(elementId, options = {}) {
         if (recentEarthquakeCollectionCache?.inputs.every((value, index) => value === inputs[index])) {
           collection = recentEarthquakeCollectionCache.collection;
         } else {
-          collection = createSampleFeatureCollection(mode, data);
+          collection = createSampleFeatureCollection(mode, data, worldEarthquakeNow);
           recentEarthquakeCollectionCache = { inputs, collection };
         }
       } else {
@@ -1715,7 +1735,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         "circle-color": ["get", "color"],
         "circle-opacity": ["coalesce", ["get", "opacity"], 0.92],
         "circle-radius": SAMPLE_CIRCLE_RADIUS_EXPRESSION,
-        "circle-stroke-color": "#f8fbff",
+        "circle-stroke-color": ["coalesce", ["get", "strokeColor"], "#f8fbff"],
         "circle-stroke-width": SAMPLE_CIRCLE_STROKE_WIDTH_EXPRESSION
       }
     });
@@ -2836,6 +2856,9 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     mapInfoElement = document.createElement("div");
     mapInfoElement.className = "map-info-popup";
     mapInfoElement.hidden = true;
+    mapInfoElement.addEventListener("error", (event) => {
+      if (event.target.matches?.(".community-popup-avatar img")) event.target.remove();
+    }, true);
     mapInfoElement.addEventListener("click", async (event) => {
       const simulationButton = event.target.closest("[data-active-fault-simulation]");
       if (simulationButton) {
@@ -3444,6 +3467,7 @@ function createCommunityReportFeatureCollection(reports = []) {
         id: String(report.id || ""),
         isOwn: report.isOwn === true,
         displayName: String(report.displayName || ""),
+        hasAccountAvatar: report.hasAccountAvatar === true,
         weatherLabel: meta.label,
         categoryLabel: meta.category || "天気の投稿",
         seasonalIcon: meta.icon || "",
@@ -3462,20 +3486,40 @@ function createCommunityReportFeatureCollection(reports = []) {
 }
 
 function buildCommunityReportPopup(properties = {}) {
-  const facts = [properties.temperatureText, properties.sensationLabel].filter(Boolean).map(escapeHTML).join(" / ");
+  const displayName = String(properties.displayName ?? "").trim() || "MeteoScope利用者";
+  const avatarURL = properties.hasAccountAvatar === true ? getCommunityReportAvatarURL(properties.id) : "";
+  const facts = [properties.temperatureText, properties.sensationLabel]
+    .filter(Boolean).map((value) => `<span>${escapeHTML(value)}</span>`).join("");
   const hazard = properties.hazardsText
-    ? `<p class="community-popup-hazard">周辺の危険：${escapeHTML(properties.hazardsText)}</p>`
+    ? `<p class="community-popup-hazard"><span class="map-detail-keep-together">周辺の危険：</span>${escapeHTML(properties.hazardsText)}</p>`
     : "";
   const comment = properties.comment
     ? `<p class="community-popup-comment">${escapeHTML(properties.comment)}</p>`
     : "";
-  return `<section class="community-map-popup">
-    <span>${escapeHTML(properties.categoryLabel || "利用者の投稿")}</span>
-    <strong>${escapeHTML(properties.weatherLabel || "天気")}</strong>
-    <p>${escapeHTML(properties.areaName || "現在地周辺")}・${escapeHTML(properties.createdText || "")}</p>
-    ${comment}${facts ? `<p>${facts}</p>` : ""}${hazard}
-    <small>${escapeHTML(properties.displayName || "MeteoScope利用者")} / 約2km単位の位置</small>
-    ${properties.isOwn === true && properties.id ? `<button type="button" class="community-popup-delete" data-community-report-delete="${escapeHTML(properties.id)}">投稿を削除</button>` : ""}
+  return `<section class="map-detail-card community-map-popup">
+    <header class="community-popup-header">
+      <h3 class="map-detail-title">${escapeHTML(properties.weatherLabel || "天気")}</h3>
+      <p class="map-detail-meta">${escapeHTML(properties.categoryLabel || "利用者の投稿")}</p>
+    </header>
+    <p class="map-detail-meta community-popup-location">
+      <span>${escapeHTML(properties.areaName || "現在地周辺")}</span>
+      ${properties.createdText ? `<span class="map-detail-time">${escapeHTML(properties.createdText)}</span>` : ""}
+    </p>
+    ${facts ? `<p class="community-popup-facts">${facts}</p>` : ""}
+    ${comment}${hazard}
+    <footer class="community-popup-footer">
+      <p class="map-detail-meta community-popup-byline">
+        <span class="community-popup-author">
+          <span class="community-popup-avatar" aria-hidden="true">
+            ${escapeHTML(Array.from(displayName)[0])}
+            ${avatarURL ? `<img src="${escapeHTML(avatarURL)}" alt="" loading="lazy" decoding="async">` : ""}
+          </span>
+          <span class="community-popup-author-name">${escapeHTML(displayName)}</span>
+        </span>
+        <span class="map-detail-keep-together">約2km単位の位置</span>
+      </p>
+      ${properties.isOwn === true && properties.id ? `<button type="button" class="community-popup-delete" data-community-report-delete="${escapeHTML(properties.id)}">投稿を削除</button>` : ""}
+    </footer>
   </section>`;
 }
 
@@ -5359,12 +5403,12 @@ function createGeodesicCircle(center, radiusKm, steps = 96) {
   return coordinates;
 }
 
-function createSampleFeatureCollection(mode, data = {}) {
+function createSampleFeatureCollection(mode, data = {}, now) {
   if (mode === "amedas") return createAmedasFeatureCollection(data);
   if (mode === "earthquake") {
     return {
       type: "FeatureCollection",
-      features: createEarthquakeFeatures(data)
+      features: createEarthquakeFeatures(data, now)
     };
   }
   return EMPTY_GEOJSON;
@@ -5475,7 +5519,7 @@ function buildCircleZoomExpression({
   ];
 }
 
-function createEarthquakeFeatures(data) {
+function createEarthquakeFeatures(data, now = Date.now()) {
   if (data?.earthquakeContentMode === "volcano") {
     const reports = [...(data?.mapVolcanoes ?? data?.reports ?? [])];
     const selectedVolcanoCode = String(data?.selectedVolcanoCode ?? "");
@@ -5536,8 +5580,9 @@ function createEarthquakeFeatures(data) {
     const en = getCurrentLanguage() === "en";
     return (data.worldEarthquakes ?? []).map((event) => {
       const selected = event.id === data.selectedWorldEarthquakeId;
+      const recent = isRecentWorldEarthquake(event.time, now);
       const place = getWorldEarthquakePlace(event, en);
-      const depth = formatWorldEarthquakeDepth(event.depthKm, en);
+      const depth = formatWorldEarthquakeDepth(event.depthKm, en, { compact: true });
       const radius = clampNumber(event.magnitude - 0.5, 4, 9);
       return {
         type: "Feature",
@@ -5545,12 +5590,20 @@ function createEarthquakeFeatures(data) {
         properties: {
           markerType: "world-earthquake",
           worldEarthquakeId: event.id,
-          color: selected ? WORLD_EARTHQUAKE_SELECTED_COLOR : WORLD_EARTHQUAKE_MARKER_COLOR,
+          color: recent ? WORLD_EARTHQUAKE_RECENT_COLOR : selected ? WORLD_EARTHQUAKE_SELECTED_COLOR : WORLD_EARTHQUAKE_MARKER_COLOR,
+          ...(selected && recent ? { strokeColor: WORLD_EARTHQUAKE_SELECTED_COLOR } : {}),
           radius: radius + (selected ? 3 : 0),
           strokeWidth: selected ? 2 : 0.8,
-          sortKey: selected ? 100 : event.magnitude,
-          popup: `<strong>${escapePopup(place)}</strong><br><span>${escapePopup(event.eventTime)} JST</span><br>
-            <span>M${event.magnitude} · ${escapePopup(depth)}</span><br><small>USGS</small>`
+          sortKey: selected ? 100 : event.magnitude + (recent ? 10 : 0),
+          popup: buildEarthquakeMapCard({
+            title: place,
+            time: `${event.eventTime} JST`,
+            facts: [
+              [en ? "Magnitude" : "規模", `M${event.magnitude}`],
+              [en ? "Depth" : "深さ", depth || (en ? "Unknown" : "不明")]
+            ],
+            note: "USGS"
+          })
         }
       };
     });
@@ -5617,8 +5670,7 @@ function createEarthquakeFeatures(data) {
         ...feature,
         properties: {
           ...(feature.properties ?? {}),
-          color: getEarthquakeIntensityColor(feature.properties?.intensity),
-          popup: `<strong>${escapePopup(feature.properties?.areaName ?? "細分区域")}</strong><br>最大震度 ${escapePopup(feature.properties?.intensityLabel ?? "不明")}`
+          color: getEarthquakeIntensityColor(feature.properties?.intensity)
         }
       }))
       : [];
@@ -5771,6 +5823,7 @@ function createEarthquakeAreaIntensityMarkers(features) {
     );
     const current = markersByArea.get(areaKey);
     if (current && current.anchorArea >= anchor.area) continue;
+    const intensityText = formatEarthquakeIntensityMarkerText(intensity);
     markersByArea.set(areaKey, {
       feature: {
         type: "Feature",
@@ -5778,10 +5831,14 @@ function createEarthquakeAreaIntensityMarkers(features) {
         properties: {
           color: getEarthquakeIntensityColor(intensity),
           markerType: "earthquake-area-intensity",
-          intensityText: formatEarthquakeIntensityMarkerText(intensity),
+          intensityText,
           textColor: getEarthquakeIntensityMarkerTextColor(intensity),
           sortKey: getEarthquakeIntensityRank(intensity),
-          popup: feature.properties?.popup ?? ""
+          popup: buildEarthquakeMapCard({
+            title: feature.properties?.areaName ?? "地震情報細分区域",
+            description: feature.properties?.prefecture,
+            facts: [[localizeText("最大震度"), feature.properties?.intensityLabel?.replace(/^震度\s*/, "") || intensityText || localizeText("不明")]]
+          })
         }
       },
       anchorArea: anchor.area
@@ -5892,6 +5949,20 @@ function getVolcanoMarkerColor(level) {
   return getVolcanoLevelColor(level);
 }
 
+function buildEarthquakeMapCard({ title, time, description, facts, note }) {
+  return `
+    <section class="map-detail-card earthquake-map-popup">
+      <h3 class="map-detail-title">${escapePopup(title)}</h3>
+      ${description ? `<p class="map-detail-meta">${escapePopup(description)}</p>` : ""}
+      ${time ? `<p class="map-detail-meta map-detail-time">${escapePopup(time)}</p>` : ""}
+      <dl class="earthquake-map-popup-facts">
+        ${facts.map(([label, value]) => `<div><dt>${escapePopup(label)}</dt><dd>${escapePopup(value)}</dd></div>`).join("")}
+      </dl>
+      ${note ? `<p class="map-detail-meta">${escapePopup(note)}</p>` : ""}
+    </section>
+  `;
+}
+
 function buildHypocenterDistributionPopup(item) {
   const magnitudeValue = item?.magnitude;
   const magnitudeNumber = magnitudeValue !== null
@@ -5908,15 +5979,16 @@ function buildHypocenterDistributionPopup(item) {
   const magnitude = Number.isFinite(magnitudeNumber) ? `M${magnitudeNumber.toFixed(1)}` : "M不明";
   const depth = Number.isFinite(depthNumber) ? `${depthNumber}km` : "不明";
   const coordinateEventCount = Math.max(1, Number(item.coordinateEventCount) || 1);
-  const overlap = coordinateEventCount > 1
-    ? `<br><strong>同一発表座標に ${coordinateEventCount}件</strong>`
-    : "";
-  return `
-    <strong>${escapePopup(item.place ?? "震央地名不明")}</strong><br>
-    <span>${escapePopup(formatDistributionOriginTime(item.originTime))}</span><br>
-    <span>${escapePopup(magnitude)}・深さ ${escapePopup(depth)}</span>${overlap}<br>
-    <small>気象庁の暫定値</small>
-  `;
+  return buildEarthquakeMapCard({
+    title: item.place || "震央地名不明",
+    time: formatDistributionOriginTime(item.originTime),
+    facts: [
+      ["規模", magnitude],
+      ["深さ", depth],
+      ...(coordinateEventCount > 1 ? [["同一発表座標", `${coordinateEventCount}件`]] : [])
+    ],
+    note: "気象庁の暫定値"
+  });
 }
 
 function buildEarthquakePopup(earthquake) {
@@ -5924,23 +5996,25 @@ function buildEarthquakePopup(earthquake) {
   const intensity = String(
     earthquake.maxIntensityLabel ?? earthquake.maxIntensityShort ?? ""
   ).trim();
-  return `
-    <strong>${escapePopup(formatEarthquakeHypocenterText(earthquake, "地震情報"))}</strong><br>
-    <span>${escapePopup(!intensity || intensity === "震度不明" ? unknownText : intensity)}</span><br>
-    <span>発生: ${escapePopup(earthquake.eventTime ?? "--")}</span><br>
-    <span>規模: ${escapePopup(earthquake.magnitude && earthquake.magnitude !== "--" ? earthquake.magnitude : unknownText)}</span><br>
-    <span>深さ: ${escapePopup(formatEarthquakeDepthText(earthquake.depth, { unknownText }))}</span>
-    ${createEarthquakeCoordinateRange(earthquake) ? `<br><small>${escapePopup(localizeText("点線枠：震源位置の目安（座標の丸め幅）"))}</small>` : ""}
-  `;
+  return buildEarthquakeMapCard({
+    title: formatEarthquakeHypocenterText(earthquake, "地震情報"),
+    time: `${localizeText("発生")} ${earthquake.eventTime ?? "--"}`,
+    facts: [
+      [localizeText("最大震度"), !intensity || intensity === "震度不明" ? unknownText : intensity.replace(/^(?:最大)?震度\s*/, "")],
+      [localizeText("規模"), earthquake.magnitude && earthquake.magnitude !== "--" ? earthquake.magnitude : unknownText],
+      [localizeText("深さ"), formatEarthquakeDepthText(earthquake.depth, { unknownText })]
+    ],
+    note: createEarthquakeCoordinateRange(earthquake) ? localizeText("点線枠は震源座標の丸め幅を表示") : ""
+  });
 }
 
 function buildEarthquakeStationPopup(station, earthquake) {
-  return `
-    <strong>${escapePopup(station.stationName ?? "観測点")}</strong><br>
-    <span>${escapePopup([station.prefecture, station.areaName, station.cityName].filter(Boolean).join(" "))}</span><br>
-    <span>${escapePopup(station.intensityLabel ?? "震度不明")}</span><br>
-    <span>${escapePopup(earthquake.eventTime ?? "--")} 発生</span>
-  `;
+  return buildEarthquakeMapCard({
+    title: station.stationName ?? "観測点",
+    description: [station.prefecture, station.areaName, station.cityName].filter(Boolean).join(" "),
+    time: `${localizeText("発生")} ${earthquake.eventTime ?? "--"}`,
+    facts: [[localizeText("震度"), String(station.intensityLabel ?? "").replace(/^震度\s*/, "") || getEarthquakeUnknownText(earthquake)]]
+  });
 }
 
 function createTyphoonFeatures(data) {
@@ -6188,17 +6262,20 @@ function buildWorldTyphoonPositionPopup(
   trackLabel = ""
 ) {
   const [longitude, latitude] = position.coordinates ?? [];
-  const details = "";
   const modelLabel = modelInfo.label ?? source.model ?? "各国予想";
-  const licenceLabel = source.license ? ` / ${source.license}` : "";
-  return `
-    <strong>${escapePopup(system?.name ?? modelLabel)}</strong><br>
-    ${trackLabel ? `<span>${escapePopup(trackLabel)}</span><br>` : ""}
-    <span>${escapePopup(formatWorldForecastMapTime(position.validTime, true))}</span><br>
-    <span>${escapePopup(formatWorldForecastCoordinates(latitude, longitude))}</span>
-    ${details ? `<br><span>${escapePopup(details)}</span>` : ""}
-    <br><small>${escapePopup(`${modelLabel}${licenceLabel}`)}（代表進路・加工済み）</small>
-  `;
+  return `<section class="typhoon-track-popup">
+    <h3 class="typhoon-track-popup-title">${escapePopup(system?.name ?? modelLabel)}</h3>
+    ${trackLabel ? `<span>${escapePopup(trackLabel)}</span>` : ""}
+    <span class="map-detail-time">${escapePopup(formatWorldForecastMapTime(position.validTime, true))}</span>
+    <span class="map-detail-keep-together">${escapePopup(formatWorldForecastCoordinates(latitude, longitude))}</span>
+    <footer class="typhoon-track-popup-source">
+      <small class="typhoon-track-popup-attribution">
+        <span>${escapePopup(modelLabel)}</span>
+        ${source.license ? `<span>${escapePopup(source.license)}</span>` : ""}
+      </small>
+      <small class="map-detail-keep-together">代表進路・加工済み</small>
+    </footer>
+  </section>`;
 }
 
 function formatWorldForecastCoordinates(latitude, longitude) {

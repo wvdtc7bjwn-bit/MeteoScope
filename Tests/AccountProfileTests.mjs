@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { onRequest } from "../functions/api/quiz/[[path]].js";
+import { onRequest as onCommunityRequest } from "../functions/api/community/[[path]].js";
 import { hashQuizToken } from "../functions/_shared/quizSecurity.js";
 import { PUBLIC_QUIZ_LEADERBOARD_SQL, quizRankingDate } from "../functions/_shared/quizStorage.js";
 import { validateProfileAvatar, MAX_PROFILE_IMAGE_BYTES } from "../src/domain/profileImagePolicy.js";
@@ -27,7 +28,11 @@ oversized.writeUInt16BE(257, sof + 7);
 assert.throws(() => validateProfileAvatar(`data:image/jpeg;base64,${oversized.toString("base64")}`), /256px/u);
 
 const sqlite = new DatabaseSync(":memory:");
-for (const file of ["0002_app_storage.sql", "0005_quiz_accounts.sql", "0006_quiz_free_tier_optimization.sql", "0007_quiz_daily_points_ranking.sql"]) {
+for (const file of [
+  "0002_app_storage.sql", "0005_quiz_accounts.sql", "0006_quiz_free_tier_optimization.sql",
+  "0007_quiz_daily_points_ranking.sql", "0008_community_reports.sql",
+  "0009_community_report_quota.sql", "0013_community_report_avatars.sql"
+]) {
   sqlite.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
 }
 // Execute the actual endpoint SQL and transaction against SQLite, matching D1 bindings.
@@ -90,6 +95,44 @@ assert.equal((await send({ displayName: "未保存の名前", avatarDataUrl: ima
 assert.equal(sqlite.prepare("SELECT display_name FROM quiz_accounts WHERE id='alice'").get().display_name, "名前だけ");
 assert.equal(JSON.parse(sqlite.prepare("SELECT value FROM app_records WHERE key='account-profile:alice'").get().value).avatarDataUrl, image);
 sqlite.exec("DROP TRIGGER reject_profile");
+
+const communityRequest = (path, options) => onCommunityRequest({
+  env, request: new Request(`https://meteoscope.pages.dev/api/community/${path}`, options)
+});
+const postReport = async (shareAccountAvatar) => {
+  const response = await communityRequest("reports", {
+    method: "POST", headers: { Cookie: `meteoscope_session=${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ weather: "sunny", latitude: 35, longitude: 139, areaName: "テスト地域", shareAccountAvatar })
+  });
+  assert.equal(response.status, 201);
+  return (await response.json()).report;
+};
+const privateReport = await postReport(undefined);
+assert.equal(privateReport.hasAccountAvatar, false);
+sqlite.prepare("UPDATE community_reports SET created_at = ? WHERE id = ?")
+  .run(new Date(Date.now() - 360000).toISOString(), privateReport.id);
+const sharedReport = await postReport(true);
+assert.equal(sharedReport.hasAccountAvatar, true);
+const reports = (await (await communityRequest("reports")).json()).reports;
+assert.equal(reports.find(report => report.id === sharedReport.id).hasAccountAvatar, true);
+assert.equal(reports.find(report => report.id === privateReport.id).hasAccountAvatar, false);
+assert.ok(reports.every(report => !Object.hasOwn(report, "avatarDataUrl") && !Object.hasOwn(report, "accountAvatarRevision")));
+const sharedAvatarPath = `reports/${sharedReport.id}/avatar`;
+assert.equal((await communityRequest(`reports/${privateReport.id}/avatar`)).status, 404);
+const sharedImage = await communityRequest(sharedAvatarPath);
+assert.equal(sharedImage.status, 200);
+assert.equal(sharedImage.headers.get("Content-Type"), "image/jpeg");
+assert.equal(sharedImage.headers.get("Cache-Control"), "no-store");
+assert.deepEqual(Buffer.from(await sharedImage.arrayBuffer()), fixture);
+sqlite.prepare("UPDATE community_reports SET expires_at = ? WHERE id = ?")
+  .run(now, sharedReport.id);
+assert.equal((await communityRequest(sharedAvatarPath)).status, 404, "Expiry stops image access.");
+sqlite.prepare("UPDATE community_reports SET expires_at = ? WHERE id = ?")
+  .run(sharedReport.expiresAt, sharedReport.id);
+sqlite.prepare("UPDATE app_records SET updated_at = ? WHERE key = 'account-profile:alice'")
+  .run(new Date(Date.now() + 1000).toISOString());
+assert.equal((await communityRequest(sharedAvatarPath)).status, 404, "An existing report cannot expose a newly saved image.");
+
 response = await send({ displayName: "削除後", avatarDataUrl: null });
 assert.equal(response.status, 200);
 assert.equal((await response.json()).account.avatarDataUrl, null);
@@ -97,6 +140,7 @@ assert.equal((await (await send(null, { method: "GET" })).json()).account.create
 assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM app_records WHERE key='account-profile:alice'").get().total, 0);
 assert.equal((await (await send(null, { method: "GET" })).json()).account.avatarDataUrl, null);
 assert.equal((await (await send(null, { method: "GET", auth: false })).json()).account, undefined);
+assert.equal((await communityRequest(sharedAvatarPath)).status, 404);
 sqlite.close();
 delete globalThis.caches;
 const { QuizRankingClient } = await import("../src/domain/quizRankingClient.js");

@@ -1443,7 +1443,7 @@
     white-space: nowrap;
   }
 
-  :is(.is-event-summary, .mobile-dock-earthquake-recent-actions) .earthquake-nearby-search-button.is-compact {
+  .is-event-summary .earthquake-nearby-search-button.is-compact {
     flex: 0 0 auto;
     min-width: 56px;
     min-height: 24px;
@@ -1459,13 +1459,7 @@
     white-space: nowrap;
   }
 
-  .mobile-dock-earthquake-recent-actions .earthquake-nearby-search-button.is-compact {
-    min-height: 13px;
-    padding-block: 0;
-    line-height: 1;
-  }
-
-  html[data-theme="light"] :is(.is-event-summary, .mobile-dock-earthquake-recent-actions) .earthquake-nearby-search-button.is-compact {
+  html[data-theme="light"] .is-event-summary .earthquake-nearby-search-button.is-compact {
     color: #274b67;
   }
 
