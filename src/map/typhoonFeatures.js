@@ -43,12 +43,9 @@ function buildTyphoonForecastCirclePopup(typhoon, circle) {
     ["最大瞬間風速", details.maxGust]
   ].filter(([label, value]) => isKnownTyphoonDetail(value) || isZeroWindTyphoonRow(label, value));
   const body = rows.length > 0
-    ? rows.map(([label, value]) => `
-      <div class="typhoon-forecast-popup-row">
-        <span>${escapePopup(label)}</span>
-        <strong>${escapePopup(value)}</strong>
-      </div>
-    `).join("")
+    ? `<dl class="typhoon-forecast-popup-values">
+        ${rows.map(([label, value]) => `<dt>${escapePopup(label)}</dt><dd>${escapePopup(value)}</dd>`).join("")}
+      </dl>`
     : `<p class="typhoon-forecast-popup-empty">この予報円の詳細値は未取得です。</p>`;
 
   return `

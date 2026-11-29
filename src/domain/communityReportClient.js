@@ -1,4 +1,5 @@
 import { getMeteoScopeAccountSessionToken } from "./quizRankingClient.js";
+import { isCommunityReportId } from "./communityReportFormatting.js";
 
 const REPORT_LIST_CACHE_TTL_MS = 60 * 1000;
 const reportListCache = new Map();
@@ -8,6 +9,10 @@ function apiURL(path = "reports") {
     ? "https://meteoscope.pages.dev/api/community"
     : "/api/community";
   return `${base}/${String(path).replace(/^\//u, "")}`;
+}
+
+export function getCommunityReportAvatarURL(reportID) {
+  return isCommunityReportId(reportID) ? apiURL(`reports/${reportID}/avatar`) : "";
 }
 
 async function request(path, options = {}) {
