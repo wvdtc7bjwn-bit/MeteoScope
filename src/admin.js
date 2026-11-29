@@ -320,10 +320,10 @@ function renderAccounts() {
           <small>ID ${escapeHtml(account.id || "--")}</small>
         </div>
         <button class="admin-secondary-button" type="button" data-account-early-access="${escapeAttribute(account.id || "")}" aria-pressed="${account.earlyAccessAllowed ? "true" : "false"}">${account.earlyAccessAllowed ? "許可中 · 解除する" : "先行機能を許可"}</button>
-        <label class="admin-account-fault-source">活断層データ
+        <label class="admin-account-fault-source">産総研データの利用
           <select data-account-active-fault-source="${escapeAttribute(account.id || "")}" ${account.earlyAccessAllowed ? "" : "disabled"}>
-            <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>J-SHIS</option>
-            <option value="gsj" ${account.activeFaultSource === "gsj" ? "selected" : ""}>産総研（GSJ）</option>
+            <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>許可しない</option>
+            <option value="gsj" ${account.activeFaultSource === "gsj" ? "selected" : ""}>許可する</option>
           </select>
         </label>
         <button class="admin-danger-button" type="button" data-delete-account="${escapeAttribute(account.id || "")}">完全に削除</button>
@@ -364,11 +364,11 @@ async function updateAccountActiveFaultSource(accountID, select) {
     });
     account.activeFaultSource = result.source;
     renderAccounts();
-    setMessage(elements.dashboardMessage, result.source === "gsj" ? "産総研データを許可しました。" : "J-SHIS表示に変更しました。", "success");
+    setMessage(elements.dashboardMessage, result.source === "gsj" ? "産総研データの利用を許可しました。" : "産総研データの利用許可を解除しました。", "success");
   } catch (error) {
     select.value = account.activeFaultSource === "gsj" ? "gsj" : "jshis";
     select.disabled = false;
-    setMessage(elements.dashboardMessage, error.message || "活断層データを変更できませんでした。", "error");
+    setMessage(elements.dashboardMessage, error.message || "産総研データの利用許可を変更できませんでした。", "error");
   }
 }
 

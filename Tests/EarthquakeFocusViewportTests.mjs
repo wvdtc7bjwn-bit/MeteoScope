@@ -80,7 +80,7 @@ const elements = {
 };
 let open = false;
 const context = vm.createContext({ calculateFocusPadding, window: { innerWidth: 430, innerHeight: 932 },
-  document: { getElementById: id => elements[id] && { ...elements[id], getBoundingClientRect: () => elements[id].rect },
+  document: { getElementById: id => elements[id] && { id, ...elements[id], getBoundingClientRect: () => elements[id].rect },
     documentElement: { classList: { contains: () => open } } },
   getComputedStyle: e => ({ display: "block", visibility: "visible", opacity: e.opacity ?? "1" }) });
 vm.runInContext(source.slice(source.indexOf("function getFocusOffset("), source.indexOf("function clampNumber(")), context);
