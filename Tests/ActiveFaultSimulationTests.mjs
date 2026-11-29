@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {fromGeojsonVt} from "@maplibre/vt-pbf";
 import {normalizeActiveFault, buildActiveFaultPreset, isInterplateSimulation} from "../src/simulation/activeFault.js";
-import {loadActiveFaultCatalog, readActiveFaultTile} from "../src/simulation/activeFaultCatalog.js";
+import {loadActiveFaultCatalog, loadActiveFaultOverview, readActiveFaultTile} from "../src/simulation/activeFaultCatalog.js";
 import {normalizeSimulationOptions, buildSimulationSources, prepareEarthquakeSimulation} from "../src/simulation/earthquakeSimulation.js";
 import {estimateSimulationIntensity} from "../src/simulation/intensityModel.js";
 import {rectangularFaultDistance} from "../src/simulation/sourceDistance.js";
@@ -47,6 +47,12 @@ const fetcher=async url=>{requests++;assert.match(url,/^https:\/\/www\.j-shis\.b
 const catalog=await loadActiveFaultCatalog({fetcher});
 assert.equal(requests,4);assert.equal(catalog.length,2,"one tile feature per FLT_ID, regardless of tile clipping or duplicates");
 assert.equal(catalog[0].LTENAME,"北の試験断層");
+const overview = await loadActiveFaultOverview({ fetcher });
+assert.equal(requests, 8);
+assert.equal(overview.type, "FeatureCollection");
+assert.equal(overview.features.length, 16, "Keep the official geometry from all four coverage tiles");
+assert.equal(overview.features[0].properties.FLT_ID, fault.FLT_ID);
+assert.equal(overview.features[0].geometry.type, "Polygon");
 await assert.rejects(loadActiveFaultCatalog({fetcher:async()=>new Response("unavailable",{status:503})}),/503/);
 await assert.rejects(loadActiveFaultCatalog({fetcher:async()=>new Response(new Uint8Array(2*1024*1024+1))}),/too large/);
 await assert.rejects(loadActiveFaultCatalog({fetcher:async()=>new Response(tile([]))}),/No usable/);

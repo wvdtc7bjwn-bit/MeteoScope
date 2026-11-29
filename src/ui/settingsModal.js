@@ -77,6 +77,10 @@ export function setupSettingsModal(options = {}) {
     void chooseSettingsProfileImage(event.target);
   });
   document.getElementById("settings-profile-display-name")?.addEventListener("input", renderSettingsProfileImage);
+  document.getElementById("settings-active-fault-source")?.addEventListener("change", (event) => {
+    settingsOptions.onActiveFaultSourceChange?.(event.currentTarget.value);
+    renderSettingsEarthquake();
+  });
   modal.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
     if (event.target.closest("[data-settings-modal-close]")) {
@@ -351,15 +355,30 @@ function closeSettingsModal() {
 }
 
 function renderSettingsEarthquake() {
+  const state = settingsOptions.getState?.() ?? {};
+  const faultSource = document.getElementById("settings-active-fault-source");
+  if (faultSource) {
+    const source = state.activeFaultSourceChoice;
+    document.getElementById("settings-active-fault-choice").hidden = !source;
+    if (source) faultSource.value = source;
+    const status = document.getElementById("settings-active-fault-status");
+    const messages = {
+      loading: "産総研の断層データを読み込み中です。",
+      error: "産総研の断層データを読み込めなかったため、J-SHISを表示しています。"
+    };
+    const message = source === "gsj" ? messages[state.activeFaultSourceStatus] : "";
+    status.textContent = message ?? "";
+    status.hidden = !message;
+  }
+
   const recentButton = document.getElementById("settings-earthquake-history-recent");
   if (recentButton) {
-    const enabled = settingsOptions.getState?.()?.earthquakeHistoryRecentEnabled !== false;
+    const enabled = state.earthquakeHistoryRecentEnabled !== false;
     recentButton.classList.toggle("is-enabled", enabled);
     recentButton.setAttribute("aria-checked", String(enabled));
   }
   const focusButton = document.getElementById("settings-eew-auto-focus");
   if (focusButton) {
-    const state = settingsOptions.getState?.() ?? {};
     const enabled = state.eewAutoFocusEnabled !== false;
     focusButton.closest(".settings-detail-item").hidden = !state.earlyAccessEnabled;
     focusButton.classList.toggle("is-enabled", enabled);
@@ -367,7 +386,6 @@ function renderSettingsEarthquake() {
   }
   const button = document.getElementById("settings-earthquake-recent-xml-toggle");
   if (!button) return;
-  const state = settingsOptions.getState?.() ?? {};
   const enabled = state.earthquakeDistributionRecentXmlVisible !== false;
   button.classList.toggle("is-enabled", enabled);
   button.setAttribute("aria-checked", String(enabled));

@@ -1817,6 +1817,12 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 .mobile-dock-volcano-level small { font-size: 11px; font-weight: 650; }
 .volcano-alert-level b,
 .mobile-dock-volcano-level strong { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.volcano-alert-level.volcano-status-kind {
+  align-items: center;
+  max-width: 100%;
+  text-align: center;
+  white-space: normal;
+}
 
 .volcano-detail-section {
   display: grid;
@@ -2420,6 +2426,20 @@ html[data-theme="light"] .typhoon-world-attribution a {
   color: var(--muted);
   font-size: 0.72rem;
   font-weight: 650;
+}
+
+.mobile-dock-volcano-status.has-category-label {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  row-gap: 3px;
+}
+
+.mobile-dock-volcano-status.has-category-label > .mobile-dock-volcano-level {
+  font-size: clamp(11px, 3.2vw, 0.84rem);
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
 }
 
 .mobile-dock-volcano-forecast {

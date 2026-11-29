@@ -219,6 +219,10 @@ AIを使用する回答は1人1日10回（日本時間9時リセット）。AI�
 計算コードと想定震源域の公開、およびMeteoScopeへの移植・利用許可に感謝します。|Thank you for publishing the simulation code and source-region models, and for permitting their use and adaptation in MeteoScope.
 WE-Simulatorを開く ↗|Open WE-Simulator ↗
 この断層でシミュレーション|Simulate this fault
+主要活断層のデータ|Active fault data
+産総研（GSJ）|Geological Survey of Japan (GSJ)
+産総研の断層データを読み込み中です。|Loading GSJ active fault data.
+産総研の断層データを読み込めなかったため、J-SHISを表示しています。|GSJ active fault data could not be loaded. Showing J-SHIS.
 ソースコード ↗|Source code ↗
 地盤補正なし|Without ground correction
 解析中|Analyzing

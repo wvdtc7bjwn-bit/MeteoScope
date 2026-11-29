@@ -1,6 +1,7 @@
 import { escapeHtmlString as escapeHtml } from "../../utils/html.js";
 import { getLatestVolcanoReportsByType, getLatestVolcanoTargetMunicipalities, getVolcanoWarningDetailReport, parseVolcanoSeismicCountTable } from "../../jma/volcanoXml.js";
 import { getCurrentLanguage, localizeText, localizeVolcanoText } from "../locale.js";
+import { getVolcanoWarningCategory } from "../../volcanoLevels.js";
 
 // JVDN publishes individual public pages only for its currently supported
 // volcanoes. Keep the canonical page names here so a selected JMA volcano
@@ -163,6 +164,7 @@ function buildSelectedVolcanoDetail(report, selectedBulletinId = "") {
   const priority = Math.max(0, Math.min(5, Number(report.alertPriority ?? level) || 0));
   const statusText = report.currentStatus ?? report.kindName ?? detailReport.kindName ?? "警戒状況未確認";
   const alertName = report.currentStatus ?? report.kindName ?? detailReport.kindName ?? statusText;
+  const alertCategory = getVolcanoWarningCategory(alertName);
   const levelGuide = VOLCANO_ALERT_LEVEL_GUIDE.find((item) => item.level === level);
   const restriction = localizeVolcanoText(
     extractVolcanoRestriction(alertName, alertName),
@@ -185,7 +187,7 @@ function buildSelectedVolcanoDetail(report, selectedBulletinId = "") {
             ${craterName && !volcanoName.includes(craterName) ? `<span class="volcano-crater-name">${escapeHtml(localizedCraterName)}</span>` : ""}
           </div>
           <div class="volcano-status-value">
-            ${level > 0 ? `<span class="volcano-alert-level" role="img" aria-label="${escapeHtml(localizeText(`噴火警戒レベル${level}`))}"><small aria-hidden="true">${escapeHtml(localizeText("レベル"))}</small><b aria-hidden="true">${level}</b></span>` : `<span class="volcano-status-kind">${escapeHtml(localizeVolcanoText(detailReport.infoKind, localizeText("火山情報")))}</span>`}
+            ${level > 0 ? `<span class="volcano-alert-level" role="img" aria-label="${escapeHtml(localizeText(`噴火警戒レベル${level}`))}"><small aria-hidden="true">${escapeHtml(localizeText("レベル"))}</small><b aria-hidden="true">${level}</b></span>` : `<span class="volcano-status-kind${alertCategory ? " volcano-alert-level" : ""}">${escapeHtml(localizeVolcanoText(alertCategory ?? detailReport.infoKind, localizeText("火山情報")))}</span>`}
             <strong>${escapeHtml(restriction)}</strong>
             ${referenceLinks}
           </div>

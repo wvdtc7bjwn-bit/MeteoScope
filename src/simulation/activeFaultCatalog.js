@@ -5,8 +5,7 @@ import {normalizeActiveFault, normalizeActiveFaultSelection} from "./activeFault
 import {validateJshisMetadata} from "./jshisModel.js";
 export {groupActiveFaultModels} from "./activeFault.js";
 
-// Four zoom-4 tiles cover the Japanese inland fault catalogue. Fetched directly
-// from the existing official provider, only when the user requests this model.
+// Four zoom-4 tiles cover the Japanese inland fault catalogue and map overview.
 const TILES = [[13,5],[14,5],[13,6],[14,6]];
 const MAX_BYTES = 2 * 1024 * 1024;
 let cached = null;
@@ -58,9 +57,8 @@ export async function loadActiveFaultModel(id, {signal, fetcher = fetch} = {}) {
 }
 
 export function readActiveFaultTile(bytes) {
-  const layer = new VectorTile(new Pbf(bytes)).layers.major_fault;
+  const layer = readMajorFaultTileLayer(bytes);
   if (!layer) return [];
-  if (layer.length > 10000) throw new Error("Active fault tile has too many features");
   const faults = [];
   for (let index = 0; index < layer.length; index++) {
     // Invalid source records are not selectable; never replace missing values.
@@ -69,19 +67,42 @@ export function readActiveFaultTile(bytes) {
   return faults;
 }
 
-export async function loadActiveFaultCatalog({signal, fetcher = fetch} = {}) {
+function readMajorFaultTileLayer(bytes) {
+  const layer = new VectorTile(new Pbf(bytes)).layers.major_fault;
+  if (layer?.length > 10000) throw new Error("Active fault tile has too many features");
+  return layer;
+}
+
+async function fetchRegionalFaultTiles({ signal, fetcher = fetch } = {}) {
   signal?.throwIfAborted();
-  if (cached && fetcher === fetch) return cached;
   const timeout = AbortSignal.timeout(15000);
   const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
   const results = await Promise.all(TILES.map(async ([x,y]) => {
     const url = MAP_DATA_ENDPOINTS.jshisMajorFaultTiles.replace("{z}", "4").replace("{x}", String(x)).replace("{y}", String(y));
     const response = await fetcher(url, {signal: requestSignal});
-    const bytes=await readFaultBytes(response,"Active fault tile");
-    return readActiveFaultTile(bytes);
+    return { x, y, bytes: await readFaultBytes(response, "Active fault tile") };
   }));
   requestSignal.throwIfAborted();
-  const unique = new Map(results.flat().map(fault => [fault.FLT_ID, fault]));
+  return results;
+}
+
+export async function loadActiveFaultOverview(options) {
+  const tiles = await fetchRegionalFaultTiles(options);
+  const features = tiles.flatMap(({ x, y, bytes }) => {
+    const layer = readMajorFaultTileLayer(bytes);
+    if (!layer) return [];
+    // Keep genuine tile geometry and properties. A fault may cross tile seams.
+    return Array.from({ length: layer.length }, (_, index) => layer.feature(index).toGeoJSON(x, y, 4));
+  });
+  if (!features.length) throw new Error("No active fault overview features");
+  return { type: "FeatureCollection", features };
+}
+
+export async function loadActiveFaultCatalog({signal, fetcher = fetch} = {}) {
+  signal?.throwIfAborted();
+  if (cached && fetcher === fetch) return cached;
+  const tiles = await fetchRegionalFaultTiles({ signal, fetcher });
+  const unique = new Map(tiles.flatMap(({ bytes }) => readActiveFaultTile(bytes)).map(fault => [fault.FLT_ID, fault]));
   const faults = [...unique.values()].sort((a,b) => b.LAT - a.LAT || a.LTENAME.localeCompare(b.LTENAME, "ja") || a.FLT_ID.localeCompare(b.FLT_ID));
   if (!faults.length) throw new Error("No usable active fault models");
   if (fetcher === fetch) cached = faults;
