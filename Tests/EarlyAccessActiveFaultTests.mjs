@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { webcrypto } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { createContext, runInContext } from "node:vm";
+import { escapeHtmlString } from "../src/utils/html.js";
+import { buildEarlyAccessState } from "../src/ui/earlyAccess.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
@@ -109,12 +112,71 @@ const appClient = await readFile(new URL("../src/app.js", import.meta.url), "utf
 const indexHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const weatherMapClient = await readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const configClient = await readFile(new URL("../src/config.js", import.meta.url), "utf8");
+const settingsClient = await readFile(new URL("../src/ui/settingsModal.js", import.meta.url), "utf8");
 assert.match(earlyAccessClient, /requestAccess\("active-fault"/u);
-assert.match(appClient, /earlyAccessState\.activeFaultSource === "gsj"/u);
+assert.match(indexHtml, /id="settings-active-fault-choice" class="settings-detail-item" hidden/u);
 assert.doesNotMatch(appClient, /meteoscope-early-access-active-fault-source-v1/u);
 assert.doesNotMatch(indexHtml, /data-settings-active-fault-source/u);
 assert.match(weatherMapClient, /setGsjActiveFaultData/u);
 assert.doesNotMatch(configClient, /activefault_japan_segments|gsj-active-fault/u);
+
+const preferenceWrites = [];
+const choicePanel = { hidden: true };
+const choiceSelect = {};
+const choiceStatus = {};
+const accessContext = createContext({
+  activeFaultSourcePreference: "gsj",
+  saveActiveFaultSourcePreference: (source) => preferenceWrites.push(source),
+  applyActiveFaultDataSource: () => {},
+  settingsOptions: { getState: () => ({
+    activeFaultSourceChoice: accessContext.canChooseActiveFaultSource() ? accessContext.activeFaultSourcePreference : null
+  }) },
+  document: { getElementById: (id) => ({
+    "settings-active-fault-choice": choicePanel,
+    "settings-active-fault-source": choiceSelect,
+    "settings-active-fault-status": choiceStatus
+  })[id] }
+});
+runInContext(appClient.slice(appClient.indexOf("  function canChooseActiveFaultSource("),
+  appClient.indexOf("  async function applyActiveFaultDataSource(")), accessContext);
+runInContext(settingsClient.slice(settingsClient.indexOf("function renderSettingsEarthquake("),
+  settingsClient.indexOf("async function renderSettingsLegalDocument(")), accessContext);
+
+for (const [state, canChoose] of [
+  [buildEarlyAccessState(null), false],
+  [buildEarlyAccessState({ active: true, authenticated: false, activeFaultSource: "gsj" }), false],
+  [buildEarlyAccessState({ active: true, authenticated: true, activeFaultSource: "jshis" }), false],
+  [buildEarlyAccessState({ active: true, authenticated: true, activeFaultSource: "gsj" }), true],
+  [buildEarlyAccessState(null, { localDevelopment: true }), true],
+  [buildEarlyAccessState({ active: true, authenticated: true, activeFaultSource: "jshis" }), false]
+]) {
+  accessContext.earlyAccessState = state;
+  accessContext.earlyAccessEnabled = state.active;
+  accessContext.renderSettingsEarthquake();
+  assert.equal(choicePanel.hidden, !canChoose);
+  accessContext.setActiveFaultSourcePreference("gsj");
+  assert.equal(accessContext.getEffectiveActiveFaultSource(), canChoose ? "gsj" : "jshis");
+  accessContext.setActiveFaultSourcePreference("jshis");
+  assert.equal(accessContext.getEffectiveActiveFaultSource(), "jshis");
+}
+assert.deepEqual(preferenceWrites, ["gsj", "jshis", "gsj", "jshis"]);
+
+const popupContext = createContext({ escapePopup: escapeHtmlString });
+for (const name of ["buildEarthquakeMapCard", "buildJshisMajorFaultPopup", "formatJshisMagnitude", "formatJshisProbability", "buildGsjActiveFaultPopup"]) {
+  const start = weatherMapClient.indexOf(`function ${name}(`);
+  runInContext(weatherMapClient.slice(start, weatherMapClient.indexOf("\nfunction ", start + 1)), popupContext);
+}
+const jshisPopup = popupContext.buildJshisMajorFaultPopup({
+  LTENAME: "試験断層", MAG: -6.9, MAX_T30P: 0
+});
+assert.match(jshisPopup, /map-detail-card[\s\S]*<dd>Mw 6\.9<\/dd>[\s\S]*<dd>0%<\/dd>[\s\S]*data-active-fault-simulation="/u);
+assert.match(popupContext.buildJshisMajorFaultPopup({ MAX_T30P: null }), /<dt>30年確率<\/dt><dd>—<\/dd>/u);
+const gsjPopup = popupContext.buildGsjActiveFaultPopup({
+  segment_id: "test", segment_name: "試験区間",
+  description: "test 試験区間活動セグメント\n\n試験区間の説明 <例>詳細はこちら\n\n産業技術総合研究所 活断層データベース"
+});
+assert.match(gsjPopup, /map-detail-card[\s\S]*試験区間の説明 &lt;例&gt;[\s\S]*産総研「活断層データベース」/u);
+assert.doesNotMatch(gsjPopup, /活動セグメント|詳細はこちら|<dl|data-active-fault-simulation/u);
 
 function makeRequest(accessToken) {
   return new Request("https://meteoscope.pages.dev/api/public/early-access", {

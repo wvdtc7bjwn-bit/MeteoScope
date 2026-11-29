@@ -1847,7 +1847,7 @@ html:not([data-early-access="active"]) :is([data-earthquake-view="history"], [da
 .community-report-status[data-state="success"] { color: #9be3b0; }
 .map-info-popup:has(.community-map-popup) {
   width: 276px;
-  max-height: min(60dvh, 420px);
+  max-height: min(60dvh, 420px, var(--map-info-available-height, 420px));
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: auto;

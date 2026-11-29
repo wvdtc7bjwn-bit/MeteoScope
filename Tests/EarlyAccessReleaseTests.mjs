@@ -32,6 +32,13 @@ class FakeD1 {
       async run() {
         if (sql.startsWith("INSERT INTO app_records")) { db.records.set(this.values[0], this.values[1]); return {}; }
         if (sql.startsWith("DELETE FROM app_records")) { db.records.delete(this.values[0]); return {}; }
+        if (sql.startsWith("UPDATE app_records")) {
+          const [source, , key] = this.values;
+          const grant = JSON.parse(db.records.get(key) ?? "null");
+          if (grant?.allowed !== true) return { meta: { changes: 0 } };
+          db.records.set(key, JSON.stringify({ ...grant, activeFaultSource: source }));
+          return { meta: { changes: 1 } };
+        }
         throw new Error(`unexpected SQL ${sql}`);
       }
     };
@@ -80,6 +87,8 @@ await setAccountEarlyAccess(db, userA, true);
 assert.equal((await getAccountEarlyAccess(cookie, db)).activeFaultSource, "gsj");
 assert.equal((await admin({ request: adminRequest(adminCookie, { source: "jshis" }, userA, "active-fault-source"), env })).status, 200);
 assert.equal((await getAccountEarlyAccess(cookie, db)).activeFaultSource, "jshis");
+assert.equal((await onRequest({ request: request("session-a", { action: "active-fault" }), env })).status, 403);
 assert.equal((await admin({ request: adminRequest(adminCookie, { allowed: false }), env })).status, 200);
+assert.equal((await admin({ request: adminRequest(adminCookie, { source: "gsj" }, userA, "active-fault-source"), env })).status, 409);
 assert.equal((await onRequest({ request: request("session-a"), env })).status, 403);
 console.log("Account-based early access tests passed.");
