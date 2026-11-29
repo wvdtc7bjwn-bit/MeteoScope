@@ -603,6 +603,16 @@
     min-height: 47px;
   }
 
+  .mobile-dock-kikikuru-main {
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .mobile-dock-kikikuru-main > .warning-badge,
+  .mobile-dock-kikikuru-main > .mobile-dock-loading-status {
+    flex-shrink: 0;
+  }
+
   .mobile-dock-warning-actions .mobile-dock-action {
     padding-inline: 2px;
     font-size: clamp(9px, 2.8vw, 11px);

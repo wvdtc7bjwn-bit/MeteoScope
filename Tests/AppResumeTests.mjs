@@ -34,6 +34,73 @@ assert.deepEqual(calls, ['resize', 'paint']);
 const html = read('../index.html');
 assert.ok(html.indexOf('html { background:') < html.indexOf('https://fonts.googleapis.com'));
 const app = read('../src/app.js');
-assert.match(app, /if \(!document.hidden\) \{\s*weatherMap\?\.resize\(\);/);
-assert.match(app, /addEventListener\("pageshow", \(\) => \{\s*weatherMap\?\.resize\(\);/);
+const scheduledPaints = [];
+const events = new Map();
+const callsOnResume = [];
+let now = 5000;
+const document = { hidden: true, addEventListener: (name, fn) => events.set(name, fn) };
+const resumeContext = vm.createContext({
+  document, performance: { now: () => now },
+  window: {
+    addEventListener: (name, fn) => events.set(name, fn),
+    setInterval: () => 1
+  },
+  yieldAfterPaint: () => new Promise(resolve => scheduledPaints.push(resolve)),
+  autoRefreshTimer: null, lightningRefreshTimer: null,
+  AUTO_REFRESH_INTERVAL_MS: 300000, LIGHTNING_REFRESH_INTERVAL_MS: 60000,
+  syncEarlyWarningRefreshTimer() {}, syncEewWaveAnimation() {}, scheduleEarthquakeRefresh() {},
+  weatherMap: { resize: () => callsOnResume.push('paint') },
+  realtimeEarthquakeClient: { start: () => callsOnResume.push('earthquakes') },
+  refreshEarlyAccess: () => callsOnResume.push('access'),
+  currentLocationInfo: { status: 'idle' },
+  activeTab: 'warnings', activeWarningView: 'early',
+  refreshWarningDetails: () => callsOnResume.push('warning details'),
+  refreshActiveTab: () => callsOnResume.push('active tab')
+});
+vm.runInContext(app.slice(app.indexOf('  function startAutoRefresh()'), app.indexOf('  function scheduleEarthquakeRefresh()')), resumeContext);
+resumeContext.startAutoRefresh();
+events.get('focus')();
+assert.equal(scheduledPaints.length, 0, 'hidden tabs do not resume');
+document.hidden = false;
+events.get('visibilitychange')();
+events.get('focus')();
+events.get('pageshow')({ persisted: true });
+assert.deepEqual(callsOnResume, ['paint']);
+assert.equal(scheduledPaints.length, 1);
+scheduledPaints.shift()();
+await Promise.resolve();
+assert.deepEqual(callsOnResume, ['paint', 'earthquakes', 'access', 'warning details', 'active tab']);
+events.get('focus')();
+assert.equal(scheduledPaints.length, 0, 'a late focus signal does not refresh again');
+now += 2000;
+events.get('focus')();
+document.hidden = true;
+events.get('visibilitychange')();
+scheduledPaints.shift()();
+await Promise.resolve();
+assert.equal(callsOnResume.at(-1), 'paint', 'an intervening hide cancels the deferred refresh');
+
+const sw = read('../public/sw.js');
+let completeRequest;
+let timeoutNavigation;
+let cacheWrite;
+let backgroundUpdate;
+const serviceWorker = vm.createContext({
+  self: { addEventListener() {} }, Response,
+  fetch: () => new Promise(resolve => { completeRequest = resolve; }),
+  caches: { open: async () => ({
+    match: async () => new Response('cached shell'),
+    put: async (_url, response) => { cacheWrite = await response.text(); }
+  }) },
+  setTimeout: (fn, delay) => { assert.equal(delay, 2000); timeoutNavigation = fn; return 3; },
+  clearTimeout() {}
+});
+vm.runInContext(sw, serviceWorker);
+const navigation = serviceWorker.networkFirstNavigation({}, { waitUntil: promise => { backgroundUpdate = promise; } });
+await new Promise(resolve => setImmediate(resolve));
+timeoutNavigation();
+assert.equal(await (await navigation).text(), 'cached shell');
+completeRequest(new Response('updated shell'));
+await backgroundUpdate;
+assert.equal(cacheWrite, 'updated shell');
 console.log('App resume tests passed');
