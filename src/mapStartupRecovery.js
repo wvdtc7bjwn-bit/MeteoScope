@@ -1,6 +1,6 @@
-export function createMapStartupRecovery({ setTimer, clearTimer, reload }) {
+export function createMapStartupRecovery({ setTimer, clearTimer, retryMap, canAutoRetry }) {
   let timer = null;
-  let reloading = false;
+  let attempted = false;
 
   function cancel() {
     if (timer !== null) clearTimer(timer);
@@ -8,14 +8,19 @@ export function createMapStartupRecovery({ setTimer, clearTimer, reload }) {
   }
 
   function retry() {
-    if (reloading) return;
-    reloading = true;
     cancel();
-    reload();
+    attempted = true;
+    retryMap();
   }
 
-  function schedule() {
-    if (timer === null && !reloading) timer = setTimer(retry, 10000);
+  function schedule({ reset = false } = {}) {
+    if (timer !== null) return true;
+    if (!canAutoRetry() || (attempted && !reset)) return false;
+    timer = setTimer(() => {
+      timer = null;
+      if (canAutoRetry()) retry();
+    }, 750);
+    return true;
   }
 
   return { cancel, retry, schedule };
