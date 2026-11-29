@@ -647,6 +647,34 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   font-variant-numeric: tabular-nums;
 }
 
+.hypocenter-popup-events {
+  width: 100%;
+  border-collapse: collapse;
+  margin-block: 3px;
+  text-align: start;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hypocenter-popup-events :is(th, td) {
+  padding-block: 6px;
+  border-block-start: 1px solid var(--glass-divider);
+  vertical-align: top;
+}
+
+.hypocenter-popup-events th,
+.hypocenter-popup-events small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.hypocenter-popup-events small { display: block; }
+
+.hypocenter-popup-events :is(th, td):not(:first-child) {
+  padding-inline-start: 8px;
+  white-space: nowrap;
+}
+
 .map-info-popup[data-variant="simulation"] {
   padding-inline-end: 44px;
 }
