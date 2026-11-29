@@ -10,6 +10,22 @@ const COUNTRY_ALIASES = {
   "u.s. virgin islands": "VI", "united states virgin islands": "VI", "federated states of micronesia": "FM"
 };
 
+// USGS uses USPS state abbreviations as trailing qualifiers, such as ", CA".
+// https://pe.usps.com/text/pub28/28apb.htm
+const US_STATE_NAMES = new Map(Object.entries({
+  AK: "アラスカ州", AL: "アラバマ州", AR: "アーカンソー州", AZ: "アリゾナ州", CA: "カリフォルニア州",
+  CO: "コロラド州", CT: "コネチカット州", DC: "コロンビア特別区", DE: "デラウェア州", FL: "フロリダ州",
+  GA: "ジョージア州", HI: "ハワイ州", IA: "アイオワ州", ID: "アイダホ州", IL: "イリノイ州",
+  IN: "インディアナ州", KS: "カンザス州", KY: "ケンタッキー州", LA: "ルイジアナ州", MA: "マサチューセッツ州",
+  MD: "メリーランド州", ME: "メイン州", MI: "ミシガン州", MN: "ミネソタ州", MO: "ミズーリ州",
+  MS: "ミシシッピ州", MT: "モンタナ州", NC: "ノースカロライナ州", ND: "ノースダコタ州", NE: "ネブラスカ州",
+  NH: "ニューハンプシャー州", NJ: "ニュージャージー州", NM: "ニューメキシコ州", NV: "ネバダ州", NY: "ニューヨーク州",
+  OH: "オハイオ州", OK: "オクラホマ州", OR: "オレゴン州", PA: "ペンシルベニア州", RI: "ロードアイランド州",
+  SC: "サウスカロライナ州", SD: "サウスダコタ州", TN: "テネシー州", TX: "テキサス州", UT: "ユタ州",
+  VA: "バージニア州", VT: "バーモント州", WA: "ワシントン州", WI: "ウィスコンシン州", WV: "ウェストバージニア州",
+  WY: "ワイオミング州"
+}));
+
 const REGIONS = new Map(Object.entries({
   "balleny islands": "バレニー諸島",
   "bonin islands": "小笠原諸島",
@@ -30,9 +46,41 @@ const REGIONS = new Map(Object.entries({
   "southern mid atlantic ridge": "大西洋中央海嶺南部"
 }));
 
-// JETRO uses エリゾボ for Yelizovo, which is absent from Natural Earth.
-// https://www.jetro.go.jp/biznews/2018/08/71530dffc03d3923.html
-const SUPPLEMENTAL_NAMES = new Map([["RU/yelizovo", "エリゾボ"]]);
+// USGS reference places missing from Natural Earth, scoped by country or subdivision.
+const SUPPLEMENTAL_NAMES = new Map([
+  ["CL/aisen", "アイセン"], // IDE-JETRO: https://www.ide.go.jp/library/Japanese/Publish/Reports/InterimReport/2012/pdf/C08_ch5.pdf
+  ["GU/merizo village", "メリッソ"], // Guam Visitors Bureau: https://www.visitguam.jp/weekly/post/merizopier/
+  ["GU/piti village", "ピティ"], // Guam Visitors Bureau: https://www.visitguam.jp/chamorro-culture/villages/piti/
+  ["ID/bitung", "ビトゥン"], // JICA: https://openjicareport.jica.go.jp/pdf/12380846.pdf
+  ["ID/kepulauan babar", "ババル諸島"], // WWF Indonesia: https://www.wwf.id/en/blog/babar-islands-maluku-officially-managed-conservation-area
+  ["ID/taliwang", "タリワン"], // TUFS: https://www.aa.tufs.ac.jp/~asako/Sumbawa/01Introduction.pdf
+  ["ID/tobelo", "トベロ"], // MOFA: https://www.mofa.go.jp/mofaj/gaiko/oda/shimin/oda_ngo/shien/05_saigai/pdfs/05_saigai_03.pdf
+  ["IN/mangan", "マンガン"], // District of Mangan: https://mangan.nic.in/mangan-sub-division/
+  ["IR/kuh sefid", "クーフ・セフィード"],
+  ["MX/puerto madero", "プエルトマデーロ"], // City of Yokohama: https://www.city.yokohama.lg.jp/city-info/yokohamashi/yokohamako/kkihon/tokei/link.files/PortCodeBookAll2025-04.pdf
+  ["NZ/hicks bay", "ヒックスベイ"], // National Library of New Zealand: https://natlib.govt.nz/records/22602004
+  ["PA/la tronosa", "ラ・トロノサ"], // Panama MIDA: https://mida.gob.pa/2026/10/19/mida-en-los-santos-fortalece-su-labor-solidaria-en-apoyo-a-las-familias-damnificadas/
+  ["PE/carhuamayo", "カルワマヨ"], // Municipality of Carhuamayo: https://www.gob.pe/institucion/municarhuamayo/normas-legales/6676131
+  ["PE/san juan", "サン・フアン"], // Municipality of Marcona: https://www.gob.pe/74417-turismo-en-marcona
+  ["PG/finschhafen", "フィンシュハーフェン"], // JICA: https://openjicareport.jica.go.jp/pdf/11684826_02.pdf
+  ["PG/kokopo", "ココポ"], // JICA: https://www.jica.go.jp/information/press/2026/20260917_11.html
+  ["PH/cabatuan", "カバトゥアン"], // Iloilo Province: https://iloilo.gov.ph/index.php/en/node/152
+  ["PH/sarangani", "サランガニ"], // Davao Occidental Province: https://davaooccidental.gov.ph/municipalities-sarangani/
+  ["PW/tobi village", "トビ村"], // Palau MHRCTD: https://ministryofhrctd.pw/wp-content/uploads/2023/09/Cultural-Site-Stamp-Description.pdf
+  ["RU/severo kuril'sk", "セベロクリリスク"], // JMA: https://www.data.jma.go.jp/asahikawa/shosai/jisin/kaisetsu_file/150917kaisetsu1.pdf
+  ["RU/tyrma", "ティルマ"], // TUAT: https://tuat.repo.nii.ac.jp/record/1953/files/202103TashiroYuto_F.pdf
+  ["RU/vilyuchinsk", "ヴィリュチンスク"], // RECNA: https://www.recna.nagasaki-u.ac.jp/recna/nuclear1/nuclear_list_bn/nuclear_list_201408/russia201408
+  ["RU/yelizovo", "エリゾボ"], // JETRO: https://www.jetro.go.jp/biznews/2018/08/71530dffc03d3923.html
+  ["SB/auki", "アウキ"], // JICA: https://www.jica.go.jp/oda/project/0961790/
+  ["TL/lospalos", "ロスパロス"], // Government of Timor-Leste: https://timor-leste.gov.tl/?lang=en&p=46472
+  ["TO/houma", "ホウマ"], // JICA: https://www.jica.go.jp/Resource/hiroba/news/notice/2019/jhqv8b00000654yb-att/jhqv8b000006550x.pdf
+  ["TR/guvercinlik", "ギュヴェルジンリク"], // Turkish Ministry of Agriculture and Forestry: https://ekotaban.tarimorman.gov.tr/alan/281
+  ["TW/hengchun", "恒春"], // Taiwan Tourism Administration: https://jp.taiwan.net.tw/m1.aspx?sNo=0024086
+  ["US-CA/manhattan beach", "マンハッタンビーチ"], // Discover Los Angeles: https://www.discoverlosangeles.com/jp/the-best-beaches-in-los-angeles
+  ["VU/isangel", "イサンゲル"], // Vanuatu MIPU: https://mipu.gov.vu/index.php?catid=10&id=28%3Ahanding-over-isangel-loop-road-project&view=article
+  ["VU/port olry", "ポート・オルリー"], // Vanuatu Tourism Office: https://www.vanuatu.travel/en/about-vanuatu/provinces/sanma/santo/relax-recharge-with-four-fabulous-days-on-santo
+  ["VU/sola", "ソラ"] // Vanuatu government: https://duap.gov.vu/index.php/news-2/197-sola-zoning-planning-framework-launched-to-support-sustainable-development
+]);
 
 export function normalizeWorldPlaceKey(value) {
   return value.normalize("NFKD").replace(/\p{M}/gu, "").replace(/[’‘]/gu, "'")
@@ -70,17 +118,20 @@ function getCountryNameIndex() {
 
 function formatJapaneseReference(name, gazetteer) {
   const parts = name.split(/\s*,\s*/u);
-  const countries = getCountryNameIndex();
-  const country = countries.get(normalizeWorldPlaceKey(parts.at(-1)));
-  const localNames = country ? parts.slice(0, -1) : parts;
+  const suffix = parts.at(-1);
+  const stateName = parts.length > 1 ? US_STATE_NAMES.get(suffix) : null;
+  const region = stateName ? { code: "US", subdivision: `US-${suffix}`, ja: stateName }
+    : getCountryNameIndex().get(normalizeWorldPlaceKey(suffix));
+  const localNames = region ? parts.slice(0, -1) : parts;
+  const countryPlaces = gazetteer[region?.code] ?? {};
   const translated = localNames.map((part) => {
     const key = normalizeWorldPlaceKey(part);
     return REGIONS.get(key.replace(/^the /u, ""))
-      ?? SUPPLEMENTAL_NAMES.get(`${country?.code}/${key}`)
-      ?? (country && Object.hasOwn(gazetteer[country.code] ?? {}, key) ? gazetteer[country.code][key] : null)
+      ?? SUPPLEMENTAL_NAMES.get(`${region?.subdivision ?? region?.code}/${key}`)
+      ?? (Object.hasOwn(countryPlaces, key) ? countryPlaces[key] : null)
       ?? part;
   });
-  return country ? [country.ja, ...translated].join("・") : translated.join(", ");
+  return region ? [region.ja, ...translated].join("・") : translated.join(", ");
 }
 
 export function formatJapaneseWorldEarthquakePlace(place, gazetteer = {}) {

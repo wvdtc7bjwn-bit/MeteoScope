@@ -47,6 +47,7 @@ assert.deepEqual(normalizeCommunityReportInput({
   comment: null,
   sensation: "cool",
   temperatureTenths: 183,
+  shareAccountAvatar: false,
   hazards: ["flooded-road", "strong-wind"],
   latitude: 35.68,
   longitude: 139.76,

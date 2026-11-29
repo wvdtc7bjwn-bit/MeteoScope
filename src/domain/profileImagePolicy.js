@@ -4,6 +4,11 @@ export const MAX_PROFILE_IMAGE_BYTES = 64 * 1024;
 // Only the small JPEG produced by the editor is stored. Never accept remote
 // image URLs, SVG documents or arbitrary data URLs as an account image.
 export function validateProfileAvatar(value) {
+  decodeProfileAvatar(value);
+  return value;
+}
+
+export function decodeProfileAvatar(value) {
   if (value === null) return null;
   if (typeof value !== "string" || value.length > Math.ceil(MAX_PROFILE_IMAGE_BYTES / 3) * 4 + 24
     || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/u.test(value)) {
@@ -19,7 +24,7 @@ export function validateProfileAvatar(value) {
     if (bytes[offset++] !== 255) break;
     while (bytes[offset] === 255) offset += 1;
     const marker = bytes[offset++];
-    if (marker === 218) { if (sizeValid) return value; break; }
+    if (marker === 218) { if (sizeValid) return bytes; break; }
     if (marker === 217 || offset + 1 >= bytes.length) break;
     const length = bytes[offset] * 256 + bytes[offset + 1];
     if (length < 2 || offset + length > bytes.length) break;
