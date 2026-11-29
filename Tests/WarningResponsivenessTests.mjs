@@ -588,7 +588,7 @@ assert.match(
 );
 assert.match(
   leftPanelSource,
-  /mobile-dock-kikikuru-label[^]*?localizeWarningDisplayText\("表示レイヤー"\)/
+  /mobile-dock-kikikuru-actions[^]*?aria-label="\$\{escapeHtml\(localizeWarningDisplayText\("表示レイヤー"\)\)\}/
 );
 assert.match(
   leftPanelSource,

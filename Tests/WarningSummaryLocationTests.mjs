@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { KIKIKURU_LAYER_OPTIONS } from "../src/config.js";
 import { escapeHtml } from "../src/utils/html.js";
 
 const source = readFileSync(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8");
@@ -9,12 +10,12 @@ const context = vm.createContext({
   getPrimaryMobileWarning: warnings => warnings[0],
   getMobileWarningBadgeColorClass: () => "neutral",
   buildWarningBadgesMarkup: warnings => warnings.map(item => item.label).join(" "),
-  buildWarningMobileActionRow: () => "<nav>発表 早期 キキクル 河川</nav>",
+  getCurrentLanguage: () => "ja", KIKIKURU_LAYER_OPTIONS,
   buildMobileDockLoadingStatus: text => `<div class="mobile-dock-loading-status">${text}</div>`,
-  buildKikikuruMobileLayerRow: () => "全国のキキクル",
   buildRiverFloodMobileContextMarkup: () => "全国の河川情報"
 });
 vm.runInContext(source.slice(source.indexOf("function buildWarningMobileContextMarkup("), source.indexOf("function buildRiverFloodMobileContextMarkup(")), context);
+vm.runInContext(source.slice(source.indexOf("function getWarningViewOptions("), source.indexOf("function buildRadarMobileContextMarkup(")), context);
 const ready = { status: "found", areaCode: "0000000", geographyStatus: "ready" };
 const render = (currentLocation, options = {}) => context.buildWarningMobileContextMarkup({
   area: "テスト地域", warningView: "status", warnings: [], dataStatus: "ok", warningsAvailable: true,
@@ -42,6 +43,13 @@ for (const options of [{ dataStatus: "error" }, { warningsAvailable: false }]) {
 }
 assert.match(render(ready, { loadingLabel: "警報取得中" }), /警報取得中/);
 assert.doesNotMatch(render(undefined, { loadingLabel: "警報取得中" }), /警報取得中/);
-assert.match(render(undefined, { warningView: "kikikuru" }), /全国のキキクル/);
+for (const loadingLabel of ["", "キキクルを読み込み中"]) {
+  const html = render(undefined, { warningView: "kikikuru", activeKikikuruLayer: "inund", loadingLabel });
+  assert.match(html, /mobile-dock-warning-head[^]*mobile-dock-warning-actions[^]*mobile-dock-kikikuru-slot/u);
+  assert.match(html, /data-kikikuru-layer="inund" aria-pressed="true"/u);
+}
+for (const warningView of ["status", "early", "river"]) {
+  assert.doesNotMatch(context.buildWarningMobileActionRow(warningView), /mobile-dock-kikikuru-slot/u);
+}
 assert.match(render(undefined, { warningView: "river" }), /全国の河川情報/);
 console.log("Warning summary: location, region and source failures never mean no warnings");
