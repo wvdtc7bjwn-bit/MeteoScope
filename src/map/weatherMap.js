@@ -2851,7 +2851,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
                 originTime: feature.properties.distributionOriginTime,
                 magnitude: feature.properties.distributionMagnitude,
                 depthKm: feature.properties.distributionDepthKm,
-                coordinateEventCount: feature.properties.coordinateEventCount
+                coordinateEvents: feature.properties.distributionCoordinateEvents
+                  ? JSON.parse(feature.properties.distributionCoordinateEvents) : undefined
               })
             : "");
         if (!popup) {
@@ -5746,7 +5747,8 @@ function createEarthquakeFeatures(data, now = Date.now()) {
           distributionPlace: String(item.place ?? ""),
           distributionOriginTime: String(item.originTime ?? ""),
           distributionMagnitude: item.magnitude ?? null,
-          distributionDepthKm: item.depthKm ?? null
+          distributionDepthKm: item.depthKm ?? null,
+          ...(item.coordinateEvents ? { distributionCoordinateEvents: JSON.stringify(item.coordinateEvents) } : {})
         }
       }];
     });
@@ -6043,7 +6045,7 @@ function getVolcanoMarkerColor(level) {
   return getVolcanoLevelColor(level);
 }
 
-function buildEarthquakeMapCard({ title, time, description, facts = [], note, actionMarkup = "" }) {
+function buildEarthquakeMapCard({ title, time, description, facts = [], detailsMarkup = "", note, actionMarkup = "" }) {
   return `
     <section class="map-detail-card earthquake-map-popup">
       <h3 class="map-detail-title">${escapePopup(title)}</h3>
@@ -6052,6 +6054,7 @@ function buildEarthquakeMapCard({ title, time, description, facts = [], note, ac
       ${facts.length ? `<dl class="earthquake-map-popup-facts">
         ${facts.map(([label, value]) => `<div><dt>${escapePopup(label)}</dt><dd>${escapePopup(value)}</dd></div>`).join("")}
       </dl>` : ""}
+      ${detailsMarkup}
       ${note ? `<p class="map-detail-meta">${escapePopup(note)}</p>` : ""}
       ${actionMarkup}
     </section>
@@ -6063,7 +6066,7 @@ function isHypocenterDistributionMarker(feature) {
     && feature.properties.isHistoricalEarthquake !== true;
 }
 
-function buildHypocenterDistributionPopup(item) {
+function getHypocenterPopupMeasurements(item) {
   const magnitudeValue = item?.magnitude;
   const magnitudeNumber = magnitudeValue !== null
     && magnitudeValue !== undefined
@@ -6078,16 +6081,39 @@ function buildHypocenterDistributionPopup(item) {
     : Number.NaN;
   const magnitude = Number.isFinite(magnitudeNumber) ? `M${magnitudeNumber.toFixed(1)}` : "M不明";
   const depth = Number.isFinite(depthNumber) ? `${depthNumber}km` : "不明";
-  const coordinateEventCount = Math.max(1, Number(item.coordinateEventCount) || 1);
+  return { magnitude, depth };
+}
+
+function buildHypocenterDistributionPopup(item) {
+  const title = item.place || "震央地名不明";
+  const events = item.coordinateEvents;
+  const note = "気象庁の暫定値";
+  if (events?.length > 1) {
+    return buildEarthquakeMapCard({
+      title,
+      description: `同一発表座標 · ${events.length}件`,
+      detailsMarkup: `
+        <table class="hypocenter-popup-events">
+          <thead><tr><th scope="col">発生時刻</th><th scope="col">規模</th><th scope="col">深さ</th></tr></thead>
+          <tbody>
+            ${events.map(event => {
+              const { magnitude, depth } = getHypocenterPopupMeasurements(event);
+              return `<tr><td>${escapePopup(formatDistributionOriginTime(event.originTime, true))}
+                ${event.place && event.place !== title ? `<small>${escapePopup(event.place)}</small>` : ""}
+              </td><td>${escapePopup(magnitude)}</td><td>${escapePopup(depth)}</td></tr>`;
+            }).join("")}
+          </tbody>
+        </table>`,
+      note
+    });
+  }
+
+  const { magnitude, depth } = getHypocenterPopupMeasurements(item);
   return buildEarthquakeMapCard({
-    title: item.place || "震央地名不明",
+    title,
     time: formatDistributionOriginTime(item.originTime, true),
-    facts: [
-      ["規模", magnitude],
-      ["深さ", depth],
-      ...(coordinateEventCount > 1 ? [["同一発表座標", `${coordinateEventCount}件`]] : [])
-    ],
-    note: "気象庁の暫定値"
+    facts: [["規模", magnitude], ["深さ", depth]],
+    note
   });
 }
 
