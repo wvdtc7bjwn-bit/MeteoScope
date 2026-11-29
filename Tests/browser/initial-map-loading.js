@@ -8,6 +8,7 @@ import { municipalityStateTarget } from "../../src/map/baseMapTiles.js";
 const scenario = new URLSearchParams(location.search).get("case");
 const nativeFetch = window.fetch.bind(window);
 let tilePending = 0;
+let tileFailed = false;
 window.fetch = async (input, options) => {
   if (!String(input).endsWith(".pbf")) return nativeFetch(input, options);
   tilePending++;
@@ -16,6 +17,10 @@ window.fetch = async (input, options) => {
       await new Promise(resolve => setTimeout(resolve, scenario === "slow" ? 2500 : 12000));
     }
     if (scenario === "fail") return new Response("QA tile failure", {status: 503});
+    if (scenario === "retry" && !tileFailed) {
+      tileFailed = true;
+      return new Response("QA transient tile failure", {status: 503});
+    }
     return await nativeFetch(input, options);
   } finally { tilePending--; }
 };
@@ -38,12 +43,19 @@ const view = createWeatherMap("map");
 view.initialize();
 let ready = null;
 let readySnapshot = null;
-view.whenReady().then(value => {
+let retries = 0;
+function recordReadiness(value) {
+  if (!value && scenario === "retry" && retries === 0) {
+    retries++;
+    void view.retryInitialLoad().then(recordReadiness);
+    return;
+  }
   ready = value;
   readySnapshot = {at: Math.round(performance.now()), tilePending, optionalPending: optionalPending(), rendered: renderedCount()};
   document.querySelector("#loading").hidden = value;
   document.querySelector("#loading").textContent = value ? "" : "読み込み失敗";
-});
+}
+void view.whenReady().then(recordReadiness);
 
 const areas = WARNING_GEOMETRY_FIX_CODES.map(areaCode => ({areaCode, areaName: areaCode, level: "warning"}));
 function renderWarningData(early = false, clear = false) {
@@ -70,7 +82,7 @@ document.querySelector("#tabs").onclick = () => {
 const interval = setInterval(() => {
   document.querySelector("#result").textContent = JSON.stringify({
     ready, state: document.querySelector("#map").dataset.initialGeometryState,
-    tilePending, optionalPending: optionalPending(), readySnapshot, selected,
+    tilePending, tileFailed, retries, optionalPending: optionalPending(), readySnapshot, selected,
     fixSource: !!engine.getSource("jma-weather-warning-municipality-fixes"), rendered: renderedCount(),
     states: WARNING_GEOMETRY_FIX_CODES.map(id => [id, engine.getFeatureState(municipalityStateTarget(id, true))]),
     marks: performance.getEntriesByType("mark").map(mark => [mark.name, Math.round(mark.startTime)])

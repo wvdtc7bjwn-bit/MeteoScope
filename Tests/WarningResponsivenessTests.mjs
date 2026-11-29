@@ -513,7 +513,7 @@ assert.match(
 );
 assert.match(
   appSource,
-  /document\.addEventListener\("visibilitychange"[\s\S]*?syncEarlyWarningRefreshTimer\(\);[\s\S]*?refreshWarningDetails\(\{ includeEarlyWarnings: true \}\)/
+  /function refreshOnResume\(\)[\s\S]*?refreshWarningDetails\(\{ includeEarlyWarnings: true \}\)[\s\S]*?document\.addEventListener\("visibilitychange"[\s\S]*?syncEarlyWarningRefreshTimer\(\);[\s\S]*?refreshOnResume\(\);/
 );
 assert.match(
   warningsSource,
