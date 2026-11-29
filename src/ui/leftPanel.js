@@ -2775,15 +2775,15 @@ function renderMobileContextDock(tab, state, context = {}) {
     && state.earthquakeContentMode === "volcano"
     && root.dataset.tab === "earthquake"
   ) return;
+  const switchRowSelector = '.mobile-dock-switch-row:not([aria-hidden="true"] *)';
+  const previousSwitchRow = root.dataset.tab === tab.id ? root.querySelector(switchRowSelector) : null;
+  const previousSlot = previousSwitchRow?.querySelector(".mobile-dock-switch-slot");
+  const previousSlotWidth = previousSlot?.getBoundingClientRect().width ?? 0;
+  const previousSlotOpacity = previousSlot ? Number(getComputedStyle(previousSlot).opacity) : 0;
   root.dataset.tab = tab.id;
   const showAmedasChart = tab.id === "amedas" && Boolean(state.selectedAmedasStationId && state.amedasSummaryChartVisible);
   root.classList.toggle("has-amedas-chart", showAmedasChart);
   const focusSelector = ["radar", "typhoon"].includes(tab.id) ? getMobileWeatherFocusSelector(root) : "";
-  const previousEarthquakeHeader = tab.id === "earthquake"
-    ? root.querySelector(".mobile-dock-earthquake-view-header") : null;
-  const previousScope = previousEarthquakeHeader?.querySelector(".mobile-dock-earthquake-scope-slot");
-  const previousScopeWidth = previousScope?.getBoundingClientRect().width ?? 0;
-  const previousScopeOpacity = previousScope ? Number(getComputedStyle(previousScope).opacity) : 0;
   root.innerHTML = buildMobileContextDockContent(tab, state, context);
   const summaryChart = root.querySelector("#amedas-summary-chart");
   if (summaryChart) renderAmedasDailyChart(tab, state, context.amedasMetric ?? getAmedasMetric(state.amedasMetric), summaryChart, { compact: true });
@@ -2799,32 +2799,31 @@ function renderMobileContextDock(tab, state, context = {}) {
   else delete root.dataset.mobileTyphoonSummaryPage;
   if (focusSelector) root.querySelector(focusSelector)?.focus({ preventScroll: true });
   initializeMobileDockSegmentIndicators(root);
-  if (previousEarthquakeHeader) {
-    animateMobileEarthquakeScope(root, previousScope, previousScopeWidth, previousScopeOpacity);
+  if (previousSwitchRow) {
+    animateMobileDockSwitchSlot(root.querySelector(switchRowSelector), previousSlot, previousSlotWidth, previousSlotOpacity);
   }
 }
 
-function animateMobileEarthquakeScope(root, previousScope, previousWidth, previousOpacity) {
+function animateMobileDockSwitchSlot(row, previousSlot, previousWidth, previousOpacity) {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
-  const header = root.querySelector('.mobile-dock-earthquake-summary-page:not([aria-hidden="true"]) .mobile-dock-earthquake-view-header');
-  if (!header || typeof header.animate !== "function") return;
-  const nextScope = header.querySelector(".mobile-dock-earthquake-scope-slot");
-  const nextWidth = nextScope?.getBoundingClientRect().width ?? 0;
+  if (!row || typeof row.animate !== "function") return;
+  const nextSlot = row.querySelector(".mobile-dock-switch-slot");
+  const nextWidth = nextSlot?.getBoundingClientRect().width ?? 0;
   if (Math.abs(previousWidth - nextWidth) < 0.5) return;
 
   // Keep the outgoing controls visible during collapse while removing them from keyboard and pointer navigation.
-  const slot = nextScope ?? previousScope.cloneNode(true);
-  if (!nextScope) {
+  const slot = nextSlot ?? previousSlot.cloneNode(true);
+  if (!nextSlot) {
     slot.inert = true;
     slot.setAttribute("aria-hidden", "true");
-    header.append(slot);
+    row.append(slot);
   }
 
-  const viewSwitch = header.querySelector(".mobile-dock-earthquake-view-switch");
-  header.classList.add("is-scope-changing");
+  const viewSwitch = row.querySelector(":scope > .mobile-dock-segmented");
+  row.classList.add("is-switch-changing");
   const animation = slot.animate([
     { width: `${previousWidth}px`, opacity: previousOpacity },
-    { width: `${nextWidth}px`, opacity: nextScope ? 1 : 0 }
+    { width: `${nextWidth}px`, opacity: nextSlot ? 1 : 0 }
   ], { duration: 230, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" });
   const refreshIndicator = () => {
     if (!slot.isConnected || animation.playState === "finished" || animation.playState === "idle") return;
@@ -2832,10 +2831,10 @@ function animateMobileEarthquakeScope(root, previousScope, previousWidth, previo
     window.requestAnimationFrame(refreshIndicator);
   };
   animation.onfinish = () => {
-    if (!nextScope) slot.remove();
+    if (!nextSlot) slot.remove();
     animation.cancel();
-    header.classList.remove("is-scope-changing");
-    if (header.isConnected && !viewSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(viewSwitch);
+    row.classList.remove("is-switch-changing");
+    if (row.isConnected && !viewSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(viewSwitch);
   };
   refreshIndicator();
 }
@@ -4182,15 +4181,13 @@ function buildWarningMobileContextMarkup({ activeKikikuruLayer, area, currentLoc
   const badgeColorClass = getMobileWarningBadgeColorClass(warningView, level);
   return `
     <div class="mobile-dock-content mobile-dock-warning" aria-busy="${Boolean(activeLoadingLabel)}">
-      <div class="mobile-dock-warning-head">
-        ${buildWarningMobileActionRow(warningView)}
-      </div>
+      ${buildWarningMobileActionRow(warningView, activeKikikuruLayer)}
       ${activeLoadingLabel
         ? `<div class="mobile-dock-warning-main is-loading">${buildMobileDockLoadingStatus(activeLoadingLabel)}</div>`
         : locationMessage
         ? `<div class="mobile-dock-warning-main"><div class="mobile-dock-warning-text"><strong>${escapeHtml(localizeWarningDisplayText(locationMessage))}</strong></div></div>`
         : warningView === "kikikuru"
-        ? buildKikikuruMobileLayerRow(activeKikikuruLayer)
+        ? ""
         : errorMessage
         ? `<div class="mobile-dock-warning-main"><div class="mobile-dock-warning-text"><strong>${escapeHtml(localizeWarningDisplayText(area))}</strong></div><span>${escapeHtml(localizeWarningDisplayText(errorMessage))}</span></div>`
         : `<div class="mobile-dock-warning-main">
@@ -4220,7 +4217,7 @@ function buildRiverFloodMobileContextMarkup(riverFlood = {}, currentLocation = {
   const forecastAreaName = getRiverForecastDisplayName(report);
   return `
     <div class="mobile-dock-content mobile-dock-warning mobile-dock-river" aria-busy="${Boolean(loadingLabel)}">
-      <div class="mobile-dock-warning-head">${buildWarningMobileActionRow("river")}</div>
+      ${buildWarningMobileActionRow("river")}
       ${loadingLabel
         ? `<div class="mobile-dock-warning-main is-loading">${buildMobileDockLoadingStatus(loadingLabel)}</div>`
         : `<div class="mobile-dock-warning-main">
@@ -4364,27 +4361,33 @@ function getWarningViewTitle(warningView) {
   return labels[warningView] ?? labels.status;
 }
 
-function buildWarningMobileActionRow(warningView) {
+function buildWarningMobileActionRow(warningView, activeKikikuruLayer) {
   const options = getWarningViewOptions(warningView);
   return `
-    <div class="mobile-dock-action-row mobile-dock-warning-actions mobile-dock-segmented">
-      ${options.map((option) => `
-        <button type="button" class="mobile-dock-action${option.active ? " active" : ""}" data-mobile-dock-control data-kikikuru-layer="${escapeHtml(option.id)}" aria-pressed="${option.active ? "true" : "false"}"${option.active ? " disabled" : ""}>${escapeHtml(localizeWarningDisplayText(option.label))}</button>
-      `).join("")}
+    <div class="mobile-dock-warning-head mobile-dock-switch-row">
+      <div class="mobile-dock-action-row mobile-dock-warning-actions mobile-dock-segmented">
+        ${options.map((option) => {
+          const label = localizeWarningDisplayText(option.label);
+          const shortLabel = option.id === "kikikuru" && getCurrentLanguage() === "en" ? "Risk" : label;
+          return `
+            <button type="button" class="mobile-dock-action${option.active ? " active" : ""}" data-mobile-dock-control data-kikikuru-layer="${escapeHtml(option.id)}" aria-pressed="${option.active}"${option.active ? " disabled" : ""}${shortLabel === label ? "" : ` aria-label="${escapeHtml(label)}"`}>${escapeHtml(shortLabel)}</button>
+          `;
+        }).join("")}
+      </div>
+      ${warningView === "kikikuru" ? buildKikikuruMobileLayerSwitch(activeKikikuruLayer) : ""}
     </div>
   `;
 }
 
-function buildKikikuruMobileLayerRow(activeKikikuruLayer) {
+function buildKikikuruMobileLayerSwitch(activeKikikuruLayer) {
   const options = KIKIKURU_LAYER_OPTIONS.map((option) => ({
     ...option,
     active: option.id === activeKikikuruLayer,
     shortLabel: localizeWarningDisplayText(option.label.replace("キキクル", ""))
   }));
   return `
-    <div class="mobile-dock-kikikuru-layers">
-      <span class="mobile-dock-kikikuru-label">${escapeHtml(localizeWarningDisplayText("表示レイヤー"))}</span>
-      <div class="mobile-dock-action-row mobile-dock-kikikuru-actions mobile-dock-segmented">
+    <div class="mobile-dock-switch-slot mobile-dock-kikikuru-slot">
+      <div class="mobile-dock-action-row mobile-dock-kikikuru-actions mobile-dock-mode-switch mobile-dock-segmented is-compact" role="group" aria-label="${escapeHtml(localizeWarningDisplayText("表示レイヤー"))}">
         ${options.map((option) => `
           <button type="button" class="mobile-dock-action${option.active ? " active" : ""}" data-mobile-dock-control data-kikikuru-layer="${escapeHtml(option.id)}" aria-pressed="${option.active ? "true" : "false"}"${option.active ? " disabled" : ""}>${escapeHtml(option.shortLabel)}</button>
         `).join("")}
@@ -7632,15 +7635,14 @@ function buildHypocenterPresentationToggle(is3D, compact = false) {
 }
 
 function buildEarthquakeMobileViewSwitch(activeView, scope = "japan") {
-  const hasScope = activeView === "recent";
   return `
-    <div class="mobile-dock-earthquake-view-header${hasScope ? " has-scope" : ""}">
+    <div class="mobile-dock-earthquake-view-header mobile-dock-switch-row">
       <div class="mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented mobile-dock-earthquake-view-switch" role="tablist" aria-label="地震情報の表示">
         <button type="button" role="tab" class="mobile-dock-action${activeView === "recent" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="recent" aria-selected="${activeView === "recent"}">最近の地震</button>
         <button type="button" role="tab" class="mobile-dock-action${activeView === "distribution" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="distribution" aria-selected="${activeView === "distribution"}">震央分布</button>
         <button type="button" role="tab" class="mobile-dock-action${activeView === "history" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="history" aria-selected="${activeView === "history"}">過去の地震</button>
       </div>
-      ${hasScope ? `<div class="mobile-dock-earthquake-scope-slot">${buildRecentEarthquakeScopeToggle(scope, true)}</div>` : ""}
+      ${activeView === "recent" ? `<div class="mobile-dock-switch-slot">${buildRecentEarthquakeScopeToggle(scope, true)}</div>` : ""}
     </div>
   `;
 }
