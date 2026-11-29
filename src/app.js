@@ -20,6 +20,8 @@ import {
   saveTerrainLayerSettings,
   loadEarthquakeLayerVisibility,
   saveEarthquakeLayerVisibility,
+  loadActiveFaultSourcePreference,
+  saveActiveFaultSourcePreference,
   loadOptionalLayerVisibility,
   saveOptionalLayerVisibility,
   loadEarthquakeDistributionRecentXmlVisibility,
@@ -410,6 +412,7 @@ export function createWeatherApp() {
     }
   });
   let earthquakeActiveFaultVisible = loadEarthquakeLayerVisibility("activeFault");
+  let activeFaultSourcePreference = loadActiveFaultSourcePreference();
   let earthquakeTsunamiInundationVisible = false;
   let earlyAccessActiveFaultDataState = { status: "idle", data: null, error: "" };
   let earlyAccessActiveFaultDataRequest = null;
@@ -1063,8 +1066,19 @@ export function createWeatherApp() {
     refreshSettingsModalView();
   }
 
+  function canChooseActiveFaultSource() {
+    return earlyAccessEnabled && earlyAccessState.activeFaultSource === "gsj";
+  }
+
   function getEffectiveActiveFaultSource() {
-    return earlyAccessEnabled && earlyAccessState.activeFaultSource === "gsj" ? "gsj" : "jshis";
+    return canChooseActiveFaultSource() ? activeFaultSourcePreference : "jshis";
+  }
+
+  function setActiveFaultSourcePreference(source) {
+    if (!canChooseActiveFaultSource() || !["gsj", "jshis"].includes(source)) return;
+    activeFaultSourcePreference = source;
+    saveActiveFaultSourcePreference(source);
+    void applyActiveFaultDataSource();
   }
 
   async function applyActiveFaultDataSource() {
@@ -1103,6 +1117,9 @@ export function createWeatherApp() {
       })
       .catch((error) => {
         if (requestId !== earlyAccessActiveFaultDataRequestId) return getEffectiveActiveFaultSource();
+        if (error?.status === 401 || error?.status === 403) {
+          earlyAccessState = { ...earlyAccessState, activeFaultSource: "jshis" };
+        }
         console.warn("[MeteoScope] protected GSJ active-fault load failed", error);
         earlyAccessActiveFaultDataState = {
           status: "error",
@@ -4480,6 +4497,8 @@ if (layerId === "river") {
       temperatureSource,
       earthquakeDistributionRecentXmlVisible,
       earthquakeHistoryRecentEnabled,
+      activeFaultSourceChoice: canChooseActiveFaultSource() ? activeFaultSourcePreference : null,
+      activeFaultSourceStatus: earlyAccessActiveFaultDataState.status,
       eewAutoFocusEnabled: eewAutoFocus.enabled,
       earlyAccessEnabled,
       earlyAccessState
@@ -5060,6 +5079,7 @@ if (layerId === "river") {
       onEarthquakeDistributionRecentXmlChange:
         setEarthquakeDistributionRecentXmlVisible,
       onEarthquakeHistoryRecentChange: setEarthquakeHistoryRecentEnabled,
+      onActiveFaultSourceChange: setActiveFaultSourcePreference,
       onEewAutoFocusChange: (enabled) => eewAutoFocus.setEnabled(enabled),
       onRefreshEarlyAccess: refreshEarlyAccess,
       onOpenGuide: onboarding.open,

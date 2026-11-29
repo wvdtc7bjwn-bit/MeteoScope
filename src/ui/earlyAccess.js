@@ -9,21 +9,25 @@ export function accountAuthHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+function isLocalDevelopment() {
+  return import.meta.env?.DEV === true
+    && ["localhost", "127.0.0.1", "[::1]"].includes(globalThis.location?.hostname);
+}
+
 export async function validateEarlyAccess() {
-  const localDevelopment = Boolean(import.meta.env?.DEV && ["localhost", "127.0.0.1", "[::1]"].includes(globalThis.location?.hostname));
   // Explicit local-development exception; this branch is absent from production builds.
-  if (localDevelopment) return buildEarlyAccessState(null, { localDevelopment });
+  if (isLocalDevelopment()) return buildEarlyAccessState(null, { localDevelopment: true });
   try {
     const result = await requestAccess("status");
-    return buildEarlyAccessState(result, { localDevelopment });
+    return buildEarlyAccessState(result);
   } catch (error) {
-    return buildEarlyAccessState(null, { localDevelopment, message: error.message });
+    return buildEarlyAccessState(null, { message: error.message });
   }
 }
 
 export function buildEarlyAccessState(access, { localDevelopment = false, message = "" } = {}) {
   const allowed = access?.active === true && access?.authenticated === true;
-  if (localDevelopment) return { status: "active", active: true, label: "ローカル開発", activeFaultSource: "jshis",
+  if (localDevelopment) return { status: "active", active: true, label: "ローカル開発", activeFaultSource: "gsj",
     temperatureEstimationAllowed: true, message: "localhostでは先行機能を利用できます。" };
   return allowed
     ? { status: "active", active: true, label: "許可済み", temperatureEstimationAllowed: true,
@@ -33,7 +37,7 @@ export function buildEarlyAccessState(access, { localDevelopment = false, messag
 
 export async function fetchEarlyAccessActiveFaultSegments() {
   let data;
-  if (import.meta.env?.DEV && ["localhost", "127.0.0.1", "[::1]"].includes(globalThis.location?.hostname)) {
+  if (isLocalDevelopment()) {
     const response = await fetch("/api/local-active-fault", { cache: "no-store" });
     data = await response.json();
     if (!response.ok) throw new Error(data.error || "産総研活断層データを取得できませんでした。");

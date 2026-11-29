@@ -131,6 +131,11 @@ assert.match(app, /updateEarthquakeDistributionFilters\(\{ areaPolygon \}\)/u);
 assert.doesNotMatch(app, /updateEarthquakeDistributionFilters\(\{ areaPolygon, rangeEnabled: true \}\)/u);
 assert.match(map, /hypocenter-area-selection/u);
 assert.match(map, /cancelHypocenterAreaDrawing/u);
+assert.match(
+  map,
+  /if \(!features\.some\(\(feature\) => isHypocenterDistributionMarker\(feature\) \|\| feature\?\.properties\?\.popup\)\) \{\s*hideMapInfo\("earthquake-distribution"\)/u,
+  "a tap on a distribution epicenter must keep its on-demand card open"
+);
 assert.match(worker, /requestedStartDate/u);
 assert.match(worker, /requestedBounds/u);
 assert.doesNotMatch(worker, /\.slice\(0, 30\)/u);
