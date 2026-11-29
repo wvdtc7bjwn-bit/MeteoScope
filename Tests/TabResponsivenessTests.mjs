@@ -162,7 +162,7 @@ const renderCtx = vm.createContext({
   ...Object.fromEntries(['syncAmedasValueMarkerVisibility','setupAmedasValueMarkerImages','hideMapInfo','syncTsunamiBlink','updateHypocenter3D','updateTyphoonLayers',
     'updateWarningAreaLookup','updateRadarLayer','updateWeatherDistributionLayer','updateLightningLayer',
     'updateLightningObservationLayer','updateWeatherChartSatelliteLayer','updateWeatherChartLayer',
-    'setWorldEarthquakeMapZoom','setRadarOverlayZoomLimit','updateKikikuruLayer','updateEstimatedIntensityLayer','updateRiverFloodLayer',
+    'setWorldEarthquakeMapZoom','scheduleWorldEarthquakeColorChange','setRadarOverlayZoomLimit','updateKikikuruLayer','updateEstimatedIntensityLayer','updateRiverFloodLayer',
     'updateWarningMunicipalityPaint'].map(key => [key, noop]))
 });
 const splitStart = mapSource.indexOf("const earthquakeCollectionPartsCache =");

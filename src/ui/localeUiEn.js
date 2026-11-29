@@ -43,6 +43,7 @@ MeteoScopeデジタルカード|MeteoScope digital card
 画像を削除|Remove image
 変更を保存|Save changes
 JPEG・PNG・WebP、10MBまで。中央を正方形に切り抜いて保存します。アイコンはアカウント情報に表示されます。|JPEG, PNG or WebP, up to 10 MB. The center is cropped to a square. The picture appears in your account details.
+登録済みのアイコンをこの投稿で公開する|Share my account picture with this report
 「変更を保存」を押すと画像を削除します。|Choose Save changes to remove the image.
 画像を準備しています…|Preparing image…
 プレビューを確認し、「変更を保存」を押してください。|Check the preview, then choose Save changes.
@@ -142,7 +143,7 @@ AMeDASの配色|AMeDAS colors
 オフライン · 情報が最新でない場合があります|Offline · Information may be out of date
 表示する観測項目|Observation metric
 地点の観測|Station observations
-点線枠：震源位置の目安（座標の丸め幅）|Dashed rectangle: epicenter position guide (coordinate rounding).
+点線枠は震源座標の丸め幅を表示|The dashed frame shows the coordinate rounding range.
 検索期間|Search period
 検索結果|Search results
 取得失敗|Unavailable
@@ -882,7 +883,8 @@ V 北向き|V northward
 地震レイヤー|Earthquake layers
 津波浸水想定（都道府県）|Tsunami inundation (prefectures)
 世界の地震|World earthquakes
-世界の震央（USGS）|World epicenters (USGS)
+発生から1時間以内（USGS）|Past hour (USGS)
+発生から1時間超（USGS）|Older than one hour (USGS)
 選択中の震央|Selected epicenter
 地図レイヤー|Map layers
 地図のレイヤー|Map layers
