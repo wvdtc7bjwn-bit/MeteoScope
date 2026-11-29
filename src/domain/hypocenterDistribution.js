@@ -25,6 +25,8 @@ export function groupHypocenterItemsByCoordinate(items = []) {
     }
 
     existing.coordinateEventCount += 1;
+    existing.coordinateEvents ??= [getHypocenterCardData(existing)];
+    existing.coordinateEvents.push(getHypocenterCardData(item));
     const magnitude = Number(item?.magnitude);
     if (Number.isFinite(magnitude)) {
       existing.maximumMagnitude = existing.maximumMagnitude === null
@@ -34,6 +36,10 @@ export function groupHypocenterItemsByCoordinate(items = []) {
   }
 
   return [...groups.values()];
+}
+
+function getHypocenterCardData({ place, originTime, magnitude, depthKm }) {
+  return { place, originTime, magnitude, depthKm };
 }
 
 export function countHypocenterCoordinates(items = []) {
