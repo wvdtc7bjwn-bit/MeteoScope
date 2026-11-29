@@ -341,58 +341,20 @@
   box-shadow: none;
 }
 
-.mobile-dock-earthquake-view-header {
-  --earthquake-scope-width: clamp(72px, 20vw, 86px);
-  display: flex;
-  min-width: 0;
-}
-
-.mobile-dock-earthquake-view-header .mobile-dock-earthquake-view-switch {
-  flex: 1 1 0;
-}
-
-.mobile-dock-earthquake-scope-slot {
-  display: flex;
-  flex: 0 0 auto;
-  justify-content: flex-end;
-  width: calc(var(--earthquake-scope-width) + 6px);
-  overflow: hidden;
-}
-
-.mobile-dock-earthquake-scope-slot[inert] {
-  pointer-events: none;
-}
-
-.mobile-dock-earthquake-view-header.is-scope-changing .mobile-dock-earthquake-view-switch::before {
-  transition: none;
-}
-
-.mobile-dock-earthquake-view-header:is(.has-scope, .is-scope-changing) .mobile-dock-earthquake-view-switch .mobile-dock-action {
+.mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-slot) .mobile-dock-earthquake-view-switch .mobile-dock-action {
   padding-inline: 3px;
 }
 
-html[lang="en"] .mobile-dock-earthquake-view-header:is(.has-scope, .is-scope-changing) .mobile-dock-earthquake-view-switch .mobile-dock-action {
+html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-slot) .mobile-dock-earthquake-view-switch .mobile-dock-action {
   font-size: clamp(9px, 2.55vw, 10px);
   white-space: normal;
 }
 
 @media (max-width: 360px) {
-  .mobile-dock-earthquake-view-header:is(.has-scope, .is-scope-changing) .mobile-dock-earthquake-view-switch .mobile-dock-action {
+  .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-slot) .mobile-dock-earthquake-view-switch .mobile-dock-action {
     padding-inline: 0;
     font-size: 10px;
   }
-}
-
-.mobile-context-dock .earthquake-recent-scope.is-compact {
-  display: grid;
-  flex: 0 0 auto;
-  width: var(--earthquake-scope-width);
-  margin: 0;
-}
-
-.mobile-context-dock .earthquake-recent-scope.is-compact .mobile-dock-action {
-  padding-inline: 2px;
-  font-size: 10px;
 }
 
 .earthquake-world-heading {

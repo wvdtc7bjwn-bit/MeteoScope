@@ -111,7 +111,7 @@ vm.runInContext(panel.slice(panel.indexOf("function buildEarthquakeMobileViewSwi
 const summary = context.buildWorldEarthquakeEventSummary({ status: "ok", events }, "us01");
 const recentMarkup = context.buildEarthquakeMobileRecentContent("world", summary);
 assert.match(recentMarkup,
-  /mobile-dock-earthquake-view-header has-scope[^]*role="tablist"[^]*data-earthquake-view="recent" aria-selected="true"[^]*mobile-dock-earthquake-scope-slot[^]*role="group"[^]*data-earthquake-recent-scope="world" aria-pressed="true"[^]*is-world-event/u);
+  /mobile-dock-earthquake-view-header mobile-dock-switch-row[^]*role="tablist"[^]*data-earthquake-view="recent" aria-selected="true"[^]*mobile-dock-switch-slot[^]*role="group"[^]*data-earthquake-recent-scope="world" aria-pressed="true"[^]*is-world-event/u);
 for (const view of ["distribution", "history"]) {
   assert.doesNotMatch(context.buildEarthquakeMobileViewSwitch(view), /data-earthquake-recent-scope/u);
 }
