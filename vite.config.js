@@ -93,7 +93,9 @@ function localActiveFaultApi() {
     name: "meteoscope-local-active-fault-api",
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
-        if (new URL(request.url ?? "/", "http://localhost").pathname !== "/api/local-active-fault") return next();
+        const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
+        const jshisOverview = pathname === "/api/local-jshis-fault-overview";
+        if (!jshisOverview && pathname !== "/api/local-active-fault") return next();
         response.setHeader("Content-Type", "application/json; charset=utf-8");
         response.setHeader("Cache-Control", "no-store");
         if (!isLoopbackRequest(request)) {
@@ -105,6 +107,7 @@ function localActiveFaultApi() {
           return response.end(JSON.stringify({ error: "Method not allowed" }));
         }
         try {
+          if (jshisOverview) return response.end(JSON.stringify(await readLocalJshisFaultOverview()));
           const path = process.env.METEOSCOPE_LOCAL_GSJ_PATH || ".cache/early-access/active-fault.geojson";
           const text = await readFile(resolve(path), "utf8");
           const data = JSON.parse(text);
@@ -112,11 +115,24 @@ function localActiveFaultApi() {
           return response.end(text);
         } catch {
           response.statusCode = 503;
-          return response.end(JSON.stringify({ error: "ローカルの産総研活断層データを読み込めません。METEOSCOPE_LOCAL_GSJ_PATH を設定してください。" }));
+          return response.end(JSON.stringify({ error: jshisOverview
+            ? "ローカルのJ-SHISタイルが揃っていません。"
+            : "ローカルの産総研活断層データを読み込めません。METEOSCOPE_LOCAL_GSJ_PATH を設定してください。" }));
         }
       });
     }
   };
+}
+
+async function readLocalJshisFaultOverview() {
+  const archive = resolve(".private-data/jshis");
+  const manifest = JSON.parse(await readFile(resolve(archive, "latest.json"), "utf8"));
+  const { loadActiveFaultOverview } = await import("./src/simulation/activeFaultCatalog.js");
+  return loadActiveFaultOverview({ fetcher: async (url) => {
+    const hash = manifest.index?.find(entry => entry.source === url)?.sha256;
+    if (!/^[a-f0-9]{64}$/u.test(hash ?? "")) throw new Error("Missing archived official tile");
+    return new Response(await readFile(resolve(archive, "index", `${hash}.mvt`)));
+  } });
 }
 
 function localJmaDisasterCasesApi() {

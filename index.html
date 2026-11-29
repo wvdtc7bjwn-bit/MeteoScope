@@ -675,6 +675,16 @@
                 </div>
                 <p class="settings-item-note" id="settings-earthquake-history-recent-note">過去の地震検索で、気象庁の公開済み最新日の翌日から今日までをP2P地震情報で補完します。公開後は気象庁のデータを優先します。オフでは気象庁データのみを検索します。</p>
               </div>
+              <div id="settings-active-fault-choice" class="settings-detail-item" hidden>
+                <label class="settings-customization-field">
+                  <span>主要活断層のデータ</span>
+                  <select id="settings-active-fault-source" aria-describedby="settings-active-fault-status">
+                    <option value="gsj">産総研（GSJ）</option>
+                    <option value="jshis">J-SHIS</option>
+                  </select>
+                </label>
+                <p id="settings-active-fault-status" class="settings-item-note" role="status" hidden></p>
+              </div>
             </div>
           </section>
           <section class="settings-group settings-feedback-group" data-settings-section="support">

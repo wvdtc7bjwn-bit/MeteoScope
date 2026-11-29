@@ -9,6 +9,7 @@ const EARTHQUAKE_LAYER_VISIBILITY_STORAGE_KEYS = {
   estimatedIntensity: "meteoscope-earthquake-estimated-intensity-visible-v1"
 };
 const EARTHQUAKE_DISTRIBUTION_RECENT_XML_STORAGE_KEY = "meteoscope-earthquake-distribution-recent-xml-v1";
+const ACTIVE_FAULT_SOURCE_PREFERENCE_STORAGE_KEY = "meteoscope-active-fault-source-preference-v1";
 const AMEDAS_PRECIPITATION_PERIOD_STORAGE_KEY = "meteoscope-amedas-precipitation-period-v1";
 const TERRAIN_LAYER_SETTINGS_STORAGE_KEY = "meteoscope-terrain-layer-settings-v1";
 const TERRAIN_LAYER_SETTINGS_SESSION_KEY = "meteoscope-terrain-layer-settings-session-v1";
@@ -117,6 +118,23 @@ export function saveEarthquakeLayerVisibility(layerId, visible) {
     localStorage.setItem(EARTHQUAKE_LAYER_VISIBILITY_STORAGE_KEYS[layerId], visible ? "1" : "0");
   } catch {
     // Storage can be unavailable in privacy-restricted environments.
+  }
+}
+
+export function loadActiveFaultSourcePreference() {
+  try {
+    if (localStorage.getItem(ACTIVE_FAULT_SOURCE_PREFERENCE_STORAGE_KEY) === "jshis") return "jshis";
+  } catch {
+    // Keep the default when storage is unavailable.
+  }
+  return "gsj";
+}
+
+export function saveActiveFaultSourcePreference(source) {
+  try {
+    localStorage.setItem(ACTIVE_FAULT_SOURCE_PREFERENCE_STORAGE_KEY, source);
+  } catch {
+    // The current choice remains available in memory.
   }
 }
 

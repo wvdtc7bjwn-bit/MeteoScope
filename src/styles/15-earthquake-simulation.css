@@ -53,7 +53,6 @@
 .simulation-active-fault[hidden] { display: none; }
 .simulation-active-fault a { color: var(--modal-focus); overflow-wrap: anywhere; }
 .simulation-active-fault select { max-width: 100%; }
-.active-fault-popup-card [data-active-fault-simulation] { width: 100%; margin-top: 8px; padding: 10px; border: 1px solid var(--glass-border); border-radius: 8px; color: inherit; background: var(--panel-soft); font: inherit; cursor: pointer; pointer-events: auto; }
 .simulation-disclaimer { padding: 10px 12px; border-left: 3px solid var(--blue); background: var(--panel-soft); font-size: 13px; }
 .simulation-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .simulation-form label { display: grid; min-width: 0; gap: 7px; font-size: 13px; font-weight: 650; }
