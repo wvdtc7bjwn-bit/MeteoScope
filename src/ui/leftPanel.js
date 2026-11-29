@@ -2951,8 +2951,9 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView }
         }[warningView] ?? "警報・注意報を読み込み中")
       : "";
     return buildWarningMobileContextMarkup({
-      activeKikikuruLayer: state.data?.activeKikikuruLayer,
+      activeKikikuruLayer: state.activeKikikuruLayer ?? state.data?.activeKikikuruLayer ?? KIKIKURU_LAYER_OPTIONS[0].id,
       area,
+      currentKikikuruStatus: state.data?.currentKikikuruStatus,
       currentLocation: info,
       dataStatus: state.status,
       warningsAvailable: warningView === "early" ? Boolean(state.data?.earlyDetailsLoaded) : Array.isArray(state.data?.activeAreas),
@@ -4164,8 +4165,11 @@ function getTyphoonStatusPresentation(transitionStatus, systemType) {
   return type ? { label: "種別", text: type } : null;
 }
 
-function buildWarningMobileContextMarkup({ activeKikikuruLayer, area, currentLocation, dataStatus, warningsAvailable, loadingLabel, riverFlood, warningView, warnings }) {
+function buildWarningMobileContextMarkup({ activeKikikuruLayer, area, currentKikikuruStatus, currentLocation, dataStatus, warningsAvailable, loadingLabel, riverFlood, warningView, warnings }) {
   if (warningView === "river") return buildRiverFloodMobileContextMarkup(riverFlood, currentLocation, loadingLabel);
+  if (warningView === "kikikuru") {
+    return buildKikikuruMobileContextMarkup(activeKikikuruLayer, currentLocation, currentKikikuruStatus, loadingLabel);
+  }
   const locationMessage = ["status", "early"].includes(warningView)
     ? getLocalWarningUnavailableText(currentLocation) : "";
   const locationLoading = currentLocation?.status === "loading"
@@ -4186,8 +4190,6 @@ function buildWarningMobileContextMarkup({ activeKikikuruLayer, area, currentLoc
         ? `<div class="mobile-dock-warning-main is-loading">${buildMobileDockLoadingStatus(activeLoadingLabel)}</div>`
         : locationMessage
         ? `<div class="mobile-dock-warning-main"><div class="mobile-dock-warning-text"><strong>${escapeHtml(localizeWarningDisplayText(locationMessage))}</strong></div></div>`
-        : warningView === "kikikuru"
-        ? ""
         : errorMessage
         ? `<div class="mobile-dock-warning-main"><div class="mobile-dock-warning-text"><strong>${escapeHtml(localizeWarningDisplayText(area))}</strong></div><span>${escapeHtml(localizeWarningDisplayText(errorMessage))}</span></div>`
         : `<div class="mobile-dock-warning-main">
@@ -4198,6 +4200,26 @@ function buildWarningMobileContextMarkup({ activeKikikuruLayer, area, currentLoc
               ? `<div class="mobile-dock-warning-badges warning-badges">${warningBadges}</div>`
               : `<span class="warning-badge mobile-dock-warning-badge ${escapeHtml(badgeColorClass)}">${escapeHtml(statusText)}</span>`}
           </div>`}
+    </div>
+  `;
+}
+
+function buildKikikuruMobileContextMarkup(layer, location, status, loadingLabel) {
+  const hasLocation = location?.status === "found";
+  const risk = hasLocation && status?.status === "ready" && status.elementId === layer ? status : undefined;
+  const pendingLabel = location?.status === "loading" ? "現在地取得中" : (hasLocation && !risk ? loadingLabel : "");
+  const riskLabel = risk
+    ? (risk.rank > 0 ? risk.label : "危険度表示なし")
+    : (hasLocation ? "取得できません" : "現在地未取得");
+  return `
+    <div class="mobile-dock-content mobile-dock-warning" aria-busy="${Boolean(pendingLabel)}">
+      ${buildWarningMobileActionRow("kikikuru", layer)}
+      <div class="mobile-dock-warning-main mobile-dock-kikikuru-main">
+        <div class="mobile-dock-warning-text"><strong>${escapeHtml(localizeWarningDisplayText("現在地の危険度"))}</strong></div>
+        ${pendingLabel
+          ? buildMobileDockLoadingStatus(pendingLabel)
+          : buildCurrentKikikuruBadgeMarkup(riskLabel, risk, "mobile-dock-warning-badge")}
+      </div>
     </div>
   `;
 }
@@ -4303,6 +4325,11 @@ function getPointToRiverSegmentDistanceKm(point, start, end) {
 }
 function buildWarningBadgeMarkup(warning = {}) {
   return `<span class="warning-badge warning-badge-${escapeHtml(warning.level ?? "none")}">${escapeHtml(localizeWarningDisplayText(warning.label ?? ""))}</span>`;
+}
+
+function buildCurrentKikikuruBadgeMarkup(label, { rank = 0, color = "#7f91a8" } = {}, extraClass = "") {
+  const textClass = rank === 0 ? " is-neutral" : (rank <= 2 ? " is-dark-text" : "");
+  return `<span class="warning-badge current-location-kikikuru-badge${extraClass ? ` ${extraClass}` : ""}${textClass}" style="--current-kikikuru-color:${escapeHtml(color)}">${escapeHtml(localizeWarningDisplayText(label))}</span>`;
 }
 
 function buildWarningBadgesMarkup(warnings = []) {
@@ -4961,11 +4988,9 @@ function buildCurrentLocationCardContent(info, { warningView = "status", activeK
     const layerLabel = KIKIKURU_LAYER_OPTIONS.find((item) => item.id === activeKikikuruLayer)?.label ?? "キキクル";
     const isLoading = status.status === "loading";
     const isReady = status.status === "ready";
-    const statusLabel = localizeWarningDisplayText(isLoading ? "取得中" : (isReady ? status.label : "取得できません"));
+    const statusLabel = isLoading ? "取得中" : (isReady ? status.label : "取得できません");
     const localizedLayerLabel = localizeWarningDisplayText(layerLabel);
     const localizedRiskLabel = localizeWarningDisplayText(status.label);
-    const rank = Number(status.rank ?? 0);
-    const textClass = rank === 0 ? " is-neutral" : (rank <= 2 ? " is-dark-text" : "");
     return {
       label: getCurrentLanguage() === "en" ? `Current location · ${localizedLayerLabel}` : `現在地・${layerLabel}`,
       message: getCurrentLanguage() === "en"
@@ -4978,7 +5003,7 @@ function buildCurrentLocationCardContent(info, { warningView = "status", activeK
       updatedAt: status.latestTime,
       detailAreaCode: "",
       badgesFirst: true,
-      badges: [`<span class="warning-badge current-location-kikikuru-badge${textClass}" style="--current-kikikuru-color:${escapeHtml(status.color || "#7f91a8")}">${escapeHtml(statusLabel)}</span>`]
+      badges: [buildCurrentKikikuruBadgeMarkup(statusLabel, isReady ? status : undefined)]
     };
   }
 

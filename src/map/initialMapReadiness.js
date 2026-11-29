@@ -6,22 +6,26 @@ export function waitForInitialMapGeometry(map, {
   timeoutMs = 8000,
   setTimer = globalThis.setTimeout,
   clearTimer = globalThis.clearTimeout,
+  visibilityTarget = globalThis.document,
   onState = () => {}
 }) {
   return new Promise((resolve) => {
     const required = new Set(sourceIds);
     let settled = false;
     let sourcesReady = false;
+    let contextLost = false;
     let timer;
     const finish = (ready, reason) => {
       if (settled) return;
       settled = true;
       clearTimer(timer);
       for (const [event, handler] of listeners) map.off(event, handler);
+      visibilityTarget?.removeEventListener("visibilitychange", onVisibilityChange);
       onState(ready ? "paint-ready" : reason);
       resolve(ready);
     };
     const ready = () => {
+      if (visibilityTarget?.hidden || contextLost) return false;
       try {
         return sourceIds.every(id => map.getSource(id) && map.isSourceLoaded(id))
           && layerIds.every(id => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
@@ -49,15 +53,29 @@ export function waitForInitialMapGeometry(map, {
       if (required.has(event.sourceId)) finish(false, "source-error");
     };
     const onRemove = () => finish(false, "removed");
-    const onContextLost = () => finish(false, "context-lost");
+    const onContextLost = () => {
+      contextLost = true;
+      sourcesReady = false;
+      onState("context-lost");
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      requestPaint();
+    };
+    const onVisibilityChange = () => {
+      clearTimer(timer);
+      if (visibilityTarget?.hidden) return;
+      timer = setTimer(() => finish(false, "timeout"), timeoutMs);
+      requestPaint();
+    };
     const listeners = [
       ["sourcedata", requestPaint], ["styledata", requestPaint],
       ["load", requestPaint], ["render", onRender], ["error", onError],
-      ["remove", onRemove], ["webglcontextlost", onContextLost]
+      ["remove", onRemove], ["webglcontextlost", onContextLost], ["webglcontextrestored", onContextRestored]
     ];
     for (const [event, handler] of listeners) map.on(event, handler);
-    timer = setTimer(() => finish(false, "timeout"), timeoutMs);
+    visibilityTarget?.addEventListener("visibilitychange", onVisibilityChange);
     onState("waiting");
-    requestPaint();
+    onVisibilityChange();
   });
 }

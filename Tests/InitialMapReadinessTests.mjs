@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
 import { waitForInitialMapGeometry } from "../src/map/initialMapReadiness.js";
 
-function fixture({ sources = { municipalities: false, fixes: true }, layers = { fill: "visible" } } = {}) {
+function fixture({ sources = { municipalities: false, fixes: true }, layers = { fill: "visible" }, hidden = false } = {}) {
   const handlers = new Map();
   const timers = new Map();
   const states = [];
   let timerId = 0;
   let outcome;
+  let onVisibilityChange;
+  const visibilityTarget = {
+    hidden,
+    addEventListener(_name, fn) { onVisibilityChange = fn; },
+    removeEventListener(_name, fn) { if (onVisibilityChange === fn) onVisibilityChange = null; }
+  };
   const map = {
     getSource: id => Object.hasOwn(sources, id) ? {} : undefined,
     isSourceLoaded: id => sources[id],
@@ -20,10 +26,11 @@ function fixture({ sources = { municipalities: false, fixes: true }, layers = { 
   const promise = waitForInitialMapGeometry(map, {
     sourceIds: Object.keys(sources), layerIds: Object.keys(layers),
     setTimer(fn, delay) { assert.equal(delay, 8000); timers.set(++timerId, fn); return timerId; },
-    clearTimer(id) { timers.delete(id); }, onState: state => states.push(state)
+    clearTimer(id) { timers.delete(id); }, visibilityTarget, onState: state => states.push(state)
   }).then(result => { outcome = result; return result; });
   return { map, sources, layers, states, promise, timers, get outcome() { return outcome; },
-    assertClean() { assert.equal(timers.size, 0); assert.equal([...handlers.values()].reduce((n, set) => n + set.size, 0), 0); }
+    setHidden(value) { visibilityTarget.hidden = value; onVisibilityChange?.(); },
+    assertClean() { assert.equal(timers.size, 0); assert.equal(onVisibilityChange, null); assert.equal([...handlers.values()].reduce((n, set) => n + set.size, 0), 0); }
   };
 }
 
@@ -64,10 +71,33 @@ assert.equal(await timedOut.promise, false);
 timedOut.sources.municipalities = true; timedOut.map.emit("render");
 assert.equal(timedOut.states.at(-1), "timeout"); timedOut.assertClean();
 
-for (const event of ["remove", "webglcontextlost"]) {
-  const stopped = fixture(); stopped.map.emit(event);
-  assert.equal(await stopped.promise, false); stopped.assertClean();
-}
+const stopped = fixture(); stopped.map.emit("remove");
+assert.equal(await stopped.promise, false); stopped.assertClean();
+
+const resumed = fixture({ hidden: true });
+assert.equal(resumed.timers.size, 0);
+resumed.setHidden(false);
+assert.equal(resumed.timers.size, 1);
+resumed.setHidden(true);
+assert.equal(resumed.timers.size, 0);
+resumed.sources.municipalities = true;
+resumed.map.emit("render");
+await Promise.resolve();
+assert.equal(resumed.outcome, undefined, "hidden documents must wait for a visible paint");
+resumed.setHidden(false);
+resumed.map.emit("render");
+assert.equal(await resumed.promise, true);
+resumed.assertClean();
+
+const contextRestored = fixture({ sources: { municipalities: true } });
+contextRestored.map.emit("webglcontextlost");
+contextRestored.map.emit("render");
+await Promise.resolve();
+assert.equal(contextRestored.outcome, undefined);
+contextRestored.map.emit("webglcontextrestored");
+contextRestored.map.emit("render");
+assert.equal(await contextRestored.promise, true);
+contextRestored.assertClean();
 const geojson = fixture({sources: {municipalities: true, fixes: true, prefectures: false}});
 geojson.map.emit("render"); await Promise.resolve();
 assert.equal(geojson.outcome, undefined);
@@ -78,4 +108,4 @@ const hidden = fixture({sources: {municipalities: true}, layers: {fill: "none"}}
 hidden.map.emit("render"); await Promise.resolve(); assert.equal(hidden.outcome, undefined);
 hidden.layers.fill = "visible"; hidden.map.emit("styledata"); hidden.map.emit("render");
 assert.equal(await hidden.promise, true); hidden.assertClean();
-console.log("Initial basemap readiness: 8 behavioral scenarios passed (fake timers, delayed tiles, paint, errors, timeout, teardown and GeoJSON fallback).");
+console.log("Initial basemap readiness: delayed tiles, foreground paint, WebGL restore, errors, timeout and teardown passed.");

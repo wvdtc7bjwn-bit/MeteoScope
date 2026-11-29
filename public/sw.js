@@ -1,5 +1,6 @@
 self.__meteoscopePendingNotificationTask = null;
 const APP_SHELL_CACHE = "meteoscope-shell-v10";
+const CACHED_NAVIGATION_WAIT_MS = 2000;
 const APP_SHELL_URLS = [
   "/",
   "/index.html",
@@ -44,7 +45,7 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     if (url.pathname === "/" || url.pathname === "/index.html") {
-      event.respondWith(networkFirstNavigation(request));
+      event.respondWith(networkFirstNavigation(request, event));
     }
     return;
   }
@@ -133,19 +134,32 @@ async function openOrFocusClient(targetUrl) {
   return clients.openWindow(targetUrl);
 }
 
-async function networkFirstNavigation(request) {
-  const cache = await caches.open(APP_SHELL_CACHE);
+async function networkFirstNavigation(request, event) {
+  const cache = caches.open(APP_SHELL_CACHE).catch(() => null);
+  const network = fetch(request);
+  // Update the cached document even when an existing client needs a fast fallback.
+  event.waitUntil(network.then(async (response) => {
+    if (!response.ok) return;
+    const copy = response.clone();
+    await (await cache)?.put("/index.html", copy);
+  }).catch(() => {}));
+  const cached = await cache.then(async (stored) =>
+    await stored?.match("/index.html") || await stored?.match("/")
+  ).catch(() => undefined);
+  let timer;
   try {
-    const response = await fetch(request);
-    if (response.ok) await cache.put("/index.html", response.clone());
-    return response;
+    if (!cached) return await network;
+    return await Promise.race([
+      network.then(response => response.status >= 500 ? cached : response),
+      new Promise(resolve => { timer = setTimeout(() => resolve(cached), CACHED_NAVIGATION_WAIT_MS); })
+    ]);
   } catch {
-    return await cache.match("/index.html")
-      || await cache.match("/")
-      || new Response("MeteoScope is offline.", {
-        status: 503,
-        headers: { "Content-Type": "text/plain; charset=utf-8" }
-      });
+    return cached || new Response("MeteoScope is offline.", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8" }
+    });
+  } finally {
+    clearTimeout(timer);
   }
 }
 
