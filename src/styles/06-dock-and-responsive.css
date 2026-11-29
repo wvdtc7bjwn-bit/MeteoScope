@@ -211,6 +211,7 @@
   }
 
   .mobile-context-dock {
+    --mobile-dock-compact-switch-width: clamp(72px, 20vw, 86px);
     position: fixed;
     right: auto;
     bottom: calc(max(0px, env(safe-area-inset-bottom)) + 76px);
@@ -250,7 +251,7 @@
     padding-bottom: 9px;
   }
 
-  .mobile-context-dock .mobile-dock-content:has(.mobile-dock-mode-switch) {
+  .mobile-context-dock .mobile-dock-content:not(.mobile-dock-warning):has(.mobile-dock-mode-switch) {
     position: relative;
     top: -4px;
   }
@@ -378,6 +379,44 @@
     min-height: 26px;
     box-sizing: border-box;
     padding-block: 0;
+  }
+
+  .mobile-context-dock .mobile-dock-mode-switch.is-compact {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 0 0 auto;
+    width: var(--mobile-dock-compact-switch-width);
+  }
+
+  .mobile-context-dock .mobile-dock-mode-switch.is-compact .mobile-dock-action {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
+
+  .mobile-dock-switch-row {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .mobile-dock-switch-row > .mobile-dock-segmented {
+    flex: 1 1 0;
+  }
+
+  .mobile-dock-switch-slot {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    width: calc(var(--mobile-dock-compact-switch-width) + 6px);
+    overflow: hidden;
+  }
+
+  .mobile-dock-switch-slot[inert] {
+    pointer-events: none;
+  }
+
+  .mobile-dock-switch-row.is-switch-changing > .mobile-dock-segmented::before {
+    transition: none;
   }
 
   .mobile-dock-radar .mobile-dock-mode-switch .mobile-dock-action {
@@ -555,14 +594,6 @@
     padding-top: 17px;
   }
 
-  .mobile-dock-warning-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-width: 0;
-  }
-
   .mobile-dock-warning-main {
     display: grid;
     grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
@@ -572,40 +603,13 @@
     min-height: 47px;
   }
 
-  .mobile-dock-warning-actions {
-    flex: 1 1 auto;
-    width: 100%;
-    justify-content: flex-start;
-  }
-
   .mobile-dock-warning-actions .mobile-dock-action {
-    min-height: 28px;
-    padding-inline: 8px;
+    padding-inline: 2px;
+    font-size: clamp(9px, 2.8vw, 11px);
   }
 
-  .mobile-dock-kikikuru-layers {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  .mobile-dock-kikikuru-label {
-    color: rgba(218, 230, 244, 0.72);
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .mobile-dock-kikikuru-actions {
-    width: 100%;
-  }
-
-  .mobile-dock-kikikuru-actions .mobile-dock-action {
-    min-height: 27px;
-    padding-block: 4px;
+  html[lang="en"] .mobile-dock-kikikuru-slot {
+    --mobile-dock-compact-switch-width: 110px;
   }
 
   .mobile-dock-warning-text {
