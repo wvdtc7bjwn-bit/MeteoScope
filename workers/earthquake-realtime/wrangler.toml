@@ -11,6 +11,10 @@ compatibility_date = "2026-07-15"
 # with an independent CPU budget.
 crons = ["* * * * *", "17 * * * *", "43 15 * * *", "49 15 * * *"]
 
+[vars]
+# Deploy the dual-format reader first. Enable gzip writes after verifying it in production.
+JMA_DAILY_GZIP_WRITES = "false"
+
 # Discord earthquake notifications are enabled only when this Worker has the
 # DISCORD_EARTHQUAKE_WEBHOOK_URL secret. Never place the webhook URL in this file.
 # DISCORD_EARTHQUAKE_ROLE_IDS is optional. Store a JSON object with the keys
