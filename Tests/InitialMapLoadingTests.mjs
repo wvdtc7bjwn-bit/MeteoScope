@@ -52,37 +52,37 @@ assert.match(html, /地図を読み込み中/);
 assert.match(html, /class="app-startup-retry"[^>]*hidden/);
 
 let pendingTimer = null;
-let reloadCount = 0;
+let retryCount = 0;
+let canAutoRetry = true;
 const recovery = createMapStartupRecovery({
   setTimer: (callback, delay) => {
-    assert.equal(delay, 10000);
+    assert.equal(delay, 750);
     pendingTimer = callback;
     return 1;
   },
   clearTimer: () => { pendingTimer = null; },
-  reload: () => { reloadCount += 1; }
+  retryMap: () => { retryCount += 1; },
+  canAutoRetry: () => canAutoRetry
 });
-recovery.schedule();
+assert.equal(recovery.schedule(), true);
 assert.equal(typeof pendingTimer, "function");
 recovery.cancel();
 assert.equal(pendingTimer, null);
 recovery.schedule();
 recovery.retry();
-assert.equal(reloadCount, 1);
+assert.equal(retryCount, 1);
 assert.equal(pendingTimer, null);
-recovery.retry();
-assert.equal(reloadCount, 1, "手動と自動で再読み込みが重複しない");
-
-let autoReload = null;
-let automaticReloadCount = 0;
-const automaticRecovery = createMapStartupRecovery({
-  setTimer: (callback, delay) => { assert.equal(delay, 10000); autoReload = callback; return 2; },
-  clearTimer: () => {},
-  reload: () => { automaticReloadCount += 1; }
-});
-automaticRecovery.schedule();
-autoReload();
-assert.equal(automaticReloadCount, 1);
+assert.equal(recovery.schedule(), false, "a failed attempt does not start an automatic retry loop");
+canAutoRetry = false;
+assert.equal(recovery.schedule({ reset: true }), false, "the page does not retry while hidden or offline");
+canAutoRetry = true;
+assert.equal(recovery.schedule({ reset: true }), true);
+const timerOnResume = pendingTimer;
+assert.equal(recovery.schedule({ reset: true }), true);
+assert.equal(pendingTimer, timerOnResume, "online and resume signals share one timer");
+timerOnResume();
+assert.equal(retryCount, 2);
+assert.equal(recovery.schedule(), false);
 
 assert.match(weatherMap, /function whenReady\(\)/);
 assert.match(weatherMap, /waitForInitialMapGeometry\(map, \{/);
@@ -93,8 +93,9 @@ assert.match(weatherMap, /return \{ initialize, whenReady,/);
 assert.match(weatherMap, /visibility: "visible"/);
 assert.match(weatherMap, /if \(!map\.isStyleLoaded\?\.\(\)\) \{[\s\S]*?map\.once\("idle", \(\) => \{[\s\S]*?setMode\(activeMode\);/);
 
-assert.match(app, /const initialMapReady = weatherMap\.whenReady\(\)/);
-assert.match(app, /void initialMapReady\.then\(\(ready\) => \{\s*if \(!ready\) \{\s*showInitialMapLoadingError\(\);\s*return;\s*\}\s*finishInitialMapLoading\(\);\s*if \(!legalConsent\.showIfRequired\(\)\) startUserServices\(\);/);
+assert.match(app, /monitorInitialMapLoad\(weatherMap\.whenReady\(\)\)/);
+assert.match(app, /monitorInitialMapLoad\(Promise\.resolve\(\)\.then\(\(\) => weatherMap\.retryInitialLoad\(\)\)\)/);
+assert.match(app, /completeMapStartup = \(\) => \{\s*if \(!legalConsent\.showIfRequired\(\)\) startUserServices\(\);/);
 assert.match(app, /classList\.remove\("app-initializing"\)/);
 assert.match(app, /loader\.hidden = true/);
 assert.match(app, /function showInitialMapLoadingError\(\)/);

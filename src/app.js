@@ -1190,6 +1190,7 @@ if (layerId === "river") {
     activeWarningView = "kikikuru";
     syncEarlyWarningRefreshTimer();
     if (layerId !== "kikikuru") activeKikikuruLayer = layerId;
+    currentKikikuruRequestId += 1;
     currentKikikuruStatus = { status: "loading", elementId: activeKikikuruLayer };
     if (activeTab !== "warnings") return;
     const tab = TABS.find((item) => item.id === "warnings");
@@ -4060,6 +4061,10 @@ if (layerId === "river") {
       if(activeTab==="amedas"&&effectiveTemperatureSource(temperatureSource,hasTemperatureEstimationAccess())!=="nearest")refreshAmedasPanel();
       return;
     }
+    if (!keepArea) {
+      currentKikikuruRequestId += 1;
+      currentKikikuruStatus = { status: "loading", elementId: activeKikikuruLayer };
+    }
     refreshActivePanel();
 
     const requestId = ++locationResolveRequestId;
@@ -4088,6 +4093,7 @@ if (layerId === "river") {
       if (requestId !== locationResolveRequestId) return;
       currentLocationInfo = {status:"found",coordinates,...fix,geographyStatus:"unavailable",message:"現在地の座標は取得済みです。地域情報を取得できませんでした。"};
       currentLocationWeather.clear("地域情報を取得できません");
+      void refreshCurrentKikikuruStatus();
       refreshSettingsModalView();
       refreshActivePanel();
     }
@@ -4194,35 +4200,40 @@ if (layerId === "river") {
 
     scheduleEarthquakeRefresh();
 
-    document.addEventListener("visibilitychange", () => {
-      syncEarlyWarningRefreshTimer();
-      syncEewWaveAnimation();
-      if (!document.hidden) {
-        weatherMap?.resize();
-        void realtimeEarthquakeClient?.refresh();
+    let pendingResume = null;
+    let lastResumeAt = -Infinity;
+    function refreshOnResume() {
+      if (document.hidden || pendingResume || performance.now() - lastResumeAt < 1000) return;
+      weatherMap?.resize();
+      const afterPaint = yieldAfterPaint();
+      pendingResume = afterPaint;
+      void afterPaint.then(() => {
+        if (pendingResume !== afterPaint) return;
+        pendingResume = null;
+        if (document.hidden) return;
+        lastResumeAt = performance.now();
+        realtimeEarthquakeClient?.start();
         void refreshEarlyAccess();
         if (currentLocationInfo.status === "found") void currentLocationWeather.refresh(currentLocationInfo);
         if (activeTab === "warnings" && activeWarningView === "early") {
           void refreshWarningDetails({ includeEarlyWarnings: true });
         }
-        if (activeTab === "earthquake") {
-          refreshEarthquakeTabData({ force: true });
-        } else {
-          refreshActiveTab();
-        }
-      }
-    });
-    window.addEventListener("focus", () => {
+        void refreshActiveTab();
+      });
+    }
+
+    document.addEventListener("visibilitychange", () => {
       syncEarlyWarningRefreshTimer();
-      if (activeTab === "warnings" && activeWarningView === "early") {
-        void refreshWarningDetails({ includeEarlyWarnings: true });
+      syncEewWaveAnimation();
+      if (document.hidden) {
+        pendingResume = null;
+        lastResumeAt = -Infinity;
+        return;
       }
-      if (activeTab === "earthquake") {
-        refreshEarthquakeTabData({ force: true });
-      } else {
-        refreshActiveTab();
-      }
+      refreshOnResume();
     });
+    window.addEventListener("focus", refreshOnResume);
+    window.addEventListener("pageshow", (event) => { if (event.persisted) refreshOnResume(); });
   }
 
   function scheduleEarthquakeRefresh() {
@@ -4402,7 +4413,7 @@ if (layerId === "river") {
           ...(latestDataByTab.warnings ?? {}),
           kikikuru: { unavailable: true, error }
         };
-        refreshWarningsView({ view: "kikikuru" });
+        void refreshCurrentKikikuruStatus();
         return latestDataByTab.warnings;
       })
       .finally(() => {
@@ -4587,23 +4598,53 @@ if (layerId === "river") {
     refreshSettingsModalView();
   }
 
+  let completeMapStartup = null;
   const mapStartupRecovery = createMapStartupRecovery({
     setTimer: (callback, delay) => window.setTimeout(callback, delay),
     clearTimer: (timer) => window.clearTimeout(timer),
-    reload: () => window.location.reload()
+    retryMap: retryInitialMapLoad,
+    canAutoRetry: () => Boolean(completeMapStartup) && !document.hidden && navigator.onLine !== false
   });
+  function resumeInitialMapLoad() {
+    if (document.getElementById("app-startup-loader")?.dataset.failed === "true") {
+      if (!mapStartupRecovery.schedule({ reset: true })) showInitialMapLoadingError();
+    }
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) mapStartupRecovery.cancel();
+    else resumeInitialMapLoad();
+  });
+  window.addEventListener("online", resumeInitialMapLoad);
   window.addEventListener("pagehide", () => mapStartupRecovery.cancel());
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted && document.getElementById("app-startup-loader")?.dataset.failed === "true") {
-      mapStartupRecovery.schedule();
-    }
+    if (event.persisted) resumeInitialMapLoad();
   });
+
+  function retryInitialMapLoad() {
+    if (!completeMapStartup) {
+      window.location.reload();
+      return;
+    }
+    const loader = document.getElementById("app-startup-loader");
+    if (loader) {
+      delete loader.dataset.failed;
+      loader.setAttribute("aria-label", localizeText("地図を読み込み中"));
+      loader.querySelector(".app-startup-spinner")?.removeAttribute("hidden");
+      const message = loader.querySelector(".app-startup-message");
+      if (message) message.textContent = localizeText("地図を読み込み中");
+      loader.querySelector(".app-startup-retry")?.setAttribute("hidden", "");
+    }
+    monitorInitialMapLoad(Promise.resolve().then(() => weatherMap.retryInitialLoad()));
+  }
 
   function finishInitialMapLoading() {
     mapStartupRecovery.cancel();
     const loader = document.getElementById("app-startup-loader");
     document.documentElement.classList.remove("app-initializing");
-    if (loader) loader.hidden = true;
+    if (loader) {
+      delete loader.dataset.failed;
+      loader.hidden = true;
+    }
     requestAnimationFrame(() => weatherMap?.resize());
   }
 
@@ -4611,21 +4652,38 @@ if (layerId === "river") {
     const loader = document.getElementById("app-startup-loader");
     if (loader) {
       loader.dataset.failed = "true";
+      if (completeMapStartup && (document.hidden || mapStartupRecovery.schedule())) return;
       loader.setAttribute("aria-label", localizeText("地図の読み込みに失敗しました"));
       loader.querySelector(".app-startup-spinner")?.setAttribute("hidden", "");
       const message = loader.querySelector(".app-startup-message");
-      if (message) message.textContent = localizeText("地図を読み込めませんでした。10秒後に再読み込みします。");
+      if (message) message.textContent = localizeText("地図を読み込めませんでした。");
       const button = loader.querySelector(".app-startup-retry");
       if (button) {
-        button.textContent = localizeText("今すぐ再読み込み");
+        button.textContent = localizeText(completeMapStartup ? "再試行" : "今すぐ再読み込み");
         button.hidden = false;
         button.onclick = mapStartupRecovery.retry;
       }
     }
-    mapStartupRecovery.schedule();
+  }
+
+  function monitorInitialMapLoad(readiness) {
+    void readiness.then((ready) => {
+      if (!ready) {
+        showInitialMapLoadingError();
+        return;
+      }
+      finishInitialMapLoading();
+      const complete = completeMapStartup;
+      completeMapStartup = null;
+      complete?.();
+    }, (error) => {
+      console.warn("[MeteoScope] map readiness failed", error);
+      showInitialMapLoadingError();
+    });
   }
 
   function start() {
+    let userServicesStarted = false;
     weatherMap = createWeatherMap("map", {
       customization,
       initialView: launchOptions.initialView,
@@ -4693,15 +4751,11 @@ if (layerId === "river") {
       stopEewWaveAnimation();
       earthquakeSummaryOverride.clear();
     });
-    window.addEventListener("pageshow", () => {
-      weatherMap?.resize();
-      realtimeEarthquakeClient?.start();
+    window.addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      if (!userServicesStarted) realtimeEarthquakeClient?.start();
       wolfxTsunamiClient?.start();
-      void realtimeEarthquakeClient?.refresh();
-      if (earlyAccessEnabled) {
-        eewClient?.start();
-        eewClient?.refresh();
-      }
+      if (earlyAccessEnabled) eewClient?.start();
       syncEewWaveAnimation();
     });
     tabControls = setupTabs({ onChange: selectTab, tabs: TABS });
@@ -4950,7 +5004,6 @@ if (layerId === "river") {
     syncSimulationButton();
     setupPanelToggle({ onLayoutChange: () => weatherMap?.resize() });
     const onboarding = setupOnboardingModal({ onOpenSettings: openSettingsModal });
-    let userServicesStarted = false;
     const startUserServices = () => {
       if (userServicesStarted) return;
       userServicesStarted = true;
@@ -5082,19 +5135,11 @@ if (layerId === "river") {
     setCurrentLocationMarkerVisible(currentLocationMarkerVisible);
     startClock("clock");
     setupClockDisplayMode();
-    const initialMapReady = weatherMap.whenReady();
-    void initialMapReady.then((ready) => {
-      if (!ready) {
-        showInitialMapLoadingError();
-        return;
-      }
-      finishInitialMapLoading();
+    completeMapStartup = () => {
       if (!legalConsent.showIfRequired()) startUserServices();
       weatherMap?.setTerrainLayer(terrainLayerSettings);
-    }, (error) => {
-      console.warn("[MeteoScope] map readiness failed", error);
-      showInitialMapLoadingError();
-    });
+    };
+    monitorInitialMapLoad(weatherMap.whenReady());
   }
 
   return { start, selectTab };

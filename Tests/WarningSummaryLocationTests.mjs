@@ -16,6 +16,7 @@ const context = vm.createContext({
 });
 vm.runInContext(source.slice(source.indexOf("function buildWarningMobileContextMarkup("), source.indexOf("function buildRiverFloodMobileContextMarkup(")), context);
 vm.runInContext(source.slice(source.indexOf("function getWarningViewOptions("), source.indexOf("function buildRadarMobileContextMarkup(")), context);
+vm.runInContext(source.slice(source.indexOf("function buildCurrentKikikuruBadgeMarkup("), source.indexOf("function buildWarningBadgesMarkup(")), context);
 const ready = { status: "found", areaCode: "0000000", geographyStatus: "ready" };
 const render = (currentLocation, options = {}) => context.buildWarningMobileContextMarkup({
   area: "テスト地域", warningView: "status", warnings: [], dataStatus: "ok", warningsAvailable: true,
@@ -43,13 +44,26 @@ for (const options of [{ dataStatus: "error" }, { warningsAvailable: false }]) {
 }
 assert.match(render(ready, { loadingLabel: "警報取得中" }), /警報取得中/);
 assert.doesNotMatch(render(undefined, { loadingLabel: "警報取得中" }), /警報取得中/);
-for (const loadingLabel of ["", "キキクルを読み込み中"]) {
-  const html = render(undefined, { warningView: "kikikuru", activeKikikuruLayer: "inund", loadingLabel });
-  assert.match(html, /mobile-dock-warning-head[^]*mobile-dock-warning-actions[^]*mobile-dock-kikikuru-slot/u);
-  assert.match(html, /data-kikikuru-layer="inund" aria-pressed="true"/u);
-}
+const renderRisk = (location, status, options = {}) => render(location, {
+  warningView: "kikikuru", activeKikikuruLayer: "inund", currentKikikuruStatus: status, ...options
+});
+const inundationRisk = { status: "ready", elementId: "inund", label: "注意", color: "#fff000", rank: 2 };
+const riskMarkup = renderRisk(ready, inundationRisk);
+assert.match(riskMarkup, /mobile-dock-warning-head[^]*mobile-dock-warning-actions[^]*mobile-dock-kikikuru-slot[^]*mobile-dock-kikikuru-main/u);
+assert.match(riskMarkup, /data-kikikuru-layer="inund" aria-pressed="true"/u);
+assert.match(riskMarkup, /現在地の危険度[^]*--current-kikikuru-color:#fff000">注意/u);
+const landslideRisk = { status: "ready", elementId: "land", label: "危険", color: "#a000ff", rank: 4 };
+assert.match(renderRisk(ready, landslideRisk, { activeKikikuruLayer: "land" }), />危険<\/span>/u);
+assert.doesNotMatch(renderRisk(ready, landslideRisk, { loadingLabel: "キキクルを読み込み中" }), />危険<\/span>/u);
+assert.match(renderRisk(ready, { ...inundationRisk, rank: 0, label: "危険度なし" }), /危険度表示なし/u);
+assert.match(renderRisk(ready, { status: "unavailable", elementId: "inund" }), /取得できません/u);
+assert.match(renderRisk(ready, { status: "loading", elementId: "inund" }, { loadingLabel: "キキクルを読み込み中" }), /aria-busy="true"[^]*現在地の危険度[^]*キキクルを読み込み中/u);
+assert.match(renderRisk({ status: "loading" }, undefined), /aria-busy="true"[^]*現在地取得中/u);
+const noLocationRisk = renderRisk({ status: "error" }, inundationRisk, { loadingLabel: "キキクルを読み込み中" });
+assert.match(noLocationRisk, /aria-busy="false"[^]*現在地未取得/u);
+assert.doesNotMatch(noLocationRisk, />注意<\/span>|危険度表示なし|キキクルを読み込み中/u);
 for (const warningView of ["status", "early", "river"]) {
   assert.doesNotMatch(context.buildWarningMobileActionRow(warningView), /mobile-dock-kikikuru-slot/u);
 }
 assert.match(render(undefined, { warningView: "river" }), /全国の河川情報/);
-console.log("Warning summary: location, region and source failures never mean no warnings");
+console.log("Warning summary: location and source states and Kikikuru layer-specific risk passed");

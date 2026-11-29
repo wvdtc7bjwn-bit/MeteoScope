@@ -565,6 +565,28 @@ export function createWeatherMap(elementId, options = {}) {
   let initialMapReady = null;
   function whenReady() { return initialMapReady ?? Promise.resolve(false); }
 
+  function trackInitialGeometry() {
+    initialMapReady = waitForInitialMapGeometry(map, {
+      sourceIds: INITIAL_GEOMETRY_SOURCE_IDS,
+      layerIds: INITIAL_GEOMETRY_LAYER_IDS,
+      onState(state) {
+        map.getContainer().dataset.initialGeometryState = state;
+        performance.mark(`meteoscope:map:${state}`);
+      }
+    });
+    return initialMapReady;
+  }
+
+  function retryInitialLoad() {
+    const sources = map.getStyle()?.sources;
+    for (const id of INITIAL_GEOMETRY_SOURCE_IDS) {
+      const definition = sources?.[id];
+      if (definition?.type === "vector") map.getSource(id)?.setTiles(definition.tiles);
+      if (definition?.type === "geojson") map.getSource(id)?.setData(definition.data);
+    }
+    return trackInitialGeometry();
+  }
+
   function initialize() {
     performance.mark("meteoscope:map:init");
     const baseMapTiles = registerBaseMapProtocol(maplibregl);
@@ -613,14 +635,8 @@ export function createWeatherMap(elementId, options = {}) {
       void baseMapTiles?.prefetch(map.getBounds(), map.getZoom());
       if (terrainLayerVisible) void terrainTileLoader?.prefetch(map.getBounds(), map.getZoom(), terrainCoverage);
     });
-    initialMapReady = waitForInitialMapGeometry(map, {
-      sourceIds: INITIAL_GEOMETRY_SOURCE_IDS,
-      layerIds: INITIAL_GEOMETRY_LAYER_IDS,
-      onState(state) {
-        map.getContainer().dataset.initialGeometryState = state;
-        performance.mark(`meteoscope:map:${state}`);
-      }
-    });
+    trackInitialGeometry();
+    map.on("webglcontextrestored", resize);
 
     map.on("load", () => {
       setupSampleLayers();
@@ -3427,7 +3443,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function pickSimulationEpicenter(onPick) { return simulationOverlay.pick(onPick); }
   function cancelSimulationEpicenterPick() { simulationOverlay.cancelPick(); }
 
-  return { initialize, whenReady, setMode, prepareWarningData, setTheme, setTerrainLayer, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, updateWorldTyphoonForecastPositions, setEmergencyEarthquakeWarnings, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, updateWorldTyphoonForecastPositions, setEmergencyEarthquakeWarnings, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
 }
 
 function normalizeTerrainOpacity(value) {
