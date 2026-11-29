@@ -521,7 +521,7 @@ assert.match(map, /volcanoCode:\s*activeVolcanoCode/);
 assert.match(map, /volcanoCode: String\(report\.volcanoCode/);
 assert.match(map, /layerID === "sample-volcano-hit" \|\| feature\?\.properties\?\.markerType === "ashfall"/);
 assert.match(map, /mapInfoElement\.dataset\.variant = variant/);
-assert.match(style, /\.map-info-popup\[data-variant="volcano"\]\s*\{\s*z-index: 410;/);
+assert.match(style, /\.map-info-popup\s*\{[^}]*z-index: 410;/);
 assert.match(app, /setupLongPressButton[\s\S]*data-tab="earthquake"/);
 assert.match(app, /setupEarthquakeLongPressHint\(earthquakeTabButton\)/);
 assert.match(app, /earthquakeLongPressHint\.showFirstRun\(\)/);

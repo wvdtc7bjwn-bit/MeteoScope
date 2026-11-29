@@ -76,7 +76,7 @@ import {
   getHypocenterDepthStopPercentage
 } from "../map/hypocenterDepthStyle.js";
 import { buildEarthquakeDistributionAnalysis, buildPlateProfilePath } from "../earthquakeDistributionAnalysis.js";
-import { getVolcanoLevelColor } from "../volcanoLevels.js";
+import { getVolcanoLevelColor, getVolcanoWarningCategory } from "../volcanoLevels.js";
 import { groupMobileTsunamiAreas } from "./mobileTsunamiTicker.js";
 import {
   getAvailableVolcanoAshForecasts,
@@ -6781,6 +6781,8 @@ function buildVolcanoMobileContextMarkup(state) {
     ? localizeText(report.volcanoName)
     : localizeText("火山名不明");
   const displayReportTime = report.reportTime ?? localizeText("時刻不明");
+  const badgeLabel = level > 0 ? `レベル${level}` : getVolcanoWarningCategory(rawStatus) ?? "火山情報";
+  const badgeText = localizeText(badgeLabel === "噴火警報（周辺海域）" ? "噴火警報" : badgeLabel);
   return `
     <div class="mobile-dock-content mobile-dock-volcano level-${priority}">
       <div class="mobile-dock-volcano-main">
@@ -6791,8 +6793,8 @@ function buildVolcanoMobileContextMarkup(state) {
           </div>
           <div class="mobile-dock-volcano-title">
             <strong title="${escapeHtml(displayVolcanoName)}">${escapeHtml(displayVolcanoName)}</strong>
-            <div class="mobile-dock-volcano-status">
-              <em class="mobile-dock-volcano-level" aria-label="${escapeHtml(level > 0 ? localizeText(`レベル${level}`) : localizeText("火山情報"))}">${level > 0 ? `<small>${escapeHtml(localizeText("レベル"))}</small><strong>${level}</strong>` : escapeHtml(localizeText("火山情報"))}</em>
+            <div class="mobile-dock-volcano-status${level > 0 ? "" : " has-category-label"}">
+              <em class="mobile-dock-volcano-level" aria-label="${escapeHtml(localizeText(badgeLabel))}">${level > 0 ? `<small>${escapeHtml(localizeText("レベル"))}</small><strong>${level}</strong>` : escapeHtml(badgeText)}</em>
               <span title="${escapeHtml(displayStatus)}">${escapeHtml(displayStatus)}</span>
             </div>
           </div>

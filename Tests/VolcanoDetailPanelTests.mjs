@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { renderVolcanoList } from "../src/ui/panels/volcanoPanel.js";
+import { getVolcanoWarningCategory } from "../src/volcanoLevels.js";
 
 const warning = { id: "warning", bulletinCode: "VFVO51", volcanoCode: "999", volcanoName: "確認用火山（火口名）",
   reportTime: "2026/11/27 16:00", reportTimeRaw: "2026-11-27T16:00:00+09:00", level: 3,
@@ -44,4 +45,20 @@ assert.match(bulletin, /発表内容の原文。/);
 assert.match(bulletin, /volcano-safety-section/);
 assert.match(bulletin, /data-volcano-section="activity"/);
 assert.doesNotMatch(bulletin, /data-volcano-section="history"/);
+
+const nishinoshima = {
+  id: "current-326", bulletinCode: "CURRENT", volcanoCode: "326", volcanoName: "西之島", level: 0, alertPriority: 2,
+  currentStatus: "火口周辺危険", kindCode: "22", reportTime: "2026/09/08 11:00",
+  infoKind: "現在の噴火警報・予報"
+};
+let nishinoshimaOverview;
+renderVolcanoList({ status: "ok", selectedVolcanoCode: "326", data: { reports: [nishinoshima] } },
+  html => { nishinoshimaOverview = html; });
+assert.match(nishinoshimaOverview, /class="volcano-status-kind volcano-alert-level">火口周辺警報<\/span>\s*<strong>火口周辺危険<\/strong>/);
+assert.doesNotMatch(nishinoshimaOverview, /aria-label="噴火警戒レベル2"/);
+assert.equal(getVolcanoWarningCategory("入山危険"), "火口周辺警報");
+assert.equal(getVolcanoWarningCategory("周辺海域警戒"), "噴火警報（周辺海域）");
+assert.equal(getVolcanoWarningCategory("居住地域厳重警戒"), "噴火警報（居住地域）");
+assert.equal(getVolcanoWarningCategory("活火山であることに留意"), "噴火予報");
+assert.equal(getVolcanoWarningCategory("警戒状況未確認"), undefined);
 console.log("Volcano detail: visible unabridged safety text, collapsible supporting information, related bulletin navigation and escaping passed");

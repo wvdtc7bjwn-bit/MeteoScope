@@ -5,6 +5,7 @@ import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
 import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
 import { getObservationColorScheme } from "../preferences/observationColors.js";
 import { calculateFocusPadding, createViewportFocus } from "./focusViewport.js";
+import { findMapPopupPosition } from "./mapPopupPosition.js";
 import { createEarthquakeCoordinateRange } from "../earthquake/coordinateRange.js";
 import { VECTOR_BASE_MAP_ENABLED, registerBaseMapProtocol, createMunicipalitySource, baseMapSourceLayer, municipalityStateTarget } from "./baseMapTiles.js";
 import { waitForInitialMapGeometry } from "./initialMapReadiness.js";
@@ -31,7 +32,7 @@ import {
   closeLine,
   hasCircleSet
 } from "./typhoonFeatures.js";
-import { escapeHtml as escapeHTML, escapeHtml as escapeMapInfoHtml, escapeHtmlString as escapePopup } from "../utils/html.js";
+import { escapeHtml as escapeHTML, escapeHtmlString as escapePopup } from "../utils/html.js";
 import maplibregl from "maplibre-gl";
 import { getCurrentLanguage, localizeText } from "../ui/locale.js";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -340,14 +341,18 @@ const RIVER_FLOOD_LAYERS = ["jma-river-flood-casing", "jma-river-flood-line", "j
 const JSHIS_MAJOR_FAULT_SOURCE_ID = "jshis-major-faults";
 const JSHIS_MAJOR_FAULT_FILL_LAYER_ID = "jshis-major-fault-fill";
 const JSHIS_MAJOR_FAULT_LINE_LAYER_ID = "jshis-major-fault-line";
+const JSHIS_FAULT_OVERVIEW_ID = "jshis-major-fault-overview";
 const GSJ_ACTIVE_FAULT_SOURCE_ID = "gsj-active-faults";
 const GSJ_ACTIVE_FAULT_LINE_LAYER_ID = "gsj-active-fault-line";
 const ACTIVE_FAULT_LAYERS = [
   JSHIS_MAJOR_FAULT_FILL_LAYER_ID,
   JSHIS_MAJOR_FAULT_LINE_LAYER_ID,
+  JSHIS_FAULT_OVERVIEW_ID,
   GSJ_ACTIVE_FAULT_LINE_LAYER_ID
 ];
-const JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS = [JSHIS_MAJOR_FAULT_FILL_LAYER_ID, JSHIS_MAJOR_FAULT_LINE_LAYER_ID];
+const JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS = [
+  JSHIS_MAJOR_FAULT_FILL_LAYER_ID, JSHIS_MAJOR_FAULT_LINE_LAYER_ID, JSHIS_FAULT_OVERVIEW_ID
+];
 const GSJ_ACTIVE_FAULT_INTERACTIVE_LAYERS = [GSJ_ACTIVE_FAULT_LINE_LAYER_ID];
 const PLATE_BOUNDARY_SOURCE_ID = "usgs-tectonic-plate-boundaries";
 const PLATE_BOUNDARY_LAYER_IDS = {
@@ -527,6 +532,8 @@ export function createWeatherMap(elementId, options = {}) {
   let tsunamiInundationVisible = false;
   let activeFaultDataSource = "jshis";
   let gsjActiveFaultData = EMPTY_GEOJSON;
+  let jshisFaultOverviewRequest = null;
+  let jshisFaultOverviewRetryAt = 0;
   let plateBoundaryVisible = true;
   let plateDepthContoursVisible = true;
   let plateDepthSource = "slab2";
@@ -927,6 +934,7 @@ export function createWeatherMap(elementId, options = {}) {
         : layerId !== GSJ_ACTIVE_FAULT_LINE_LAYER_ID;
       map.setLayoutProperty(layerId, "visibility", shouldShow && matchesSource ? "visible" : "none");
     });
+    loadJshisFaultOverviewIfNeeded();
   }
 
   function ensureActiveFaultLayers() {
@@ -963,6 +971,12 @@ export function createWeatherMap(elementId, options = {}) {
         "fill-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.13, 7, 0.18, 10, 0.24]
       }
     }, beforeLayerId);
+    const linePaint = {
+      "line-color": colors.activeFault,
+      "line-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.7, 4, 0.72, 7, 0.86, 10, 0.96],
+      "line-width": ["interpolate", ["linear"], ["zoom"], 0, 0.8, 4, 1.1, 7, 1.8, 10, 3]
+    };
+    const lineLayout = { visibility, "line-cap": "round", "line-join": "round" };
     map.addLayer({
       id: JSHIS_MAJOR_FAULT_LINE_LAYER_ID,
       type: "line",
@@ -970,13 +984,19 @@ export function createWeatherMap(elementId, options = {}) {
       "source-layer": "major_fault",
       minzoom: 4,
       maxzoom: 11,
-      layout: { visibility, "line-cap": "round", "line-join": "round" },
-      paint: {
-        "line-color": colors.activeFault,
-        "line-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.72, 7, 0.86, 10, 0.96],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.1, 7, 1.8, 10, 3]
-      }
+      layout: lineLayout,
+      paint: linePaint
     }, beforeLayerId);
+    map.addSource(JSHIS_FAULT_OVERVIEW_ID, { type: "geojson", data: EMPTY_GEOJSON, maxzoom: 4 });
+    map.addLayer({
+      id: JSHIS_FAULT_OVERVIEW_ID,
+      type: "line",
+      source: JSHIS_FAULT_OVERVIEW_ID,
+      maxzoom: 4,
+      layout: lineLayout,
+      paint: linePaint
+    }, beforeLayerId);
+    map.on("zoom", loadJshisFaultOverviewIfNeeded);
     JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS.forEach((layerId) => {
       map.on("mouseenter", layerId, () => {
         if (activeMode === "earthquake" && activeFaultVisible) map.getCanvas().style.cursor = "pointer";
@@ -985,6 +1005,25 @@ export function createWeatherMap(elementId, options = {}) {
         if (activeMode === "earthquake") map.getCanvas().style.cursor = "";
       });
     });
+  }
+
+  function loadJshisFaultOverviewIfNeeded() {
+    if (activeMode !== "earthquake" || !activeFaultVisible || activeFaultDataSource !== "jshis"
+      || map.getZoom() >= 5 || jshisFaultOverviewRequest || Date.now() < jshisFaultOverviewRetryAt) return;
+    jshisFaultOverviewRequest = import("../simulation/activeFaultCatalog.js")
+      .then(async ({ loadActiveFaultOverview }) => {
+        if (import.meta.env.DEV) {
+          const response = await fetch("/api/local-jshis-fault-overview", { cache: "no-store" }).catch(() => null);
+          if (response?.ok) return response.json();
+        }
+        return loadActiveFaultOverview();
+      })
+      .then((data) => map.getSource(JSHIS_FAULT_OVERVIEW_ID)?.setData(data))
+      .catch((error) => {
+        jshisFaultOverviewRetryAt = Date.now() + 30_000;
+        jshisFaultOverviewRequest = null;
+        console.warn("[MeteoScope] J-SHIS fault overview load failed", error);
+      });
   }
 
   function ensureGsjActiveFaultLayers() {
@@ -999,7 +1038,6 @@ export function createWeatherMap(elementId, options = {}) {
       id: GSJ_ACTIVE_FAULT_LINE_LAYER_ID,
       type: "line",
       source: GSJ_ACTIVE_FAULT_SOURCE_ID,
-      minzoom: 4,
       maxzoom: 16,
       layout: {
         visibility: activeMode === "earthquake"
@@ -1012,8 +1050,8 @@ export function createWeatherMap(elementId, options = {}) {
       },
       paint: {
         "line-color": colors.activeFault,
-        "line-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.76, 8, 0.9, 12, 0.98],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1.2, 8, 2.1, 12, 3.4]
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.68, 4, 0.76, 8, 0.9, 12, 0.98],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 0, 0.8, 4, 1.2, 8, 2.1, 12, 3.4]
       }
     }, beforeLayerId);
     GSJ_ACTIVE_FAULT_INTERACTIVE_LAYERS.forEach((layerId) => {
@@ -1200,7 +1238,15 @@ export function createWeatherMap(elementId, options = {}) {
     const nextWorldEarthquakeColorChange = worldEarthquakeView
       ? getNextWorldEarthquakeColorChange(data.worldEarthquakes ?? [], worldEarthquakeNow) : 0;
     scheduleWorldEarthquakeColorChange(nextWorldEarthquakeColorChange);
-    if (worldEarthquakeView !== (lastRenderedData?.earthquakeMapView === "world")) hideMapInfo("earthquake-distribution");
+    const previousView = lastRenderedData && getEarthquakeMapView(lastRenderedData);
+    const distributionChanged = previousView === "distribution" && (
+      mode !== "earthquake" || getEarthquakeMapView(data) !== previousView
+      || data.distribution !== lastRenderedData.distribution
+      || data.distribution3DEnabled !== lastRenderedData.distribution3DEnabled
+    );
+    if (distributionChanged || worldEarthquakeView !== (previousView === "world")) {
+      hideMapInfo("earthquake-distribution");
+    }
     lastRenderedMode = mode;
     lastRenderedData = data;
     setWorldEarthquakeMapZoom(worldEarthquakeView);
@@ -2799,7 +2845,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
           return;
         }
         const popup = feature?.properties?.popup
-          ?? (feature?.properties?.markerType === "hypocenter-distribution"
+          ?? (isHypocenterDistributionMarker(feature)
             ? buildHypocenterDistributionPopup({
                 place: feature.properties.distributionPlace,
                 originTime: feature.properties.distributionOriginTime,
@@ -2824,7 +2870,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
           layerID === "sample-volcano-hit"
           || event.features?.some((feature) => feature?.properties?.tideStationCode)
           || event.features?.some((feature) =>
-            feature?.properties?.popup && (layerID !== "sample-fill" || feature?.properties?.markerType === "ashfall")
+            isHypocenterDistributionMarker(feature)
+            || (feature?.properties?.popup && (layerID !== "sample-fill" || feature?.properties?.markerType === "ashfall"))
           )
         )) {
           map.getCanvas().style.cursor = "pointer";
@@ -2853,7 +2900,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         return;
       }
       const features = map.queryRenderedFeatures(event.point, { layers: EARTHQUAKE_INTERACTIVE_LAYERS });
-      if (!features.some((feature) => feature?.properties?.popup)) {
+      if (!features.some((feature) => isHypocenterDistributionMarker(feature) || feature?.properties?.popup)) {
         hideMapInfo("earthquake-distribution");
       }
     });
@@ -2910,6 +2957,23 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     map.on("movestart", () => simulationOverlay.dismissInfo());
     map.on("move", positionMapInfo);
     map.on("resize", positionMapInfo);
+    window.addEventListener("sidebar-layout-change", positionMapInfo);
+    let frame = 0;
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => {
+      if (mapInfoElement.hidden || frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        positionMapInfo();
+      });
+    }) : null;
+    for (const element of [...getMapOverlayElements(true), mapInfoElement]) {
+      if (element) observer?.observe(element);
+    }
+    map.once("remove", () => {
+      window.removeEventListener("sidebar-layout-change", positionMapInfo);
+      observer?.disconnect();
+      if (frame) window.cancelAnimationFrame(frame);
+    });
   }
 
   function setupTyphoonForecastInfo() {
@@ -2988,7 +3052,10 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       mapInfoElement.querySelector("[data-simulation-info-close]").setAttribute("aria-label",
         getCurrentLanguage() === "en" ? "Close station details" : "観測点の詳細を閉じる");
       mapInfoElement.querySelector("[data-simulation-info-content]").innerHTML = html;
-    } else mapInfoElement.innerHTML = html;
+    } else {
+      mapInfoElement.innerHTML = html;
+      mapInfoElement.scrollTop = 0;
+    }
     mapInfoElement.hidden = false;
     positionMapInfo();
   }
@@ -3008,20 +3075,32 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
   function positionMapInfo() {
     if (!map || !mapInfoElement || mapInfoElement.hidden || !mapInfoLngLat) return;
-    const point = map.project(mapInfoLngLat);
     const container = map.getContainer();
-    const width = mapInfoElement.offsetWidth || 240;
-    const height = mapInfoElement.offsetHeight || 130;
-    const margin = 12;
-    let x = point.x + 18;
-    let y = point.y - height - 14;
-
-    if (x + width + margin > container.clientWidth) x = point.x - width - 18;
-    if (y < margin) y = point.y + 18;
-    x = clampNumber(x, margin, container.clientWidth - width - margin);
-    y = clampNumber(y, margin, container.clientHeight - height - margin);
-    mapInfoElement.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
-    positionMapInfoConnector({ x, y, width, height });
+    const width = mapInfoElement.offsetWidth;
+    const height = mapInfoElement.scrollHeight + mapInfoElement.offsetHeight - mapInfoElement.clientHeight;
+    const position = findMapPopupPosition({
+      viewportWidth: container.clientWidth,
+      viewportHeight: container.clientHeight,
+      width,
+      height,
+      point: map.project(mapInfoLngLat),
+      obstructions: getMapOverlayObstructions(container.getBoundingClientRect(), {
+        sideControls: true,
+        includeClosingDrawer: true
+      })
+    });
+    mapInfoElement.classList.toggle("is-unplaced", !position);
+    if (!position) {
+      if (mapInfoConnectorElement) mapInfoConnectorElement.hidden = true;
+      return;
+    }
+    const scrollable = position.height < height || mapInfoElement.scrollHeight > mapInfoElement.clientHeight;
+    mapInfoElement.classList.toggle("is-scrollable", scrollable);
+    if (scrollable) mapInfoElement.tabIndex = 0;
+    else mapInfoElement.removeAttribute("tabindex");
+    mapInfoElement.style.setProperty("--map-info-available-height", `${position.height}px`);
+    mapInfoElement.style.transform = `translate3d(${position.x}px, ${position.y}px, 0)`;
+    positionMapInfoConnector(position);
   }
 
   function positionMapInfoConnector(cardRect) {
@@ -3034,7 +3113,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       return;
     }
 
-    const end = getClosestPointOnRect(connectorPoint, cardRect);
+    const end = getClosestPointOnRect(connectorPoint, { ...cardRect, height: mapInfoElement.offsetHeight });
     const dx = end.x - connectorPoint.x;
     const dy = end.y - connectorPoint.y;
     const length = Math.hypot(dx, dy);
@@ -3641,39 +3720,31 @@ function communityHazardLabel(value) {
 }
 
 function buildJshisMajorFaultPopup(properties = {}) {
-  const faultName = formatMapInfoTitle(properties.LTENAME || "主要活断層帯");
-  const magnitude = escapeMapInfoHtml(formatJshisMagnitude(properties.MAG));
-  const probability = escapeMapInfoHtml(formatJshisProbability(properties.MAX_T30P));
-  return `
-    <article class="map-info-card active-fault-popup-card">
-      <h3>${faultName}</h3>
-      <div class="map-info-popup-body">
-        <div class="map-info-popup-row"><span>想定規模</span><strong>${magnitude}</strong></div>
-        <div class="map-info-popup-row"><span>30年確率</span><strong>${probability}</strong></div>
-        <p class="map-info-popup-note">J-SHIS 2022年版・最大ケース</p>
-        <button type="button" data-active-fault-simulation="${escapeMapInfoHtml(JSON.stringify(properties))}">この断層でシミュレーション</button>
-      </div>
-    </article>`;
-}
-
-function formatMapInfoTitle(value) {
-  return escapeMapInfoHtml(value)
-    .split(/(?=[（(])/u)
-    .filter(Boolean)
-    .map((segment) => `<span>${segment}</span>`)
-    .join("<wbr>");
+  return buildEarthquakeMapCard({
+    title: properties.LTENAME || "主要活断層帯",
+    facts: [
+      ["想定規模", formatJshisMagnitude(properties.MAG)],
+      ["30年確率", formatJshisProbability(properties.MAX_T30P)]
+    ],
+    note: "J-SHIS 2022年版・最大ケース",
+    actionMarkup: `<button type="button" data-active-fault-simulation="${escapePopup(JSON.stringify(properties))}">
+      <span>この断層でシミュレーション</span><span aria-hidden="true">›</span>
+    </button>`
+  });
 }
 
 function formatJshisMagnitude(value) {
+  if (String(value ?? "").trim() === "") return "—";
   const magnitude = Number(value);
-  if (!Number.isFinite(magnitude) || magnitude <= -900) return "--";
+  if (!Number.isFinite(magnitude) || magnitude <= -900) return "—";
   const label = magnitude < 0 ? "Mw" : "M";
   return `${label} ${Math.abs(magnitude).toFixed(1)}`;
 }
 
 function formatJshisProbability(value) {
+  if (String(value ?? "").trim() === "") return "—";
   const probability = Number(value);
-  if (!Number.isFinite(probability) || probability < 0) return "--";
+  if (!Number.isFinite(probability) || probability < 0) return "—";
   const percent = probability <= 1 ? probability * 100 : probability;
   if (percent === 0) return "0%";
   if (percent < 0.001) return "0.001%未満";
@@ -3692,29 +3763,40 @@ function getFocusPadding(options = {}) {
   const viewport = document.getElementById("map")?.getBoundingClientRect()
     ?? { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth, width: window.innerWidth, height: window.innerHeight };
   let top = 0, bottom = 0;
-  const obstructions = [];
-  const ids = ["clock", "map-utility-menu-toggle", "mobile-context-dock", "main-tabs", "sidebar"];
-  const elements = ids.map(id => ({ id, element: document.getElementById(id) }));
-  if (options.followViewport && viewport.width > viewport.height) {
-    for (const element of document.querySelectorAll?.(".map-left-controls, .weather-distribution-toggle-button, .weather-distribution-toggle-choices, .map-locate-button, .map-community-report-button") ?? []) {
-      elements.push({ id: "map-control", element });
-    }
+  const obstructions = getMapOverlayObstructions(viewport, { sideControls: options.followViewport && viewport.width > viewport.height });
+  for (const rect of obstructions) {
+    if (rect.topControl) top = Math.max(top, rect.bottom);
+    else bottom = Math.max(bottom, viewport.height - Math.max(0, rect.top));
   }
-  for (const { id, element } of elements) {
+  return calculateFocusPadding({ width: viewport.width, height: viewport.height, top, bottom,
+    obstructions: options.followViewport ? obstructions : [], coordinates: options.focusCoordinates ?? [] });
+}
+
+function getMapOverlayElements(sideControls = false) {
+  const elements = ["clock", "map-utility-menu-toggle", "mobile-context-dock", "main-tabs", "sidebar"]
+    .map((id) => document.getElementById(id));
+  if (sideControls) {
+    elements.push(...(document.querySelectorAll?.(".map-left-controls, .weather-distribution-toggle-button, .weather-distribution-toggle-choices, .map-locate-button, .map-community-report-button, .map-world-typhoon-target-button") ?? []));
+  }
+  return elements;
+}
+
+function getMapOverlayObstructions(viewport, { sideControls = false, includeClosingDrawer = false } = {}) {
+  const obstructions = [];
+  for (const element of getMapOverlayElements(sideControls)) {
     if (!element || element.hidden) continue;
-    if (id === "sidebar" && !document.documentElement.classList.contains("mobile-drawer-open")) continue;
+    if (element.id === "sidebar" && !includeClosingDrawer
+      && !document.documentElement.classList.contains("mobile-drawer-open")) continue;
     const style = getComputedStyle(element);
     if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) continue;
     const rect = element.getBoundingClientRect();
     if (!rect.width || !rect.height || rect.right <= viewport.left || rect.left >= viewport.right
       || rect.bottom <= viewport.top || rect.top >= viewport.bottom) continue;
     obstructions.push({ left: rect.left - viewport.left, right: rect.right - viewport.left,
-      top: rect.top - viewport.top, bottom: rect.bottom - viewport.top });
-    if (id === "clock" || id === "map-utility-menu-toggle") top = Math.max(top, rect.bottom - viewport.top);
-    else bottom = Math.max(bottom, viewport.bottom - Math.max(viewport.top, rect.top));
+      top: rect.top - viewport.top, bottom: rect.bottom - viewport.top,
+      topControl: element.id === "clock" || element.id === "map-utility-menu-toggle" });
   }
-  return calculateFocusPadding({ width: viewport.width, height: viewport.height, top, bottom,
-    obstructions: options.followViewport ? obstructions : [], coordinates: options.focusCoordinates ?? [] });
+  return obstructions;
 }
 
 function clampNumber(value, min, max) {
@@ -3977,20 +4059,17 @@ function createBaseStyle(theme = "dark") {
 }
 
 function buildGsjActiveFaultPopup(properties = {}) {
-  const faultName = formatMapInfoTitle(
-    properties.segment_name
-    || properties.name
-    || "活断層"
-  );
-  const description = escapeMapInfoHtml(properties.description || "産総研 活断層データベース収録区間");
-  return `
-    <article class="map-info-card active-fault-popup-card">
-      <h3>${faultName}</h3>
-      <div class="map-info-popup-body">
-        <p>${description}</p>
-        <p class="map-info-popup-note">産総研 地質調査総合センター 活断層データベース</p>
-      </div>
-    </article>`;
+  const description = String(properties.description ?? "")
+    .split(/\n\s*\n/u)
+    .map((paragraph) => paragraph.trim().replace(/詳細はこちら$/u, "").trimEnd())
+    .filter((paragraph) => paragraph && paragraph !== "産業技術総合研究所 活断層データベース"
+      && !(properties.segment_id && paragraph.startsWith(`${properties.segment_id} `) && paragraph.endsWith("活動セグメント")))
+    .join("\n\n");
+  return buildEarthquakeMapCard({
+    title: properties.segment_name || properties.name || "活断層",
+    description,
+    note: "産総研「活断層データベース」"
+  });
 }
 
 
@@ -4029,6 +4108,7 @@ function applyMapTheme(map, theme) {
     ["sample-volcano-label", "text-halo-color", colors.typhoonLabelHalo],
     [JSHIS_MAJOR_FAULT_FILL_LAYER_ID, "fill-color", colors.activeFaultFill],
     [JSHIS_MAJOR_FAULT_LINE_LAYER_ID, "line-color", colors.activeFault],
+    [JSHIS_FAULT_OVERVIEW_ID, "line-color", colors.activeFault],
     [GSJ_ACTIVE_FAULT_LINE_LAYER_ID, "line-color", colors.activeFault],
     [PLATE_BOUNDARY_LAYER_IDS.convergent, "line-color", colors.plateConvergent],
     [PLATE_BOUNDARY_LAYER_IDS.transform, "line-color", colors.plateTransform],
@@ -5665,10 +5745,8 @@ function createEarthquakeFeatures(data, now = Date.now()) {
           showCoordinateEventCount,
           distributionPlace: String(item.place ?? ""),
           distributionOriginTime: String(item.originTime ?? ""),
-          distributionMagnitude: Number.isFinite(Number(item.magnitude))
-            ? Number(item.magnitude)
-            : null,
-          distributionDepthKm: Number.isFinite(depth) ? depth : null
+          distributionMagnitude: item.magnitude ?? null,
+          distributionDepthKm: item.depthKm ?? null
         }
       }];
     });
@@ -5965,18 +6043,24 @@ function getVolcanoMarkerColor(level) {
   return getVolcanoLevelColor(level);
 }
 
-function buildEarthquakeMapCard({ title, time, description, facts, note }) {
+function buildEarthquakeMapCard({ title, time, description, facts = [], note, actionMarkup = "" }) {
   return `
     <section class="map-detail-card earthquake-map-popup">
       <h3 class="map-detail-title">${escapePopup(title)}</h3>
       ${description ? `<p class="map-detail-meta">${escapePopup(description)}</p>` : ""}
       ${time ? `<p class="map-detail-meta map-detail-time">${escapePopup(time)}</p>` : ""}
-      <dl class="earthquake-map-popup-facts">
+      ${facts.length ? `<dl class="earthquake-map-popup-facts">
         ${facts.map(([label, value]) => `<div><dt>${escapePopup(label)}</dt><dd>${escapePopup(value)}</dd></div>`).join("")}
-      </dl>
+      </dl>` : ""}
       ${note ? `<p class="map-detail-meta">${escapePopup(note)}</p>` : ""}
+      ${actionMarkup}
     </section>
   `;
+}
+
+function isHypocenterDistributionMarker(feature) {
+  return feature?.properties?.markerType === "hypocenter-distribution"
+    && feature.properties.isHistoricalEarthquake !== true;
 }
 
 function buildHypocenterDistributionPopup(item) {
@@ -5997,7 +6081,7 @@ function buildHypocenterDistributionPopup(item) {
   const coordinateEventCount = Math.max(1, Number(item.coordinateEventCount) || 1);
   return buildEarthquakeMapCard({
     title: item.place || "震央地名不明",
-    time: formatDistributionOriginTime(item.originTime),
+    time: formatDistributionOriginTime(item.originTime, true),
     facts: [
       ["規模", magnitude],
       ["深さ", depth],

@@ -529,10 +529,11 @@ html[data-theme="light"] .legend-typhoon-center::after {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 720;
+  z-index: 410;
   box-sizing: border-box;
   width: fit-content;
   max-width: calc(100% - 24px);
+  max-height: var(--map-info-available-height, none);
   pointer-events: none;
   transform: translate3d(12px, 12px, 0);
 }
@@ -541,7 +542,7 @@ html[data-theme="light"] .legend-typhoon-center::after {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 719;
+  z-index: 409;
   display: block;
   height: 1px;
   padding: 0;
@@ -561,9 +562,15 @@ html[data-theme="light"] .map-info-connector {
   box-shadow: 0 0 0 1px rgba(246, 251, 255, 0.8);
 }
 
-/* 火山選択時の地図カードは、地図上には残しつつ詳細パネルの背面へ置く。 */
-.map-info-popup[data-variant="volcano"] {
-  z-index: 410;
+.map-info-popup.is-unplaced,
+html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging)) :is(.map-info-popup, .map-info-connector) {
+  visibility: hidden;
+}
+
+.map-info-popup.is-scrollable {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
 }
 
 .map-info-popup[hidden] {
@@ -774,71 +781,30 @@ html[data-theme="light"] .map-info-connector {
   line-height: 1.45;
 }
 
-.active-fault-popup-card {
-  overflow: hidden;
-  width: min(300px, calc(100vw - 16px));
-  max-width: 100%;
-  box-sizing: border-box;
-  border: 1px solid rgba(255, 106, 61, 0.48);
-  border-radius: 8px;
-  background: rgba(12, 18, 31, 0.94);
-  color: #f7f9fc;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
-  backdrop-filter: blur(12px) saturate(125%);
-}
-
-.active-fault-popup-card h3 {
-  margin: 0;
-  padding: 7px 10px 6px;
-  border-bottom: 1px solid rgba(255, 106, 61, 0.82);
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  line-break: strict;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-
-.active-fault-popup-card h3 span {
-  white-space: normal;
-}
-
-.map-info-popup-body {
-  display: grid;
-  gap: 4px;
-  padding: 7px 10px 8px;
-}
-
-.map-info-popup-row {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  align-items: baseline;
+.map-detail-card [data-active-fault-simulation] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
-  line-height: 1.3;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: var(--panel-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: start;
+  text-wrap: pretty;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
-.map-info-popup-row span {
-  color: rgba(225, 234, 244, 0.74);
-  white-space: nowrap;
-}
-
-.map-info-popup-row strong {
-  min-width: 0;
-  color: #fff;
-  font-weight: 750;
-  overflow-wrap: anywhere;
-}
-
-.map-info-popup-note {
-  margin: 1px 0 0;
-  padding-top: 5px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: rgba(225, 234, 244, 0.76);
-  font-size: 9px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+.map-detail-card [data-active-fault-simulation]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 #main-tabs {
