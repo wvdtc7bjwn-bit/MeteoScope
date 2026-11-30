@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { DOMParser } from "@xmldom/xmldom";
-import { classifyEarthquakeTsunamiComment } from "../src/tsunami.js";
+import { classifyEarthquakeTsunamiComment, formatTsunamiHeight, getTsunamiLevelColor, getTsunamiObservationMarkerStyle, TSUNAMI_OBSERVATION_COLOR } from "../src/tsunami.js";
 
 globalThis.DOMParser = DOMParser;
 
@@ -120,6 +120,26 @@ const observation = report(`
 assert.equal(observation.observations.length, 1);
 assert.equal(observation.observations[0].stationName, "釧路");
 assert.equal(observation.observations[0].maxHeight, "０．４ｍ");
+assert.equal(formatTsunamiHeight("０．２ｍ未満"), "0.2m未満");
+assert.equal(formatTsunamiHeight("１．２ｍ以上"), "1.2m以上");
+assert.equal(formatTsunamiHeight("観測中"), "観測中");
+assert.equal(formatTsunamiHeight(undefined), "高さ未発表");
+assert.ok(getTsunamiObservationMarkerStyle("０．８ｍ").barHeight > getTsunamiObservationMarkerStyle("0.4m").barHeight);
+assert.deepEqual(getTsunamiObservationMarkerStyle("1.2m以上"), getTsunamiObservationMarkerStyle("1.2m"));
+for (const label of ["観測中", "津波到達中と推測", "0.2m未満"]) {
+  assert.deepEqual(getTsunamiObservationMarkerStyle(label), { barHeight: 0, color: TSUNAMI_OBSERVATION_COLOR });
+}
+for (const [label, color] of [
+  ["0.1m", getTsunamiLevelColor("forecast")],
+  ["０．２ｍ", getTsunamiLevelColor("advisory")],
+  ["1.0m", getTsunamiLevelColor("advisory")],
+  ["1.1m", getTsunamiLevelColor("warning")],
+  ["3.0m", getTsunamiLevelColor("warning")],
+  ["3.1m", getTsunamiLevelColor("major-warning")]
+]) {
+  assert.equal(getTsunamiObservationMarkerStyle(label).color, color, label);
+  assert.ok(getTsunamiObservationMarkerStyle(label).barHeight > 0, label);
+}
 
 const offshore = report(`
   <Observation>
@@ -154,7 +174,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   mapped.mapFeatures.map((feature) => feature.properties.color),
-  ["#ff2b12", "#ff2b12"]
+  [getTsunamiLevelColor("advisory"), TSUNAMI_OBSERVATION_COLOR]
 );
 assert.deepEqual(
   mapped.mapFeatures.map((feature) => feature.properties.radius),
@@ -166,23 +186,34 @@ const weatherMapSource = await readFile(
 );
 assert.match(
   weatherMapSource,
-  /id:\s*"sample-tsunami-coastal"[\s\S]*?"circle-stroke-color":\s*"#050505"/
-);
-assert.match(
-  weatherMapSource,
-  /id:\s*"sample-tsunami-offshore"[\s\S]*?"text-halo-color":\s*"#050505"/
+  /id:\s*TSUNAMI_POINT_LAYER_ID[\s\S]*?"circle-stroke-color":\s*"#050505"/
 );
 assert.match(weatherMapSource, /id:\s*"sample-tsunami-area-fill"[\s\S]*?\["has", "tsunamiLevel"\][\s\S]*?"fill-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
 assert.match(weatherMapSource, /id:\s*"sample-tsunami-area-line"[\s\S]*?\["has", "tsunamiLevel"\][\s\S]*?"line-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
-assert.match(weatherMapSource, /id:\s*"sample-tsunami-coastal"[\s\S]*?\["==", \["get", "markerType"\], "tsunami-coastal"\][\s\S]*?"circle-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
-assert.match(weatherMapSource, /"text-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
+assert.match(weatherMapSource, /id:\s*TSUNAMI_POINT_LAYER_ID[\s\S]*?\["==", \["get", "tsunamiPoint"\], true\][\s\S]*?"circle-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
 assert.match(weatherMapSource, /const TSUNAMI_BLINK_INTERVAL_MS = 1800/);
 assert.match(weatherMapSource, /prefers-reduced-motion: reduce/);
 assert.match(weatherMapSource, /syncTsunamiBlink\(mode, collection\)/);
 assert.match(weatherMapSource, /\["!", \["has", "tsunamiLevel"\]\]/);
-assert.match(weatherMapSource, /\["!=", \["get", "markerType"\], "tsunami-coastal"\]/);
+assert.match(weatherMapSource, /\["!=", \["get", "tsunamiPoint"\], true\]/);
 assert.match(mapped.mapFeatures[0].properties.popup, /沿岸津波観測/u);
+assert.match(mapped.mapFeatures[0].properties.popup, /map-detail-card[\s\S]*<dt>最大波<\/dt><dd>0\.4m<\/dd>/u);
+assert.equal(mapped.mapFeatures[0].properties.label, "0.4m");
+assert.ok(mapped.mapFeatures[0].properties.tsunamiObservationBarHeight > 0);
 assert.match(mapped.mapFeatures[1].properties.popup, /沖合津波観測/u);
+assert.equal(mapped.mapFeatures[1].properties.label, "観測中");
+assert.equal(mapped.mapFeatures[1].properties.tsunamiObservationBarHeight, 0);
+
+const areaCoastline = [[141.1, 40.6], [141.4, 40.5], [141.5, 40.4]];
+const areaMap = attachTsunamiMapData(warning, new Map([
+  [warning.areas[1].code, [{ geometry: { type: "LineString", coordinates: areaCoastline } }]]
+]));
+const [areaLine, areaEstimate] = areaMap.mapFeatures;
+assert.equal(areaLine.properties.color, getTsunamiLevelColor("warning"));
+assert.deepEqual(areaEstimate.geometry, { type: "Point", coordinates: areaCoastline[1] });
+assert.equal(areaEstimate.properties.color, TSUNAMI_OBSERVATION_COLOR);
+assert.equal(areaEstimate.properties.tsunamiObservationBarHeight, 0);
+assert.match(areaEstimate.properties.popup, /青森県太平洋沿岸[\s\S]*津波到達中と推測/u);
 
 const cancelled = report(`
   <Forecast>

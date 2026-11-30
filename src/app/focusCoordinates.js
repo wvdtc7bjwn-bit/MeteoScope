@@ -83,6 +83,16 @@ function buildEarthquakeFocusCoordinates(earthquake) {
   return coordinates.filter(isFocusCoordinate);
 }
 
+function buildTsunamiFocusCoordinates(tsunami) {
+  return (tsunami?.mapFeatures ?? []).flatMap((feature) => {
+    const level = feature?.properties?.tsunamiLevel;
+    const type = feature?.geometry?.type;
+    return level && level !== "none" && (type === "LineString" || type === "MultiLineString")
+      ? getFeatureBoundsCoordinates(feature)
+      : [];
+  });
+}
+
 function isFocusCoordinate(point) {
   return Array.isArray(point) && point.length === 2 && point.every(Number.isFinite);
 }
@@ -143,5 +153,6 @@ function expandCircleBounds(center, radiusKm) {
 export {
   buildTyphoonFocusCoordinates,
   buildWorldTyphoonFocusCoordinates,
-  buildEarthquakeFocusCoordinates
+  buildEarthquakeFocusCoordinates,
+  buildTsunamiFocusCoordinates
 };
