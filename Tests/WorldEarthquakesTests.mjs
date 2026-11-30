@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { formatWorldEarthquakeDepth, getNextWorldEarthquakeColorChange, getWorldEarthquakePlace, isRecentWorldEarthquake, normalizeWorldEarthquakes, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../src/earthquake/worldEarthquakes.js";
-import japanesePlaces from "../src/earthquake/worldEarthquakePlacesJa.generated.js";
+import { unwrapLongitudeNear } from "../src/map/geoLine.js";
 import { escapeHtmlString as escapeHtml } from "../src/utils/html.js";
 import { buildRecentEarthquakeScopeToggle, buildWorldEarthquakesList, getWorldEarthquakeStatusText } from "../src/ui/panels/worldEarthquakesPanel.js";
 
@@ -39,63 +39,25 @@ assert.match(events[0].eventTime, /2026\/11\/28.*00:05/u, "display uses JST acro
 assert.equal(events[0].datetime, "2026-11-27T15:05:02.000Z");
 assert.throws(() => normalizeWorldEarthquakes({ features: [] }), /Invalid USGS/u);
 
-const translatedPlaces = [
-  ["62 km NNW of Yelizovo, Russia", "ロシア・エリゾボの北北西62km"],
-  ["164 km NW of Tobelo, Indonesia", "インドネシア・トベロの北西164km"],
-  ["169 km N of Hicks Bay, New Zealand", "ニュージーランド・ヒックスベイの北169km"],
-  ["130 km NE of Bitung, Indonesia", "インドネシア・ビトゥンの北東130km"],
-  ["Off the coast of Aisén, Chile", "チリ・アイセン沖"],
-  ["24 km WNW of Piti Village, Guam", "グアム・ピティの西北西24km"],
-  ["164 km NW of Tobelo, Philippines", "フィリピン・Tobeloの北西164km"],
-  ["26 km NNW of Cuya, Chile", "チリ・クヤの北北西26km"],
-  ["off the coast of Chile", "チリ沖"],
-  ["northeast of Taiwan", "台湾の北東方"],
-  ["Kermadec Islands, New Zealand region", "ニュージーランド・ケルマデック諸島周辺"],
-  ["Mauritius - Reunion region", "モーリシャス・レユニオン周辺"],
-  ["10 km W of Cuya, Fiji", "フィジー・Cuyaの西10km"],
-  ["52 km E of made-up locality, Chile", "チリ・made-up localityの東52km"],
-  ["5 km SW of Manhattan Beach, CA", "カリフォルニア州・マンハッタンビーチの南西5km"],
-  ["7 km WSW of Manhattan Beach, CA", "カリフォルニア州・マンハッタンビーチの西南西7km"],
-  ["3 km N of Berkeley, CA", "カリフォルニア州・バークレーの北3km"],
-  ["12 km E of Anchorage, AK", "アラスカ州・アンカレッジの東12km"],
-  ["9 km E of Oklahoma City, OK", "オクラホマ州・オクラホマシティの東9km"],
-  ["5 km SW of Manhattan Beach, WA", "ワシントン州・Manhattan Beachの南西5km"],
-  ["25 km E of Unknown River, Canada", "カナダ・Unknown Riverの東25km"],
-  ["9 km N of Carhuamayo, Peru", "ペルー・カルワマヨの北9km"],
-  ["265 km WNW of Houma, Tonga", "トンガ・ホウマの西北西265km"],
-  ["1 km E of Houma, China", "中国・侯馬市の東1km"],
-  ["158 km SE of Severo-Kuril’sk, Russia", "ロシア・セベロクリリスクの南東158km"],
-  ["52 km SW of Tyrma, Russia", "ロシア・ティルマの南西52km"],
-  ["18 km ESE of Güvercinlik, Turkey", "トルコ・ギュヴェルジンリクの東南東18km"],
-  ["Kepulauan Babar, Indonesia", "インドネシア・ババル諸島"],
-  ["170 km WNW of Port-Olry, Vanuatu", "バヌアツ・ポート・オルリーの西北西170km"],
-  ["Unknown River", "Unknown River"],
-  ["284 km ESE of Attu Station, Alaska", "アラスカ州・アッツ・ステーションの東南東284km"],
-  ["293 km ESE of Attu Station, AK", "アラスカ州・アッツ・ステーションの東南東293km"],
-  ["5 km SW of Manhattan Beach, California", "カリフォルニア州・マンハッタンビーチの南西5km"],
-  ["12 km E of Anchorage, Alaska", "アラスカ州・アンカレッジの東12km"],
-  ["105 km ENE of Georgetown, Saint Helena", "セントヘレナ・ジョージタウンの東北東105km"],
-  ["78 km SSW of Lakatoro, Vanuatu", "バヌアツ・ラカトロの南南西78km"],
-  ["70 km WSW of Modisi, Indonesia", "インドネシア・モディシの西南西70km"],
-  ["9 km N of Delta, B.C., MX", "メキシコ・バハ・カリフォルニア州・デルタの北9km"],
-  ["4 km S of Narutō, Japan", "日本・成東の南4km"],
-  ["4 km S of Naruto, Japan", "日本・Narutoの南4km"],
-  ["central Mid-Atlantic Ridge", "大西洋中央海嶺中央部"],
-  ["northern Mid-Atlantic Ridge", "大西洋中央海嶺北部"],
-  ["Mid-Indian Ridge", "中央インド洋海嶺"],
-  ["southeast of the Loyalty Islands", "ロイヤルティ諸島の南東方"],
-  ["off the coast of Oregon", "オレゴン州沖"],
-  ["off the west coast of northern Sumatra", "スマトラ島北部の西岸沖"],
-  ["Pagan region, Northern Mariana Islands", "北マリアナ諸島・パガン島周辺"]
+const placeNames = [
+  "62 km NNW of Yelizovo, Russia",
+  "164 km NW of Tobelo, Indonesia",
+  "5 km SW of Manhattan Beach, CA",
+  "284 km ESE of Attu Station, Alaska",
+  "18 km ESE of Güvercinlik, Turkey",
+  "central Mid-Atlantic Ridge",
+  "Pagan region, Northern Mariana Islands"
 ];
-const localizedEvents = normalizeWorldEarthquakes({
+const namedEvents = normalizeWorldEarthquakes({
   type: "FeatureCollection",
-  features: translatedPlaces.map(([place], index) => event(`place${index}`, { place, time: time - index }))
-}, japanesePlaces);
-for (const [index, [english, japanese]] of translatedPlaces.entries()) {
-  assert.equal(getWorldEarthquakePlace(localizedEvents[index], true), english);
-  assert.equal(getWorldEarthquakePlace(localizedEvents[index], false), japanese);
+  features: placeNames.map((place, index) => event(`place${index}`, { place, time: time - index }))
+});
+for (const [index, place] of placeNames.entries()) {
+  assert.equal(getWorldEarthquakePlace(namedEvents[index], true), place);
+  assert.equal(getWorldEarthquakePlace(namedEvents[index], false), place);
 }
+assert.equal(getWorldEarthquakePlace({ place: "" }, true), "Unknown epicenter");
+assert.equal(getWorldEarthquakePlace({ place: "" }, false), "震央地名不明");
 
 const list = buildWorldEarthquakesList({ status: "ok", events }, "us02");
 assert.match(list, /data-world-earthquake-id="us02" aria-pressed="true"/u);
@@ -103,11 +65,9 @@ assert.match(list, /https:\/\/earthquake\.usgs\.gov\/earthquakes\/eventpage\/us0
 assert.match(list, /MMI<\/abbr> 5\.2/u);
 assert.match(list, /&lt;img&gt;/u);
 assert.match(buildWorldEarthquakesList({ status: "error", events: [] }), /data-world-earthquakes-retry/u);
-const localizedState = { status: "ok", events: localizedEvents };
-assert.match(buildWorldEarthquakesList(localizedState, "place0"), /ロシア・エリゾボの北北西62km/u);
-assert.match(buildWorldEarthquakesList(localizedState, "place1"), /インドネシア・トベロの北西164km/u);
-assert.match(buildWorldEarthquakesList(localizedState, "place1"), /カリフォルニア州・マンハッタンビーチの南西5km/u);
-assert.match(buildWorldEarthquakesList(localizedState, "place1"), /アラスカ州・アッツ・ステーションの東南東284km/u);
+const namedState = { status: "ok", events: namedEvents };
+const namedList = buildWorldEarthquakesList(namedState, "place0");
+for (const place of placeNames) assert.ok(namedList.includes(`<strong>${place}</strong>`));
 const compactScope = buildRecentEarthquakeScopeToggle("japan", true);
 assert.match(compactScope, /aria-pressed="true">JMA<\/button>/u);
 assert.match(compactScope, /aria-pressed="false">USGS<\/button>/u);
@@ -135,15 +95,14 @@ for (const view of ["distribution", "history"]) {
 }
 assert.match(summary, /発生時刻：[^]*Revised name[^]*M4\.5[^]*深さ0km/u);
 assert.doesNotMatch(summary, /最大震度|mobile-dock-earthquake-intensity|MMI/u);
-assert.match(context.buildWorldEarthquakeEventSummary(localizedState, "place0"), /ロシア・エリゾボの北北西62km/u);
-assert.match(context.buildWorldEarthquakeEventSummary(localizedState, "place1"), /インドネシア・トベロの北西164km/u);
-const manhattanBeachEvent = localizedEvents.find(({ place }) => place === "5 km SW of Manhattan Beach, CA");
-assert.match(context.buildWorldEarthquakeEventSummary(localizedState, manhattanBeachEvent.id), /カリフォルニア州・マンハッタンビーチの南西5km/u);
+for (const { id, place } of namedEvents) {
+  assert.ok(context.buildWorldEarthquakeEventSummary(namedState, id).includes(`>${place}</strong>`));
+}
 assert.match(context.buildWorldEarthquakeEventSummary({ status: "loading" }),
   /mobile-dock-loading-status[^]*USGSの地震情報を読み込み中/u);
 assert.doesNotMatch(context.buildWorldEarthquakeEventSummary({ status: "error" }), /mobile-dock-loading-status/u);
 assert.doesNotMatch(context.buildWorldEarthquakeEventSummary({ status: "ok", events: [] }), /mobile-dock-loading-status/u);
-assert.match(context.buildWorldEarthquakeEventSummary({ ...localizedState, status: "refreshing" }), /エリゾボ/u);
+assert.match(context.buildWorldEarthquakeEventSummary({ ...namedState, status: "refreshing" }), /62 km NNW of Yelizovo, Russia/u);
 
 const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
 const map = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
@@ -168,16 +127,20 @@ const [olderMarker, recentMarker, futureMarker] = markerContext.createEarthquake
 assert.equal(olderMarker.color, WORLD_EARTHQUAKE_MARKER_COLOR);
 assert.equal(recentMarker.color, WORLD_EARTHQUAKE_RECENT_COLOR);
 assert.equal(recentMarker.strokeColor, WORLD_EARTHQUAKE_SELECTED_COLOR);
+assert.deepEqual([olderMarker, recentMarker, futureMarker].map(({ worldEarthquakeSelected }) => worldEarthquakeSelected), [false, true, false]);
 assert.equal(futureMarker.color, WORLD_EARTHQUAKE_MARKER_COLOR);
 assert.match(olderMarker.popup, /earthquake-map-popup[^]*<dt>規模<\/dt>[^]*<dt>深さ<\/dt>[^]*USGS/u);
 assert.doesNotMatch(olderMarker.popup, /<dt>最大震度<\/dt>/u);
+const namedMarkers = markerContext.createEarthquakeFeatures({ worldEarthquakes: namedEvents }, time);
+for (const [index, place] of placeNames.entries()) assert.ok(namedMarkers[index].properties.popup.includes(`>${place}</h3>`));
 assert.equal(markerContext.createEarthquakeFeatures(worldData, time + 1)[1].properties.color, WORLD_EARTHQUAKE_SELECTED_COLOR);
 
 const cameraMoves = [];
 const refreshedSelections = [];
+const openedCards = [];
 let mapClick;
 const selection = vm.createContext({
-  window: new EventTarget(), CustomEvent,
+  window: new EventTarget(), CustomEvent, unwrapLongitudeNear,
   isWorldEarthquakeView: () => true,
   worldEarthquakeState: { events }, selectedWorldEarthquakeId: "us02",
   refreshWorldEarthquakeView() { refreshedSelections.push(selection.selectedWorldEarthquakeId); },
@@ -185,11 +148,13 @@ const selection = vm.createContext({
   customization: { controls: { earthquakeZoom: 7.4 } },
   activeMode: "earthquake", EARTHQUAKE_INTERACTIVE_LAYERS: ["sample-circle"],
   TSUNAMI_OBSERVATION_LAYERS: ["sample-tsunami-point", "sample-tsunami-observation-bar"],
+  TIDE_STATION_HIT_LAYER_ID: "sample-tide-station-hit",
+  COASTAL_OBSERVATION_LAYERS: ["sample-tide-station-hit", "sample-tsunami-point", "sample-tsunami-observation-bar"],
   map: {
     on(type, layer, listener) { if (type === "click" && layer === "sample-circle") mapClick = listener; },
     queryRenderedFeatures: () => []
   },
-  showMapInfo() {}
+  showMapInfo(...args) { openedCards.push(args); }
 });
 vm.runInContext(app.slice(app.indexOf("  function selectWorldEarthquake("),
   app.indexOf("  async function ensureEarthquakeDistributionPlateData(")), selection);
@@ -198,9 +163,15 @@ vm.runInContext(app.slice(app.indexOf('    window.addEventListener("world-earthq
 vm.runInContext(map.slice(map.indexOf("  function setupEarthquakeDistributionInfo("),
   map.indexOf("  function setupMapInfo(")), selection);
 selection.setupEarthquakeDistributionInfo();
-mapClick({ features: [{ properties: { markerType: "world-earthquake", worldEarthquakeId: "us01", popup: "USGS" } }] });
+mapClick({ lngLat: { lng: -180.5 }, features: [{
+  geometry: { coordinates: [179.5, 52.2] },
+  properties: { markerType: "world-earthquake", worldEarthquakeId: "us01", popup: "USGS" }
+}] });
 assert.deepEqual(refreshedSelections, ["us01"], "map clicks refresh the summary and selection");
 assert.deepEqual(cameraMoves, [], "map clicks keep the current viewport");
+assert.equal(openedCards[0][3], "world-earthquake");
+assert.deepEqual(Array.from(openedCards[0][1]), [-180.5, 52.2], "the card opens near the epicenter on the visible map copy");
+assert.equal(openedCards[0][4], null, "the selected epicenter has no connector line");
 selection.selectWorldEarthquake("us01");
 assert.deepEqual(cameraMoves, [[179.5, 52.2]], "list selection still focuses an already-selected epicenter");
 

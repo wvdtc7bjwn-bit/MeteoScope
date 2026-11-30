@@ -3,10 +3,10 @@ import { buildLocalTemperatureButton, updateLocalTemperatureView } from "./local
 import { renderMobileWeatherTimelineToolbar, getMobileWeatherFocusSelector } from "./mobileWeatherTimeline.js";
 import { renderLightningLegendSymbol } from "./lightningLegend.js";
 import { buildRecentEarthquakeScopeToggle, buildWorldEarthquakesList, getWorldEarthquakeStatusText } from "./panels/worldEarthquakesPanel.js";
-import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
+import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR } from "../earthquake/worldEarthquakes.js";
+import { fitSingleLineText } from "./fitSingleLineText.js";
 import { VOLCANO_ALERT_LEVEL_GUIDE, renderVolcanoList } from "./panels/volcanoPanel.js";
 import { updateWeatherBulletinsPanel } from "./panels/weatherBulletinsPanel.js";
-import { getWarningLegendBackground } from "../warningMapColors.js";
 import { TSUNAMI_INUNDATION_DEPTHS, TSUNAMI_INUNDATION_MAP_URL, TSUNAMI_INUNDATION_SOURCE_URL } from "../map/tsunamiInundationLayer.js";
 import { escapeHtmlString as escapeHtml } from "../utils/html.js";
 import { updateHistorySelection } from "./historySelection.js";
@@ -156,10 +156,10 @@ const TIDE_WARNING_CRITERIA = [
 const legendsByTab = {
   amedas: [["観測地点", "legend-amedas"]],
   warnings: [
-    ["特別警報", "legend-emergency", getWarningLegendBackground("emergency")],
-    ["危険警報", "legend-danger", getWarningLegendBackground("danger")],
-    ["警報", "legend-warning", getWarningLegendBackground("warning")],
-    ["注意報", "legend-advisory", getWarningLegendBackground("advisory")]
+    ["特別警報", "legend-emergency", "var(--warning-map-emergency-background)"],
+    ["危険警報", "legend-danger", "var(--warning-map-danger)"],
+    ["警報", "legend-warning", "var(--warning-map-warning)"],
+    ["注意報", "legend-advisory", "var(--warning-map-advisory)"]
   ],
   typhoon: [
     ["強風域 (15m/s以上)", "legend-typhoon-strong"],
@@ -779,7 +779,10 @@ function setupSegmentedControls(root) {
     restoreCommittedButton(state);
     clearDragPresentation(state.segment);
   });
-  window.addEventListener("resize", () => window.requestAnimationFrame(() => syncMobileDockSegmentIndicators(root)));
+  window.addEventListener("resize", () => window.requestAnimationFrame(() => {
+    syncMobileDockSegmentIndicators(root);
+    fitWorldEarthquakeHeadline(root);
+  }));
   syncMobileDockSegmentIndicators(root);
 }
 
@@ -2250,7 +2253,9 @@ if (tabId === "warnings" && warningView === "early") {
         ["噴火警戒レベル1", "", getVolcanoLevelColor(1)]
       ];
     }
-    const isHypocenterDistribution = data?.earthquakeView === "distribution";
+    const earthquakeMapView = data?.earthquakeMapView ?? data?.earthquakeView;
+    const isHypocenterDistribution = earthquakeMapView === "distribution";
+    const isTsunamiView = earthquakeMapView === "tsunami";
     const tsunamiLevels = [...new Set((data?.tsunami?.areas ?? [])
       .map((area) => area.level)
       .filter((level) => level && level !== "none"))];
@@ -2266,8 +2271,8 @@ if (tabId === "warnings" && warningView === "early") {
       .filter((properties) => properties.tsunamiObservationBarHeight > 0)
       .map((properties) => properties.color));
     const tsunamiObservationLegend = data?.tideStationsVisible === true ? [] : [
-      ...(tsunamiPoints.some((properties) => !properties.tsunamiObservationBarHeight)
-        ? [["到達中と推測・観測中など", "legend-tsunami-point", TSUNAMI_OBSERVATION_COLOR]] : []),
+      ...(tsunamiPoints.some((properties) => properties.tsunamiObservationPending)
+        ? [["到達中と推測・観測中", "legend-tsunami-point", TSUNAMI_OBSERVATION_COLOR]] : []),
       ...[
         ["観測値 0.2m未満", TSUNAMI_OBSERVATION_COLOR],
         ["観測値 0.2〜1.0m", getTsunamiLevelColor("advisory")],
@@ -2282,7 +2287,7 @@ if (tabId === "warnings" && warningView === "early") {
       ? [["潮位観測点", "legend-tide-station", "#5e93ad"]]
       : [];
     const mapLayerLegend = [
-      ...(data?.earthquakeMapView !== "world" && data?.selectedEarthquake?.estimatedIntensity && data?.estimatedIntensityVisible !== false
+      ...(!isTsunamiView && earthquakeMapView !== "world" && data?.selectedEarthquake?.estimatedIntensity && data?.estimatedIntensityVisible !== false
         ? [["推計震度分布（250mメッシュ）", "legend-estimated-intensity"]]
         : []),
       ...(data?.activeFaultVisible !== false ? [["主要活断層帯", "legend-active-fault"]] : []),
@@ -2301,7 +2306,7 @@ if (tabId === "warnings" && warningView === "early") {
       return [
         ["発生から1時間以内（USGS）", "", WORLD_EARTHQUAKE_RECENT_COLOR],
         ["発生から1時間超（USGS）", "", WORLD_EARTHQUAKE_MARKER_COLOR],
-        ["選択中の震央", "", WORLD_EARTHQUAKE_SELECTED_COLOR],
+        ["選択中の震央", "legend-selected-epicenter", ""],
         ...mapLayerLegend
       ];
     }
@@ -2327,9 +2332,11 @@ if (tabId === "warnings" && warningView === "early") {
       ...tsunamiLegend,
       ...tsunamiObservationLegend,
       ...tideStationLegend,
-      ...legendsByTab.earthquake,
+      ...(isTsunamiView
+        ? (data?.tsunami?.earthquakes?.length ? [["津波の原因となった地震", "legend-earthquake-center"]] : [])
+        : legendsByTab.earthquake),
       ...mapLayerLegend,
-      ...EARTHQUAKE_INTENSITY_LEVELS.map((level) => [level.label, "", level.color])
+      ...(isTsunamiView ? [] : EARTHQUAKE_INTENSITY_LEVELS.map((level) => [level.label, "", level.color]))
     ];
   }
   return legendsByTab[tabId] ?? [];
@@ -2808,9 +2815,14 @@ function renderMobileContextDock(tab, state, context = {}) {
   else delete root.dataset.mobileTyphoonSummaryPage;
   if (focusSelector) root.querySelector(focusSelector)?.focus({ preventScroll: true });
   initializeMobileDockSegmentIndicators(root);
+  fitWorldEarthquakeHeadline(root);
   if (previousSwitchRow) {
     animateMobileDockSwitchSlot(root.querySelector(switchRowSelector), previousSlot, previousSlotWidth, previousSlotOpacity);
   }
+}
+
+function fitWorldEarthquakeHeadline(root) {
+  fitSingleLineText(root.querySelector(".is-world-event .mobile-dock-earthquake-headline strong"));
 }
 
 function animateMobileDockSwitchSlot(row, previousSlot, previousWidth, previousOpacity) {
@@ -2949,6 +2961,7 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView }
     const area = [info?.prefecture, info?.areaName].filter(Boolean).join(" ") || "現在地の発表状況";
     const warningLoading = state.status === "loading"
       || info?.status === "loading"
+      || (warningView === "early" && !state.data?.earlyDetailsLoaded && !state.data?.earlyDetailsFailed)
       || (warningView === "kikikuru" && (state.data?.kikikuru?.deferred || state.data?.currentKikikuruStatus?.status === "loading"))
       || (warningView === "river" && (!state.data?.riverFlood?.status || state.data.riverFlood.status === "loading"));
     const warningLoadingLabel = warningLoading
@@ -3697,7 +3710,7 @@ function buildEarthquakeMobileContextMarkup(
       ? "is-notice"
       : "is-areas";
     const primaryMarkup = `
-      <div class="mobile-dock-eew-header${eventSwitchMarkup ? " has-events" : ""}">
+      <div class="mobile-dock-eew-header">
         <div class="mobile-dock-eew-meta">
           <span class="mobile-dock-eew-title">緊急地震速報</span>
           <span class="mobile-dock-eew-kind ${warningClass}">${escapeHtml(warningLabel)}</span>
@@ -3707,7 +3720,7 @@ function buildEarthquakeMobileContextMarkup(
         ${eventSwitchMarkup}
       </div>
       <div class="mobile-dock-earthquake-main mobile-dock-eew-main" role="alert" aria-live="assertive">
-        <em class="mobile-dock-earthquake-intensity mobile-dock-eew-intensity ${intensityTextClass}">
+        <em class="mobile-dock-earthquake-intensity ${intensityTextClass}">
           <small>${isCancellation ? "速報" : eew.isSimulation ? "参考最大" : "予想最大"}</small>
           <span>${escapeHtml(simulationPending || simulationIntensityUnavailable ? "—" : isCancellation ? "取消" : (eew.maxIntensity || "?"))}</span>
         </em>
@@ -5268,8 +5281,9 @@ function renderEarlyWarningDetails(root, state) {
   const municipalityAreas = state.data?.earlyWarnings?.municipalityAreas ?? [];
 
   if (!state.data?.earlyDetailsLoaded) {
+    const message = state.data?.earlyDetailsFailed ? "取得できません" : "取得中...";
     root.innerHTML = `
-      <div class="warning-empty">${escapeHtml(localizeText("取得中..."))}</div>
+      <div class="warning-empty">${escapeHtml(localizeText(message))}</div>
     `;
     activeWarningAreasByCode = new Map();
     activeWarningDetailsLoaded = false;

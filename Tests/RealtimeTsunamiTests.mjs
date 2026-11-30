@@ -52,6 +52,25 @@ const restricted=wolf(13);restricted.observations[0].estimated=restricted.observ
 assert.equal(normalizeWolfxObservations(restricted,{now})[0].observations.length,0,'coastal estimates are not labeled as observations');
 const unrelated=createTsunamiSourceStore({now:()=>now});unrelated.acceptXml([xml(1),obs(2)]);unrelated.acceptXml([{...xml(4),eventId:'E2'}]);assert.equal(unrelated.snapshot().tsunami.observations.length,0);
 const withdrawn={...xml(5),eventId:'E2',status:'取消'};unrelated.acceptXml([withdrawn]);assert.equal(unrelated.snapshot().tsunami.highestLevel,'unknown');assert.equal(unrelated.snapshot().tsunami.isCancellation,false,'report withdrawal differs from an all-clear');
+const tsunamiEarthquake = { hypocenterName: '三陸沖', coordinates: [143.3, 39] };
+const identifiedForecast = { ...xml(2), earthquakes: [tsunamiEarthquake] };
+const causeStore = createTsunamiSourceStore({ now: () => now });
+causeStore.acceptP2p(p2p(2));
+assert.deepEqual(causeStore.snapshot().tsunami.earthquakes, []);
+causeStore.acceptXml([identifiedForecast]);
+assert.equal(causeStore.snapshot().tsunami.source, 'p2p');
+assert.deepEqual(causeStore.snapshot().tsunami.earthquakes, [tsunamiEarthquake]);
+causeStore.acceptP2p(p2p(4));
+causeStore.acceptXml([{ ...obs(5), earthquakes: [tsunamiEarthquake] }]);
+assert.deepEqual(causeStore.snapshot().tsunami.earthquakes, [], 'unmatched coast observations cannot identify the current alert');
+causeStore.acceptXml([{ ...identifiedForecast, reportTimeRaw: t(4) }]);
+assert.deepEqual(causeStore.snapshot().tsunami.earthquakes, [tsunamiEarthquake]);
+causeStore.acceptXml([{ ...xml(6), status: '取消', areas: [] }]);
+assert.deepEqual(causeStore.snapshot().tsunami.earthquakes, []);
+
+const observationCauseStore = createTsunamiSourceStore({ now: () => now });
+observationCauseStore.acceptXml([{ ...obs(6), earthquakes: [tsunamiEarthquake] }]);
+assert.deepEqual(observationCauseStore.snapshot().tsunami.earthquakes, [tsunamiEarthquake]);
 const invalid=createTsunamiSourceStore({now:()=>now});invalid.acceptP2p(p2p(10));invalid.acceptXml([{...xml(11),areas:[]}]);assert.equal(invalid.snapshot().tsunami.reportTimeRaw,t(10));
 const stale=createTsunamiSourceStore({now:()=>now});stale.acceptXml([xml(1)]);stale.acceptWolfx(wolf(2));now=base+201*60000;assert.equal(stale.snapshot().tsunami.observations[0].stale,true);stale.acceptWolfx(wolf(2,1,{validUntil:t(250)}));assert.equal(stale.snapshot().tsunami.observations[0].stale,false,'trust renewal refreshes freshness without changing old values');now=base+120*60000;
 const older={earthquakes:[],...clear};const newer={earthquakes:[],...store.snapshot()};assert.equal(mergeRefreshedData('earthquake',newer,older).tsunami.highestLevel,'advisory','a completed older app refresh cannot replace a newer tsunami state');

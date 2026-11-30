@@ -65,7 +65,7 @@ import { fetchLightningTimes, findLatestLightningObservationIndex } from "./jma/
 import { activateNearestWeatherDistributionFrame, activateWeatherDistributionFrame, fetchWeatherDistribution, getWeatherDistributionLabel, isWeatherDistributionMode } from "./jma/weatherDistribution.js";
 import { fetchAmedasChartSeries, fetchAmedasLatestTime } from "./jma/amedas.js";
 import { loadAmedasChartDisplay, saveAmedasChartDisplay } from "./preferences/amedasChart.js";
-import { fetchWarningDetails, fetchWarningMap } from "./jma/warnings.js";
+import { fetchEarlyWarningData, fetchWarningDetails, fetchWarningMap } from "./jma/warnings.js";
 import { fetchTyphoonList } from "./jma/typhoon.js";
 import {
   buildWorldTyphoonTimeline,
@@ -109,12 +109,12 @@ import { fetchEarthquakeHistoryEvent } from "./jma/earthquakeHistoryDetail.js";
 import { activateWeatherChartFrame, fetchWeatherChart, findLatestWeatherChartFrameIndex } from "./jma/weatherChart.js";
 import { fetchHimawariSatelliteFrames, isHimawariTimestampEqualToJstTime } from "./jma/himawariSatellite.js";
 import { normalizeLocationFix } from "./location/locationFix.js";
-import { resolveCurrentLocationInfo, searchMunicipalities } from "./location/currentLocation.js";
+import { buildCurrentLocationEarlyWarningFields, resolveCurrentLocationInfo, searchMunicipalities } from "./location/currentLocation.js";
 import { addMyArea, getMyAreaLimit, loadMyAreas, removeMyArea } from "./location/myAreas.js";
 import { buildLocationRadarTimeline, sampleRadarAtLocation } from "./location/radarTimeline.js";
 import { sampleLightningAtLocation } from "./location/lightningStatus.js";
 import { sampleCurrentKikikuruStatus } from "./location/kikikuruStatus.js";
-import { buildMyAreaEarlyWarningSummaries, buildMyAreaWarningSummaries } from "./warningLocationInsights.js";
+import { buildMyAreaEarlyWarningSummaries, buildMyAreaWarningSummaries, findEarlyWarningAreaForMunicipality } from "./warningLocationInsights.js";
 import { createAdminNoticePush } from "./push/adminNoticePush.js";
 import { setupRemoteConfig } from "./remoteConfig.js";
 import { setupTheme } from "./ui/theme.js";
@@ -261,7 +261,6 @@ async function fetchWarningTabData(options = {}) {
 
   return await fetchWarningDetails({
     areaCode: options.areaCode,
-    includeEarlyWarnings: Boolean(options.includeEarlyWarnings),
     signal: options.signal
   });
 }
@@ -495,6 +494,7 @@ export function createWeatherApp() {
   });
   const loadRequestsByTab = new Map();
   let warningDetailsRequest = null;
+  let earlyWarningRequest = null;
   let warningKikikuruRequest = null;
   let riverFloodRequest = null;
   const warningDetailsLoadedAtByKey = new Map();
@@ -674,8 +674,6 @@ export function createWeatherApp() {
     }
     earthquakeNearbySearchActive = false;
     earthquakeView = "recent";
-    earthquakeSummaryPage = "earthquake";
-    showMobileEarthquakeSummaryPage("earthquake");
   }
 
   function handleTsunamiSourceChange() {
@@ -785,11 +783,7 @@ export function createWeatherApp() {
       selectedEewEventId = displayedEvents[0]?.eventId ?? "";
     }
     syncEewWaveAnimation();
-    if (displayedEvents.length) {
-      earthquakeView = "recent";
-      earthquakeSummaryPage = "earthquake";
-      showMobileEarthquakeSummaryPage("earthquake");
-    }
+    if (displayedEvents.length) earthquakeView = "recent";
     if (activeTab !== "earthquake" || earthquakeContentMode !== "earthquake") return;
     const tab = TABS.find((item) => item.id === "earthquake");
     if (tab) updateCurrentView(tab, latestDataByTab.earthquake ?? {});
@@ -828,11 +822,7 @@ export function createWeatherApp() {
     selectedEewEventId = displayedEvents[0]?.eventId ?? "";
     syncEewAlertIndicator();
     syncEewWaveAnimation();
-    if (localEewTestEvent) {
-      earthquakeView = "recent";
-      earthquakeSummaryPage = "earthquake";
-      showMobileEarthquakeSummaryPage("earthquake");
-    }
+    if (localEewTestEvent) earthquakeView = "recent";
     if (activeTab !== "earthquake" || earthquakeContentMode !== "earthquake") return;
     const tab = TABS.find((item) => item.id === "earthquake");
     if (tab) updateCurrentView(tab, latestDataByTab.earthquake ?? {});
@@ -883,6 +873,9 @@ export function createWeatherApp() {
     const cachedData = tab.id === "earthquake" && earthquakeContentMode === "volcano"
       ? volcanoData
       : latestDataByTab[tab.id];
+    if (tab.id === "warnings" && activeWarningView === "early") {
+      void refreshWarningDetails({ includeEarlyWarnings: true });
+    }
     if (cachedData) {
       let cachedViewUpdated = false;
       try {
@@ -942,10 +935,11 @@ export function createWeatherApp() {
     try {
       await yieldToMainThread();
       if (requestId !== activeLoadRequestId || activeTab !== tab.id) return;
-      const data = tab.id === "earthquake" && earthquakeContentMode === "volcano"
+      const nextData = tab.id === "earthquake" && earthquakeContentMode === "volcano"
         ? await fetchVolcanoXmlList()
         : await loadTabData(tab.id);
       if (requestId !== activeLoadRequestId || activeTab !== tab.id) return;
+      const data = tab.id === "warnings" ? mergeWarningTabData(latestDataByTab.warnings, nextData) : nextData;
       if (tab.id === "earthquake" && earthquakeContentMode === "volcano") {
         volcanoData = data;
         volcanoLoadedAt = Date.now();
@@ -2901,9 +2895,8 @@ if (layerId === "river") {
 
   function buildEarthquakeDisplayData(data = {}) {
     const distribution = earthquakeDistributionState.data;
-    const earthquakeMapView = earthquakeSummaryPage === "earthquake"
-      ? earthquakeView
-      : "recent";
+    const earthquakeMapView = isTsunamiSummaryActive("earthquake") ? "tsunami"
+      : earthquakeSummaryPage === "earthquake" ? earthquakeView : "recent";
     const showWorld = isWorldEarthquakeView() && !getDisplayedEewEvents().length;
     const distributionData = {
       earthquakeView,
@@ -3003,6 +2996,7 @@ if (layerId === "river") {
     if (tabId === "warnings") {
       if (!["status", "early"].includes(activeWarningView)) return null;
       const warningData = data ?? latestDataByTab.warnings ?? {};
+      if (activeWarningView === "early" && warningData.earlyDetailsFailed && !warningData.earlyDetailsLoaded) return null;
       return {
         type: "myAreas",
         warningView: activeWarningView,
@@ -3746,7 +3740,7 @@ if (layerId === "river") {
     if (!force && fresh) return cached;
 
     const nextData = await loadTabData(tabId);
-    latestDataByTab[tabId] = mergeRefreshedData(tabId, cached, nextData);
+    latestDataByTab[tabId] = mergeRefreshedData(tabId, latestDataByTab[tabId], nextData);
     tabDataLoadedAt[tabId] = Date.now();
     return latestDataByTab[tabId];
   }
@@ -4116,15 +4110,17 @@ if (layerId === "river") {
     try {
       const warningData = latestDataByTab.warnings ?? await fetchWarningTabData().catch(()=>null);
       if (requestId !== locationResolveRequestId) return;
-      if(warningData)latestDataByTab.warnings = warningData;
+      if (warningData && warningData !== latestDataByTab.warnings) {
+        latestDataByTab.warnings = mergeWarningTabData(latestDataByTab.warnings, warningData);
+      }
       const nextInfo = await resolveCurrentLocationInfo(coordinates, warningData??{}, fix);
       if (requestId !== locationResolveRequestId||currentLocationInfo.status!=="found") return;
       if(currentLocationInfo!==resolvingLocation) {
         nextInfo.coordinates=currentLocationInfo.coordinates;
         Object.assign(nextInfo,normalizeLocationFix(currentLocationInfo));
       }
-      currentLocationInfo = nextInfo;
-      void currentLocationWeather.refresh(nextInfo);
+      currentLocationInfo = withLatestLocationEarlyWarnings(nextInfo);
+      void currentLocationWeather.refresh(currentLocationInfo);
       lastResolvedLocation = {
         coordinates,
         resolvedAt: Date.now()
@@ -4320,7 +4316,8 @@ if (layerId === "river") {
   async function prefetchTabData(tabId) {
     if (latestDataByTab[tabId] || document.hidden) return;
     try {
-      latestDataByTab[tabId] = await loadTabData(tabId);
+      const nextData = await loadTabData(tabId);
+      latestDataByTab[tabId] = mergeRefreshedData(tabId, latestDataByTab[tabId], nextData);
       tabDataLoadedAt[tabId] = Date.now();
       if (tabId === "warnings") weatherMap?.prepareWarningData(latestDataByTab[tabId]);
     } catch (error) {
@@ -4347,14 +4344,54 @@ if (layerId === "river") {
   async function refreshCurrentLocationWarningInfo(warningData) {
     if (currentLocationInfo?.status !== "found" || !Array.isArray(currentLocationInfo.coordinates)) return;
     try {
-      const previous=currentLocationInfo;
-      const next=await resolveCurrentLocationInfo(previous.coordinates, warningData, previous);
-      if(currentLocationInfo===previous)currentLocationInfo=next;
+      const previous = currentLocationInfo;
+      const requestId = locationResolveRequestId;
+      const next = await resolveCurrentLocationInfo(previous.coordinates, warningData, previous);
+      if (requestId === locationResolveRequestId && currentLocationInfo.coordinates === previous.coordinates) {
+        currentLocationInfo = withLatestLocationEarlyWarnings(next);
+      }
       refreshSettingsModalView();
     } catch (error) {
       console.warn("[MeteoScope] current location warning refresh failed", error);
     }
   }
+
+  function withLatestLocationEarlyWarnings(location) {
+    const warningData = latestDataByTab.warnings;
+    if (!location.areaCode || !warningData?.earlyDetailsLoaded) return location;
+    const earlyArea = findEarlyWarningAreaForMunicipality(location.areaCode, warningData);
+    return { ...location, ...buildCurrentLocationEarlyWarningFields(earlyArea, warningData) };
+  }
+
+  function refreshEarlyWarningData({ force }) {
+    if (earlyWarningRequest) return earlyWarningRequest;
+    const loadedAt = warningDetailsLoadedAtByKey.get("early") ?? 0;
+    if (!force && hasFreshWarningDetails(latestDataByTab.warnings, loadedAt, { includeEarlyWarnings: true })) {
+      return latestDataByTab.warnings;
+    }
+    earlyWarningRequest = fetchEarlyWarningData()
+      .then((earlyData) => {
+        latestDataByTab.warnings = { ...latestDataByTab.warnings, ...earlyData, detailsLoaded: true, earlyDetailsFailed: false };
+        warningDetailsLoadedAtByKey.set("early", Date.now());
+        currentLocationInfo = withLatestLocationEarlyWarnings(currentLocationInfo);
+        if (activeTab === "warnings" && activeWarningView === "early") {
+          refreshWarningsView({ view: "early", updateMap: true });
+        } else {
+          weatherMap?.prepareWarningData(latestDataByTab.warnings);
+        }
+        refreshSettingsModalView();
+        return latestDataByTab.warnings;
+      })
+      .catch((error) => {
+        console.warn("[MeteoScope] early warning load failed", error);
+        latestDataByTab.warnings = { ...latestDataByTab.warnings, earlyDetailsFailed: true };
+        refreshWarningsView({ view: "early" });
+        return latestDataByTab.warnings;
+      })
+      .finally(() => { earlyWarningRequest = null; });
+    return earlyWarningRequest;
+  }
+
   async function refreshWarningDetailsData({
     force = false,
     areaCode = "",
@@ -4362,13 +4399,19 @@ if (layerId === "river") {
     abortOnTabChange = true
   } = {}) {
     const normalizedAreaCode = String(areaCode ?? "").trim();
-    const requestKey = includeEarlyWarnings ? "early" : (normalizedAreaCode ? `area:${normalizedAreaCode}` : "");
-    if (!requestKey) return latestDataByTab.warnings;
+    if (includeEarlyWarnings) {
+      await Promise.all([
+        refreshEarlyWarningData({ force }),
+        normalizedAreaCode ? refreshWarningDetailsData({ force, areaCode: normalizedAreaCode, abortOnTabChange }) : null
+      ]);
+      return latestDataByTab.warnings;
+    }
+    if (!normalizedAreaCode) return latestDataByTab.warnings;
+    const requestKey = `area:${normalizedAreaCode}`;
     const loadedAt = warningDetailsLoadedAtByKey.get(requestKey) ?? 0;
-    if (!force && hasFreshWarningDetails(latestDataByTab.warnings, loadedAt, {
-      areaCode: normalizedAreaCode,
-      includeEarlyWarnings
-    })) return latestDataByTab.warnings;
+    if (!force && hasFreshWarningDetails(latestDataByTab.warnings, loadedAt, { areaCode: normalizedAreaCode })) {
+      return latestDataByTab.warnings;
+    }
     if (warningDetailsRequest?.key === requestKey) return warningDetailsRequest.promise;
     warningDetailsRequest?.controller.abort();
 
@@ -4376,7 +4419,6 @@ if (layerId === "river") {
     const request = fetchWarningTabData({
       includeDetails: true,
       areaCode: normalizedAreaCode,
-      includeEarlyWarnings,
       signal: controller.signal
     })
       .then(async (detailsData) => {

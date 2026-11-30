@@ -8,6 +8,7 @@ export const WARNING_MAP_COLORS = Object.freeze({
 });
 
 export const WARNING_EMERGENCY_HATCH_COLOR = "#000000";
+const LIGHT_ADVISORY_COLOR = "#f6db45";
 
 export function getWarningLegendBackground(level) {
   const color = getWarningColor(level);
@@ -22,16 +23,17 @@ export const EARLY_WARNING_MAP_COLORS = Object.freeze({
 });
 
 // UI badges, outlook cells and list markers use the map's shared palette.
-export function applyWarningPalette(root) {
+export function applyWarningPalette(root, theme) {
   if (!root?.style) return;
-  for (const [level, color] of Object.entries(WARNING_MAP_COLORS)) {
-    root.style.setProperty(`--warning-map-${level}`, color);
+  for (const level of Object.keys(WARNING_MAP_COLORS)) {
+    root.style.setProperty(`--warning-map-${level}`, getWarningColor(level, theme));
   }
   root.style.setProperty("--warning-map-emergency-background", getWarningLegendBackground("emergency"));
 }
 
-export function getWarningColor(level) {
-  return WARNING_MAP_COLORS[level] ?? WARNING_MAP_COLORS.advisory;
+export function getWarningColor(level, theme = "dark") {
+  const advisory = theme === "light" ? LIGHT_ADVISORY_COLOR : WARNING_MAP_COLORS.advisory;
+  return level === "advisory" ? advisory : WARNING_MAP_COLORS[level] ?? advisory;
 }
 
 export function getEarlyWarningColor(level) {

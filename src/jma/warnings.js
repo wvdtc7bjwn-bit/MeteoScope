@@ -19,6 +19,7 @@ const EARLY_WARNING_WIND_ONLY_CLASS10_CODES = new Set([
 const WARNING_OFFICE_BATCH_SIZE = 8;
 const WARNING_MAP_TIME_TTL_MS = 20 * 1000;
 const WARNING_AREA_WORK_BUDGET_MS = 8;
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 let warningMapSnapshot = null;
 
 export { getPrefectureNameByCode } from "./warningCore.js";
@@ -26,58 +27,30 @@ export { getPrefectureNameByCode } from "./warningCore.js";
 export async function fetchWarningMap(options = {}) {
   const includeDetails = Boolean(options.includeDetails);
   const detailAreaCode = String(options.areaCode ?? "").trim();
-  const includeEarlyWarnings = Boolean(options.includeEarlyWarnings);
+  const includeEarlyWarnings = includeDetails && Boolean(options.includeEarlyWarnings);
   const signal = options.signal;
-  const [warningReports, municipalityIndexData] = await Promise.all([
+  const [warningReports, municipalityIndexData, earlyData] = await Promise.all([
     fetchWarningReports({ signal }),
-    fetchJson(JMA_ENDPOINTS.warningMunicipalityIndex, {
-      ttlMs: STATIC_DATA_CACHE_TTL_MS,
-      cache: "no-cache",
-      signal
-    })
+    fetchWarningMunicipalityIndex(signal),
+    includeEarlyWarnings ? fetchEarlyWarningData({ signal }) : null
   ]);
   await yieldToMainThread();
   const municipalityIndex = buildMunicipalityIndex(municipalityIndexData);
   let outlookByAreaCode = new Map();
-  let earlyWarnings = buildEmptyEarlyWarningData();
   let statusDetailsLoaded = false;
-  let earlyDetailsLoaded = false;
 
-  if (includeDetails) {
-    const [areaConst, weeklyAreaMapping] = await Promise.all([
-      fetchJson(JMA_ENDPOINTS.areaConst, {
-        ttlMs: STATIC_DATA_CACHE_TTL_MS,
-        cache: "force-cache",
-        signal
-      }),
-      includeEarlyWarnings ? fetchWeeklyAreaMapping({ signal }) : Promise.resolve({})
-    ]);
-    const areaHierarchy = buildAreaHierarchy(areaConst, municipalityIndex, weeklyAreaMapping);
-    const officeCode = detailAreaCode ? areaHierarchy.getOfficeCode(detailAreaCode) : "";
-    const [warningTimelineReports, earlyWarningReports, noWaveTideConst] = await Promise.all([
-      officeCode
-        ? fetchWarningTimelineReports({ officeCode, signal })
-        : Promise.resolve([]),
-      includeEarlyWarnings
-        ? fetchEarlyWarningReports({ signal })
-        : Promise.resolve([]),
-      includeEarlyWarnings
-        ? fetchNoWaveTideConst({ signal })
-        : Promise.resolve({})
-    ]);
+  if (includeDetails && detailAreaCode) {
+    const areaConst = await fetchWarningMetadata(JMA_ENDPOINTS.areaConst, signal);
+    const areaHierarchy = buildAreaHierarchy(areaConst, municipalityIndex);
+    const officeCode = areaHierarchy.getOfficeCode(detailAreaCode);
     if (officeCode) {
+      const warningTimelineReports = await fetchWarningTimelineReports({ officeCode, signal });
       outlookByAreaCode = buildWarningOutlookMap(
         warningTimelineReports,
         municipalityIndex,
         areaHierarchy
       );
       statusDetailsLoaded = true;
-      await yieldToMainThread();
-    }
-    if (includeEarlyWarnings) {
-      const noWaveTideIndex = buildNoWaveTideIndex(noWaveTideConst);
-      earlyWarnings = buildEarlyWarningData(earlyWarningReports, municipalityIndex, areaHierarchy, noWaveTideIndex);
-      earlyDetailsLoaded = true;
       await yieldToMainThread();
     }
   }
@@ -93,22 +66,50 @@ export async function fetchWarningMap(options = {}) {
     groups,
     activeAreas,
     outlookAreas,
-    earlyWarnings,
-    earlyAreas: earlyWarnings.areas,
-    earlyMunicipalityAreas: earlyWarnings.municipalityAreas,
+    ...(earlyData ?? buildEarlyWarningFields()),
     summary: `発表中 ${activeAreas.length} 市区町村`,
     latestTime: parseJmaTime(latestReportTime) ?? latestReportTime,
     updatedAt: parseJmaTime(latestReportTime) ?? "取得済み",
-    detailsLoaded: statusDetailsLoaded || earlyDetailsLoaded,
+    detailsLoaded: statusDetailsLoaded || Boolean(earlyData),
     statusDetailsLoaded,
-    statusDetailAreaCodes: statusDetailsLoaded ? [detailAreaCode] : [],
-    earlyDetailsLoaded
+    statusDetailAreaCodes: statusDetailsLoaded ? [detailAreaCode] : []
   };
 }
 
 export async function fetchWarningDetails(options = {}) {
   const normalizedOptions = typeof options === "string" ? { areaCode: options } : options;
   return fetchWarningMap({ ...normalizedOptions, includeDetails: true });
+}
+
+export async function fetchEarlyWarningData({ signal } = {}) {
+  const [reports, index, areaConst, weeklyAreas, noWaveTide] = await Promise.all([
+    fetchJson(JMA_ENDPOINTS.probabilityMap, {
+      ttlMs: 0,
+      cache: "no-cache",
+      signal,
+      validate: Array.isArray
+    }),
+    fetchWarningMunicipalityIndex(signal),
+    fetchWarningMetadata(JMA_ENDPOINTS.areaConst, signal),
+    fetchWarningMetadata(JMA_ENDPOINTS.weeklyForecastAreaMapping, signal),
+    fetchWarningMetadata(JMA_ENDPOINTS.noWaveTide, signal)
+  ]);
+  const municipalityIndex = buildMunicipalityIndex(index);
+  const hierarchy = buildAreaHierarchy(areaConst, municipalityIndex, weeklyAreas);
+  const earlyWarnings = buildEarlyWarningData(reports, municipalityIndex, hierarchy, buildNoWaveTideIndex(noWaveTide));
+  return buildEarlyWarningFields(earlyWarnings, true);
+}
+
+function fetchWarningMunicipalityIndex(signal) {
+  return fetchJson(JMA_ENDPOINTS.warningMunicipalityIndex, {
+    ttlMs: STATIC_DATA_CACHE_TTL_MS,
+    cache: "no-cache",
+    signal
+  });
+}
+
+function fetchWarningMetadata(url, signal) {
+  return fetchJson(url, { ttlMs: STATIC_DATA_CACHE_TTL_MS, cache: "force-cache", signal });
 }
 
 export async function fetchWarningReports(options = {}) {
@@ -204,57 +205,12 @@ async function fetchWarningOfficePayloads({ baseUrl, unavailableLabel, fallbackV
   return payloads;
 }
 
-async function fetchEarlyWarningReports(options = {}) {
-  try {
-    const reports = await fetchJson(JMA_ENDPOINTS.probabilityMap, {
-      ttlMs: 0,
-      cache: "no-cache",
-      signal: options.signal
-    });
-    return Array.isArray(reports) ? reports : [];
-  } catch (error) {
-    if (error?.name === "AbortError") throw error;
-    console.warn("[MeteoScope] early warning probability JSON unavailable", error);
-    return [];
-  }
-}
-
-async function fetchWeeklyAreaMapping(options = {}) {
-  try {
-    return await fetchJson(JMA_ENDPOINTS.weeklyForecastAreaMapping, {
-      ttlMs: STATIC_DATA_CACHE_TTL_MS,
-      cache: "force-cache",
-      signal: options.signal
-    });
-  } catch (error) {
-    if (error?.name === "AbortError") throw error;
-    console.warn("[MeteoScope] weekly forecast area mapping unavailable", error);
-    return {};
-  }
-}
-
-async function fetchNoWaveTideConst(options = {}) {
-  try {
-    return await fetchJson(JMA_ENDPOINTS.noWaveTide, {
-      ttlMs: STATIC_DATA_CACHE_TTL_MS,
-      cache: "force-cache",
-      signal: options.signal
-    });
-  } catch (error) {
-    if (error?.name === "AbortError") throw error;
-    console.warn("[MeteoScope] no-wave/tide JSON unavailable", error);
-    return {};
-  }
-}
-
-function buildEmptyEarlyWarningData() {
+function buildEarlyWarningFields(earlyWarnings = { raw: [], groups: [], areas: [], municipalityAreas: [], latestTime: "", updatedAt: "未取得" }, earlyDetailsLoaded = false) {
   return {
-    raw: [],
-    groups: [],
-    areas: [],
-    municipalityAreas: [],
-    latestTime: "",
-    updatedAt: "未取得"
+    earlyWarnings,
+    earlyAreas: earlyWarnings.areas,
+    earlyMunicipalityAreas: earlyWarnings.municipalityAreas,
+    earlyDetailsLoaded
   };
 }
 
@@ -705,52 +661,29 @@ function buildEarlyWarningRows(properties = [], slots = []) {
 }
 
 function buildEarlyWarningSlots(timeDefines = []) {
-  const dates = timeDefines.map((value) => new Date(value));
+  const times = timeDefines.map((value) => new Date(value).getTime());
   return timeDefines.map((value, index) => {
-    const start = dates[index];
-    const next = dates[index + 1];
-    const durationHours = Number.isFinite(next?.getTime?.())
-      ? Math.max(1, Math.round((next.getTime() - start.getTime()) / (60 * 60 * 1000)))
-      : fallbackEarlySlotDuration(start);
+    const start = times[index];
+    const next = times[index + 1];
+    const valid = Number.isFinite(start);
+    // Compute the JST day and hour once; each slot is reused across area rows.
+    const jst = new Date(start + JST_OFFSET_MS);
+    const startHour = valid ? jst.getUTCHours() : 0;
+    const durationHours = Number.isFinite(next)
+      ? Math.max(1, Math.round((next - start) / (60 * 60 * 1000)))
+      : 24 - startHour;
+    const endHour = Math.min(24, startHour + durationHours);
+    const day = jst.getUTCDate();
+    const displayLabel = durationHours >= 23 ? `${day}日`
+      : `${day}日 ${String(startHour).padStart(2, "0")}-${String(endHour).padStart(2, "0")}`;
     return {
       time: value,
       duration: `PT${durationHours}H`,
-      displayLabel: formatEarlySlotLabel(start, durationHours),
-      isDaily: isEarlyDailySlot(start, durationHours)
+      displayLabel: valid ? displayLabel : "--",
+      isDaily: valid && startHour === 0 && durationHours >= 23,
+      dateKey: valid ? jst.toISOString().slice(0, 10) : String(value ?? "")
     };
   });
-}
-
-function fallbackEarlySlotDuration(start) {
-  if (!(start instanceof Date) || Number.isNaN(start.getTime())) return 24;
-  const startHour = Number(getJstDatePart(start, "hour"));
-  return startHour > 0 ? Math.max(1, 24 - startHour) : 24;
-}
-
-function formatEarlySlotLabel(start, durationHours) {
-  if (!(start instanceof Date) || Number.isNaN(start.getTime())) return "--";
-  const day = getJstDatePart(start, "day");
-  if (durationHours >= 23) return `${Number(day)}日`;
-
-  const startHour = Number(getJstDatePart(start, "hour"));
-  const endHourValue = startHour + durationHours;
-  const endHour = endHourValue >= 24 ? 24 : endHourValue;
-  return `${Number(day)}日 ${String(startHour).padStart(2, "0")}-${String(endHour).padStart(2, "0")}`;
-}
-
-function isEarlyDailySlot(start, durationHours) {
-  if (!(start instanceof Date) || Number.isNaN(start.getTime())) return false;
-  return Number(getJstDatePart(start, "hour")) === 0 && durationHours >= 23;
-}
-
-function getJstDatePart(date, type) {
-  const parts = new Intl.DateTimeFormat("ja-JP", {
-    day: "2-digit",
-    hour: "2-digit",
-    hourCycle: "h23",
-    timeZone: "Asia/Tokyo"
-  }).formatToParts(date);
-  return parts.find((part) => part.type === type)?.value ?? "00";
 }
 
 export function normalizeEarlyWarningType(type) {
@@ -828,12 +761,12 @@ function normalizeEarlyWarningRows(rows) {
 
   normalizedRows.forEach((row) => {
     row.slots.forEach((slot) => {
-      if (!slot.isDaily) coveredPartialDays.add(earlySlotDateKey(slot));
+      if (!slot.isDaily) coveredPartialDays.add(slot.dateKey);
     });
   });
 
   normalizedRows.forEach((row) => {
-    row.slots = row.slots.filter((slot) => !slot.isDaily || !coveredPartialDays.has(earlySlotDateKey(slot)));
+    row.slots = row.slots.filter((slot) => !slot.isDaily || !coveredPartialDays.has(slot.dateKey));
   });
 
   syncDailyRainAndLandslideRows(normalizedRows);
@@ -865,19 +798,6 @@ function syncDailyRainAndLandslideRows(rows) {
     });
     row.slots = [...slotsByKey.values()].sort((a, b) => new Date(a.time).getTime() - new Date(b.time).getTime());
   });
-}
-
-function earlySlotDateKey(slot) {
-  const date = new Date(slot?.time ?? "");
-  if (Number.isNaN(date.getTime())) return String(slot?.time ?? "");
-  const parts = new Intl.DateTimeFormat("ja-JP", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone: "Asia/Tokyo"
-  }).formatToParts(date);
-  const getPart = (type) => parts.find((part) => part.type === type)?.value ?? "00";
-  return `${getPart("year")}-${getPart("month")}-${getPart("day")}`;
 }
 
 function buildEarlyWarningSummary(rows) {

@@ -41,5 +41,12 @@ context.earthquakeSummaryPage = 'tsunami';
 context.followLatestEarthquakeUpdate([previous], [{ ...previous, id: 'retained', eventTimeRaw: '2026-11-12T12:00:00+09:00' }]);
 assert.equal(context.activeEarthquakeId, 'retained', 'domestic data stays current while browsing the world list');
 assert.equal(context.earthquakeSummaryPage, 'tsunami', 'new reports do not disrupt the chosen view');
+context.recentEarthquakeScope = 'japan';
+for (const page of ['tsunami', 'tide']) {
+  context.earthquakeSummaryPage = page;
+  context.followLatestEarthquakeUpdate([previous], [{ ...previous, id: 'domestic', eventTimeRaw: '2026-11-12T13:00:00+09:00' }]);
+  assert.equal(context.activeEarthquakeId, 'domestic');
+  assert.equal(context.earthquakeSummaryPage, page, 'domestic reports preserve the selected summary');
+}
 assert.equal((source.match(/followLatestEarthquakeUpdate\(previousEarthquakes, earthquakes\)/g) ?? []).length, 2);
 console.log('Latest earthquake follow: new event, update, duplicate, stale, initial, invalid and cleanup passed.');

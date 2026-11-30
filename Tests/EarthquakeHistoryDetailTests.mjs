@@ -1,12 +1,13 @@
 import { readStylesheet } from "./helpers/readStylesheet.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 import {
   buildHistoricalIntensityAreaFeatures,
   normalizeEarthquakeHistoryEvent,
   normalizeEarthquakeHistoryEventId
 } from "../src/jma/earthquakeHistoryDetail.js";
-import { getEarthquakeIntensityRank } from "../src/earthquakeIntensity.js";
+import { getEarthquakeIntensityColor, getEarthquakeIntensityRank } from "../src/earthquakeIntensity.js";
 
 // Geometry bounds are reusable, but each report must get its own intensity.
 let coordinateReads = 0;
@@ -126,8 +127,8 @@ assert.match(map, /earthquakeHistoryId: String\(item\.id\)/u);
 assert.match(map, /isHistoricalEarthquake: true/u);
 assert.match(map, /if \(feature\?\.properties\?\.isHistoricalEarthquake === true\)[\s\S]*?hideMapInfo\("earthquake-distribution"\);[\s\S]*?return;/u);
 assert.match(map, /historicalEarthquakeDetailVisible === true\)[\s\S]*?hideMapInfo\("earthquake-distribution"\)/u);
-assert.match(map, /markerType: detailVisible && selected \? "cross" : "hypocenter-distribution"/u);
-assert.match(map, /EARTHQUAKE_INTERACTIVE_LAYERS = \[[^\]]*"sample-circle", \.\.\.TSUNAMI_OBSERVATION_LAYERS, "sample-cross"/u);
+assert.match(map, /EARTHQUAKE_INTERACTIVE_LAYERS = \[[^\]]*"sample-circle", \.\.\.COASTAL_OBSERVATION_LAYERS, "sample-cross"/u);
+assert.match(map, /COASTAL_OBSERVATION_LAYERS = \[[^\]]*\.\.\.TSUNAMI_OBSERVATION_LAYERS\]/u);
 assert.match(map, /EARTHQUAKE_INTERACTIVE_LAYERS = \[EEW_AREA_FILL_LAYER_ID,/u,
   "EEW予想震度区域をタップして詳細を確認できる");
 assert.match(map, /markerType: "earthquake-station"/u);
@@ -166,4 +167,22 @@ assert.match(panel, /formatMobileEarthquakeTime\(liveHypocenter\?\.originTime \|
   "過去地震の要約バーには発生年を含む日時を表示する");
 assert.match(vite, /localEarthquakeHistoryEventApi\(\)/u);
 assert.match(vite, /handleEarthquakeHistoryEventRequest/u);
+
+const mapContext = vm.createContext({
+  getEarthquakeMapView: () => "history", getEarthquakeIntensityColor,
+  createTideStationFeatures: () => [], createEarthquakeAreaIntensityMarkers: () => [], buildHistoricalEarthquakePopup: () => ""
+});
+vm.runInContext(map.slice(map.indexOf("function createEarthquakeFeatures("), map.indexOf("function createEarthquakeAreaIntensityMarkers(")), mapContext);
+const archiveEvent = { id: "first", longitude: 159, latitude: 53, magnitude: 6.8, maxIntensity: "1" };
+const history = {
+  earthquakeArchiveItems: [archiveEvent, { ...archiveEvent, id: "other" }],
+  selectedHistoricalEarthquakeId: archiveEvent.id
+};
+const [first, other] = mapContext.createEarthquakeFeatures(history);
+assert.equal(first.properties.markerType, "hypocenter-distribution");
+for (const property of ["radius", "strokeWidth", "opacity", "sortKey"]) {
+  assert.equal(first.properties[property], other.properties[property], "the preselected list result uses the same marker style as matching events");
+}
+const [opened] = mapContext.createEarthquakeFeatures({ ...history, historicalEarthquakeDetailVisible: true });
+assert.equal(opened.properties.markerType, "cross", "the detail view still marks the selected epicenter with a cross");
 console.log("Earthquake history detail tests passed.");
