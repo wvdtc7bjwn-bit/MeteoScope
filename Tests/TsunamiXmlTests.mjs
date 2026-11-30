@@ -16,6 +16,10 @@ assert.deepEqual(
   classifyEarthquakeTsunamiComment("この地震による津波の心配はありません。"),
   { level: "none", label: "津波の心配なし" }
 );
+assert.deepEqual(classifyEarthquakeTsunamiComment("津波の有無を調査中です。"),
+  { level: "unknown", label: "津波調査中" }
+);
+assert.equal(classifyEarthquakeTsunamiComment("震源の深さを調査中です。"), null);
 assert.deepEqual(
   classifyEarthquakeTsunamiComment(
     "津波警報等（大津波警報・津波警報あるいは津波注意報）を発表中です。",

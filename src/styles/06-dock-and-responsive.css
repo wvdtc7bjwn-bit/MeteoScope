@@ -1508,6 +1508,10 @@
     color: #fff;
   }
 
+  .is-event-summary .mobile-dock-earthquake-facts .earthquake-tsunami-status:is(.level-unknown, .level-unavailable) {
+    color: var(--muted);
+  }
+
   .mobile-dock-tsunami-main {
     display: grid;
     grid-template-columns: 50px minmax(0, 1fr) 62px;

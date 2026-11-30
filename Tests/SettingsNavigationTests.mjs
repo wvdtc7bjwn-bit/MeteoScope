@@ -24,7 +24,8 @@ assert.equal(navigation.current().query, "");
 
 const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const groups = [...page.matchAll(/<section\s+class="(settings-group(?: [^"]+)?)"([^>]*)>/g)];
-assert.equal(groups.length, 20, "existing settings, clock shortcut and AMeDAS chart display remain available");
+assert.equal(groups.length, 21, "existing settings and the new licenses page remain available");
+assert.match(page, /data-settings-section="support">\s*<button[^>]*><span[^>]*><strong>ライセンス<\/strong>[\s\S]*?data-settings-legal-document="licenses"/);
 for (const [, classes, attributes] of groups) {
   const matches = SETTINGS_CATEGORIES.filter(category => category.selector.split(", ").some(selector =>
     selector.startsWith(".") ? classes.split(" ").includes(selector.slice(1)) : attributes.includes('data-settings-section="support"')));

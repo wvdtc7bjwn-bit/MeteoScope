@@ -69,7 +69,24 @@ const translatedPlaces = [
   ["18 km ESE of Güvercinlik, Turkey", "トルコ・ギュヴェルジンリクの東南東18km"],
   ["Kepulauan Babar, Indonesia", "インドネシア・ババル諸島"],
   ["170 km WNW of Port-Olry, Vanuatu", "バヌアツ・ポート・オルリーの西北西170km"],
-  ["Unknown River", "Unknown River"]
+  ["Unknown River", "Unknown River"],
+  ["284 km ESE of Attu Station, Alaska", "アラスカ州・アッツ・ステーションの東南東284km"],
+  ["293 km ESE of Attu Station, AK", "アラスカ州・アッツ・ステーションの東南東293km"],
+  ["5 km SW of Manhattan Beach, California", "カリフォルニア州・マンハッタンビーチの南西5km"],
+  ["12 km E of Anchorage, Alaska", "アラスカ州・アンカレッジの東12km"],
+  ["105 km ENE of Georgetown, Saint Helena", "セントヘレナ・ジョージタウンの東北東105km"],
+  ["78 km SSW of Lakatoro, Vanuatu", "バヌアツ・ラカトロの南南西78km"],
+  ["70 km WSW of Modisi, Indonesia", "インドネシア・モディシの西南西70km"],
+  ["9 km N of Delta, B.C., MX", "メキシコ・バハ・カリフォルニア州・デルタの北9km"],
+  ["4 km S of Narutō, Japan", "日本・成東の南4km"],
+  ["4 km S of Naruto, Japan", "日本・Narutoの南4km"],
+  ["central Mid-Atlantic Ridge", "大西洋中央海嶺中央部"],
+  ["northern Mid-Atlantic Ridge", "大西洋中央海嶺北部"],
+  ["Mid-Indian Ridge", "中央インド洋海嶺"],
+  ["southeast of the Loyalty Islands", "ロイヤルティ諸島の南東方"],
+  ["off the coast of Oregon", "オレゴン州沖"],
+  ["off the west coast of northern Sumatra", "スマトラ島北部の西岸沖"],
+  ["Pagan region, Northern Mariana Islands", "北マリアナ諸島・パガン島周辺"]
 ];
 const localizedEvents = normalizeWorldEarthquakes({
   type: "FeatureCollection",
@@ -90,6 +107,7 @@ const localizedState = { status: "ok", events: localizedEvents };
 assert.match(buildWorldEarthquakesList(localizedState, "place0"), /ロシア・エリゾボの北北西62km/u);
 assert.match(buildWorldEarthquakesList(localizedState, "place1"), /インドネシア・トベロの北西164km/u);
 assert.match(buildWorldEarthquakesList(localizedState, "place1"), /カリフォルニア州・マンハッタンビーチの南西5km/u);
+assert.match(buildWorldEarthquakesList(localizedState, "place1"), /アラスカ州・アッツ・ステーションの東南東284km/u);
 const compactScope = buildRecentEarthquakeScopeToggle("japan", true);
 assert.match(compactScope, /aria-pressed="true">JMA<\/button>/u);
 assert.match(compactScope, /aria-pressed="false">USGS<\/button>/u);

@@ -937,9 +937,12 @@ V 北向き|V northward
 1点検知|Single-station detection
 1点検知と確認された速報|Confirmed single-station detection
 M調査中|M under investigation
+規模調査中|Magnitude under investigation
 M不明|M unknown
 M仮定値|M assumed
 深さ調査中|Depth under investigation
+深さ —|Depth —
+津波調査中|Tsunami pending
 深さ仮定値|Depth assumed
 （仮定）|(assumed)
 仮定震源|Assumed source
