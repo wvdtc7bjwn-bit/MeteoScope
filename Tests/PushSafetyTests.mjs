@@ -1,5 +1,26 @@
 import assert from "node:assert/strict";
 import { onRequest, runPushMaintenance } from "../functions/api/push/[[path]].js";
+import cronWorker from "../workers/warning-push-cron.js";
+import { parseWebPushEndpoint } from "../functions/_shared/pushSecurity.js";
+
+const pushEndpoint = "https://fcm.googleapis.com/fcm/send/test-subscription";
+for (const endpoint of [pushEndpoint, "https://updates.push.services.mozilla.com/wpush/test", "https://web.push.apple.com/test", "https://wns2-test.notify.windows.com/test"]) {
+  assert.ok(parseWebPushEndpoint(endpoint));
+}
+for (const endpoint of ["https://example.test/push", "http://fcm.googleapis.com/sub", "https://fcm.googleapis.com:444/sub"]) {
+  assert.equal(parseWebPushEndpoint(endpoint), null);
+}
+for (const [handler, pathname] of [
+  [(request, env) => onRequest({ request, env }), "/api/push/check"],
+  [(request, env) => cronWorker.fetch(request, env), "/check"]
+]) {
+  const url = new URL(pathname, "https://example.test");
+  const env = { PUSH_CHECK_TOKEN: "local-only-test-token" };
+  assert.equal((await handler(new Request(url), env)).status, 405);
+  assert.equal((await handler(new Request(url, { method: "POST" }), {})).status, 403);
+  url.searchParams.set("token", env.PUSH_CHECK_TOKEN);
+  assert.equal((await handler(new Request(url, { method: "POST" }), env)).status, 403);
+}
 
 const canonicalArea = {
   areaCode: "2920101",
@@ -31,7 +52,7 @@ const webSubscriptionResponse = await onRequest({
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       subscription: {
-        endpoint: "https://push.example.test/subscription",
+        endpoint: pushEndpoint,
         keys: { p256dh: "public-key", auth: "auth-secret" }
       },
       area: canonicalArea,
@@ -163,7 +184,7 @@ const pendingResponse = await onRequest({
   request: new Request("https://example.test/api/push/pending", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ endpoint: "https://push.example.test/subscription" })
+    body: JSON.stringify({ endpoint: pushEndpoint })
   }),
   env: { NOTIFICATIONS_DB: heartbeatD1 }
 });

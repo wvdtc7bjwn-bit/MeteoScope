@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node scripts/run-all-tests.mjs",
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host localhost",
     "build": "vite build",
     "preview": "vite preview",
     "data:update:hazard-maps": "node scripts/update-municipal-hazard-maps.mjs",
@@ -69,18 +69,18 @@
   },
   "dependencies": {
     "@mapbox/vector-tile": "2.0.5",
-    "maplibre-gl": "^5.24.0",
+    "maplibre-gl": "^6.4.1",
     "pbf": "4.0.2",
-    "pdfjs-dist": "^6.1.200"
+    "pdfjs-dist": "^6.2.108"
   },
   "devDependencies": {
     "@maplibre/geojson-vt": "6.1.0",
     "@maplibre/vt-pbf": "4.3.2",
     "@turf/simplify": "^7.2.0",
-    "@xmldom/xmldom": "^0.8.11",
-    "adm-zip": "^0.6.0",
+    "@xmldom/xmldom": "^0.8.15",
+    "adm-zip": "^0.6.1",
     "postcss": "^8.5.18",
     "shapefile": "^0.6.6",
-    "vite": "^6.4.3"
+    "vite": "^6.4.5"
   }
 }

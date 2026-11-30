@@ -23,7 +23,7 @@ for (const id of ["eew-hypocenter-cross", "eew-hypocenter-note"]) {
 vm.runInContext(source.slice(source.indexOf("function createEewFeatureCollection("), source.indexOf("function getJma2001WaveDistances(")), context);
 const frame = event => context.createEewFeatureCollection([event], now);
 const style = (expression, feature) => {
-  const compiled = createExpression(expression);
+  const compiled = createExpression(expression, "layers.eew-hypocenter");
   assert.equal(compiled.result, "success");
   return compiled.value.evaluate({ zoom: 6 }, feature);
 };

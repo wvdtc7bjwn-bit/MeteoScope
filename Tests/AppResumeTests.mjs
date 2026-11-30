@@ -15,8 +15,10 @@ const context = vm.createContext({
   window: { isSecureContext: true, location: { reload: () => reloads++ },
     addEventListener: (name, callback) => listeners.set(name, callback) }, console
 });
-vm.runInContext(main.slice(main.indexOf('function registerAppServiceWorker()'), main.indexOf('function setupConnectionStatus()')), context);
-context.registerAppServiceWorker();
+vm.runInContext(main.slice(main.indexOf('function registerAppServiceWorker('), main.indexOf('function setupConnectionStatus()')), context);
+context.registerAppServiceWorker('/MeteoScope/');
+assert.equal(listeners.has('load'), false, 'subpath hosting cannot register the root service worker');
+context.registerAppServiceWorker('/');
 listeners.get('load')();
 await Promise.resolve();
 workerListeners.get('controllerchange')?.();
