@@ -68,7 +68,7 @@ Object.assign(context, {
   getAmedasDailyMaxLabel: () => "Maximum"
 });
 vm.runInContext("let revealAmedasChartAfterLoad = true;", context);
-vm.runInContext(panel.slice(panel.indexOf("function renderAmedasDailyChart("), panel.indexOf("function buildAmedasDailyChartPeriodToggle(")), context);
+vm.runInContext(panel.slice(panel.indexOf("function renderAmedasDailyChart("), panel.indexOf("function buildAmedasDailyChartSvg(")), context);
 const state = {selectedAmedasStationId: "x", amedasDailyChart: {metricId: "precipitation", precipitationPeriod: "1h", status: "loading"}};
 context.renderAmedasDailyChart({id: "amedas"}, state, {id: "precipitation"});
 assert.equal(root.style.minHeight, "380px", "Keep the previous plot height while loading");

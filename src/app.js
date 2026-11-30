@@ -1017,7 +1017,6 @@ export function createWeatherApp() {
 
   function selectAmedasDailyChartDay(dayOffset) {
     const normalizedDayOffset = Number(dayOffset) === 1 ? 1 : 0;
-    if (normalizedDayOffset === 1 && !earlyAccessEnabled) return;
     if (normalizedDayOffset === amedasDailyChartDayOffset) return;
     amedasDailyChartDayOffset = normalizedDayOffset;
     const selectedPoint = findAmedasStation(selectedAmedasStationId);
@@ -1055,12 +1054,6 @@ export function createWeatherApp() {
       earthquakeNearbySearchActive = false;
       earthquakeView = "recent";
       if (activeTab === "earthquake") updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
-    }
-    if ((!earlyAccessEnabled && amedasDailyChartDayOffset === 1)
-      || amedasDailyChart.displayMode !== getAmedasChartDisplayMode()) {
-      amedasDailyChartDayOffset = 0;
-      const selectedPoint = findAmedasStation(selectedAmedasStationId);
-      if (selectedPoint) void loadAmedasDailyChart(selectedPoint, activeAmedasMetric, 0);
     }
     if (activeTab === "amedas") refreshAmedasPanel();
     refreshSettingsModalView();
@@ -2480,7 +2473,7 @@ if (layerId === "river") {
     dayOffset = amedasDailyChartDayOffset,
     precipitationPeriod = activeAmedasPrecipitationPeriod
   ) {
-    const displayMode = getAmedasChartDisplayMode();
+    const displayMode = amedasChartDisplay;
     if (displayMode === "continuous") dayOffset = 0;
     const requestId = ++amedasDailyChartRequestId;
     amedasDailyChart = {
@@ -4572,10 +4565,6 @@ if (layerId === "river") {
       earlyAccessEnabled,
       earlyAccessState
     };
-  }
-
-  function getAmedasChartDisplayMode() {
-    return earlyAccessEnabled ? amedasChartDisplay : "daily";
   }
 
   function setAmedasChartDisplay(value) {

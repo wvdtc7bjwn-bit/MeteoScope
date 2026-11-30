@@ -56,9 +56,37 @@ saveAmedasChartDisplay("daily", store); assert.equal(loadAmedasChartDisplay(stor
 saveAmedasChartDisplay("bad", store); assert.equal(loadAmedasChartDisplay(store), "continuous");
 assert.equal(loadAmedasChartDisplay({getItem(){throw Error("denied");}}), "continuous");
 
+const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+const station = { id: "44132", name: "東京" };
+const chartRequests = [];
+const guest = vm.createContext({
+  earlyAccessEnabled: false, amedasChartDisplay: loadAmedasChartDisplay(),
+  amedasDailyChartDayOffset: 0, amedasDailyChartRequestId: 0, amedasDailyChart: {},
+  selectedAmedasStationId: station.id, activeAmedasMetric: "temperature", activeAmedasPrecipitationPeriod: "1h",
+  latestDataByTab: { amedas: { latestRawTime: "2027-01-01T00:10:00+09:00" } },
+  findAmedasStation: () => station, refreshAmedasPanel() {},
+  async fetchAmedasChartSeries(...args) { chartRequests.push(args); return {}; }
+});
+vm.runInContext(app.slice(app.indexOf("  function selectAmedasDailyChartDay("), app.indexOf("  async function refreshEarlyAccess(")), guest);
+vm.runInContext(app.slice(app.indexOf("  async function loadAmedasDailyChart("), app.indexOf("  function updateCurrentView(")), guest);
+await guest.loadAmedasDailyChart(station, "temperature");
+assert.deepEqual(chartRequests[0].slice(3), [0, "1h", "continuous"], "The default continuous timeline is available without Early Access");
+guest.amedasChartDisplay = "daily";
+guest.selectAmedasDailyChartDay(1);
+assert.deepEqual(chartRequests[1].slice(3), [1, "1h", "daily"], "A guest's Yesterday selection loads the previous day");
+
 const panel = await readFile(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8");
 const context = vm.createContext({AMEDAS_CHART_LAYOUT, AMEDAS_SUMMARY_CHART_LAYOUT, formatAmedasChartDate, getAmedasChartAxis, splitAmedasChartSegments,
-  getCurrentLanguage: () => "ja", escapeHtml: String, getAmedasDailySeriesTitle: () => "昨日から今日の気温", formatAmedasDailyAxis: String, formatAmedasDailyValue: value => `${value}℃`});
+  getCurrentLanguage: () => "ja", escapeHtml: String, getAmedasDailySeriesTitle: () => "昨日から今日の気温", formatAmedasDailyAxis: String, formatAmedasDailyValue: value => `${value}℃`,
+  getAmedasPrecipitationPeriod: () => ({ id: "1h" }), bindAmedasChartInspection() {} });
+vm.runInContext(panel.slice(panel.indexOf("function renderAmedasDailyChart("), panel.indexOf("function buildAmedasDailyChartSvg(")), context);
+const dailyChartRoot = { style: {}, getBoundingClientRect: () => ({ height: 140 }) };
+context.renderAmedasDailyChart({ id: "amedas" }, {
+  earlyAccessEnabled: false, selectedAmedasStationId: station.id, amedasDailyChartDayOffset: 1,
+  amedasDailyChart: { status: "loading", displayMode: "daily", metricId: "temperature", dayOffset: 1 }
+}, { id: "temperature" }, dailyChartRoot);
+assert.match(dailyChartRoot.innerHTML, /data-amedas-chart-day="1" aria-pressed="true"[^>]*>昨日<\/button>/u,
+  "The daily chart exposes the Yesterday button to guests");
 vm.runInContext(panel.slice(panel.indexOf("function buildAmedasDailyChartSvg("), panel.indexOf("function getRadarFrameKindLabel(")), context);
 vm.runInContext(panel.slice(panel.indexOf("function buildAmedasTemperatureNormalLegend("), panel.indexOf("function formatAmedasDailyAxis(")), context);
 for (const layout of [AMEDAS_CHART_LAYOUT, AMEDAS_SUMMARY_CHART_LAYOUT]) {

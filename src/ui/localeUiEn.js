@@ -70,7 +70,6 @@ AMeDASグラフの表示|AMeDAS chart display
 昨日から連続|Yesterday and today
 日別|Separate days
 昨日と今日の観測値を一続きで表示するか、日ごとに切り替えて表示するかを選びます。|Show yesterday and today on one timeline, or switch between separate daily charts.
-昨日のグラフはアーリーアクセスで利用できます。|Yesterday's chart is available with Early Access.
 観測点のグラフを、昨日から連続して表示するか日ごとに表示するかを選びます。|Choose a continuous timeline from yesterday or separate daily observation charts.
 時計バーのボタン|Clock bar button
 よく使う機能を割り当て|Choose a shortcut

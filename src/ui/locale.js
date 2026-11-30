@@ -755,7 +755,6 @@ const STATIC_UI_TRANSLATIONS = new Map(Object.entries({
   "開発中の機能を先行して利用できます。動作や表示は今後変更される場合があります。": "Try features that are still in development. Their behavior and appearance may change.",
   "利用できる先行機能": "Early access features",
   "過去の地震と震源付近の地震の検索": "Search past and nearby earthquakes",
-  "アメダス観測点の前日のグラフ": "Previous-day AMeDAS station charts",
   "過去7日分の天気図": "Weather charts from the past 7 days",
   "高層気象のエマグラムとGFS地点モデル": "Upper-air emagrams and GFS point models",
   "公開版ではMeteoScopeアカウントへのログインと管理者の許可が必要です。": "On the public app, you need a MeteoScope account and administrator approval.",

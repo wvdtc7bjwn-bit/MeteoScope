@@ -522,8 +522,6 @@ function renderSettingsAmedasChart() {
   document.querySelectorAll("[data-settings-amedas-chart]").forEach(button => {
     button.setAttribute("aria-checked", String(button.dataset.settingsAmedasChart === (state.amedasChartDisplay ?? "continuous")));
   });
-  const note = document.querySelector("[data-settings-amedas-chart-access]");
-  if (note) note.hidden = Boolean(state.earlyAccessEnabled);
 }
 
 function renderSettingsMyAreas() {
