@@ -198,12 +198,14 @@ function bindEvents() {
 function showLogin() {
   elements.loginView.hidden = false;
   elements.dashboardView.hidden = true;
+  elements.logoutButton.hidden = true;
   elements.password.focus();
 }
 
 function showDashboard() {
   elements.loginView.hidden = true;
   elements.dashboardView.hidden = false;
+  elements.logoutButton.hidden = false;
   setMessage(elements.loginMessage, "");
   workspace?.selectSection(location.hash.slice(1));
 }
@@ -253,7 +255,7 @@ async function refreshDashboard({ retry = false } = {}) {
   elements.loadErrors.hidden = !failedResources.length;
   elements.loadErrorText.textContent = failedResources.length
     ? `取得できなかった項目：${failedResources.map(item => item.label).join("、")}。ほかの項目は利用できます。` : "";
-  setMessage(elements.dashboardMessage, failedResources.length ? "一部の情報を取得できませんでした。" : "最新の情報を取得しました。", failedResources.length ? "error" : "success");
+  if (elements.dashboardMessage.textContent === "読み込み中...") setMessage(elements.dashboardMessage, "");
   dashboardLoading = false;
   elements.retryLoadButton.disabled = false;
 }
@@ -303,7 +305,12 @@ function renderAccounts() {
   if (!elements.accountList) return;
   if (elements.accountCount) elements.accountCount.textContent = `${formatInteger(currentAccountTotal)}件`;
   const accounts = filterAdminAccounts(currentAccounts, elements.accountSearch?.value, elements.accountFilter?.value);
-  if (elements.accountFilterCount) elements.accountFilterCount.textContent = `読み込み済み${formatInteger(currentAccounts.length)}件のうち${formatInteger(accounts.length)}件を表示${nextAccountOffset !== null ? "。続きは「さらに表示」から読み込めます。" : ""}`;
+  if (elements.accountFilterCount) {
+    const filtering = Boolean(elements.accountSearch.value.trim() || elements.accountFilter.value !== "all");
+    elements.accountFilterCount.textContent = filtering
+      ? `${formatInteger(accounts.length)}件が一致（読み込み済み ${formatInteger(currentAccounts.length)}件）`
+      : "";
+  }
   if (!currentAccounts.length) {
     elements.accountList.innerHTML = `<p class="admin-muted">登録済みアカウントはありません。</p>`;
   } else if (!accounts.length) {
@@ -313,20 +320,25 @@ function renderAccounts() {
       <article class="admin-account-item">
         <div class="admin-account-name">
           <strong>${escapeHtml(account.displayName || "名称未設定")}</strong>
-          <span>ログインID：${escapeHtml(account.username || "--")}</span>
-        </div>
-        <div class="admin-account-meta">
-          <span>作成 ${escapeHtml(formatAdminDate(account.createdAt))}</span>
+          <span>${escapeHtml(account.username || "--")} · 登録 ${escapeHtml(formatAdminDate(account.createdAt))}</span>
           <small>ID ${escapeHtml(account.id || "--")}</small>
         </div>
-        <button class="admin-secondary-button" type="button" data-account-early-access="${escapeAttribute(account.id || "")}" aria-pressed="${account.earlyAccessAllowed ? "true" : "false"}">${account.earlyAccessAllowed ? "許可中 · 解除する" : "先行機能を許可"}</button>
-        <label class="admin-account-fault-source">産総研データの利用
-          <select data-account-active-fault-source="${escapeAttribute(account.id || "")}" ${account.earlyAccessAllowed ? "" : "disabled"}>
-            <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>許可しない</option>
-            <option value="gsj" ${account.activeFaultSource === "gsj" ? "selected" : ""}>許可する</option>
-          </select>
-        </label>
-        <button class="admin-danger-button" type="button" data-delete-account="${escapeAttribute(account.id || "")}">完全に削除</button>
+        <div class="admin-account-access">
+          <div class="admin-account-access-row">
+            <span class="admin-access-state" data-access="${account.earlyAccessAllowed ? "allowed" : "off"}">${account.earlyAccessAllowed ? "先行機能を許可中" : "先行機能は未許可"}</span>
+            <button class="admin-small-button" type="button" data-account-early-access="${escapeAttribute(account.id || "")}">${account.earlyAccessAllowed ? "解除" : "許可"}</button>
+          </div>
+          ${account.earlyAccessAllowed ? `<label class="admin-account-fault-source">断層データの利用範囲
+            <select data-account-active-fault-source="${escapeAttribute(account.id || "")}">
+              <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>J-SHISのみ</option>
+              <option value="gsj" ${account.activeFaultSource === "gsj" ? "selected" : ""}>産総研も選択可</option>
+            </select>
+          </label>` : ""}
+        </div>
+        <details class="admin-account-actions">
+          <summary>その他</summary>
+          <button class="admin-small-button danger" type="button" data-delete-account="${escapeAttribute(account.id || "")}">アカウント削除</button>
+        </details>
       </article>
     `).join("");
   }
@@ -513,11 +525,15 @@ function formatAdminDate(value) {
 }
 
 function renderStatus(status) {
+  const bindingRows = [
+    ["D1 データベース", "d1", "利用可能"],
+    ["R2 ストレージ", "r2", "利用可能"],
+    ["CDNキャッシュ削除", "cachePurge", "設定済み"]
+  ].map(([label, key, message]) => status.bindings?.[key]
+    ? [label, message, "available"] : [label, "未設定", "unconfigured"]);
   const rows = [
-    ["D1", status.bindings?.d1 ? "利用可能" : "未設定"],
-    ["R2", status.bindings?.r2 ? "利用可能" : "未設定"],
-    ["キャッシュ削除", status.bindings?.cachePurge ? "設定済み" : "未設定"],
-    ["現在時刻", status.nowJst || "--"],
+    ...bindingRows,
+    ["取得時刻", status.nowJst || "--"],
     ["設定更新", status.configUpdatedAt || "--"],
     ["現在地投稿（UTC当日）", status.communityReports?.migrationRequired
       ? "D1 migration 0009の適用が必要"
@@ -531,10 +547,10 @@ function renderStatus(status) {
       ? `${formatInteger(status.communityReports.activeReports)}件`
       : "--"]
   ];
-  elements.statusList.innerHTML = rows.map(([label, value]) => `
+  elements.statusList.innerHTML = rows.map(([label, value, tone]) => `
     <div>
       <dt>${escapeHtml(label)}</dt>
-      <dd>${escapeHtml(value)}</dd>
+      <dd${tone ? ` data-tone="${tone}"` : ""}>${escapeHtml(value)}</dd>
     </div>
   `).join("");
   renderQuizMetrics(status.quiz || {});

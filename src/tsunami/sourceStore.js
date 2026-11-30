@@ -35,7 +35,7 @@ export function normalizeP2pTsunami(payload, {now=Date.now(), history=false}={})
 }
 export function normalizeXmlTsunami(report) {
   if (!report || report.training || !tsunamiTime(report.reportTimeRaw)) return null;
-  return {...report,source:"xml",eventIds:eventIds(report.eventId),corrected:report.status==="訂正",
+  return {...report,source:"xml",eventIds:eventIds(report.eventIds ?? report.eventId),corrected:report.status==="訂正",
     status:report.status==="取消"?"withdrawn":"issued",sourceUrls:report.url?[report.url]:[]};
 }
 export function normalizeWolfxObservations(payload,{now=Date.now()}={}) {
@@ -72,6 +72,7 @@ function newer(next,previous,{alert=false}={}) {
 }
 export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
   let alert=null,cycleStart=-Infinity,connection="stopped",xmlStatus="loading",revision=0,wolfxVerifiedUntil=0,wolfxState="";
+  let xmlForecast = null;
   const observationReports=new Map();
   function acceptAlert(next) {
     if(!next||!Number.isFinite(tsunamiTimestamp(next.reportTimeRaw))||tsunamiTimestamp(next.reportTimeRaw)>now()+120000||!newer(next,alert,{alert:true}))return false;
@@ -105,7 +106,16 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
         const report=normalizeXmlTsunami(raw);if(!report)continue;
         if(report.xmlCode==="VTSE41"){
           if(!report.areas?.length&&report.status!=="withdrawn"&&!/解除/u.test(report.headline??""))continue;
-          changed=acceptAlert({...report,isCancellation:report.status!=="withdrawn" && ((report.areas??[]).length>0 && (report.areas??[]).every(a=>a.level==="none")||/解除/u.test(report.headline??""))})||changed;
+          const forecast = {...report,isCancellation:report.status!=="withdrawn" && ((report.areas??[]).length>0 && (report.areas??[]).every(a=>a.level==="none")||/解除/u.test(report.headline??""))};
+          const accepted = acceptAlert(forecast);
+          // P2P 552 omits the event ID and hypocenter. Only the XML for the
+          // same publication can identify the earthquake behind that alert.
+          const matchesP2p = alert?.source === "p2p" && forecast.reportTimeRaw === alert.reportTimeRaw;
+          if (accepted || (matchesP2p && newer(forecast, xmlForecast, {alert:true}))) {
+            xmlForecast = forecast;
+            if (!accepted) revision++;
+            changed = true;
+          }
         }
         else changed=acceptObservation({...report,cancelled:report.status==="withdrawn"})||changed;
       }
@@ -128,14 +138,22 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
     },
     setConnection(status){if(connection!==status){connection=status;revision++;}},
     snapshot() {
+      const forecast = alert?.source === "xml" ? alert
+        : xmlForecast?.reportTimeRaw === alert?.reportTimeRaw ? xmlForecast : null;
+      const alertEventIds = forecast?.eventIds ?? alert?.eventIds ?? [];
+      let originReport = forecast;
       const rows=new Map();
       for(const report of observationReports.values()){
         if(report.cancelled)continue;
         const superseded=[...observationReports.values()].some(other=>other!==report&&other.xmlCode===report.xmlCode&&newer(other,report)
           && (!(other.eventIds?.length&&report.eventIds?.length)||other.eventIds.some(id=>report.eventIds.includes(id))));
         if(superseded)continue;
-        const known=alert?.eventIds?.length&&report.eventIds?.length;
-        if(known ? !report.eventIds.some(id=>alert.eventIds.includes(id)) : tsunamiTimestamp(report.reportTimeRaw)<cycleStart)continue;
+        const known = alertEventIds.length && report.eventIds?.length;
+        if(known ? !report.eventIds.some(id=>alertEventIds.includes(id)) : tsunamiTimestamp(report.reportTimeRaw)<cycleStart)continue;
+        if (report.source === "xml" && (!alert || known) && report.earthquakes?.length
+          && (!originReport?.earthquakes?.length || newer(report, originReport))) {
+          originReport = report;
+        }
         for(const row of [...(report.observations??[]),...(report.offshoreObservations??[])]){
           const key=`${row.offshore?"offshore":"coastal"}:${row.stationCode||row.id||row.stationName}`;
           const previous=rows.get(key);
@@ -155,8 +173,9 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
       const level=withdrawn||!alert?"unknown":getHighestTsunamiLevel(areas);
       const expired=level==="forecast"&&alert?.validDateTimeRaw&&tsunamiTimestamp(alert.validDateTimeRaw)<=now();
       const coastal=observations.filter(o=>!o.offshore),offshore=observations.filter(o=>o.offshore);
-      return {tsunamiRevision:revision,tsunamiStatus:"available",tsunami:{...alert,id:alert?.id||"observations",eventId:alert?.eventIds?.[0]||"",title:alert?.title||"津波観測情報",
+      return {tsunamiRevision:revision,tsunamiStatus:"available",tsunami:{...alert,id:alert?.id||"observations",eventId:alertEventIds[0]||"",title:alert?.title||"津波観測情報",
         reportTime:tsunamiDisplayTime(alert?.reportTimeRaw),reportTimeRaw:alert?.reportTimeRaw||"",areas:expired?[]:areas,
+        earthquakes: withdrawn || expired || forecast?.status === "withdrawn" ? [] : originReport?.earthquakes ?? [],
         highestLevel:expired?"unknown":level,isActive:!expired&&["major-warning","warning","advisory"].includes(level),isCancellation:!expired&&Boolean(alert?.isCancellation),
         headline:withdrawn?"津波情報が取り消されています。最新の発表を確認してください。":expired?"津波予報の有効期限を過ぎています。解除を意味しません。":alert?.headline||"",
         updateNotice:connection!=="connected"&&alert?.source==="p2p"?"リアルタイム受信を確認中です。最後に受信した発表を表示しています。":"",

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { buildAreaHierarchy, buildEarlyWarningData } from "../src/jma/warnings.js";
+import { JMA_ENDPOINTS } from "../src/config.js";
+import { buildAreaHierarchy, buildEarlyWarningData, fetchEarlyWarningData } from "../src/jma/warnings.js";
 
 const index = { byCode: new Map([
   ["0720100", { code: "0720100", name: "福島市" }],
@@ -46,4 +47,35 @@ assert.equal(byCode.get("070030").sourceAreaCodes.includes("070100"), false);
 assert.equal(byCode.get("080010").level, "middle");
 assert.equal(byCode.get("080020").level, "middle");
 assert.ok(result.municipalityAreas.some((area) => area.areaCode === "0720400"));
+
+const originalFetch = globalThis.fetch;
+const pending = new Map();
+const payloads = new Map([
+  [JMA_ENDPOINTS.probabilityMap, report],
+  [JMA_ENDPOINTS.warningMunicipalityIndex, { areas: [...index.byCode.values()] }],
+  [JMA_ENDPOINTS.areaConst, areaConst],
+  [JMA_ENDPOINTS.weeklyForecastAreaMapping, weekly],
+  [JMA_ENDPOINTS.noWaveTide, { wave: { class10s: ["070010"] } }]
+]);
+try {
+  globalThis.fetch = (url) => new Promise((resolve) => pending.set(url, resolve));
+  const request = fetchEarlyWarningData();
+  assert.deepEqual([...pending.keys()], [...payloads.keys()], "all early data requests start together, independently of the warning overview");
+  for (const [url, payload] of payloads) pending.get(url)(Response.json(payload));
+  const loaded = await request;
+  assert.equal(loaded.earlyDetailsLoaded, true);
+  assert.deepEqual(loaded.earlyWarnings, result);
+  const jstSlot = loaded.earlyWarnings.areas.find((area) => area.areaCode === "070010").rows[0].slots[0];
+  assert.equal(jstSlot.displayLabel, "6日 12-18");
+
+  const failedRequests = [];
+  globalThis.fetch = async (url) => {
+    failedRequests.push(url);
+    return Response.json({ error: "upstream returned the wrong response" });
+  };
+  await assert.rejects(fetchEarlyWarningData(), /validation failed/);
+  assert.deepEqual([...new Set(failedRequests)], [JMA_ENDPOINTS.probabilityMap], "reuse static metadata and distinguish failure from an empty forecast");
+} finally {
+  globalThis.fetch = originalFetch;
+}
 console.log("Early warning weekly area tests passed");

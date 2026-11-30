@@ -82,6 +82,7 @@
   --segmented-drag-background: rgba(151, 174, 199, 0.1);
   --segmented-drag-shadow: none;
   --segmented-drag-filter: blur(10px) saturate(1.16);
+  --segmented-label: rgba(230, 241, 251, 0.76);
   --segmented-active-label: #67d4ff;
 }
 
@@ -123,6 +124,7 @@ html[data-theme="light"] {
   --segmented-drag-background: rgba(151, 174, 199, 0.07);
   --segmented-drag-shadow: none;
   --segmented-drag-filter: blur(8px) saturate(1.1);
+  --segmented-label: #53687e;
   --segmented-active-label: #075f8a;
 }
 

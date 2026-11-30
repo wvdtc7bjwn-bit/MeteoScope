@@ -58,6 +58,18 @@ export async function resolveCurrentLocationInfo(coordinates, warningData = {}, 
     prefecture: activeArea?.prefecture ?? earlyArea?.prefecture ?? getPrefectureNameByCode(municipality.code),
     center: municipality.center,
     warnings: activeArea?.warnings ?? [],
+    ...buildCurrentLocationEarlyWarningFields(earlyArea, warningData),
+    updatedAt: activeArea?.updatedAt ?? warningData.updatedAt ?? warningData.latestTime ?? "",
+    message: !Array.isArray(warningData.activeAreas)
+      ? "現在地の地域は特定できました。警報情報を取得できませんでした。"
+      : activeArea?.warnings?.length
+      ? "現在地に発表中の警報・注意報があります。"
+      : "現在地に発表中の警報・注意報はありません。"
+  };
+}
+
+export function buildCurrentLocationEarlyWarningFields(earlyArea, warningData) {
+  return {
     earlyWarnings: buildCurrentLocationEarlyWarnings(earlyArea),
     earlyWarningArea: earlyArea ? {
       areaCode: earlyArea.areaCode,
@@ -66,13 +78,7 @@ export async function resolveCurrentLocationInfo(coordinates, warningData = {}, 
       displayAreaName: earlyArea.displayAreaName,
       updatedAt: earlyArea.updatedAt
     } : null,
-    updatedAt: activeArea?.updatedAt ?? warningData.updatedAt ?? warningData.latestTime ?? "",
-    earlyUpdatedAt: earlyArea?.updatedAt ?? warningData.earlyWarnings?.updatedAt ?? warningData.earlyWarnings?.latestTime ?? "",
-    message: !Array.isArray(warningData.activeAreas)
-      ? "現在地の地域は特定できました。警報情報を取得できませんでした。"
-      : activeArea?.warnings?.length
-      ? "現在地に発表中の警報・注意報があります。"
-      : "現在地に発表中の警報・注意報はありません。"
+    earlyUpdatedAt: earlyArea?.updatedAt ?? warningData.earlyWarnings?.updatedAt ?? warningData.earlyWarnings?.latestTime ?? ""
   };
 }
 

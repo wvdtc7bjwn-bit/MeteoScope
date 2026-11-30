@@ -64,7 +64,8 @@ const majorWarningData = buildLocalTsunamiTestData(
 );
 assert.equal(majorWarningData.tsunamiStatus, "available");
 assert.equal(majorWarningData.tsunami.highestLevel, "major-warning");
-assert.equal(majorWarningData.tsunami.eventId, "20260724113000");
+assert.equal(majorWarningData.tsunami.eventId, "local-tsunami-test");
+assert.deepEqual(majorWarningData.tsunami.earthquakes[0].coordinates, [141.3, 36.4]);
 assert.ok(majorWarningData.tsunami.mapFeatures.some(
   (feature) => feature.properties.tsunamiLevel === "major-warning" && feature.properties.lineWidth === 8.5
 ));

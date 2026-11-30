@@ -709,7 +709,7 @@ assert.match(
 assert.match(app, /tideStationsVisible:\s*earthquakeSummaryPage === "tide"/);
 assert.match(
   app,
-  /const earthquakeMapView = earthquakeSummaryPage === "earthquake"\s*\? earthquakeView\s*:\s*"recent"/
+  /const earthquakeMapView = isTsunamiSummaryActive\("earthquake"\) \? "tsunami"\s*:\s*earthquakeSummaryPage === "earthquake" \? earthquakeView : "recent"/
 );
 assert.match(app, /earthquakeView,\s*earthquakeMapView: showWorld \? "world" : earthquakeMapView,/);
 assert.match(app, /setupMobileEarthquakeSummarySwipe\(\{[\s\S]*?onChange:\s*\(page\)/);

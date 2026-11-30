@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 import {
   buildTideObservationPoints,
   parseTideStationCatalog
 } from "../src/jma/tideLevel.js";
+import { unwrapLongitudeNear } from "../src/map/geoLine.js";
 
 const catalog = parseTideStationCatalog({
   "130010": {
@@ -71,5 +74,18 @@ const downsampled = buildTideObservationPoints([{
 });
 assert.ok(downsampled.length <= 11);
 assert.equal(downsampled.at(-1).observed, 60);
+
+const mapSource = await readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
+const selection = vm.createContext({ unwrapLongitudeNear });
+vm.runInContext(mapSource.slice(mapSource.indexOf("function createTideStationFeatures("), mapSource.indexOf("function ashfallColor(")), selection);
+const stations = [...catalog, { code: "other", coordinates: [139.8, 35.65] }];
+const features = selection.createTideStationFeatures({ tideStations: stations, tideStationsVisible: true });
+assert.equal(features[0].properties.markerScaleMode, "earthquake-zoom", "station markers shrink with the map zoom");
+const selected = selection.findNearestTideStation({
+  project: ([longitude, latitude]) => ({ x: (longitude - 499.77) * 100, y: latitude })
+}, {
+  features: [features[1], features[0]], lngLat: { lng: 499.77 }, point: { x: 0.8, y: 35.65 }
+});
+assert.equal(selected.properties.tideStationCode, catalog[0].code, "overlapping tap areas select the closest station, including on a wrapped map");
 
 console.log("Tide level tests passed.");

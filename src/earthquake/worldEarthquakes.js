@@ -1,5 +1,4 @@
 import { fetchJson, parseJmaTime } from "../jma/jmaClient.js";
-import { formatJapaneseWorldEarthquakePlace } from "./worldEarthquakePlace.js";
 
 export const WORLD_EARTHQUAKE_FEED_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_week.geojson";
 export const WORLD_EARTHQUAKE_SOURCE_URL = "https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php";
@@ -28,7 +27,7 @@ function isEarthquakeFeed(value) {
   return value?.type === "FeatureCollection" && Array.isArray(value.features);
 }
 
-export function normalizeWorldEarthquakes(feed, japanesePlaces) {
+export function normalizeWorldEarthquakes(feed) {
   if (!isEarthquakeFeed(feed)) throw new Error("Invalid USGS earthquake feed");
   const byId = new Map();
   for (const feature of feed.features) {
@@ -49,7 +48,6 @@ export function normalizeWorldEarthquakes(feed, japanesePlaces) {
       id,
       coordinates: [lon, lat],
       place,
-      placeJa: formatJapaneseWorldEarthquakePlace(place, japanesePlaces),
       magnitude: properties.mag,
       depthKm: Number.isFinite(depth) ? depth : null,
       mmi: Number.isFinite(properties.mmi) && properties.mmi >= 1 && properties.mmi <= 12 ? properties.mmi : null,
@@ -64,7 +62,7 @@ export function normalizeWorldEarthquakes(feed, japanesePlaces) {
 }
 
 export function getWorldEarthquakePlace(event, en) {
-  return en ? event.place || "Unknown epicenter" : event.placeJa || event.place || "震央地名不明";
+  return event.place || (en ? "Unknown epicenter" : "震央地名不明");
 }
 
 export function formatWorldEarthquakeDepth(depthKm, en, { compact = false } = {}) {
@@ -74,13 +72,10 @@ export function formatWorldEarthquakeDepth(depthKm, en, { compact = false } = {}
 }
 
 export async function fetchWorldEarthquakes() {
-  const [feed, places] = await Promise.all([
-    fetchJson(WORLD_EARTHQUAKE_FEED_URL, {
-      ttlMs: WORLD_EARTHQUAKE_REFRESH_MS,
-      validate: isEarthquakeFeed,
-      staleIfError: false
-    }),
-    import("./worldEarthquakePlacesJa.generated.js").catch(() => null)
-  ]);
-  return normalizeWorldEarthquakes(feed, places?.default);
+  const feed = await fetchJson(WORLD_EARTHQUAKE_FEED_URL, {
+    ttlMs: WORLD_EARTHQUAKE_REFRESH_MS,
+    validate: isEarthquakeFeed,
+    staleIfError: false
+  });
+  return normalizeWorldEarthquakes(feed);
 }

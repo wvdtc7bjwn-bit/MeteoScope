@@ -13,6 +13,7 @@ import {
   formatEarthquakeMagnitude
 } from "../src/earthquakeFormat.js";
 import {
+  applyWarningPalette,
   getEarlyWarningColor,
   getWarningColor,
   getWarningLegendBackground
@@ -32,6 +33,14 @@ assert.equal(formatEarthquakeDepthText("0km", { compact: true }), "ごく浅い"
 assert.equal(formatEarthquakeDepthText(10, { compact: true }), "10km");
 assert.equal(formatEarthquakeDepthText(null, { compact: true }), "--");
 assert.equal(getWarningColor("warning"), "#962720");
+const palette = new Map();
+const paletteRoot = { style: { setProperty: (key, value) => palette.set(key, value) } };
+applyWarningPalette(paletteRoot, "light");
+assert.equal(palette.get("--warning-map-advisory"), "#f6db45");
+assert.equal(palette.get("--warning-map-advisory"), getWarningColor("advisory", "light"));
+assert.equal(palette.get("--warning-map-warning"), getWarningColor("warning"));
+applyWarningPalette(paletteRoot, "dark");
+assert.equal(palette.get("--warning-map-advisory"), "#c5aa24");
 assert.equal(getWarningColor("danger"), "#69558d");
 assert.equal(getWarningColor("emergency"), getWarningColor("danger"));
 assert.match(getWarningLegendBackground("emergency"), /repeating-linear-gradient\(135deg, #000000[^]*#69558d$/);
