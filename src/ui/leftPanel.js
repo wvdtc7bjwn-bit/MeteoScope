@@ -5839,7 +5839,7 @@ function renderAmedasDailyChart(tab, state, metric, root = document.getElementBy
   );
   const chartDoesNotMatch = chart.metricId !== metric.id
     || (metric.id === "precipitation" && chart.precipitationPeriod !== precipitationPeriod.id);
-  const periodToggle = compact ? "" : `<div class="amedas-chart-toolbar"><h2>${getCurrentLanguage() === "en" ? "Station observations" : "地点の観測"}</h2>${!continuous && state.earlyAccessEnabled && state.selectedAmedasStationId ? buildAmedasDailyChartPeriodToggle(dayOffset) : ""}</div>`;
+  const periodToggle = compact ? "" : `<div class="amedas-chart-toolbar"><h2>${getCurrentLanguage() === "en" ? "Station observations" : "地点の観測"}</h2>${!continuous && state.selectedAmedasStationId ? buildAmedasDailyChartPeriodToggle(dayOffset) : ""}</div>`;
   if (!state.selectedAmedasStationId || chart.status === "idle" || chartDoesNotMatch) {
     root.innerHTML = `${periodToggle}<p class="amedas-temperature-chart-empty">${getCurrentLanguage() === "en" ? "Select a station on the map or in the ranking below to view its observations and daily trend." : `地図や下のランキングから観測点を選ぶと、${escapeHtml(getAmedasDailySeriesTitle(metric.id, 0, precipitationPeriod.id))}と推移を確認できます。`}</p>`;
     return;
