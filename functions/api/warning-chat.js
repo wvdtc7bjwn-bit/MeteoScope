@@ -1,4 +1,5 @@
 import { authenticateAccount } from "../_shared/accountAuth.js";
+import { readBoundedJson, RequestBodyError } from "../_shared/requestBody.js";
 import { getAccountEarlyAccess } from "../_shared/accountEarlyAccess.js";
 import { loadWarningChatContext } from "../_shared/warningChatContext.js";
 import { buildWarningChatMessages, parseWarningChatAnswer } from "../_shared/warningChatAnswer.js";
@@ -35,7 +36,6 @@ export async function onRequest(context) {
   }
   return response;
 }
-
 async function handleRequest(context) {
   const { request, env = {} } = context;
   if (!["GET", "POST"].includes(request.method)) return json({ error: "Method not allowed" }, 405);
@@ -57,7 +57,14 @@ async function handleRequest(context) {
     // No browser-supplied bypass, model, budget, source URL or AI credentials.
     if (env.WARNING_CHAT_ENABLED !== "true" || typeof env.AI?.run !== "function") return json({ error: "AI回答は準備中です。気象庁の情報は引き続き確認できます。" }, 503);
     if (!request.headers.get("Content-Type")?.startsWith("application/json")) return json({ error: "JSONで送信してください。" }, 415);
-    const input = normalizeWarningChatInput(await readInput(request));
+    const payload = await readBoundedJson(request, 8192);
+    let input;
+    try {
+      input = normalizeWarningChatInput(payload);
+    } catch (error) {
+      if (error instanceof TypeError) return json({ error: error.message }, 400);
+      throw error;
+    }
     const auth = await authenticateAccount(request, db);
     if (!auth) return json({ error: "再度ログインしてください。" }, 401);
     const excluded = excludedWarningChatSubject(input.question, input.history);
@@ -135,28 +142,9 @@ async function handleRequest(context) {
     return json({ ...answer, context: latest, quota, model: "Gemma 4", generatedAt: new Date().toISOString() });
   } catch (error) {
     if (isWarningChatAllocationError(error)) return json({ error: "本日のAI無料利用枠に達したため受付を停止しました。日本時間9時に再開します。気象庁の情報は引き続き確認できます。" }, 429);
-    if (error instanceof TypeError || error instanceof RangeError) return json({ error: error.message }, 400);
+    if (error instanceof RequestBodyError) return json({ error: error.message }, error.status);
     // No questions, bulletin payloads, session tokens or account IDs in logs.
     console.warn("[warning-chat] request failed", error?.name === "TimeoutError" ? "source_timeout" : "source_or_inference_unavailable");
     return json({ error: "最新情報の確認またはAI回答に失敗しました。自動再送は行いません。気象庁の元情報をご確認ください。" }, 503);
   }
-}
-
-async function readInput(request) {
-  if (Number(request.headers.get("Content-Length")) > 8192) throw new RangeError("質問データが長すぎます。");
-  if (!request.body) throw new TypeError("質問を入力してください。");
-  const reader = request.body.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let text = "";
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > 8192) throw new RangeError("質問データが長すぎます。");
-      text += decoder.decode(value, { stream: true });
-    }
-  } finally { await reader.cancel().catch(() => {}); }
-  try { return JSON.parse(text + decoder.decode()); } catch { throw new TypeError("質問データを確認してください。"); }
 }

@@ -33,7 +33,7 @@ import {
   hasCircleSet
 } from "./typhoonFeatures.js";
 import { escapeHtml as escapeHTML, escapeHtmlString as escapePopup } from "../utils/html.js";
-import maplibregl from "maplibre-gl";
+import maplibregl from "./maplibre.js";
 import { getCurrentLanguage, localizeText } from "../ui/locale.js";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { createWorldSource, registerWorldTileProtocol } from "./worldTiles.js";
@@ -599,7 +599,8 @@ export function createWeatherMap(elementId, options = {}) {
     const baseMapTiles = registerBaseMapProtocol(maplibregl);
     registerWorldTileProtocol(maplibregl);
     terrainTileLoader = registerTerrainTileProtocol(maplibregl);
-    map = new maplibregl.Map({
+    const MapClass = options.MapClass ?? maplibregl.Map;
+    map = new MapClass({
       container: elementId,
       center: [DEFAULT_VIEW.center[1], DEFAULT_VIEW.center[0]],
       zoom: DEFAULT_VIEW.zoom,
