@@ -347,7 +347,8 @@ export function createWeatherApp() {
   const volcanoLatestActivityRequests = new Map();
   let earthquakeView = "recent";
   let recentEarthquakeScope = "japan";
-  let worldEarthquakeState = { status: "idle", events: [], requestedAt: 0 };
+  const idleWorldEarthquakeState = { status: "idle", events: [], requestedAt: 0 };
+  let worldEarthquakeState = idleWorldEarthquakeState;
   let worldEarthquakeRequest = null;
   let selectedWorldEarthquakeId = "";
   let earthquakeNearbySearchActive = false;
@@ -523,7 +524,7 @@ export function createWeatherApp() {
     const tsunamiInundationVisible = tsunamiInundationAvailable && earthquakeTsunamiInundationVisible;
     weatherMap?.setTsunamiInundationVisible(tsunamiInundationVisible);
     updateLeftPanel(tab, tab.id === "earthquake"
-      ? { ...panelState, recentEarthquakeScope, worldEarthquakeState, selectedWorldEarthquakeId }
+      ? { ...panelState, recentEarthquakeScope: earlyAccessEnabled ? recentEarthquakeScope : null, worldEarthquakeState, selectedWorldEarthquakeId }
       : panelState, {
       tsunamiInundationVisible,
       onRequestLocation: () => requestAndFocusCurrentPosition({ announceLoading: true, setBusy: true, flyTo: false })
@@ -1029,8 +1030,9 @@ export function createWeatherApp() {
     const result = await validateEarlyAccess();
     if (requestId !== earlyAccessRequestId) return earlyAccessState;
     earlyAccessState = result;
+    const accessChanged = earlyAccessEnabled !== result.active;
     earlyAccessEnabled = result.active;
-    applyEarlyAccessState();
+    applyEarlyAccessState(accessChanged);
     return result;
   }
 
@@ -1038,14 +1040,15 @@ export function createWeatherApp() {
     return canUseTemperatureEstimation({ earlyAccessEnabled, temperatureEstimationAllowed: earlyAccessState.temperatureEstimationAllowed });
   }
 
-  function applyEarlyAccessState() {
+  function applyEarlyAccessState(accessChanged) {
     if (!hasTemperatureEstimationAccess()) localTemperatureController.update({ enabled: false });
     document.documentElement.dataset.earlyAccess = earlyAccessEnabled ? "active" : "inactive";
     document.dispatchEvent(new CustomEvent("meteoscope:early-access-change"));
     syncEewEarlyAccess();
     void applyActiveFaultDataSource();
     refreshWeatherChartAccessMode();
-    if (!earlyAccessEnabled && (earthquakeView === "history" || earthquakeNearbySearchActive)) {
+    const closeArchive = !earlyAccessEnabled && (earthquakeView === "history" || earthquakeNearbySearchActive);
+    if (closeArchive) {
       cancelEarthquakeArchiveAreaDrawing();
       earthquakeArchiveRequestId += 1;
       earthquakeArchiveAbortController?.abort();
@@ -1053,7 +1056,19 @@ export function createWeatherApp() {
       earthquakeArchiveState = { status: "idle", data: null, error: "" };
       earthquakeNearbySearchActive = false;
       earthquakeView = "recent";
-      if (activeTab === "earthquake") updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
+    }
+    const leaveWorld = !earlyAccessEnabled && recentEarthquakeScope === "world";
+    if (!earlyAccessEnabled && (accessChanged || leaveWorld)) {
+      recentEarthquakeScope = "japan";
+      selectedWorldEarthquakeId = "";
+      worldEarthquakeRequest?.controller.abort();
+      worldEarthquakeRequest = null;
+      worldEarthquakeState = idleWorldEarthquakeState;
+      syncSimulationButton();
+    }
+    if (activeTab === "earthquake" && (accessChanged || closeArchive || leaveWorld)) {
+      refreshWorldEarthquakeView({ immediateMap: true });
+      if (leaveWorld && earthquakeView === "recent" && earthquakeSummaryPage === "earthquake") focusSelectedEarthquake();
     }
     if (activeTab === "amedas") refreshAmedasPanel();
     refreshSettingsModalView();
@@ -1836,11 +1851,12 @@ if (layerId === "river") {
   }
 
   function isWorldEarthquakeView() {
-    return activeTab === "earthquake" && earthquakeContentMode === "earthquake"
+    return earlyAccessEnabled && activeTab === "earthquake" && earthquakeContentMode === "earthquake"
       && earthquakeView === "recent" && earthquakeSummaryPage === "earthquake" && recentEarthquakeScope === "world";
   }
 
   function selectRecentEarthquakeScope(scope) {
+    if (scope === "world" && !earlyAccessEnabled) return;
     if (activeTab !== "earthquake" || earthquakeContentMode !== "earthquake" || earthquakeView !== "recent"
       || earthquakeSummaryPage !== "earthquake" || !["japan", "world"].includes(scope) || scope === recentEarthquakeScope) return;
     recentEarthquakeScope = scope;
@@ -1861,7 +1877,8 @@ if (layerId === "river") {
   }
 
   function refreshWorldEarthquakes({ force = false } = {}) {
-    if (!isWorldEarthquakeView() || document.hidden || worldEarthquakeRequest) return worldEarthquakeRequest;
+    if (!isWorldEarthquakeView() || document.hidden) return null;
+    if (worldEarthquakeRequest) return worldEarthquakeRequest.promise;
     const requestedAt = Date.now();
     if (!force && requestedAt - worldEarthquakeState.requestedAt < WORLD_EARTHQUAKE_REFRESH_MS) return null;
     worldEarthquakeState = {
@@ -1869,21 +1886,26 @@ if (layerId === "river") {
       status: worldEarthquakeState.events.length ? "refreshing" : "loading",
       requestedAt
     };
-    worldEarthquakeRequest = fetchWorldEarthquakes()
+    const controller = new AbortController();
+    const promise = fetchWorldEarthquakes({ signal: controller.signal })
       .then((events) => {
+        if (controller.signal.aborted) return;
         if (!events.some((event) => event.id === selectedWorldEarthquakeId)) selectedWorldEarthquakeId = "";
         worldEarthquakeState = { status: "ok", events, requestedAt };
       })
       .catch((error) => {
+        if (controller.signal.aborted) return;
         console.warn("[MeteoScope] USGS earthquake feed unavailable", error);
         worldEarthquakeState = { ...worldEarthquakeState, status: "error" };
       })
       .finally(() => {
+        if (controller.signal.aborted) return;
         worldEarthquakeRequest = null;
         if (isWorldEarthquakeView()) refreshWorldEarthquakeView();
       });
+    worldEarthquakeRequest = { controller, promise };
     if (!worldEarthquakeState.events.length) refreshWorldEarthquakeView();
-    return worldEarthquakeRequest;
+    return promise;
   }
 
   function selectWorldEarthquake(id, { focus = true } = {}) {
@@ -4212,9 +4234,10 @@ if (layerId === "river") {
 
   function startAutoRefresh() {
     window.addEventListener("meteoscope:account-change", () => {
+      const accessChanged = earlyAccessEnabled;
       earlyAccessEnabled = false;
       earlyAccessState = { status: "checking", active: false, message: "アカウントの権限を確認中です。" };
-      applyEarlyAccessState();
+      applyEarlyAccessState(accessChanged);
       void refreshEarlyAccess();
     });
     if (autoRefreshTimer) window.clearInterval(autoRefreshTimer);

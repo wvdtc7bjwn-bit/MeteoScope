@@ -3640,7 +3640,7 @@ function buildEarthquakeMobileContextMarkup(
   eewEvents = [],
   eewConnection = null,
   isInfoOverride = false,
-  recentScope = "japan"
+  recentScope = null
 ) {
   const eewConnectionNotice = eewConnection?.status
     && !["connected", "stopped"].includes(eewConnection.status)
@@ -6469,7 +6469,7 @@ function renderEarthquakeList(tab, state) {
   root.classList.toggle("is-distribution-view", view === "distribution");
   root.classList.toggle("is-history-view", view === "history");
   const viewToggle = buildEarthquakeViewToggle(view);
-  const recentScope = state.recentEarthquakeScope ?? "japan";
+  const recentScope = state.recentEarthquakeScope;
   const isWorld = view === "recent" && recentScope === "world";
   const mapLayerControls = buildEarthquakeMapLayerControls(state.data ?? {});
   const earthquakes = state.data?.earthquakes ?? [];
@@ -6561,7 +6561,7 @@ function renderEarthquakeList(tab, state) {
   }
 
   const renderRecent = (earthquakeMarkup) => renderDetailPages(
-    `${viewToggle}${buildRecentEarthquakeScopeToggle(recentScope)}${mapLayerControls}${earthquakeMarkup}`
+    `${viewToggle}${recentScope ? buildRecentEarthquakeScopeToggle(recentScope) : ""}${mapLayerControls}${earthquakeMarkup}`
   );
 
   if (isWorld) {
@@ -7600,7 +7600,7 @@ function buildHypocenterPresentationToggle(is3D, compact = false) {
   `;
 }
 
-function buildEarthquakeMobileViewSwitch(activeView, scope = "japan") {
+function buildEarthquakeMobileViewSwitch(activeView, scope) {
   return `
     <div class="mobile-dock-earthquake-view-header mobile-dock-switch-row">
       <div class="mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented mobile-dock-earthquake-view-switch" role="tablist" aria-label="地震情報の表示">
@@ -7608,7 +7608,7 @@ function buildEarthquakeMobileViewSwitch(activeView, scope = "japan") {
         <button type="button" role="tab" class="mobile-dock-action${activeView === "distribution" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="distribution" aria-selected="${activeView === "distribution"}">震央分布</button>
         <button type="button" role="tab" class="mobile-dock-action${activeView === "history" ? " active" : ""}" data-mobile-dock-control data-earthquake-view="history" aria-selected="${activeView === "history"}">過去の地震</button>
       </div>
-      ${activeView === "recent" ? `<div class="mobile-dock-switch-slot">${buildRecentEarthquakeScopeToggle(scope, true)}</div>` : ""}
+      ${activeView === "recent" && scope ? `<div class="mobile-dock-switch-slot">${buildRecentEarthquakeScopeToggle(scope, true)}</div>` : ""}
     </div>
   `;
 }

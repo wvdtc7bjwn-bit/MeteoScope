@@ -71,10 +71,12 @@ export function formatWorldEarthquakeDepth(depthKm, en, { compact = false } = {}
   return compact ? `${rounded}km` : `${en ? "Depth" : "深さ"} ${rounded} km`;
 }
 
-export async function fetchWorldEarthquakes() {
+export async function fetchWorldEarthquakes({ signal } = {}) {
   const feed = await fetchJson(WORLD_EARTHQUAKE_FEED_URL, {
     ttlMs: WORLD_EARTHQUAKE_REFRESH_MS,
     validate: isEarthquakeFeed,
+    signal,
+    cancelUnderlying: Boolean(signal),
     staleIfError: false
   });
   return normalizeWorldEarthquakes(feed);

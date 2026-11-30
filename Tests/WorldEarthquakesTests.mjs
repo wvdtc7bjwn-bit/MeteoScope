@@ -93,6 +93,8 @@ assert.match(recentMarkup,
 for (const view of ["distribution", "history"]) {
   assert.doesNotMatch(context.buildEarthquakeMobileViewSwitch(view), /data-earthquake-recent-scope/u);
 }
+assert.doesNotMatch(context.buildEarthquakeMobileViewSwitch("recent", null), /data-earthquake-recent-scope/u,
+  "Guests see the recent earthquakes view without the source switch");
 assert.match(summary, /発生時刻：[^]*Revised name[^]*M4\.5[^]*深さ0km/u);
 assert.doesNotMatch(summary, /最大震度|mobile-dock-earthquake-intensity|MMI/u);
 for (const { id, place } of namedEvents) {
@@ -105,6 +107,45 @@ assert.doesNotMatch(context.buildWorldEarthquakeEventSummary({ status: "ok", eve
 assert.match(context.buildWorldEarthquakeEventSummary({ ...namedState, status: "refreshing" }), /62 km NNW of Yelizovo, Russia/u);
 
 const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+const idleWorldEarthquakeState = { status: "idle", events: [], requestedAt: 0 };
+const worldRequests = [];
+let resolveWorldRequest;
+const access = vm.createContext({
+  AbortController, CustomEvent, earlyAccessEnabled: false, activeTab: "earthquake",
+  earthquakeContentMode: "earthquake", earthquakeView: "recent", earthquakeSummaryPage: "earthquake",
+  recentEarthquakeScope: "japan", earthquakeNearbySearchActive: false,
+  idleWorldEarthquakeState, worldEarthquakeState: idleWorldEarthquakeState, worldEarthquakeRequest: null,
+  selectedWorldEarthquakeId: "", simulationController: null, weatherMap: null,
+  WORLD_EARTHQUAKE_REFRESH_MS: 60_000, TABS: [{ id: "earthquake" }], latestDataByTab: {},
+  document: { hidden: false, documentElement: { dataset: {} }, dispatchEvent() {} },
+  hasTemperatureEstimationAccess: () => true, syncEewEarlyAccess() {}, applyActiveFaultDataSource() {},
+  refreshWeatherChartAccessMode() {}, syncSimulationButton() {}, refreshSettingsModalView() {},
+  focusSelectedEarthquake() {}, updateCurrentView() {},
+  fetchWorldEarthquakes({ signal }) {
+    worldRequests.push(signal);
+    return new Promise(resolve => { resolveWorldRequest = resolve; });
+  }
+});
+vm.runInContext(app.slice(app.indexOf("  function applyEarlyAccessState("), app.indexOf("  function canChooseActiveFaultSource(")), access);
+vm.runInContext(app.slice(app.indexOf("  function isWorldEarthquakeView("), app.indexOf("  function selectWorldEarthquake(")), access);
+access.selectRecentEarthquakeScope("world");
+assert.equal(access.recentEarthquakeScope, "japan");
+access.recentEarthquakeScope = "world";
+assert.equal(access.refreshWorldEarthquakes({ force: true }), null);
+assert.deepEqual(worldRequests, []);
+access.recentEarthquakeScope = "japan";
+access.earlyAccessEnabled = true;
+access.selectRecentEarthquakeScope("world");
+const worldRequest = access.refreshWorldEarthquakes();
+assert.equal(worldRequests.length, 1);
+access.earlyAccessEnabled = false;
+access.applyEarlyAccessState(true);
+assert.equal(access.recentEarthquakeScope, "japan");
+assert.equal(worldRequests[0].aborted, true);
+resolveWorldRequest(events);
+await worldRequest;
+assert.equal(access.worldEarthquakeState, idleWorldEarthquakeState, "An earlier request cannot restore USGS after revocation");
+
 const map = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const justExpired = { ...events[0], time: time - 3_600_001 };
 const exactlyOneHour = { ...events[1], time: time - 3_600_000 };
