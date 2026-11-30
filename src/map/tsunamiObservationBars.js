@@ -15,10 +15,6 @@ export function addTsunamiObservationBarLayer(map, source) {
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
       "symbol-sort-key": ["-", 0, ["get", barHeightProperty]]
-    },
-    paint: {
-      "icon-opacity": 1,
-      "icon-opacity-transition": { duration: 750, delay: 0 }
     }
   });
 }

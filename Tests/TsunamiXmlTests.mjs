@@ -226,12 +226,70 @@ assert.match(
   weatherMapSource,
   /id:\s*TSUNAMI_POINT_LAYER_ID[\s\S]*?"circle-stroke-color":\s*"#050505"/
 );
-assert.match(weatherMapSource, /id:\s*"sample-tsunami-area-fill"[\s\S]*?\["has", "tsunamiLevel"\][\s\S]*?"fill-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
-assert.match(weatherMapSource, /id:\s*"sample-tsunami-area-line"[\s\S]*?\["has", "tsunamiLevel"\][\s\S]*?"line-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
-assert.match(weatherMapSource, /id:\s*TSUNAMI_POINT_LAYER_ID[\s\S]*?\["==", \["get", "tsunamiObservationPending"\], true\][\s\S]*?"circle-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
-assert.match(weatherMapSource, /const TSUNAMI_BLINK_INTERVAL_MS = 1800/);
-assert.match(weatherMapSource, /prefers-reduced-motion: reduce/);
-assert.match(weatherMapSource, /syncTsunamiBlink\(mode, collection\)/);
+const coastLayerStart = weatherMapSource.indexOf("id: TSUNAMI_COAST_LINE_LAYER_ID");
+const coastLayer = weatherMapSource.slice(coastLayerStart, weatherMapSource.indexOf("map.addLayer(", coastLayerStart));
+assert.match(coastLayer, /layout: \{ "line-cap": "round", "line-join": "round" \}/);
+assert.match(coastLayer, /"line-opacity": TSUNAMI_COAST_LINE_OPACITY/);
+assert.match(coastLayer, /"line-opacity-transition": \{ duration: 0, delay: 0 \}/);
+assert.match(weatherMapSource, /id:\s*TSUNAMI_POINT_LAYER_ID[\s\S]{0,300}?\["==", \["get", "tsunamiObservationPending"\], true\]/);
+
+const coastLayerId = "sample-tsunami-area-line";
+const coastPaint = [];
+const blinkTimers = new Map();
+let blinkTimerId = 0;
+const blinkContext = vm.createContext({
+  TSUNAMI_COAST_LINE_LAYER_ID: coastLayerId,
+  map: {
+    getLayer: (id) => id === coastLayerId,
+    setPaintProperty: (...args) => coastPaint.push(args)
+  },
+  window: {
+    setTimeout(callback, delay) {
+      blinkTimers.set(++blinkTimerId, { callback, delay });
+      return blinkTimerId;
+    },
+    clearTimeout: (id) => blinkTimers.delete(id)
+  },
+  document: { hidden: false },
+  tsunamiMotionPreference: { matches: true },
+  tsunamiCoastAvailable: true,
+  tsunamiCoastBlinkTimer: 0,
+  activeMode: "earthquake",
+  sampleDataMode: "earthquake",
+  activeEews: []
+});
+vm.runInContext(weatherMapSource.slice(weatherMapSource.indexOf("const TSUNAMI_COAST_BLINK_DURATIONS_MS"),
+  weatherMapSource.indexOf("const EARTHQUAKE_STATION_RADIUS")), blinkContext);
+vm.runInContext(weatherMapSource.slice(weatherMapSource.indexOf("  function syncTsunamiCoastBlink("),
+  weatherMapSource.indexOf("  function setCurrentLocationVisible(")), blinkContext);
+blinkContext.syncTsunamiCoastBlink();
+assert.equal(blinkTimers.size, 0, "reduced motion prevents blinking");
+blinkContext.tsunamiMotionPreference.matches = false;
+blinkContext.syncTsunamiCoastBlink();
+blinkContext.syncTsunamiCoastBlink();
+assert.equal(blinkTimers.size, 1, "map refreshes reuse the blink timer");
+function advanceBlink() {
+  const [id, { callback, delay }] = blinkTimers.entries().next().value;
+  blinkTimers.delete(id);
+  callback();
+  return delay;
+}
+for (const [opacity, duration] of [[0.9, 1200], [0, 320], [0.9, 260], [0, 320], [0.9, 260], [0, 1200]]) {
+  assert.deepEqual(coastPaint.at(-1), [coastLayerId, "line-opacity", opacity]);
+  assert.equal(advanceBlink(), duration);
+}
+assert.deepEqual(coastPaint.at(-1), [coastLayerId, "line-opacity", 0.9], "the next cycle starts lit");
+assert.equal(advanceBlink(), 1200, "the next cycle starts with a long flash");
+blinkContext.document.hidden = true;
+blinkContext.syncTsunamiCoastBlink();
+assert.equal(blinkTimers.size, 0);
+assert.deepEqual(coastPaint.at(-1), [coastLayerId, "line-opacity", 0.9], "pausing restores the coastline");
+blinkContext.document.hidden = false;
+blinkContext.syncTsunamiCoastBlink();
+assert.equal(blinkTimers.size, 1);
+blinkContext.tsunamiCoastAvailable = false;
+blinkContext.syncTsunamiCoastBlink();
+assert.equal(blinkTimers.size, 0, "observation-only reports do not blink");
 assert.match(weatherMapSource, /\["!", \["has", "tsunamiLevel"\]\]/);
 assert.match(weatherMapSource, /\["!=", \["get", "tsunamiPoint"\], true\]/);
 assert.match(mapped.mapFeatures[0].properties.popup, /沿岸津波観測/u);
