@@ -11,7 +11,7 @@ import {
   temperatureAlongDryAdiabat,
   temperatureForSaturationMixingRatio
 } from "../jma/upperAir.js";
-import maplibregl from "maplibre-gl";
+import maplibregl from "../map/maplibre.js";
 import { accountAuthHeaders } from "./earlyAccess.js";
 import { buildModalLoadingState } from "./modalLoadingState.js";
 

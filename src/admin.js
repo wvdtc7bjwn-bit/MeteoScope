@@ -87,7 +87,7 @@ async function initialize() {
     } else {
       showLogin();
       if (session?.setup?.passwordConfigured === false) {
-        setMessage(elements.loginMessage, "Cloudflare の環境変数 ADMIN_PASSWORD を設定してください。", "error");
+        setMessage(elements.loginMessage, "Cloudflareの管理者認証の設定を確認してください。", "error");
       }
     }
   } catch {

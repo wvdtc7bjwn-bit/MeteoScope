@@ -18,6 +18,7 @@ class FakeD1 {
     const db = this;
     return { values: [], bind(...values) { this.values = values; return this; },
       async first() {
+        if (sql.startsWith("INSERT INTO quiz_rate_limits")) return { request_count: 1 };
         if (sql.includes("FROM quiz_sessions")) {
           const id = db.sessions.get(this.values[0]);
           return id ? { id, display_name: "test" } : null;
@@ -65,7 +66,7 @@ for (const handler of [upperAir, gfs]) {
   assert.equal((await handler({ request: new Request("https://meteoscope.pages.dev/api/test", { headers: { "X-MeteoScope-Early-Access": "legacy" } }), env: { NOTIFICATIONS_DB: db } })).status, 401);
   assert.equal((await handler({ request: new Request("https://meteoscope.pages.dev/api/test", { headers: { Authorization: "Bearer session-a" } }), env: { NOTIFICATIONS_DB: db } })).status, 403);
 }
-const env = { NOTIFICATIONS_DB: db, ADMIN_PASSWORD: "test-password", ADMIN_SESSION_SECRET: "test-secret" };
+const env = { NOTIFICATIONS_DB: db, ADMIN_PASSWORD: "test-password", ADMIN_SESSION_SECRET: "local-test-only-admin-session-secret" };
 const adminRequest = (cookie, body, accountId = userA, action = "early-access") => new Request(`https://meteoscope.pages.dev/api/admin/accounts/${accountId}/${action}`, {
   method: "PUT", headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body)
 });

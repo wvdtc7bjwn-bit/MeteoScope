@@ -23,10 +23,10 @@ function isLoopbackRequest(request) {
 }
 
 export default defineConfig({
-  plugins: [baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi()],
+  plugins: [githubPagesContentSecurityPolicy(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi()],
   base: process.env.GITHUB_PAGES === "true" ? "/MeteoScope/" : "/",
   server: {
-    fs: { deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.cache/early-access/**", "**/.private-data/**"] },
+    fs: { deny: [".env", ".env.*", ".dev.vars", ".dev.vars.*", ".npmrc", "*.{crt,pem,key,p12,pfx}", "**/.git/**", "**/.cache/early-access/**", "**/.private-data/**"] },
     proxy: {
       "/api": {
         target: cloudflareApiTarget,
@@ -61,6 +61,22 @@ export default defineConfig({
     }
   }
 });
+
+function githubPagesContentSecurityPolicy() {
+  return {
+    name: "meteoscope-github-pages-csp",
+    apply: "build",
+    async transformIndexHtml() {
+      if (process.env.GITHUB_PAGES !== "true") return [];
+      const headers = await readFile(new URL("./public/_headers", import.meta.url), "utf8");
+      const policy = headers.match(/^\s*Content-Security-Policy: ([^\r\n]+)$/mu)?.[1];
+      if (!policy) throw new Error("Content-Security-Policy is missing from public/_headers");
+      // The meta delivery method does not support frame-ancestors.
+      const content = policy.split(/;\s*/u).filter((directive) => !directive.startsWith("frame-ancestors ")).join("; ");
+      return [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content }, injectTo: "head-prepend" }];
+    }
+  };
+}
 
 // Local development can inspect official sources, but never bypasses the server
 // account/budget checks to invoke AI or silently proxies chat into production.

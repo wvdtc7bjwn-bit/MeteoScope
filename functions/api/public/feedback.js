@@ -1,4 +1,5 @@
 import { readJson, writeJson } from "../../_shared/d1Store.js";
+import { readBoundedJson, RequestBodyError } from "../../_shared/requestBody.js";
 import {
   createFeedbackRecord,
   isFeedbackEmail,
@@ -19,12 +20,7 @@ export async function onRequestPost({ request, env }) {
     if (!isSameOriginRequest(request)) {
       return json({ ok: false, error: "Unsupported request origin." }, { status: 403 });
     }
-    const contentLength = Number(request.headers.get("Content-Length") || 0);
-    if (Number.isFinite(contentLength) && contentLength > 8_192) {
-      return json({ ok: false, error: "Request is too large." }, { status: 413 });
-    }
-
-    const payload = await request.json().catch(() => ({}));
+    const payload = await readBoundedJson(request, 8192);
     const message = String(payload.message || "").trim().slice(0, MAX_FEEDBACK_MESSAGE_LENGTH);
     if (message.length < 2) {
       return json({ ok: false, error: "Message is too short." }, { status: 400 });
@@ -45,7 +41,11 @@ export async function onRequestPost({ request, env }) {
 
     return json({ ok: true, id: feedback.id, createdAt: feedback.createdAt, status: feedback.status });
   } catch (error) {
-    console.error("[Feedback API]", error);
+    if (error instanceof RequestBodyError) {
+      const message = error.status === 413 ? "Request is too large." : "Invalid request.";
+      return json({ ok: false, error: message }, { status: error.status });
+    }
+    console.error("[Feedback API] submission failed");
     return json({ ok: false, error: "Feedback could not be saved." }, { status: 500 });
   }
 }
@@ -67,8 +67,8 @@ export async function onRequestGet({ request, env }) {
       ok: true,
       feedback: ids.map((id) => byId.get(id)).filter(Boolean).map(publicFeedbackStatus)
     });
-  } catch (error) {
-    console.error("[Feedback API]", error);
+  } catch {
+    console.error("[Feedback API] status lookup failed");
     return json({ ok: false, error: "Feedback status could not be loaded." }, { status: 500 });
   }
 }

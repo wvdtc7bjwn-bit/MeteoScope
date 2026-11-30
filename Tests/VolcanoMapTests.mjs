@@ -25,16 +25,16 @@ const styleErrors = validateStyleMin({ version: 8, glyphs: "https://example.inva
   sources: { "test-volcanoes": { type: "geojson", data: { type: "FeatureCollection", features: [] } } }, layers });
 assert.deepEqual(styleErrors.map(error => error.message), [], "all new layer filters and expressions must be valid MapLibre styles");
 
-const compile = (expression, spec) => {
-  const result = createPropertyExpression(expression, spec);
+const compile = (expression, property) => {
+  const result = createPropertyExpression(expression, `layers.sample-volcano.layout.${property}`, v8.layout_symbol[property]);
   assert.equal(result.result, "success", JSON.stringify(result.value));
   return (properties, zoom = 4) => result.value.evaluate({ zoom }, { type: "Point", properties });
 };
-const size = compile(context.buildVolcanoIconSizeExpression("dark"), v8.layout_symbol["icon-size"]);
+const size = compile(context.buildVolcanoIconSizeExpression("dark"), "icon-size");
 assert.ok(size({ selected: true, level: 1 }) > size({ selected: false, level: 3 }));
 assert.ok(size({ selected: false, level: 3 }) > size({ selected: false, level: 1 }));
 assert.ok(size({ selected: false, level: 1 }, 9) > size({ selected: false, level: 1 }, 4));
-const label = compile(layers.find(layer => layer.id === "sample-volcano-label").layout["text-field"], v8.layout_symbol["text-field"]);
+const label = compile(layers.find(layer => layer.id === "sample-volcano-label").layout["text-field"], "text-field");
 const text = properties => label(properties).toString();
 assert.equal(text({ selected: false, level: 1, volcanoName: "通常の火山" }), "");
 assert.equal(text({ selected: true, level: 1, volcanoName: "選択中" }), "選択中");
