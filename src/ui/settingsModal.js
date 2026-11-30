@@ -399,11 +399,12 @@ async function renderSettingsLegalDocument(group) {
   const container = group.querySelector("[data-settings-legal-document]");
   if (!container || container.dataset.rendered === "true" || container.dataset.loading === "true") return;
   const kind = container.dataset.settingsLegalDocument;
-  if (!["terms", "privacy"].includes(kind)) return;
   container.dataset.loading = "true";
   container.textContent = "読み込み中…";
   try {
-    container.innerHTML = await loadLegalDocumentMarkup(kind);
+    container.innerHTML = kind === "licenses"
+      ? (await import("./licenseNotices.js")).buildLicenseNotices()
+      : await loadLegalDocumentMarkup(kind);
     container.dataset.rendered = "true";
   } catch {
     container.textContent = "読み込めませんでした。接続を確認して、もう一度開いてください。";

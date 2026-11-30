@@ -46,6 +46,7 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           const normalizedId = id.replaceAll("\\", "/");
+          if (normalizedId.endsWith("?raw")) return undefined;
           if (normalizedId.includes("/node_modules/maplibre-gl/")) {
             return "map-engine";
           }
