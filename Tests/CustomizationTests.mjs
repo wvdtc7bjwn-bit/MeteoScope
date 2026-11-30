@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { buildEarthquakeFocusCoordinates } from "../src/app/focusCoordinates.js";
+import { buildEarthquakeFocusCoordinates, buildTsunamiFocusCoordinates } from "../src/app/focusCoordinates.js";
 import { CUSTOMIZATION_DEFAULTS, CUSTOMIZATION_KEY, LAST_TAB_KEY, LAST_VIEW_KEY, normalizeCustomization,
   normalizeMapView, loadCustomization, saveCustomization, resolveStartup, cameraDuration } from "../src/preferences/customization.js";
 import { scaleStyleValue, createMapInformationController } from "../src/map/mapInformation.js";
@@ -16,6 +16,7 @@ assert.deepEqual(loadCustomization(storage), CUSTOMIZATION_DEFAULTS);
 const invalid = normalizeCustomization({ startup: null, controls: { earthquakeFocus: "false", earthquakeZoom: Infinity },
   information: { markerScale: -4 }, menu: { hidden: ["settings-button", "x", "x", "<invalid>"] } });
 assert.equal(invalid.controls.earthquakeFocus, true);
+assert.equal(normalizeCustomization({ controls: { earthquakeFocus: false } }).controls.tsunamiFocus, true);
 assert.equal(invalid.information.markerScale, 1);
 assert.deepEqual(invalid.menu.hidden, ["x"]);
 assert.equal(normalizeMapView({ center: [135, null], zoom: 7 }), null);
@@ -48,6 +49,39 @@ focus.customization = normalizeCustomization({ controls: { earthquakeZoom: 9 } }
 focus.focusSelectedEarthquake();
 assert.equal(focusCalls[0].options.maxZoom, 9);
 assert.equal(focusCalls[0].points.length, 2, "zoom preferences still retain actual observations");
+
+const coast = { areas: [{ level: "warning" }], mapFeatures: [
+  { properties: { tsunamiLevel: "warning" }, geometry: { type: "LineString", coordinates: [[140, 36], [141, 37]] } },
+  { properties: { tsunamiLevel: "forecast" }, geometry: { type: "MultiLineString", coordinates: [[[142, 38], [143, 39]]] } },
+  { properties: { tsunamiLevel: "none" }, geometry: { type: "LineString", coordinates: [[127, 26], [128, 27]] } },
+  { properties: { tsunamiPoint: true }, geometry: { type: "Point", coordinates: [145, 38] } }
+] };
+const coastBounds = [[140, 36], [141, 37], [142, 38], [143, 39]];
+assert.deepEqual(buildTsunamiFocusCoordinates(coast), coastBounds);
+focus.activeTab = "earthquake";
+focus.earthquakeContentMode = "earthquake";
+focus.earthquakeSummaryPage = "tsunami";
+focus.getDisplayedEewEvents = () => [];
+focus.buildTsunamiFocusCoordinates = buildTsunamiFocusCoordinates;
+vm.runInContext(appSource.slice(appSource.indexOf("  function isTsunamiSummaryActive("),
+  appSource.indexOf("  function renderLeftPanelState(")), focus);
+focusCalls.length = 0;
+focus.tsunamiCoastFocusPending = focus.shouldAutoFocusTsunamiCoast();
+assert.equal(focus.tsunamiCoastFocusPending, true);
+focus.focusPendingTsunamiCoast({ tsunami: { ...coast, mapFeatures: [] } });
+assert.equal(focus.tsunamiCoastFocusPending, true, "wait for the coastline geometry");
+assert.equal(focusCalls.length, 0);
+focus.focusPendingTsunamiCoast({ tsunami: coast });
+assert.equal(focus.tsunamiCoastFocusPending, false);
+assert.deepEqual(focusCalls[0].points, coastBounds);
+assert.equal(focusCalls[0].options.followViewport, true);
+focus.tsunamiCoastFocusPending = focus.shouldAutoFocusTsunamiCoast();
+focus.focusPendingTsunamiCoast({ tsunamiStatus: "not-reported" });
+assert.equal(focus.tsunamiCoastFocusPending, false);
+focus.customization = normalizeCustomization({ controls: { tsunamiFocus: false } });
+assert.equal(focus.shouldAutoFocusTsunamiCoast(), false);
+focus.focusPendingTsunamiCoast({ tsunami: coast });
+assert.equal(focusCalls.length, 1);
 
 const expression = ["interpolate", ["linear"], ["zoom"], 4, 0.5, 8, 1];
 assert.deepEqual(scaleStyleValue(expression, 0.5), ["interpolate", ["linear"], ["zoom"], 4, 0.25, 8, 0.5]);
@@ -83,7 +117,7 @@ console.log("Customization: validated storage, startup precedence, camera motion
 // switch thumb's visual class must agree before/after a click and restoration.
 let uiState = normalizeCustomization();
 const attributes = new Map(), classes = new Set(), listeners = new Map();
-const button = { dataset: { customizationGroup: "information", customizationToggle: "stationNames" },
+const button = { dataset: { customizationGroup: "controls", customizationToggle: "tsunamiFocus" },
   classList: { toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); } },
   setAttribute: (name, value) => attributes.set(name, value), hasAttribute: () => false };
 const modal = { querySelector: selector => selector.startsWith(".settings-theme-group") ? { insertAdjacentHTML() {} } : {},
@@ -97,11 +131,11 @@ try {
   ui.render();
   assert.equal(attributes.get("aria-checked"), "true"); assert.ok(classes.has("is-enabled"));
   listeners.get("click")({ target: { closest: () => button } });
-  assert.equal(uiState.information.stationNames, false);
+  assert.equal(uiState.controls.tsunamiFocus, false);
   assert.equal(attributes.get("aria-checked"), "false"); assert.equal(classes.has("is-enabled"), false);
   uiState = loadCustomization(storage); ui.render();
   assert.equal(classes.has("is-enabled"), false, "restored switches must reflect their saved state");
   listeners.get("click")({ target: { closest: () => button } });
-  assert.equal(uiState.information.stationNames, true); assert.ok(classes.has("is-enabled"));
+  assert.equal(uiState.controls.tsunamiFocus, true); assert.ok(classes.has("is-enabled"));
 } finally { globalThis.document = previousDocument; }
 console.log("Customization switches: actual click handler, persisted boolean, ARIA and thumb styling passed");

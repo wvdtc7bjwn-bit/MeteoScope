@@ -1,4 +1,5 @@
 import { escapeHtml } from "../utils/html.js";
+import { buildEarthquakeMapCard } from "../map/mapDetailCard.js";
 import {
   getEarthquakeIntensityColor,
   getEarthquakeIntensityLabel,
@@ -17,10 +18,12 @@ import {
   buildStationCoordinateLookup
 } from "./earthquakeStationLookup.js";
 import {
+  formatTsunamiHeight,
   getTsunamiLevelColor,
   getTsunamiLevelLineWidth,
   getTsunamiLevelRank,
   getHighestTsunamiLevel,
+  getTsunamiObservationMarkerStyle,
   getTsunamiObservationStyle
 } from "../tsunami.js";
 import {
@@ -973,7 +976,9 @@ export function attachTsunamiMapData(
   });
   const areaFeatures = areas.flatMap((area) => {
     if (area.level === "none") return [];
-    return (lookup.get(normalizeTsunamiAreaCode(area.code)) ?? []).map((feature, index) => ({
+    const coastlines = lookup.get(normalizeTsunamiAreaCode(area.code)) ?? [];
+    const popup = buildTsunamiAreaPopup(area);
+    const features = coastlines.map((feature, index) => ({
       type: "Feature",
       geometry: feature.geometry,
       properties: {
@@ -985,10 +990,24 @@ export function attachTsunamiMapData(
         color: getTsunamiLevelColor(area.level),
         lineWidth: getTsunamiLevelLineWidth(area.level),
         sortKey: getTsunamiLevelRank(area.level),
-        popup: buildTsunamiAreaPopup(area),
+        popup,
         featureIndex: index
       }
     }));
+    if (isTsunamiArrivalEstimated(area.arrivalCondition)) {
+      const coordinates = getTsunamiForecastAreaMarkerCoordinates(coastlines);
+      if (coordinates) features.push({
+        type: "Feature",
+        geometry: { type: "Point", coordinates },
+        properties: {
+          ...buildTsunamiPointProperties(area.arrivalCondition, "tsunami-arrival-estimate", false),
+          sortKey: 1900,
+          label: "到達中と推測",
+          popup
+        }
+      });
+    }
+    return features;
   });
   const observations = (tsunami.observations ?? []).map((observation) => (
     attachTsunamiObservationLocation(observation, stationLookup)
@@ -1007,15 +1026,30 @@ export function attachTsunamiMapData(
   };
 }
 
+function isTsunamiArrivalEstimated(value) {
+  return /^(?:津波)?到達中と推測$/u.test(String(value ?? "").trim());
+}
+
+function getTsunamiForecastAreaMarkerCoordinates(coastlines) {
+  let representativeLine = [];
+  for (const { geometry } of coastlines) {
+    const lines = geometry?.type === "MultiLineString" ? geometry.coordinates
+      : geometry?.type === "LineString" ? [geometry.coordinates] : [];
+    for (const line of lines) {
+      if (line.length > representativeLine.length) representativeLine = line;
+    }
+  }
+  return representativeLine[Math.floor(representativeLine.length / 2)];
+}
+
 function buildTsunamiAreaPopup(area) {
   const arrival = area.arrivalCondition || (area.arrivalTime ? `到達予想 ${area.arrivalTime}` : "到達予想時刻なし");
-  const height = area.heightCondition || (area.height ? `予想される最大波 ${area.height}` : "高さ未発表");
-  return `
-    <strong>${escapeHtml(area.name ?? "津波予報区")}</strong><br>
-    <span>気象庁発表: ${escapeHtml(area.grade ?? "津波情報")}</span><br>
-    <span>${escapeHtml(arrival)}</span><br>
-    <span>${escapeHtml(height)}</span>
-  `;
+  return buildEarthquakeMapCard({
+    title: area.name ?? "津波予報区",
+    description: area.grade ?? "津波情報",
+    facts: [["第1波", arrival], ["予想最大波", formatTsunamiHeight(area.heightCondition || area.height)]],
+    note: "気象庁発表"
+  });
 }
 
 function attachTsunamiObservationLocation(observation, lookup) {
@@ -1033,35 +1067,46 @@ function attachTsunamiObservationLocation(observation, lookup) {
 function buildTsunamiObservationMapFeature(observation) {
   if (!Array.isArray(observation?.coordinates) || observation.coordinates.length !== 2) return [];
   const style = getTsunamiObservationStyle(observation.offshore);
+  const pendingStatus = [observation.maxHeightCondition, observation.maxHeight, observation.arrivalCondition]
+    .find((value) => isTsunamiArrivalEstimated(value) || String(value ?? "").trim() === "観測中");
+  const height = pendingStatus || observation.maxHeight || observation.maxHeightCondition;
   return [{
     type: "Feature",
     geometry: { type: "Point", coordinates: observation.coordinates },
     properties: {
-      color: style.color,
-      markerType: style.markerType,
-      markerScaleMode: "fixed",
-      radius: observation.offshore ? 6 : 5.5,
-      strokeWidth: 2.2,
-      sortKey: observation.offshore ? 2100 : 2000,
-      label: observation.maxHeight || "",
+      ...buildTsunamiPointProperties(height, style.markerType, observation.offshore),
       popup: buildTsunamiObservationPopup(observation, style.label)
     }
   }];
 }
 
+function buildTsunamiPointProperties(height, markerType, offshore) {
+  const { barHeight, color } = getTsunamiObservationMarkerStyle(height);
+  return {
+    tsunamiPoint: true,
+    markerType,
+    color,
+    markerScaleMode: "fixed",
+    radius: offshore ? 6 : 5.5,
+    strokeWidth: 2.2,
+    sortKey: offshore ? 2100 : 2000,
+    tsunamiObservationBarHeight: barHeight,
+    label: height ? formatTsunamiHeight(height) : ""
+  };
+}
+
 function buildTsunamiObservationPopup(observation, typeLabel) {
-  const details = [
-    observation.agency,
-    observation.sensor,
-    observation.arrivalTime ? `第1波 ${observation.arrivalTime}` : observation.arrivalCondition,
-    observation.maxHeightTime ? `最大波 ${observation.maxHeightTime}` : ""
-  ].filter(Boolean);
-  const height = observation.maxHeightCondition || observation.maxHeight || "高さ未発表";
-  return `
-    <strong>${escapeHtml(observation.stationName ?? typeLabel)}</strong><br>
-    <span>${escapeHtml(typeLabel)}: ${escapeHtml(height)}</span>
-    ${details.length ? `<br><span>${escapeHtml(details.join(" / "))}</span>` : ""}
-  `;
+  const arrival = observation.arrivalTime || observation.arrivalCondition;
+  return buildEarthquakeMapCard({
+    title: observation.stationName ?? typeLabel,
+    description: typeLabel,
+    facts: [
+      ["最大波", formatTsunamiHeight(observation.maxHeightCondition || observation.maxHeight)],
+      ...(observation.maxHeightTime ? [["最大波の観測時刻", observation.maxHeightTime]] : []),
+      ...(arrival ? [["第1波", arrival]] : [])
+    ],
+    note: [observation.agency, observation.sensor].filter(Boolean).join(" · ")
+  });
 }
 
 function buildEmptyTsunamiStationLookup() {

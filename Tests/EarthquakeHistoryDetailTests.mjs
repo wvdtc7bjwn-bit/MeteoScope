@@ -127,7 +127,7 @@ assert.match(map, /isHistoricalEarthquake: true/u);
 assert.match(map, /if \(feature\?\.properties\?\.isHistoricalEarthquake === true\)[\s\S]*?hideMapInfo\("earthquake-distribution"\);[\s\S]*?return;/u);
 assert.match(map, /historicalEarthquakeDetailVisible === true\)[\s\S]*?hideMapInfo\("earthquake-distribution"\)/u);
 assert.match(map, /markerType: detailVisible && selected \? "cross" : "hypocenter-distribution"/u);
-assert.match(map, /EARTHQUAKE_INTERACTIVE_LAYERS = \[[^\]]*"sample-circle", "sample-tsunami-coastal", "sample-cross"/u);
+assert.match(map, /EARTHQUAKE_INTERACTIVE_LAYERS = \[[^\]]*"sample-circle", \.\.\.TSUNAMI_OBSERVATION_LAYERS, "sample-cross"/u);
 assert.match(map, /EARTHQUAKE_INTERACTIVE_LAYERS = \[EEW_AREA_FILL_LAYER_ID,/u,
   "EEW予想震度区域をタップして詳細を確認できる");
 assert.match(map, /markerType: "earthquake-station"/u);
