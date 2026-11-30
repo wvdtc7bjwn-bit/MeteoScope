@@ -754,6 +754,7 @@ const STATIC_UI_TRANSLATIONS = new Map(Object.entries({
   "Web版では気象警報・注意報をプッシュ通知しません。気象情報はアプリ画面と気象庁などの公式情報で確認してください。": "The web app does not send push notifications for weather warnings or advisories. Check the app and official sources such as JMA.",
   "開発中の機能を先行して利用できます。動作や表示は今後変更される場合があります。": "Try features that are still in development. Their behavior and appearance may change.",
   "利用できる先行機能": "Early access features",
+  "USGSの世界の地震情報": "Global earthquake reports from USGS",
   "過去の地震と震源付近の地震の検索": "Search past and nearby earthquakes",
   "過去7日分の天気図": "Weather charts from the past 7 days",
   "高層気象のエマグラムとGFS地点モデル": "Upper-air emagrams and GFS point models",
