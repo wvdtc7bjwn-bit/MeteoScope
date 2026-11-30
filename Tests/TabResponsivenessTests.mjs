@@ -158,12 +158,12 @@ const renderCtx = vm.createContext({
   EMPTY_GEOJSON: { type: 'FeatureCollection', features: [] },
   hypocenterAreaPolygon: [],
   setHypocenterAreaSelection: polygon => { renderCtx.hypocenterAreaPolygon = polygon; },
-  activeEews: [], activeMode: 'earthquake', sampleDataMode: null, recentEarthquakeCollectionCache: null,
+  activeEews: [], activeMode: 'earthquake', sampleDataMode: null, recentEarthquakeCollectionCache: null, tsunamiCoastAvailable: false,
   lastRenderedMode: null, lastRenderedData: null, buildEarthquakePopup: event => event.id,
   getEarthquakeMapView: data => data.earthquakeMapView ?? 'recent',
   createSampleFeatureCollection: () => { generated++; return { type: 'FeatureCollection', features: [] }; },
   setGeoJsonSourceData: (target, data) => { if (sourceCache.get(target) !== data) { target.setData(data); sourceCache.set(target, data); } },
-  ...Object.fromEntries(['syncAmedasValueMarkerVisibility','setupAmedasValueMarkerImages','hideMapInfo','syncTsunamiBlink','updateHypocenter3D','updateTyphoonLayers',
+  ...Object.fromEntries(['syncAmedasValueMarkerVisibility','setupAmedasValueMarkerImages','hideMapInfo','syncTsunamiCoastBlink','updateHypocenter3D','updateTyphoonLayers',
     'updateWarningAreaLookup','updateRadarLayer','updateWeatherDistributionLayer','updateLightningLayer',
     'updateLightningObservationLayer','updateWeatherChartSatelliteLayer','updateWeatherChartLayer',
     'setWorldEarthquakeMapZoom','scheduleWorldEarthquakeColorChange','setRadarOverlayZoomLimit','updateKikikuruLayer','updateEstimatedIntensityLayer','updateRiverFloodLayer',
@@ -172,7 +172,7 @@ const renderCtx = vm.createContext({
 const splitStart = mapSource.indexOf("const earthquakeCollectionPartsCache =");
 const splitEnd = mapSource.indexOf("\nconst ", mapSource.indexOf("function splitEarthquakeCollection", splitStart));
 vm.runInContext(mapSource.slice(splitStart, splitEnd), renderCtx);
-vm.runInContext(mapSource.slice(mapSource.indexOf('  function renderData(mode, data) {'), mapSource.indexOf('  function syncTsunamiBlink(')), renderCtx);
+vm.runInContext(mapSource.slice(mapSource.indexOf('  function renderData(mode, data) {'), mapSource.indexOf('  function syncTsunamiCoastBlink(')), renderCtx);
 vm.runInContext(mapSource.slice(mapSource.indexOf('  function syncSampleVisibility() {'), mapSource.indexOf('  function syncEewVisibility() {')), renderCtx);
 const event = { id: '1' }, recent = { selectedEarthquake: event };
 renderCtx.renderData('earthquake', recent);
