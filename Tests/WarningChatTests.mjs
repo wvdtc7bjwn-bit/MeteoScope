@@ -67,6 +67,15 @@ assert.equal(warningChatDay(Date.parse("2026-11-13T09:00:00+09:00")), "2026-11-1
 const validInput = { areaCode: "1310100", language: "ja", question: "いつまで警戒が必要？", consent: true };
 for (const value of [null, {}, { ...validInput, consent: false }, { ...validInput, areaCode: 1310100 }, { ...validInput, areaCode: "../../admin" }, { ...validInput, language: "__proto__" }, { ...validInput, question: " " }, { ...validInput, question: "あ".repeat(241) }, { ...validInput, question: "a@example.com" }]) assert.throws(() => normalizeWarningChatInput(value), TypeError);
 assert.equal(normalizeWarningChatInput({ ...validInput, model: "paid-model", dailyLimit: 9999 }).model, undefined);
+const filteredHistory = normalizeWarningChatInput({
+  ...validInput,
+  history: [
+    { role: "user", content: "連絡先はａ＠example.testです" },
+    { role: "assistant", content: "資料は https://example.test/ にあります。" },
+    { role: "user", content: "昨日の発表は？" }
+  ]
+}).history;
+assert.deepEqual(filteredHistory, [{ role: "user", content: "昨日の発表は？" }]);
 
 const budgetDb = makeDb();
 const results = await Promise.all(Array.from({ length: 180 }, (_, i) => reserveWarningChatQuota(budgetDb, `account-${Math.floor(i / 6)}`, { now: NOW, dailyLimit: 9999 })));

@@ -96,3 +96,9 @@ CSSは`Tests/helpers/readStylesheet.mjs`でimport順に展開しています。
 明確にできる機能単位で分離します。
 
 コミット・本番公開は利用者の指示がある場合に実施します。
+
+## 管理者認証と通知
+
+- 管理画面を公開する環境のCloudflare Pages Secretsに `ADMIN_PASSWORD` と、別に生成した32文字以上の `ADMIN_SESSION_SECRET` を設定します。署名鍵を変更すると、既存の管理者セッションは失効します。ログインの試行制限はD1の既存 `quiz_rate_limits` テーブルを使います。
+- 管理者のMFAにはCloudflare Accessを使います。管理画面と `/api/admin/*` の両方を対象にし、別の公開ホストからも同じ管理APIへ直接アクセスできないように対象ホストとポリシーを確認します。
+- 通知の定期処理はWorkerのScheduled Triggerから実行されます。運用者がHTTPで実行する場合は、対象のPagesまたはWorkerに `PUSH_CHECK_TOKEN` を設定し、POSTの `X-Push-Check-Token` ヘッダーで渡します。

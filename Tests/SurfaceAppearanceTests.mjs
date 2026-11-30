@@ -37,7 +37,8 @@ assert.equal(tunedRoot.properties.get("--ui-custom-surface-filter"), "none");
 // Execute the real early theme bootstrap: malformed/blocked storage must not
 // break the theme, and a saved material must be applied before application JS.
 const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const bootstrap = page.match(/<script>\s*([\s\S]*?)<\/script>/)[1];
+assert.match(page, /<script src="\/theme-init\.js"><\/script>/u);
+const bootstrap = readFileSync(new URL("../public/theme-init.js", import.meta.url), "utf8");
 for (const [raw, expected] of [[null, "default"], ['{"appearance":{"surfaces":"translucent"}}', "translucent"],
   ['{"appearance":{"surfaces":"opaque"}}', "opaque"], ['{"appearance":{"surfaces":"wrong"}}', "default"], ["invalid-json", "default"]]) {
   const root = createRoot();

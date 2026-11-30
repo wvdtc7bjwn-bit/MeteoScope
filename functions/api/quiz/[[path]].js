@@ -1,8 +1,10 @@
 import { requireD1, readJson } from "../../_shared/d1Store.js";
 import { validateProfileAvatar } from "../../../src/domain/profileImagePolicy.js";
 import { deleteMeteoScopeAccount } from "../../_shared/adminManagement.js";
+import { requestRateLimit } from "../../_shared/requestRateLimit.js";
+import { readBoundedJson, RequestBodyError } from "../../_shared/requestBody.js";
 import {
-  QUIZ_SESSION_TTL_SECONDS, hashQuizPassword, hashQuizRateLimitKey, hashQuizToken,
+  QUIZ_SESSION_TTL_SECONDS, hashQuizPassword, hashQuizToken,
   normalizeQuizDisplayName, randomQuizToken, validateQuizAccountInput, validateQuizDisplayName,
   validateQuizLoginInput, verifyQuizPassword
 } from "../../_shared/quizSecurity.js";
@@ -56,6 +58,9 @@ export async function onRequest({ request, env }) {
     else response = json({ error: "Not found" }, { status: 404 });
     return withHeaders(await response, originHeaders);
   } catch (error) {
+    if (error instanceof RequestBodyError) {
+      return withHeaders(json({ error: error.message }, { status: error.status }), originHeaders);
+    }
     const response = error instanceof Response
       ? error
       : json({ error: "クイズランキングを処理できませんでした。" }, { status: 500 });
@@ -327,21 +332,10 @@ async function requireAuthentication(request, db) {
 }
 
 async function enforceRateLimit(request, env, db, action, limit, windowSeconds) {
-  const clientAddress = request.headers.get("CF-Connecting-IP") ?? "local";
-  const clientHash = await hashQuizRateLimitKey(clientAddress, env.QUIZ_RATE_LIMIT_SECRET);
-  const nowSeconds = Math.floor(Date.now() / 1000);
-  const windowStart = Math.floor(nowSeconds / windowSeconds) * windowSeconds;
-  const bucket = `${action}:${windowStart}`;
-  const expiresAt = new Date((windowStart + windowSeconds + 60) * 1000).toISOString();
-  const result = await db.prepare(
-    `INSERT INTO quiz_rate_limits (bucket, client_hash, request_count, expires_at)
-     VALUES (?1, ?2, 1, ?3)
-     ON CONFLICT(bucket, client_hash) DO UPDATE SET request_count = request_count + 1
-     RETURNING request_count`
-  ).bind(bucket, clientHash, expiresAt).first();
-  if (Number(result?.request_count ?? 1) > limit) {
+  const rate = await requestRateLimit(request, db, { action, limit, windowSeconds, secret: env.QUIZ_RATE_LIMIT_SECRET });
+  if (!rate.allowed) {
     throw json({ error: "操作が続いたため、しばらく待ってから再試行してください。" }, {
-      status: 429, headers: { "Retry-After": String(windowSeconds) }
+      status: 429, headers: { "Retry-After": String(rate.retryAfter) }
     });
   }
 }
@@ -355,32 +349,8 @@ function isConfigured(env) {
   return Boolean(env.NOTIFICATIONS_DB && env.QUIZ_PASSWORD_PEPPER && env.QUIZ_RATE_LIMIT_SECRET);
 }
 
-async function readJSON(request, limit = MAX_REQUEST_BYTES) {
-  const declaredLength = Number(request.headers.get("Content-Length") ?? 0);
-  if (declaredLength > limit) throw json({ error: "リクエストが大きすぎます。" }, { status: 413 });
-  const chunks = [];
-  let size = 0;
-  const reader = request.body?.getReader();
-  if (reader) {
-    try {
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > limit) {
-          await reader.cancel();
-          throw json({ error: "リクエストが大きすぎます。" }, { status: 413 });
-        }
-        chunks.push(value);
-      }
-    } finally { reader.releaseLock(); }
-  }
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  const text = new TextDecoder().decode(bytes);
-  try { const value = JSON.parse(text || "{}"); if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(); return value; }
-  catch { throw json({ error: "JSONが正しくありません。" }, { status: 400 }); }
+function readJSON(request, limit = MAX_REQUEST_BYTES) {
+  return readBoundedJson(request, limit);
 }
 
 function corsHeaders(request) {

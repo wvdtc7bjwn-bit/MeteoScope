@@ -1,6 +1,6 @@
 // Local-only fixture. It imports the real weather-map module, observes its real
 // MapLibre instance, and never logs in, posts, or changes production data.
-import maplibre from "maplibre-gl";
+import { Map as OriginalMap } from "maplibre-gl";
 import { createWeatherMap } from "../../src/map/weatherMap.js";
 import { WARNING_GEOMETRY_FIX_CODES } from "../../src/map/warningGeometryFixCodes.js";
 import { municipalityStateTarget } from "../../src/map/baseMapTiles.js";
@@ -25,9 +25,8 @@ window.fetch = async (input, options) => {
   } finally { tilePending--; }
 };
 
-const OriginalMap = maplibre.Map;
 let engine;
-maplibre.Map = class extends OriginalMap {
+class ObservedMap extends OriginalMap {
   constructor(options) {
     super(options);
     engine = this;
@@ -36,10 +35,10 @@ maplibre.Map = class extends OriginalMap {
       this.addLayer({id: "qa-optional", type: "fill", source: "qa-optional"});
     });
   }
-};
+}
 const optionalPending = () => !!engine.getSource("qa-optional") && !engine.isSourceLoaded("qa-optional");
 const renderedCount = () => engine.queryRenderedFeatures({layers: ["jma-municipality-fill"]}).length;
-const view = createWeatherMap("map");
+const view = createWeatherMap("map", { MapClass: ObservedMap });
 view.initialize();
 let ready = null;
 let readySnapshot = null;

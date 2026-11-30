@@ -102,12 +102,17 @@ export function normalizeWarningChatInput(input) {
   const question = typeof input.question === "string" ? input.question.trim() : "";
   if (!question || [...question].length > 240) throw new TypeError("質問は240文字以内で入力してください。");
   if (!Object.hasOwn(WARNING_CHAT_LANGUAGES, input.language)) throw new TypeError("回答言語を選択してください。");
-  // Do not forward URLs, contact details or commonly pasted secrets to inference.
-  if (/(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:sk-|AIza)[\w-]{15,}|\b\d{2,4}[-ー]\d{2,4}[-ー]\d{3,4}\b)/iu.test(question)) {
+  if (containsWarningChatPrivateData(question)) {
     throw new TypeError("URL・連絡先・秘密情報を含めずに質問してください。");
   }
   const history = Array.isArray(input.history) ? input.history.slice(-4).filter((item) =>
     ["user", "assistant"].includes(item?.role) && typeof item.content === "string"
+      && !containsWarningChatPrivateData(item.content)
   ).map((item) => ({ role: item.role, content: [...item.content].slice(0, 400).join("") })) : [];
   return { areaCode: input.areaCode, ...normalizeWarningChatSelection(input), question, language: input.language, history, revision: typeof input.revision === "string" ? input.revision.slice(0, 64) : "" };
+}
+
+function containsWarningChatPrivateData(value) {
+  const text = value.normalize("NFKC").replace(/\p{Cf}/gu, "");
+  return /(?:https?:\/\/|www\.|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:sk-|AIza|ghp_|github_pat_)[\w-]{15,}|\b0\d{9,10}\b|\b\d{2,4}[-ー]\d{2,4}[-ー]\d{3,4}\b)/iu.test(text);
 }

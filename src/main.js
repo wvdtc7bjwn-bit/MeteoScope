@@ -6,12 +6,13 @@ import { setupSegmentedPressFeedback } from "./ui/segmentedPress.js";
 applyWarningPalette(document.documentElement);
 setupRuntimeDiagnostics();
 setupSegmentedPressFeedback();
-registerAppServiceWorker();
+registerAppServiceWorker(import.meta.env.BASE_URL);
 setupConnectionStatus();
 const app = createWeatherApp();
 app.start();
 
-function registerAppServiceWorker() {
+function registerAppServiceWorker(baseUrl) {
+  if (baseUrl !== "/") return;
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
   // Keep the current document alive when a worker activates (including resume).
   // New navigations load the latest HTML; hashed assets keep this session valid.
