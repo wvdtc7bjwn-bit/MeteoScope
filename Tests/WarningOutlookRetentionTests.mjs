@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { mergeRefreshedData, mergeWarningTabData } from "../src/app/refreshedData.js";
 
 const outlook = [{ type: "雷", slots: [{ time: "2026-11-25T18:00:00+09:00", level: 2 }] }];
@@ -56,4 +58,36 @@ const deletedFuture = mergeWarningTabData(futureOnly, overview([], {
   detailsLoaded: true, statusDetailsLoaded: true, statusDetailAreaCodes: ["1521200"]
 }));
 assert.equal(deletedFuture.outlookAreas.length, 0, "successful empty details also clear a future-only municipality");
+
+const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+const viewRefreshes = [];
+const early = Promise.withResolvers();
+const status = Promise.withResolvers();
+let earlyFetches = 0;
+const latestDataByTab = { warnings: overview([area("1521200", outlook)]) };
+const warningContext = vm.createContext({
+  latestDataByTab, activeTab: "warnings", activeWarningView: "early", currentLocationInfo: {},
+  earlyWarningRequest: null, warningDetailsRequest: null, warningDetailsLoadedAtByKey: new Map(),
+  AbortController, mergeWarningTabData, hasFreshWarningDetails: () => false,
+  weatherMap: { prepareWarningData: () => {} },
+  fetchEarlyWarningData: () => { earlyFetches += 1; return early.promise; },
+  fetchWarningTabData: () => status.promise,
+  refreshCurrentLocationWarningInfo: () => {}, refreshSettingsModalView: () => {},
+  refreshWarningsView: ({ view }) => viewRefreshes.push(view)
+});
+vm.runInContext(app.slice(app.indexOf("  function withLatestLocationEarlyWarnings("),
+  app.indexOf("  async function refreshRiverFloodData(")), warningContext);
+const dashboard = warningContext.refreshWarningDetailsData({ areaCode: "1521200", includeEarlyWarnings: true });
+const earlyTab = warningContext.refreshWarningDetailsData({ includeEarlyWarnings: true });
+early.resolve({ earlyDetailsLoaded: true, earlyAreas: ["new early"] });
+await earlyTab;
+assert.equal(earlyFetches, 1, "opening early shares the dashboard's early request");
+assert.deepEqual(viewRefreshes, ["early"], "the early view updates while status details are still pending");
+assert.deepEqual(latestDataByTab.warnings.activeAreas[0].outlook, outlook);
+status.resolve(overview([area("1521200", replaced)], {
+  detailsLoaded: true, statusDetailsLoaded: true, statusDetailAreaCodes: ["1521200"]
+}));
+await dashboard;
+assert.deepEqual(latestDataByTab.warnings.activeAreas[0].outlook, replaced);
+assert.deepEqual(latestDataByTab.warnings.earlyAreas, ["new early"], "a status response cannot overwrite completed early data");
 console.log("Warning outlook retention: repeated overview refresh, current warnings, scoped replacement/empty results, area lifecycle and immutable snapshots passed");

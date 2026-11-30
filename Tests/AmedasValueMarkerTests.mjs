@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import {
   AMEDAS_VALUE_ZOOM, AMEDAS_VALUE_MORPH_MS, AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID,
-  createAmedasValueMarkerImage, getAmedasValueMarkerGeometry, getAmedasValueMarkerId,
+  createAmedasValueMarkerImage, createAmedasWindArrowImage, getAmedasValueMarkerGeometry, getAmedasValueMarkerId,
   setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive
 } from "../src/map/amedasValueMarker.js";
+
+const windArrow = createAmedasWindArrowImage();
+const windAlpha = (x, y) => windArrow.data[(y * windArrow.width + x) * 4 + 3];
+assert.equal(windAlpha(32, 48), 255);
+assert.equal(windAlpha(8, 48), 0);
+assert.ok(windAlpha(40, 48) > 0 && windAlpha(40, 48) < 191, "the arrow has distance data outside its edge for the outline");
 
 let zoom = 5.8, clock = 0, reads = 0, repaints = 0, nextFrame = 0;
 const images = new Map(), idle = [], draws = [], textPositions = [], frames = new Map(), handlers = new Map(), paints = new Map(), visibility = new Map();
@@ -119,4 +126,10 @@ assert.match(layer,/"icon-allow-overlap": true/);
 assert.match(layer,/"icon-ignore-placement": true/);
 assert.match(layer,/"icon-opacity-transition": \{ duration: 0 \}/);
 assert.match(source,/const valueLabel = formatAmedasValue\(value\);/);
+const windLayer = source.slice(source.indexOf('id: "sample-wind-arrow"'), source.indexOf('id: "sample-cross"'));
+assert.match(windLayer, /"icon-allow-overlap": true/);
+assert.match(windLayer, /"symbol-sort-key": \["coalesce", \["get", "sortKey"\], 0\]/);
+const sortKey = runInNewContext(`${source.slice(source.indexOf("function getAmedasSortKey("),
+  source.indexOf("function buildCircleZoomExpression("))}\ngetAmedasSortKey`);
+assert.ok(sortKey("wind", 5.2) > sortKey("wind", 4.8), "stronger wind is drawn over weaker wind even within one color band");
 console.log("AMeDAS markers: static numeric sprites, shared morph backgrounds, zero zoom canvas reads, finite reversible animation, click filtering and cleanup passed");

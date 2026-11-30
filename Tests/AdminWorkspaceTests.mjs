@@ -16,19 +16,21 @@ assert.equal(accounts.length, 3, 'Filtering must not change the loaded page or i
 const events = new Map();
 const selectorEvents = new Map();
 let focusCount = 0;
-const title = { focus() { focusCount++; } }, description = {};
 const input = { value: 'unsaved notice' };
-const panel = (id, label) => ({ id, hidden: false, input,
-  querySelector(selector) { return { textContent: selector === 'h2' ? label : label + ' description' }; }
-});
-const panels = [panel('status', '稼働状況'), panel('accounts', 'アカウント')];
-const links = panels.map(p => ({ attrs: { href: '#' + p.id },
+const panel = (id, textContent) => {
+  const heading = { textContent, focus() { focusCount++; } };
+  return { id, hidden: false, input, heading, querySelector: selector => selector === 'h1' ? heading : null };
+};
+const panels = [panel('status', '稼働状況'), panel('account-management', 'アカウント')];
+const links = panels.map(p => ({ attrs: { href: '#' + p.id }, textContent: p.heading.textContent,
   getAttribute(key) { return this.attrs[key]; }, setAttribute(key, value) { this.attrs[key] = value; }, removeAttribute(key) { delete this.attrs[key]; }
 }));
-const select = { value: '', addEventListener(key, callback) { selectorEvents.set(key, callback); } };
+const select = { value: '', ownerDocument: { createElement: () => ({}) },
+  replaceChildren(...options) { this.options = options; },
+  addEventListener(key, callback) { selectorEvents.set(key, callback); } };
 const root = {
   querySelectorAll(selector) { return selector.includes('section') ? panels : links; },
-  querySelector(selector) { return ({ '#admin-section-select': select, '#admin-page-title': title, '#admin-page-description': description,
+  querySelector(selector) { return ({ '#admin-section-select': select,
     '#admin-workspace': { focus() { focusCount++; }, scrollIntoView() {} } })[selector]; },
   addEventListener(key, callback) { events.set(key, callback); }
 };
@@ -37,16 +39,15 @@ const workspace = createAdminWorkspace(root, id => navigations.push(id));
 assert.equal(workspace.activeId, 'status');
 assert.equal(panels[1].hidden, true);
 assert.equal(links[0].attrs['aria-current'], 'page');
-select.value = 'accounts';
+assert.deepEqual(select.options.map(option => option.value), ['status', 'account-management']);
+select.value = 'account-management';
 selectorEvents.get('change')();
 assert.equal(panels[0].hidden, true);
 assert.equal(panels[1].hidden, false);
-assert.equal(title.textContent, 'アカウント');
-assert.equal(description.textContent, 'アカウント description');
 assert.equal(links[0].attrs['aria-current'], undefined);
 assert.equal(links[1].attrs['aria-current'], 'page');
 assert.equal(workspace.selectSection('missing'), false);
-assert.equal(workspace.activeId, 'accounts');
+assert.equal(workspace.activeId, 'account-management');
 let prevented = false;
 events.get('click')({ target: { closest: () => links[0] }, button: 0, preventDefault() { prevented = true; } });
 assert.equal(prevented, true);
@@ -55,6 +56,8 @@ assert.equal(workspace.activeId, 'status');
 assert.equal(panels[1].input, input, 'Navigation keeps the actual form and its edits');
 assert.equal(input.value, 'unsaved notice');
 assert.equal(navigations.length, 3);
+assert.equal(workspace.selectSection('early-access-management'), true);
+assert.equal(workspace.activeId, 'account-management');
 
 let release;
 const slow = new Promise(resolve => { release = resolve; });

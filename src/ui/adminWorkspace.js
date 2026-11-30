@@ -4,8 +4,17 @@ export function createAdminWorkspace(root, onNavigate = () => {}) {
   const panels = [...root.querySelectorAll('.admin-grid > section[id]')];
   const links = [...root.querySelectorAll('.admin-nav a')];
   const select = root.querySelector('#admin-section-select');
+  if (select) {
+    select.replaceChildren(...links.map(link => {
+      const option = select.ownerDocument.createElement('option');
+      option.value = link.getAttribute('href').slice(1);
+      option.textContent = link.textContent.trim();
+      return option;
+    }));
+  }
   let activeId = panels[0]?.id;
   function selectSection(id, { focus = false, scroll = false } = {}) {
+    if (id === 'early-access-management') id = 'account-management';
     const panel = panels.find(item => item.id === id);
     if (!panel) return false;
     activeId = id;
@@ -15,12 +24,7 @@ export function createAdminWorkspace(root, onNavigate = () => {}) {
       else link.removeAttribute('aria-current');
     });
     if (select) select.value = id;
-    const heading = panel.querySelector('h2');
-    const title = root.querySelector('#admin-page-title');
-    const description = root.querySelector('#admin-page-description');
-    if (title) title.textContent = heading?.textContent || '運用管理';
-    if (description) description.textContent = panel.querySelector('.admin-section-title p')?.textContent || '';
-    if (focus) title?.focus({ preventScroll: true });
+    if (focus) panel.querySelector('h1')?.focus({ preventScroll: true });
     if (focus || scroll) {
       const workspace = root.querySelector('#admin-workspace');
       workspace?.scrollIntoView({ block: 'start', behavior: 'instant' });
