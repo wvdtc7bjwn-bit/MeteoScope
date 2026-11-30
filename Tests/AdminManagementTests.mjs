@@ -185,7 +185,9 @@ assert.match(adminRoute, /setAccountActiveFaultSource\(db, id, payload.source\)/
 assert.match(adminPage, /id="admin-account-list"/u);
 assert.match(adminPage, /id="free-tier-monitoring"/u);
 assert.match(adminPage, /id="quota-metrics"/u);
-assert.match(adminPage, /管理者通知管理/u);
+assert.match(adminPage, /id="notification-title"[^>]*>通知の配信/u);
+assert.match(adminPage, /id="feedback-management"/u);
+assert.doesNotMatch(adminPage, /id="early-access-management"|href="#early-access-management"/u);
 assert.match(adminPage, /id="discord-test-button"/u);
 assert.doesNotMatch(adminPage, /earthquake-history-(?:update|stop)-button|GITHUB_ACTIONS_TOKEN/u);
 assert.match(adminScript, /data-delete-account/u);
