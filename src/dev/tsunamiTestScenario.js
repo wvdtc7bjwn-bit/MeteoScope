@@ -124,6 +124,13 @@ export function createLocalTsunamiTestReport(
     reportTimeRaw,
     targetDateTime: reportTime,
     validDateTime: "",
+    earthquakes: areas.length ? [{
+      hypocenterName: "茨城県沖",
+      coordinates: [141.3, 36.4],
+      depth: 20,
+      magnitude: "M7.6",
+      eventTime: formatJstDateTime(new Date(now.getTime() - 10 * 60 * 1000))
+    }] : [],
     areas,
     observations,
     offshoreObservations,
@@ -144,9 +151,7 @@ export function buildLocalTsunamiTestData(
   stationData,
   { now = new Date() } = {}
 ) {
-  const selectedEarthquake = data?.earthquakes?.[0];
-  const eventId = selectedEarthquake?.eventId || selectedEarthquake?.id || "local-tsunami-test";
-  const report = createLocalTsunamiTestReport(scenarioKey, { now, eventId });
+  const report = createLocalTsunamiTestReport(scenarioKey, { now });
   if (!report) return data;
 
   const areaLookup = buildTsunamiAreaLookup(tsunamiAreaGeoJson);

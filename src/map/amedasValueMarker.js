@@ -16,6 +16,39 @@ const VALUE_LAYER_ID = "sample-amedas-value";
 const MARKER_LAYERS = [AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, VALUE_LAYER_ID];
 export const AMEDAS_DOT_RADIUS = ["interpolate", ["linear"], ["zoom"], 3, 2.89, 5, 4.25, 5.8, 5.2];
 
+function encodeSdfAlpha(distance) {
+  return Math.max(0, Math.min(255, (0.75 - distance / 8) * 255));
+}
+
+export function createAmedasWindArrowImage() {
+  const size = 64;
+  const vertices = [[32, 4], [52, 31], [40, 28], [40, 58], [24, 58], [24, 28], [12, 31]];
+  const edges = vertices.map(([x, y], index) => {
+    const [nextX, nextY] = vertices[(index + 1) % vertices.length];
+    const dx = nextX - x, dy = nextY - y;
+    return { x, y, dx, dy, lengthSquared: dx ** 2 + dy ** 2 };
+  });
+  const data = new Uint8Array(size * size * 4).fill(255);
+  // MapLibre needs distances beyond the arrow's edge to draw the outline.
+  for (let row = 0; row < size; row += 1) {
+    const py = row + 0.5;
+    for (let column = 0; column < size; column += 1) {
+      const px = column + 0.5;
+      let inside = false;
+      let distanceSquared = Infinity;
+      for (const { x, y, dx, dy, lengthSquared } of edges) {
+        const offsetX = px - x, offsetY = py - y;
+        const alongEdge = Math.max(0, Math.min(1, (offsetX * dx + offsetY * dy) / lengthSquared));
+        distanceSquared = Math.min(distanceSquared, (offsetX - alongEdge * dx) ** 2 + (offsetY - alongEdge * dy) ** 2);
+        if ((y > py) !== (y + dy > py) && offsetX < dx * offsetY / dy) inside = !inside;
+      }
+      const distance = Math.sqrt(distanceSquared);
+      data[(row * size + column) * 4 + 3] = encodeSdfAlpha(inside ? -distance : distance);
+    }
+  }
+  return { width: size, height: size, data };
+}
+
 export function getAmedasValueMarkerId(label, color, textColor) {
   return `${IMAGE_PREFIX}${encodeURIComponent(label)}-${color}-${textColor}`;
 }
@@ -94,7 +127,7 @@ function createMorphImage(map,state,pillWidth) {
       const distance=(Math.hypot(dx,dy)-radius)*PIXEL_RATIO;
       const offset=(y*width+x)*4;
       data[offset]=data[offset+1]=data[offset+2]=255;
-      data[offset+3]=Math.max(0,Math.min(255,(.75-distance/8)*255));
+      data[offset+3]=encodeSdfAlpha(distance);
     }
     return true;
   }};

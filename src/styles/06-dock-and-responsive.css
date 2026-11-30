@@ -548,7 +548,7 @@
     border: 1px solid transparent;
     border-radius: 999px;
     overflow: hidden;
-    color: rgba(230, 241, 251, 0.76);
+    color: var(--segmented-label);
     font: inherit;
     font-size: 11px;
     font-weight: 900;
@@ -615,7 +615,6 @@
 
   .mobile-dock-warning-actions .mobile-dock-action {
     padding-inline: 2px;
-    font-size: clamp(9px, 2.8vw, 11px);
   }
 
   html[lang="en"] .mobile-dock-kikikuru-slot {
@@ -969,6 +968,13 @@
     pointer-events: none;
   }
 
+  .is-eew-active [data-mobile-earthquake-summary="earthquake"] {
+    grid-template-rows: auto auto;
+    align-content: center;
+    gap: 4px;
+    padding-bottom: 5px;
+  }
+
   .mobile-dock-earthquake-summary-page[data-mobile-earthquake-summary="tsunami"] {
     grid-template-rows: 26px 66px;
   }
@@ -1035,38 +1041,21 @@
   }
 
   .mobile-dock-eew-main {
-    grid-template-columns: 52px minmax(0, 1fr);
     gap: 10px;
-    min-height: 58px;
-    padding-top: 4px;
+    padding-top: 2px;
     border-top: 1px solid rgba(255, 110, 84, 0.45);
     box-sizing: border-box;
   }
 
   .mobile-dock-eew-content {
     display: grid;
-    align-content: center;
-    grid-template-rows: 21px 15px 12px;
     min-width: 0;
-  }
-
-  .mobile-dock-eew-intensity {
-    width: 52px;
-    height: 52px;
-    border: 0;
-    border-radius: 8px;
   }
 
   .mobile-dock-eew-header {
     display: grid;
-    align-content: center;
-    min-width: 0;
-    height: 34px;
-  }
-
-  .mobile-dock-eew-header.has-events {
-    grid-template-rows: 15px 17px;
     gap: 2px;
+    min-width: 0;
   }
 
   .mobile-dock-eew-meta {
@@ -1141,7 +1130,7 @@
     white-space: nowrap;
   }
 
-  .mobile-dock-eew-facts {
+  .mobile-dock-eew-facts:not([hidden]) {
     display: flex;
     align-items: center;
     gap: 7px;
@@ -1331,8 +1320,7 @@
     box-shadow: none;
   }
 
-  /* Reported/historical events share a compact three-line readout. The
-     intensity badge and EEW readout retain their existing size and layout. */
+  /* Reported and historical events share a compact three-line readout. */
   .is-event-summary .mobile-dock-earthquake-text {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 14px 24px 20px;

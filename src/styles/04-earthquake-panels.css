@@ -396,7 +396,10 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
 }
 
 .earthquake-world-event + .earthquake-world-event { border-top: 1px solid var(--line); }
-.earthquake-world-event.active { background: var(--segmented-track-background); }
+.earthquake-world-event.active {
+  background: var(--segmented-track-background);
+  box-shadow: inset 2px 0 var(--accent);
+}
 
 .earthquake-world-event-button {
   display: grid;

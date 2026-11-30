@@ -1072,7 +1072,7 @@ html[data-theme="light"] :is(.mobile-dock-action-row, .mobile-dock-chip-grid) {
 }
 
 html[data-theme="light"] :is(.mobile-dock-action, .mobile-dock-chip) {
-  color: #53687e;
+  color: var(--segmented-label);
 }
 
 html[data-theme="light"] :is(.mobile-dock-action, .mobile-dock-chip).active {
