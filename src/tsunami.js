@@ -57,5 +57,8 @@ export function classifyEarthquakeTsunamiComment(
       : "warning";
     return { level, label: "津波警報等発表中" };
   }
+  if (/津波(?:の(?:有無|影響)|発生の有無)[^。！？\n]*調査中/u.test(text)) {
+    return { level: "unknown", label: "津波調査中" };
+  }
   return null;
 }

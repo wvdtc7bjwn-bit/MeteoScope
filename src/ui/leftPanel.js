@@ -3755,6 +3755,7 @@ function buildEarthquakeMobileContextMarkup(
     earthquake?.maxIntensityShort ?? earthquake?.maxIntensityLabel,
     unknownText
   );
+  const intensityBadge = getEarthquakeIntensityBadge(intensity, intensityTextClass);
   const magnitude = formatEarthquakeMagnitude(earthquake?.magnitude, {
     prefix: true,
     compact: true,
@@ -3770,9 +3771,9 @@ function buildEarthquakeMobileContextMarkup(
     ? `<button type="button" class="earthquake-nearby-search-button is-compact" data-mobile-dock-control data-earthquake-nearby-search="${escapeHtml(earthquake.id)}" aria-label="${escapeHtml(localizeText("この震源の近傍を検索"))}">近傍検索</button>` : "";
   const primaryMarkup = buildEarthquakeMobileRecentContent(recentScope, `
     <div class="mobile-dock-earthquake-main is-event-summary">
-      <em class="mobile-dock-earthquake-intensity ${intensityTextClass}">
+      <em class="mobile-dock-earthquake-intensity ${intensityBadge.textClass}">
         <small>最大震度</small>
-        <span>${escapeHtml(intensity)}</span>
+        <span>${escapeHtml(intensityBadge.text)}</span>
       </em>
       ${buildMobileEarthquakeEventText({
         statusLabel: isInfoOverride ? earthquake?.reportTitle || "地震情報" : "発生時刻：",
@@ -3795,8 +3796,19 @@ function buildEarthquakeMobileContextMarkup(
   });
 }
 
+function getEarthquakeIntensityBadge(intensity, textClass) {
+  if (intensity !== "調査中") return { text: intensity, textClass };
+  return {
+    text: getCurrentLanguage() === "en" ? "Pending" : intensity,
+    textClass: "is-under-investigation"
+  };
+}
+
 function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, depth, actionMarkup = "", noticeMarkup = "", tsunamiMarkup = "", longPeriodMarkup = "" }) {
-  const depthLabel = depth && depth !== "--" ? (depth === "ごく浅い" ? depth : `深さ${depth}`) : "";
+  const magnitudePending = magnitude === "調査中";
+  const depthPending = depth === "調査中";
+  const magnitudeLabel = magnitudePending ? "M —" : magnitude && magnitude !== "--" ? magnitude : "詳細確認中";
+  const depthLabel = depthPending ? "深さ —" : depth && depth !== "--" ? (depth === "ごく浅い" ? depth : `深さ${depth}`) : "";
   const displayTime = /^\d{4}\/\d{2}\/\d{2}\s+\d{1,2}:\d{2}$/u.test(String(time)) ? `${time}頃` : time;
   return `
     <div class="mobile-dock-earthquake-text${actionMarkup ? " has-aside" : ""}">
@@ -3809,9 +3821,9 @@ function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, d
         <strong title="${escapeHtml(place)}">${escapeHtml(place)}</strong>
       </div>
       <div class="mobile-dock-earthquake-facts">
-        <span class="mobile-dock-earthquake-fact-values">${escapeHtml(magnitude && magnitude !== "--" ? magnitude : "詳細確認中")}</span>
+        <span class="mobile-dock-earthquake-fact-values"${magnitudePending ? ' title="規模調査中"' : ""}>${escapeHtml(magnitudeLabel)}</span>
         ${depthLabel ? '<span class="mobile-dock-earthquake-fact-separator" aria-hidden="true">/</span>' : ""}
-        ${depthLabel ? `<span class="mobile-dock-earthquake-depth">${escapeHtml(depthLabel)}</span>` : ""}
+        ${depthLabel ? `<span class="mobile-dock-earthquake-depth"${depthPending ? ' title="深さ調査中"' : ""}>${escapeHtml(depthLabel)}</span>` : ""}
         ${longPeriodMarkup}
         ${tsunamiMarkup}
       </div>
@@ -7694,15 +7706,13 @@ function renderExpandedEarthquakeSummary({
     earthquake.maxIntensityShort ?? earthquake.maxIntensityLabel,
     unknownText
   );
+  const intensityBadge = getEarthquakeIntensityBadge(intensityMetricText, intensityTextClass);
   const depthMetricText = formatEarthquakeUnknownMetric(depthText, unknownText);
-  const intensityUnknownClass = ["不明", "調査中"].includes(intensityMetricText)
-    ? " is-unknown-value"
-    : "";
   return `
     <span class="earthquake-card-intensity earthquake-card-intensity-detail">
-      <strong class="${intensityTextClass}" style="--earthquake-item-intensity-bg: ${escapeHtml(intensityColor)};">
+      <strong class="${intensityBadge.textClass}" style="--earthquake-item-intensity-bg: ${escapeHtml(intensityColor)};">
         <small>最大震度</small>
-        <span class="${intensityUnknownClass.trim()}">${escapeHtml(intensityMetricText)}</span>
+        <span${intensityMetricText === "不明" ? ' class="is-unknown-value"' : ""}>${escapeHtml(intensityBadge.text)}</span>
       </strong>
     </span>
     <span class="earthquake-detail-heading">
@@ -7724,11 +7734,8 @@ function getEarthquakeTsunamiMetricText(state) {
   if (state?.level === "none") {
     return state?.label === "解除" ? "解除" : "津波の心配なし";
   }
-  if (state?.level === "unknown" || state?.level === "unavailable") {
-    return "調査中";
-  }
   if (state?.level === "forecast") return "若干の海面変動";
-  return state?.label || "調査中";
+  return state?.label || "津波情報未確認";
 }
 
 function formatEarthquakeUnknownMetric(value, unknownText = "調査中") {
@@ -7737,18 +7744,11 @@ function formatEarthquakeUnknownMetric(value, unknownText = "調査中") {
 }
 
 function getEarthquakeTsunamiState(earthquake, tsunami, status) {
-  const unknownText = getEarthquakeUnknownText(earthquake, "津波情報未確認");
-  if (status === "unavailable") {
-    return {
-      level: "unavailable",
-      label: unknownText === "調査中" ? unknownText : "津波情報を確認できません",
-      tsunami: null
-    };
-  }
+  const unavailable = status === "unavailable";
   const matchingTsunami = earthquake?.tsunamiReport ?? tsunami;
   const eventId = String(earthquake?.eventId ?? "").trim();
   const tsunamiEventId = String(matchingTsunami?.eventId ?? "").trim();
-  if (matchingTsunami && eventId && tsunamiEventId && eventId === tsunamiEventId) {
+  if (!unavailable && matchingTsunami && eventId && eventId === tsunamiEventId) {
     const isCancellation = matchingTsunami.highestLevel === "none"
       && matchingTsunami.isCancellation === true;
     return {
@@ -7757,7 +7757,7 @@ function getEarthquakeTsunamiState(earthquake, tsunami, status) {
       tsunami: matchingTsunami
     };
   }
-  const tsunamiComment = String(earthquake?.tsunamiComment ?? earthquake?.headline ?? "");
+  const tsunamiComment = earthquake?.tsunamiComment || earthquake?.headline;
   const activeLevel = eventId && tsunamiEventId && eventId === tsunamiEventId
     ? matchingTsunami?.highestLevel
     : "";
@@ -7766,10 +7766,12 @@ function getEarthquakeTsunamiState(earthquake, tsunami, status) {
     activeLevel,
     tsunami?.highestLevel === "none" && tsunami?.isCancellation === true
   );
-  if (commentState) {
+  if (commentState && (!unavailable || commentState.label === "津波調査中")) {
     return { ...commentState, tsunami: null };
   }
-  return { level: "unknown", label: unknownText, tsunami: null };
+  return unavailable
+    ? { level: "unavailable", label: "津波情報を確認できません", tsunami: null }
+    : { level: "unknown", label: "津波情報未確認", tsunami: null };
 }
 
 function getCurrentTsunamiState(earthquake, tsunami, status) {
