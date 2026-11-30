@@ -6,6 +6,9 @@ import { readCommunityReportOperationalMetrics } from "../../_shared/communityRe
 import { deleteMeteoScopeAccount, listMeteoScopeAccounts, normalizeAccountID } from "../../_shared/adminManagement.js";
 import { setAccountActiveFaultSource, setAccountEarlyAccess } from "../../_shared/accountEarlyAccess.js";
 import { invalidateAllQuizLeaderboardCaches } from "../../_shared/quizLeaderboardCache.js";
+import { constantTimeEqual } from "../../_shared/quizSecurity.js";
+import { requestRateLimit } from "../../_shared/requestRateLimit.js";
+import { readBoundedBody, readBoundedJson, RequestBodyError } from "../../_shared/requestBody.js";
 import {
   deleteAdminPushBroadcast, listAdminPushBroadcasts, queueAdminPushBroadcast
 } from "../push/[[path]].js";
@@ -19,6 +22,8 @@ const FEEDBACK_KEY = "user-feedback";
 const PDF_OBJECT_KEY = "admin/disaster-map.pdf";
 const SESSION_COOKIE = "weather_viewer_admin";
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
+const ADMIN_JSON_MAX_BYTES = 32 * 1024;
+const ADMIN_PDF_MAX_BYTES = 10 * 1024 * 1024;
 
 const DEFAULT_CONFIG = {
   maintenance: {
@@ -33,6 +38,10 @@ export async function onRequest({ request, env }) {
     const url = new URL(request.url);
     const route = url.pathname.replace(/^\/api\/admin\/?/, "");
     const method = request.method.toUpperCase();
+    const origin = request.headers.get("Origin");
+    if (method !== "GET" && origin !== null && origin !== url.origin) {
+      return json({ error: "許可されていない接続元です。" }, { status: 403 });
+    }
 
     if (route === "login" && method === "POST") return await login(request, env);
     if (route === "logout" && method === "POST") return logout();
@@ -78,18 +87,29 @@ export async function onRequest({ request, env }) {
     return json({ error: "Not found" }, { status: 404 });
   } catch (error) {
     if (error instanceof Response) return error;
-    console.error("[Admin API]", error);
+    if (error instanceof RequestBodyError) return json({ error: error.message }, { status: error.status });
+    console.error("[Admin API] request failed");
     return json({ error: "管理APIでエラーが発生しました。" }, { status: 500 });
   }
 }
 
 async function login(request, env) {
-  if (!env.ADMIN_PASSWORD) {
-    return json({ error: "ADMIN_PASSWORD が未設定です。" }, { status: 503 });
+  if (!adminCredentialsConfigured(env)) {
+    return json({ error: "管理者認証の設定を確認してください。" }, { status: 503 });
   }
-  const payload = await request.json().catch(() => ({}));
-  const password = String(payload.password || "");
-  if (!timingSafeEqual(password, env.ADMIN_PASSWORD)) {
+  const payload = await readBoundedJson(request, 4096);
+  const rate = await requestRateLimit(request, requireDb(env), {
+    action: "admin-login",
+    limit: 5,
+    windowSeconds: 15 * 60,
+    secret: `meteoscope:admin-login:${env.ADMIN_SESSION_SECRET}`
+  });
+  if (!rate.allowed) {
+    return json({ error: "ログイン試行が続いたため、しばらく待ってから再試行してください。" }, {
+      status: 429, headers: { "Retry-After": String(rate.retryAfter) }
+    });
+  }
+  if (typeof payload.password !== "string" || !constantTimeEqual(payload.password, env.ADMIN_PASSWORD)) {
     return json({ error: "パスワードが違います。" }, { status: 401 });
   }
   const token = await createSessionToken(env);
@@ -119,7 +139,7 @@ async function sessionStatus(request, env) {
   return json({
     authenticated: auth.ok,
     setup: {
-      passwordConfigured: Boolean(env.ADMIN_PASSWORD),
+      passwordConfigured: adminCredentialsConfigured(env),
       d1: Boolean(env.NOTIFICATIONS_DB),
       r2: Boolean(env.DISASTER_MAPS),
       cachePurge: Boolean(env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN)
@@ -197,7 +217,7 @@ async function getConfig(env) {
 
 async function putConfig(request, env) {
   const db = requireDb(env);
-  const payload = await request.json().catch(() => ({}));
+  const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
   const config = normalizeConfig(payload.config);
   config.updatedAt = new Date().toISOString();
   await writeJson(db, CONFIG_KEY, config);
@@ -211,7 +231,7 @@ async function getNotices(env) {
 
 async function putNotices(request, env) {
   const db = requireDb(env);
-  const payload = await request.json().catch(() => ({}));
+  const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
   const notices = Array.isArray(payload.notices)
     ? payload.notices.slice(0, 10).map(normalizeNotice)
     : [];
@@ -236,7 +256,7 @@ async function getAccounts(url, env) {
 async function updateAccountEarlyAccess(request, env, rawAccountId) {
   let id;
   try { id = normalizeAccountID(rawAccountId); } catch { return json({ error: "アカウントIDが正しくありません。" }, { status: 400 }); }
-  const payload = await request.json().catch(() => null);
+  const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
   if (typeof payload?.allowed !== "boolean") return json({ error: "許可状態が正しくありません。" }, { status: 400 });
   const db = requireDb(env);
   const account = await db.prepare("SELECT id FROM quiz_accounts WHERE id = ?1").bind(id).first();
@@ -248,7 +268,7 @@ async function updateAccountEarlyAccess(request, env, rawAccountId) {
 async function updateAccountActiveFaultSource(request, env, rawAccountId) {
   let id;
   try { id = normalizeAccountID(rawAccountId); } catch { return json({ error: "アカウントIDが正しくありません。" }, { status: 400 }); }
-  const payload = await request.json().catch(() => null);
+  const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
   if (payload?.source !== "jshis" && payload?.source !== "gsj") return json({ error: "断層データの種類が正しくありません。" }, { status: 400 });
   const db = requireDb(env);
   const account = await db.prepare("SELECT id FROM quiz_accounts WHERE id = ?1").bind(id).first();
@@ -276,7 +296,7 @@ async function deleteAccount(accountID, env) {
 }
 
 async function postPushBroadcast(request, env) {
-  const payload = await request.json().catch(() => ({}));
+  const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
   const broadcast = await queueAdminPushBroadcast(env, payload);
   const broadcasts = await listAdminPushBroadcasts(env, 50);
   return json({ broadcast, broadcasts }, { status: 202 });
@@ -308,7 +328,7 @@ async function getFeedback(env) {
 
 async function updateFeedback(request, env, id) {
   if (!isFeedbackId(id)) return json({ error: "Invalid feedback ticket." }, { status: 400 });
-  const payload = await request.json().catch(() => ({}));
+  const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
   const feedback = await readJson(env.NOTIFICATIONS_DB, FEEDBACK_KEY, []);
   const entries = Array.isArray(feedback) ? feedback : [];
   const index = entries.findIndex((item) => String(item?.id || "") === id);
@@ -345,12 +365,22 @@ async function getDisasterMapInfo(env) {
 
 async function putDisasterMap(request, env) {
   const bucket = requireR2(env);
-  const formData = await request.formData();
+  const contentType = request.headers.get("Content-Type") || "";
+  if (!/^multipart\/form-data\s*;/iu.test(contentType)) {
+    return json({ error: "PDFファイルを選択してください。" }, { status: 415 });
+  }
+  const bytes = await readBoundedBody(request, ADMIN_PDF_MAX_BYTES + 16 * 1024);
+  const formData = await new Response(bytes, { headers: { "Content-Type": contentType } }).formData().catch(() => null);
+  if (!formData) return json({ error: "ファイルの送信形式が不正です。" }, { status: 400 });
   const file = formData.get("file");
   if (!file || typeof file === "string") {
     return json({ error: "PDFファイルを選択してください。" }, { status: 400 });
   }
-  if (file.type && file.type !== "application/pdf") {
+  if (file.size > ADMIN_PDF_MAX_BYTES) {
+    return json({ error: "PDFは10 MiBまで保存できます。" }, { status: 413 });
+  }
+  const signature = await file.slice(0, 8).text();
+  if ((file.type && file.type !== "application/pdf") || !/^%PDF-[12]\.\d/u.test(signature)) {
     return json({ error: "PDFファイルのみ保存できます。" }, { status: 400 });
   }
   await bucket.put(PDF_OBJECT_KEY, file.stream(), {
@@ -358,7 +388,7 @@ async function putDisasterMap(request, env) {
       contentType: "application/pdf"
     },
     customMetadata: {
-      name: file.name || "disaster-map.pdf",
+      name: sanitizeFilename(file.name || "disaster-map.pdf").slice(0, 160),
       size: String(file.size || 0),
       updatedAt: new Date().toISOString()
     }
@@ -463,8 +493,13 @@ function sanitizeFilename(name) {
   return String(name).replace(/["\\\r\n]/g, "_");
 }
 
+function adminCredentialsConfigured(env) {
+  return Boolean(env.ADMIN_PASSWORD && typeof env.ADMIN_SESSION_SECRET === "string"
+    && env.ADMIN_SESSION_SECRET.length >= 32 && env.ADMIN_SESSION_SECRET !== env.ADMIN_PASSWORD);
+}
+
 async function isAuthenticated(request, env) {
-  if (!env.ADMIN_PASSWORD) return { ok: false };
+  if (!adminCredentialsConfigured(env)) return { ok: false };
   const cookies = parseCookies(request.headers.get("Cookie") || "");
   const token = cookies[SESSION_COOKIE];
   if (!token) return { ok: false };
@@ -483,10 +518,10 @@ async function createSessionToken(env) {
 }
 
 async function verifySessionToken(token, env) {
-  const [encodedPayload, signature] = String(token).split(".");
-  if (!encodedPayload || !signature) return false;
+  if (!/^[\w-]{1,128}\.[\w-]{43}$/u.test(token)) return false;
+  const [encodedPayload, signature] = token.split(".");
   const expected = await sign(encodedPayload, env);
-  if (!timingSafeEqual(signature, expected)) return false;
+  if (!constantTimeEqual(signature, expected)) return false;
   try {
     const payload = JSON.parse(base64UrlDecode(encodedPayload));
     return Number(payload.exp || 0) > Math.floor(Date.now() / 1000);
@@ -496,7 +531,7 @@ async function verifySessionToken(token, env) {
 }
 
 async function sign(value, env) {
-  const keyData = new TextEncoder().encode(env.ADMIN_SESSION_SECRET || env.ADMIN_PASSWORD);
+  const keyData = new TextEncoder().encode(env.ADMIN_SESSION_SECRET);
   const key = await crypto.subtle.importKey("raw", keyData, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value));
   return base64UrlEncodeBytes(new Uint8Array(signature));
@@ -519,17 +554,6 @@ function parseCookies(header) {
           : [part.slice(0, index), part.slice(index + 1)];
       })
   );
-}
-
-function timingSafeEqual(a, b) {
-  const left = new TextEncoder().encode(String(a));
-  const right = new TextEncoder().encode(String(b));
-  let diff = left.length ^ right.length;
-  const length = Math.max(left.length, right.length);
-  for (let index = 0; index < length; index += 1) {
-    diff |= (left[index] || 0) ^ (right[index] || 0);
-  }
-  return diff === 0;
 }
 
 function base64UrlEncode(value) {
