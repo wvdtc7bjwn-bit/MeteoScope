@@ -153,7 +153,9 @@ const future = { ...events[0], id: "future", time: time + 500 };
 assert.equal(getNextWorldEarthquakeColorChange([justExpired, exactlyOneHour, future], time), time + 1);
 assert.equal(getNextWorldEarthquakeColorChange([justExpired, exactlyOneHour, future], time + 1), future.time);
 assert.equal(getNextWorldEarthquakeColorChange([justExpired, exactlyOneHour], time + 1), 0);
+const { buildEarthquakeMapCard } = await import("../src/map/mapDetailCard.js");
 const markerContext = vm.createContext({
+  buildEarthquakeMapCard,
   getEarthquakeMapView: () => "world", getCurrentLanguage: () => "ja", escapePopup: escapeHtml,
   clampNumber: (value, min, max) => Math.min(max, Math.max(min, value)),
   formatWorldEarthquakeDepth, getWorldEarthquakePlace, isRecentWorldEarthquake,
@@ -161,8 +163,6 @@ const markerContext = vm.createContext({
 });
 const markerStart = map.indexOf("function createEarthquakeFeatures(");
 vm.runInContext(map.slice(markerStart, map.indexOf("\nfunction ", markerStart + 1)), markerContext);
-const mapCardStart = map.indexOf("function buildEarthquakeMapCard(");
-vm.runInContext(map.slice(mapCardStart, map.indexOf("\nfunction ", mapCardStart + 1)), markerContext);
 const worldData = { worldEarthquakes: [justExpired, exactlyOneHour, future], selectedWorldEarthquakeId: exactlyOneHour.id };
 const [olderMarker, recentMarker, futureMarker] = markerContext.createEarthquakeFeatures(worldData, time).map(({ properties }) => properties);
 assert.equal(olderMarker.color, WORLD_EARTHQUAKE_MARKER_COLOR);
@@ -184,7 +184,11 @@ const selection = vm.createContext({
   weatherMap: { flyToLocation: (coordinates) => cameraMoves.push(coordinates) },
   customization: { controls: { earthquakeZoom: 7.4 } },
   activeMode: "earthquake", EARTHQUAKE_INTERACTIVE_LAYERS: ["sample-circle"],
-  map: { on(type, layer, listener) { if (type === "click" && layer === "sample-circle") mapClick = listener; } },
+  TSUNAMI_OBSERVATION_LAYERS: ["sample-tsunami-point", "sample-tsunami-observation-bar"],
+  map: {
+    on(type, layer, listener) { if (type === "click" && layer === "sample-circle") mapClick = listener; },
+    queryRenderedFeatures: () => []
+  },
   showMapInfo() {}
 });
 vm.runInContext(app.slice(app.indexOf("  function selectWorldEarthquake("),
