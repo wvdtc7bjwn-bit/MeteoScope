@@ -1486,10 +1486,6 @@ html[data-theme="light"] .earthquake-history-load-more-error {
   color: #a43131;
 }
 
-html[data-theme="light"] .tsunami-dedicated-panel {
-  color: #17304a;
-}
-
 html[data-theme="light"] .tide-dedicated-header,
 html[data-theme="light"] .tide-dedicated-chart {
   border-color: rgba(72, 100, 132, 0.16);
@@ -1561,11 +1557,6 @@ html[data-theme="light"] .tide-dedicated-source {
   color: #0079ad;
 }
 
-html[data-theme="light"] .tsunami-dedicated-section h3,
-html[data-theme="light"] .tsunami-dedicated-observation-list article > span:last-child {
-  color: #17304a;
-}
-
 html[data-theme="light"] .tsunami-observation-station {
   color: #102a43 !important;
 }
@@ -1579,30 +1570,18 @@ html[data-theme="light"] .tsunami-observation-station small {
   font-weight: 800;
 }
 
-html[data-theme="light"] .tsunami-dedicated-headline {
-  color: #526980;
-}
-
-html[data-theme="light"] .tsunami-dedicated-headline,
-html[data-theme="light"] .tsunami-dedicated-section,
-html[data-theme="light"] .tsunami-dedicated-observation-list article {
-  border-color: rgba(72, 100, 132, 0.12);
-}
-
 html[data-theme="light"] .tsunami-information-heading strong,
-html[data-theme="light"] .tsunami-area-row strong,
 html[data-theme="light"] .tsunami-observations summary,
 html[data-theme="light"] .tsunami-observations p {
   color: #17304a;
 }
 
 html[data-theme="light"] .earthquake-tsunami-details > p,
-html[data-theme="light"] .tsunami-area-row div span,
 html[data-theme="light"] .tsunami-observations p span {
   color: #526980;
 }
 
-html[data-theme="light"] :is(.tsunami-area-row, .tsunami-observations) {
+html[data-theme="light"] .tsunami-observations {
   border-color: rgba(72, 100, 132, 0.18);
   background: rgba(225, 235, 245, 0.58);
 }
@@ -1614,11 +1593,10 @@ html[data-theme="light"] .earthquake-tsunami-status {
   border-color: rgba(64, 90, 116, 0.4);
 }
 
-html[data-theme="light"] .earthquake-tsunami-status.level-major-warning { color: #7d009f; }
-html[data-theme="light"] .earthquake-tsunami-status.level-warning { color: #b51d10; }
-html[data-theme="light"] .earthquake-tsunami-status.level-advisory { color: #806b00; }
-html[data-theme="light"] .earthquake-tsunami-status.level-forecast { color: #006da8; }
-html[data-theme="light"] .tsunami-area-row.level-advisory .tsunami-level-badge { color: #806b00; }
+html[data-theme="light"] :is(.earthquake-tsunami-status.level-major-warning, .tsunami-area-row.level-major-warning .tsunami-level-badge) { color: #7d009f; }
+html[data-theme="light"] :is(.earthquake-tsunami-status.level-warning, .tsunami-area-row.level-warning .tsunami-level-badge) { color: #b51d10; }
+html[data-theme="light"] :is(.earthquake-tsunami-status.level-advisory, .tsunami-area-row.level-advisory .tsunami-level-badge) { color: #806b00; }
+html[data-theme="light"] :is(.earthquake-tsunami-status.level-forecast, .tsunami-area-row.level-forecast .tsunami-level-badge) { color: #006da8; }
 
 @media (max-width: 800px) and (orientation: portrait) {
   html[data-theme="light"] #sidebar,

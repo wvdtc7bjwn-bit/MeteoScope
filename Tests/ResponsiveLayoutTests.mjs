@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { escapeHtmlString } from "../src/utils/html.js";
 import { readFile } from "node:fs/promises";
-import { groupMobileTsunamiAreas } from "../src/ui/mobileTsunamiTicker.js";
+import { formatTsunamiHeight, getTsunamiLevelColor, getTsunamiLevelRank } from "../src/tsunami.js";
 
 const [styles, index, panel, app, weatherMap, panelToggle, tabs, time, mapUtilityMenu, legendToggle, remoteConfig, settingsModal] = await Promise.all([
   readStylesheet(new URL("../src/style.css", import.meta.url)),
@@ -31,20 +31,6 @@ const tsunamiForecastAreas = [
   { name: "北海道太平洋沿岸西部", level: "forecast" },
   { name: "発表対象外地域", level: "none" }
 ];
-const tsunamiTickerGroups = groupMobileTsunamiAreas(tsunamiForecastAreas);
-const tsunamiTickerAreaNames = tsunamiTickerGroups.flatMap((group) => group.areas.map((area) => area.name));
-assert.deepEqual(tsunamiTickerGroups.map((group) => group.level), ["warning", "advisory", "forecast"]);
-assert.deepEqual(tsunamiTickerAreaNames, [
-  "宮城県",
-  "岩手県",
-  "伊豆諸島",
-  "千葉県九十九里・外房",
-  "北海道太平洋沿岸東部",
-  "青森県太平洋沿岸",
-  "北海道太平洋沿岸中部",
-  "北海道太平洋沿岸西部"
-]);
-assert.equal(new Set(tsunamiTickerAreaNames).size, tsunamiTickerAreaNames.length, "予報区名を欠落・重複なく全件含める");
 
 assert.match(styles, /--sidebar-width:\s*clamp\(300px,\s*24vw,\s*380px\)/);
 assert.match(
@@ -731,7 +717,7 @@ assert.match(weatherMap, /function getEarthquakeMapView\(data\)/);
 assert.match(weatherMap, /getEarthquakeMapView\(data\) === "distribution"/);
 assert.equal(weatherMap.match(/getEarthquakeMapView\(data\) === "distribution"/g)?.length, 2);
 assert.match(weatherMap, /function createTideStationFeatures\(data\)\s*\{\s*if \(data\?\.tideStationsVisible !== true\) return \[\];/);
-assert.match(weatherMap, /!\["tsunami-coastal", "tsunami-offshore"\]\.includes\(feature\?\.properties\?\.markerType\)/);
+assert.match(weatherMap, /data\?\.tideStationsVisible !== true\s*\|\|\s*feature\?\.properties\?\.tsunamiPoint !== true/);
 assert.match(panel, /const tideStationLegend = data\?\.tideStationsVisible === true/);
 assert.match(panel, /const tsunamiObservationLegend = data\?\.tideStationsVisible === true \? \[\] : \[/);
 assert.match(panel, /data-mobile-earthquake-detail="tide"/);
@@ -742,54 +728,56 @@ assert.match(panel, /function createTideDeviationGraphGeometry/);
 assert.match(panel, /実測潮位 − 天文潮位/);
 assert.match(panel, /class="tide-deviation-zero"/);
 assert.match(panel, /state\.level === "none" \? "警報・注意報なし"/);
-assert.match(panel, /mobile-dock-tsunami-main\$\{hasCounts \? "" : " no-counts"\}/);
-assert.match(panel, /class="mobile-dock-tsunami-area-ticker"/);
-assert.match(panel, /class="mobile-dock-tsunami-area-ticker-track"/);
-assert.match(panel, /class="mobile-dock-tsunami-area-ticker-sequence"/);
-assert.match(panel, /data-mobile-tsunami-area-level="\$\{escapeHtml\(area\.level\)\}"/);
-assert.match(panel, /data-mobile-tsunami-ticker-level="\$\{escapeHtml\(group\.level\)\}"/);
-assert.match(panel, /data-mobile-tsunami-ticker-duration="\$\{duration\}"/);
-assert.match(panel, /data-mobile-tsunami-level-badge/);
-assert.match(panel, /function syncMobileTsunamiAreaTickers\(root\)/);
-assert.match(panel, /function activateMobileTsunamiTickerGroup\(ticker, groupIndex\)/);
-assert.match(panel, /function switchMobileTsunamiTickerGroup\(ticker\)/);
-assert.match(panel, /const overflows = sequence\.scrollWidth > ticker\.clientWidth/);
-assert.match(panel, /duplicate\.setAttribute\("aria-hidden", "true"\)/);
-assert.match(panel, /duplicate\.setAttribute\("data-mobile-tsunami-ticker-duplicate", ""\)/);
-assert.match(panel, /const isVisible = summaryPage\?\.getAttribute\("aria-hidden"\) !== "true"/);
-assert.match(panel, /const tickerGroups = groupMobileTsunamiAreas\(areas\)/);
-assert.match(panel, /const areasMarkup = group\.areas\s*\.map\(\(area, index, entries\)/);
-assert.match(panel, /Math\.max\(18, Math\.min\(72, Math\.ceil\(groupText\.length \* 0\.8\)\)\)/);
-assert.match(panel, /badgeText\.textContent = getMobileTsunamiLevelShortLabel\(level\)/);
-assert.match(panel, /main\.style\.setProperty\("--mobile-tsunami-color", getTsunamiLevelColor\(level\)\)/);
-assert.match(panel, /groups\.length > 1 && isVisible/);
-assert.match(panel, /overflows && !prefersReducedMotion\s*\? durationSeconds \* 1000\s*:\s*3500/);
-assert.match(panel, /ticker\.classList\.add\("is-group-changing"\)/);
-assert.doesNotMatch(panel, /areas\.length > 1 \? " is-animated"/);
-assert.match(styles, /\.mobile-dock-tsunami-area-ticker\.is-animated \.mobile-dock-tsunami-area-ticker-track\s*\{[\s\S]*?animation:\s*mobileTsunamiTickerLeft/);
-assert.match(styles, /@keyframes mobileTsunamiTickerLeft\s*\{\s*from\s*\{\s*transform:\s*translate3d\(0, 0, 0\);\s*\}\s*to\s*\{\s*transform:\s*translate3d\(-50%, 0, 0\);/);
-assert.match(styles, /\.mobile-dock-tsunami-area-ticker\.is-group-changing\s*\{[\s\S]*?opacity:\s*0/);
-assert.match(styles, /\.mobile-dock-tsunami-area-ticker-sequence\[hidden\]\s*\{[\s\S]*?display:\s*none/);
-assert.match(styles, /mask-image:\s*linear-gradient\(90deg,\s*#000 0,\s*#000 calc\(100% - 7px\),\s*transparent 100%\)/);
-assert.doesNotMatch(styles, /mask-image:\s*linear-gradient\(90deg,\s*transparent 0,\s*#000 7px/);
 assert.equal(styles.match(/@keyframes remoteTickerLeft/g)?.length, 1);
-assert.equal(styles.match(/@keyframes mobileTsunamiTickerLeft/g)?.length, 1);
-assert.match(styles, /\.mobile-dock-tsunami-area-ticker\s*\{[^}]*height:\s*20px;[^}]*overflow:\s*hidden;/);
-const mobileTsunamiLevelStyle = styles.match(
-  /\.mobile-dock-tsunami-level\s*\{([^}]*)\}/
-)?.[1] ?? "";
-const lightMobileTsunamiLevelStyle = styles.match(
-  /html\[data-theme="light"\] \.mobile-dock-tsunami-level\s*\{([^}]*)\}/
-)?.[1] ?? "";
-assert.match(mobileTsunamiLevelStyle, /box-shadow:\s*none/);
-assert.match(lightMobileTsunamiLevelStyle, /box-shadow:\s*none/);
+assert.doesNotMatch(styles, /mobileTsunamiTickerLeft/);
+assert.match(styles, /\.mobile-dock-tsunami-area > strong\[hidden\]\s*\{\s*display:\s*none/);
+assert.match(panel, /event\.target\.closest\("\[data-mobile-tsunami-area-step\]"\)/);
 const tsunamiMobileSummaryStart = panel.indexOf("function buildMobileTsunamiSummaryMarkup");
-const tsunamiMobileSummaryEnd = panel.indexOf("\nfunction ", tsunamiMobileSummaryStart + 1);
+const tsunamiMobileSummaryEnd = panel.indexOf("\nfunction applyMobileEarthquakeSummaryPage", tsunamiMobileSummaryStart);
 const tsunamiMobileSummary = panel.slice(tsunamiMobileSummaryStart, tsunamiMobileSummaryEnd);
-assert.doesNotMatch(tsunamiMobileSummary, /<small>津波<\/small>/);
-assert.doesNotMatch(tsunamiMobileSummary, /primaryArea\.arrivalCondition|primaryArea\.arrivalTime/);
-assert.doesNotMatch(tsunamiMobileSummary, /primaryArea\.heightCondition|primaryArea\.height/);
-assert.match(tsunamiMobileSummary, /const areaTickerText = tickerGroups\s*\.flatMap\(\(group\) => group\.areas\.map\(\(area\) => area\.name\)\)\s*\.join\(/);
+const tsunamiContext = vm.createContext({
+  getCurrentTsunamiState: (_earthquake, tsunami) => ({ level: tsunami.highestLevel, tsunami }),
+  formatTsunamiHeight,
+  getTsunamiLevelColor,
+  getTsunamiLevelRank,
+  escapeHtml: escapeHtmlString,
+  localizeText: (text) => text,
+  formatMobileEarthquakeTime: (time) => time ?? "--",
+  mobileTsunamiAreaSelection: null
+});
+vm.runInContext(tsunamiMobileSummary, tsunamiContext);
+const forecast = { highestLevel: "warning", reportTime: "11/30 13:00", areas: tsunamiForecastAreas };
+const forecastSummary = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, forecast);
+assert.deepEqual([...forecastSummary.matchAll(/data-mobile-tsunami-area="[^"]+" data-level="[^"]+"(?: hidden)?>([^<]+)/g)].map((match) => match[1]), [
+  "宮城県",
+  "岩手県",
+  "伊豆諸島",
+  "千葉県九十九里・外房",
+  "北海道太平洋沿岸東部",
+  "青森県太平洋沿岸",
+  "北海道太平洋沿岸中部",
+  "北海道太平洋沿岸西部"
+]);
+assert.match(forecastSummary, /data-mobile-tsunami-area="宮城県" data-level="warning">宮城県/);
+assert.match(forecastSummary, /data-mobile-tsunami-area-position>1\/8/);
+assert.equal(forecastSummary.match(/data-mobile-tsunami-area-step=/g)?.length, 2);
+assert.doesNotMatch(forecastSummary, /観測 −|発表対象外地域|ticker/);
+tsunamiContext.mobileTsunamiAreaSelection = {
+  bulletinKey: JSON.stringify([null, forecast.reportTime, forecast.highestLevel]),
+  areaKey: "北海道太平洋沿岸東部"
+};
+const selectedForecast = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, forecast);
+assert.match(selectedForecast, /data-mobile-tsunami-area="北海道太平洋沿岸東部" data-level="forecast">北海道太平洋沿岸東部/);
+assert.match(selectedForecast, /data-mobile-tsunami-area-position>5\/8/);
+const renewedForecast = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, { ...forecast, reportTime: "11/30 14:00" });
+assert.match(renewedForecast, /data-mobile-tsunami-area-position>1\/8/);
+const observationSummary = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, {
+  highestLevel: "none",
+  observations: [{ stationName: "大洗", maxHeight: "０．８ｍ", maxHeightTime: "14:14" }]
+});
+assert.match(observationSummary, /<strong>大洗<\/strong>/);
+assert.match(observationSummary, /0\.8m · 14:14/);
+assert.doesNotMatch(observationSummary, /data-mobile-tsunami-area-step/);
 const mobileTimelineControlsStart = panel.indexOf("export function setupMobileWeatherTimelineControls");
 const mobileTimelineControlsEnd = panel.indexOf("\nexport function ", mobileTimelineControlsStart + 1);
 const mobileTimelineControls = panel.slice(mobileTimelineControlsStart, mobileTimelineControlsEnd);
@@ -988,9 +976,9 @@ assert.match(panel, /沿岸の津波観測/);
 assert.match(panel, /沖合の津波観測/);
 assert.equal(panel.match(/function getCurrentTsunamiState/g)?.length, 1);
 assert.match(styles, /\.earthquake-detail-mode\[hidden\]\s*\{\s*display:\s*none;/);
-assert.match(styles, /\.tsunami-dedicated-panel\s*\{[\s\S]*?gap:\s*0;[\s\S]*?padding:\s*2px 2px 0;/);
+assert.match(styles, /\.tsunami-dedicated-panel\s*\{[^}]*gap:\s*10px;[^}]*padding:\s*2px 2px 0;/);
+assert.match(styles, /\.tsunami-dedicated-section,\s*\.tsunami-dedicated-panel > \.tsunami-official-link\s*\{[^}]*border:\s*1px solid var\(--line\)/);
 assert.doesNotMatch(panel, /class="tsunami-dedicated-counts"/);
-assert.match(styles, /html\[data-theme="light"\] \.tsunami-dedicated-panel\s*\{/);
 assert.match(
   styles,
   /html\[data-theme="light"\] \.tsunami-observation-station\s*\{[\s\S]*?color:\s*#102a43 !important;/

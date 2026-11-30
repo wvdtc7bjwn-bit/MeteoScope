@@ -1113,31 +1113,10 @@ html[data-theme="light"] .mobile-dock-earthquake-empty-state {
   color: #536b83;
 }
 
-html[data-theme="light"] .mobile-dock-tsunami-text > span,
-html[data-theme="light"] .mobile-dock-tsunami-values em {
-  color: #536b83;
-}
-
 html[data-theme="light"] :is(.mobile-dock-tsunami-heading, .mobile-dock-typhoon-page-heading > span, .mobile-tide-empty-heading) {
   border-color: rgba(48, 91, 128, 0.22);
   color: #17324d;
   background: rgba(226, 238, 248, 0.68);
-}
-
-html[data-theme="light"] .mobile-dock-tsunami-level {
-  color: #17324d;
-  background: color-mix(in srgb, var(--mobile-tsunami-color, #8594a6) 18%, rgba(255, 255, 255, 0.88));
-  box-shadow: none;
-}
-
-html[data-theme="light"] .mobile-dock-tsunami-level small {
-  color: #536b83;
-}
-
-html[data-theme="light"] .mobile-dock-tsunami-values span {
-  border-color: rgba(61, 91, 121, 0.2);
-  color: #15344f;
-  background: rgba(255, 255, 255, 0.42);
 }
 
 html[data-theme="light"] .mobile-tide-station strong,

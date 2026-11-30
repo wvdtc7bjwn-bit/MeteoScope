@@ -11,10 +11,11 @@ export function customizationSettingsMarkup() {
     select("startup", "viewport", "最初に表示する地図", [["default", "標準の日本周辺"], ["saved", "保存した地図範囲"], ["previous", "前回の地図範囲"]]),
     '<button type="button" class="settings-account-action" data-customization-save-view>今の地図範囲を保存</button><p class="settings-theme-help" data-customization-view-status></p><p class="settings-theme-help">次回の起動から適用します。リンクで指定されたタブを優先します。地図範囲はこの端末内に保存します。</p>'
   ].join("")) + group("menu", "機能メニューの編集", "表示する機能・お気に入り", '<p class="settings-theme-help">お気に入りを先頭に表示します。並び順はメニューの長押しで変更できます。設定は常に表示します。</p><div data-customization-menu-list></div>')
-    + group("controls", "地図の操作", "地震のフォーカス・移動の速さ", [
+    + group("controls", "地図の操作", "自動フォーカス・地図移動の速さ", [
       toggle("controls", "earthquakeFocus", "地震選択時に自動フォーカス"),
       select("controls", "earthquakeZoom", "地震フォーカスの拡大率", [[6, "広め"], [7.4, "標準"], [9, "詳しく"]]),
       '<p class="settings-theme-help">震源と観測点が収まる範囲で拡大します。緊急地震速報の自動フォーカスは地震設定で管理します。</p>',
+      toggle("controls", "tsunamiFocus", "津波情報を開くと発表沿岸に移動"),
       select("controls", "cameraSpeed", "地図移動の速さ", [["slow", "ゆっくり"], ["standard", "標準"], ["fast", "速い"], ["instant", "アニメーションなし"]])
     ].join("")) + group("information", "地図の情報量", "AMeDASの表示・行政界", [
       toggle("information", "stationNames", "AMeDASの地点名を表示"),

@@ -3,12 +3,23 @@ import {
   buildTsunamiAreaLookup,
   buildTsunamiStationLookup
 } from "../jma/earthquakeXml.js";
+import { getHighestTsunamiLevel } from "../tsunami.js";
 
 const TEST_SCENARIOS = {
   none: {
     label: "警報なし",
     headline: "現在発表中の津波警報・注意報はありません。",
     areas: [],
+    observations: [],
+    offshoreObservations: []
+  },
+  forecast: {
+    label: "津波予報",
+    headline: "若干の海面変動が予想されます。",
+    areas: [
+      ["300", "茨城県", "forecast", "津波予報", "0.2m未満"],
+      ["310", "千葉県九十九里・外房", "forecast", "津波予報", "0.2m未満"]
+    ],
     observations: [],
     offshoreObservations: []
   },
@@ -102,7 +113,7 @@ export function createLocalTsunamiTestReport(
     offshore: true,
     observationTime
   }));
-  const highestLevel = getHighestLevel(areas);
+  const highestLevel = getHighestTsunamiLevel(areas);
 
   return {
     id: eventId,
@@ -197,23 +208,11 @@ function buildObservation(
   };
 }
 
-function getHighestLevel(areas) {
-  const rank = {
-    "major-warning": 4,
-    warning: 3,
-    advisory: 2,
-    forecast: 1,
-    none: 0
-  };
-  return [...areas]
-    .sort((left, right) => (rank[right.level] ?? -1) - (rank[left.level] ?? -1))[0]?.level
-    ?? "none";
-}
-
 function getGradeCode(level) {
   if (level === "major-warning") return "53";
   if (level === "warning") return "52";
   if (level === "advisory") return "62";
+  if (level === "forecast") return "";
   return "00";
 }
 
@@ -255,6 +254,7 @@ function mountLocalTsunamiTestControl(activeScenario) {
       <select aria-label="津波テストシナリオ">
         <option value="">実データに戻す</option>
         <option value="none">警報なし</option>
+        <option value="forecast">予報</option>
         <option value="advisory">注意報</option>
         <option value="warning">警報</option>
         <option value="major-warning">大津波警報</option>
