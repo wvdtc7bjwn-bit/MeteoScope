@@ -1,5 +1,7 @@
 import { readJson, writeJson } from "../../_shared/d1Store.js";
 import { cleanupExpiredCommunityReports } from "../../_shared/communityReports.js";
+import { isAuthorizedPushCheck, parseWebPushEndpoint } from "../../_shared/pushSecurity.js";
+import { readBoundedJson, RequestBodyError } from "../../_shared/requestBody.js";
 
 const VAPID_KEYS_KEY = "push:vapid-keys";
 const PUSH_TTL_SECONDS = 60;
@@ -27,14 +29,18 @@ export async function onRequest({ request, env }) {
     const method = request.method.toUpperCase();
 
     if ((route === "" || route === "config") && method === "GET") return await getPushConfig(env);
-    if (route === "subscribe" && method === "POST") return subscribe(request, env);
-    if (route === "unsubscribe" && method === "POST") return unsubscribe(request, env);
-    if (route === "pending" && method === "POST") return pending(request, env);
-    if (route === "check" && (method === "GET" || method === "POST")) return check(request, env);
+    if (route === "subscribe" && method === "POST") return await subscribe(request, env);
+    if (route === "unsubscribe" && method === "POST") return await unsubscribe(request, env);
+    if (route === "pending" && method === "POST") return await pending(request, env);
+    if (route === "check") {
+      if (method !== "POST") return json({ error: "Method not allowed" }, { status: 405, headers: { Allow: "POST" } });
+      return await check(request, env);
+    }
     return json({ error: "Not found" }, { status: 404 });
   } catch (error) {
     if (error instanceof Response) return error;
-    console.error("[Push API]", error);
+    if (error instanceof RequestBodyError) return json({ error: error.message }, { status: error.status });
+    console.error("[Push API] request failed");
     return json({ error: "通知APIでエラーが発生しました。" }, { status: 500 });
   }
 }
@@ -53,8 +59,8 @@ export async function runPushMaintenance(env, options = {}) {
   if (fiveMinuteMaintenance) {
     try {
       communityReports = await cleanupExpiredCommunityReports(env.NOTIFICATIONS_DB, now);
-    } catch (error) {
-      console.error("[Push API] community report cleanup failed", error);
+    } catch {
+      console.error("[Push API] community report cleanup failed");
       communityReports = { ran: false, deleted: 0, error: true };
     }
   }
@@ -64,22 +70,22 @@ export async function runPushMaintenance(env, options = {}) {
   if (dailyMaintenance) {
     try {
       webSubscriptionMigration = await migrateWebSubscriptionsToAdminOnly(env, now);
-    } catch (error) {
-      console.error("[Push API] web subscription migration failed", error);
+    } catch {
+      console.error("[Push API] web subscription migration failed");
       webSubscriptionMigration = { migrated: 0, error: true };
     }
     try {
       retention = await runNotificationRetentionCleanup(env, now);
-    } catch (error) {
-      console.error("[Push API] retention cleanup failed", error);
+    } catch {
+      console.error("[Push API] retention cleanup failed");
       retention = { ran: false, error: true };
     }
   }
   let adminBroadcast = { processed: 0, sent: 0, removed: 0, failed: 0 };
   try {
     adminBroadcast = await runAdminPushBroadcasts(env);
-  } catch (error) {
-    console.error("[Push API] admin broadcast processing failed", error);
+  } catch {
+    console.error("[Push API] admin broadcast processing failed");
     adminBroadcast = { processed: 0, sent: 0, removed: 0, failed: 0, error: true };
   }
   return { adminBroadcast, retention, communityReports, webSubscriptionMigration, storage: "d1" };
@@ -212,7 +218,9 @@ export async function runAdminPushBroadcasts(env, options = {}) {
   for (const delivery of deliveries) {
     const subscription = parseJson(delivery.data, null);
     const subscriptionId = String(delivery.subscription_id || "");
-    if (!subscription?.pushSubscription?.endpoint) {
+    const endpoint = parseWebPushEndpoint(subscription?.pushSubscription?.endpoint);
+    if (!endpoint) {
+      if (subscription) await deleteSubscription(env, subscriptionId);
       await markAdminDelivery(env, broadcast.id, subscriptionId, "removed", delivery.attempts, "購読情報がありません。", now);
       removed += 1;
       continue;
@@ -222,7 +230,7 @@ export async function runAdminPushBroadcasts(env, options = {}) {
     if (!Number(delivery.enqueued)) {
       await enqueueAdminBroadcastMessage(env, broadcast.id, subscriptionId, message, now);
     }
-    const pushResult = await sendEmptyPushSafely(subscription.pushSubscription, env, vapidKeys);
+    const pushResult = await sendEmptyPush(endpoint, env, vapidKeys);
     if (pushResult.ok) {
       await touchSubscription(env, subscriptionId, now);
       await markAdminDelivery(env, broadcast.id, subscriptionId, "sent", Number(delivery.attempts) + 1, "", now);
@@ -283,16 +291,16 @@ async function getPushConfig(env) {
 }
 
 async function subscribe(request, env) {
+  const payload = await readBoundedJson(request, WEB_REQUEST_MAX_BYTES);
+  const pushSubscription = normalizePushSubscription(payload.subscription);
+  if (!pushSubscription) {
+    return json({ error: "ブラウザの通知購読情報が不正です。" }, { status: 400 });
+  }
+
   requireNotificationStorage(env);
   const vapidKeys = await getVapidKeys(env, { create: true });
   if (!vapidKeys?.publicKey || !vapidKeys?.privateKey) {
     return json({ error: "通知サーバーのVAPIDキーを準備できませんでした。" }, { status: 503 });
-  }
-
-  const payload = await readLimitedJson(request, WEB_REQUEST_MAX_BYTES);
-  const pushSubscription = normalizePushSubscription(payload.subscription);
-  if (!pushSubscription) {
-    return json({ error: "ブラウザの通知購読情報が不正です。" }, { status: 400 });
   }
 
   const id = await subscriptionId(pushSubscription.endpoint);
@@ -312,38 +320,18 @@ async function subscribe(request, env) {
 
 async function unsubscribe(request, env) {
   requireNotificationStorage(env);
-  const payload = await request.json().catch(() => ({}));
-  const endpoint = String(payload.endpoint || "");
-  if (!endpoint) return json({ subscribed: false });
+  const { endpoint } = await readBoundedJson(request, WEB_REQUEST_MAX_BYTES);
+  if (!parseWebPushEndpoint(endpoint)) return json({ subscribed: false });
 
   const id = await subscriptionId(endpoint);
   await deleteSubscription(env, id);
   return json({ subscribed: false });
 }
 
-async function readLimitedJson(request, maximumBytes) {
-  const declaredLength = Number(request.headers.get("Content-Length") || 0);
-  if (declaredLength > maximumBytes) {
-    throw json({ error: "リクエストが大きすぎます。" }, { status: 413 });
-  }
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > maximumBytes) {
-    throw json({ error: "リクエストが大きすぎます。" }, { status: 413 });
-  }
-  try {
-    const payload = JSON.parse(text || "{}");
-    if (!payload || Array.isArray(payload) || typeof payload !== "object") throw new Error("Invalid object");
-    return payload;
-  } catch {
-    throw json({ error: "JSON形式が不正です。" }, { status: 400 });
-  }
-}
-
 async function pending(request, env) {
   requireNotificationStorage(env);
-  const payload = await request.json().catch(() => ({}));
-  const endpoint = String(payload.endpoint || "");
-  if (!endpoint) return json({ messages: [] });
+  const { endpoint } = await readBoundedJson(request, WEB_REQUEST_MAX_BYTES);
+  if (!parseWebPushEndpoint(endpoint)) return json({ messages: [] });
 
   const id = await subscriptionId(endpoint);
   const messages = await takePendingMessages(env, id);
@@ -352,13 +340,7 @@ async function pending(request, env) {
 }
 
 async function check(request, env) {
-  if (env.PUSH_CHECK_TOKEN) {
-    const url = new URL(request.url);
-    const token = request.headers.get("X-Push-Check-Token") || url.searchParams.get("token");
-    if (token !== env.PUSH_CHECK_TOKEN) {
-      return json({ error: "Forbidden" }, { status: 403 });
-    }
-  }
+  if (!isAuthorizedPushCheck(request, env)) return json({ error: "Forbidden" }, { status: 403 });
 
   const result = await runPushMaintenance(env);
   return json({ ok: true, ...result, checkedAt: new Date().toISOString() });
@@ -603,19 +585,19 @@ function publicAdminBroadcast(row) {
   };
 }
 
-async function sendEmptyPush(pushSubscription, env, preparedVapidKeys = null) {
-  const endpoint = pushSubscription?.endpoint;
+async function sendEmptyPush(endpoint, env, preparedVapidKeys) {
   const vapidKeys = preparedVapidKeys || await getVapidKeys(env, { create: true });
-  if (!endpoint || !vapidKeys?.publicKey || !vapidKeys?.privateKey) {
+  if (!vapidKeys?.publicKey || !vapidKeys?.privateKey) {
     return { ok: false, status: 0, statusText: "missing push configuration" };
   }
 
-  const token = await createVapidJwt(new URL(endpoint).origin, env, vapidKeys);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PUSH_REQUEST_TIMEOUT_MS);
   try {
-    return await fetch(endpoint, {
+    const token = await createVapidJwt(endpoint.origin, env, vapidKeys);
+    const response = await fetch(endpoint, {
       method: "POST",
+      redirect: "error",
       headers: {
         "TTL": String(PUSH_TTL_SECONDS),
         "Urgency": "high",
@@ -623,6 +605,11 @@ async function sendEmptyPush(pushSubscription, env, preparedVapidKeys = null) {
       },
       signal: controller.signal
     });
+    if (response.body) void response.body.cancel().catch(() => {});
+    return { ok: response.ok, status: response.status, statusText: `HTTP ${response.status}` };
+  } catch {
+    console.warn("[Push API] push request failed");
+    return { ok: false, status: 0, statusText: "push request failed" };
   } finally {
     clearTimeout(timeout);
   }
@@ -631,39 +618,6 @@ async function sendEmptyPush(pushSubscription, env, preparedVapidKeys = null) {
 function validCronDate(value) {
   const date = value instanceof Date ? value : new Date(value ?? Date.now());
   return Number.isFinite(date.getTime()) ? date : new Date();
-}
-
-async function sendEmptyPushSafely(pushSubscription, env, preparedVapidKeys = null) {
-  try {
-    const response = await sendEmptyPush(pushSubscription, env, preparedVapidKeys);
-    if (response.ok) return response;
-    return {
-      ok: false,
-      status: response.status,
-      statusText: await readPushErrorReason(response)
-    };
-  } catch (error) {
-    console.warn("[Push API] push request failed", error);
-    return {
-      ok: false,
-      status: 0,
-      statusText: error instanceof Error ? error.message : "push request failed"
-    };
-  }
-}
-
-async function readPushErrorReason(response) {
-  const fallback = String(response?.statusText || "push request failed");
-  try {
-    const payload = await response.clone().json();
-    return String(payload?.reason || payload?.message || fallback).slice(0, 160);
-  } catch {
-    try {
-      return String(await response.clone().text() || fallback).slice(0, 160);
-    } catch {
-      return fallback;
-    }
-  }
 }
 
 async function createVapidJwt(audience, env, vapidKeys) {
@@ -746,7 +700,7 @@ async function importVapidPrivateKey(publicKey, privateKey) {
 }
 
 function normalizePushSubscription(subscription) {
-  if (!subscription?.endpoint || !subscription?.keys?.p256dh || !subscription?.keys?.auth) return null;
+  if (!parseWebPushEndpoint(subscription?.endpoint) || !subscription?.keys?.p256dh || !subscription?.keys?.auth) return null;
   return {
     endpoint: String(subscription.endpoint),
     expirationTime: subscription.expirationTime ?? null,
