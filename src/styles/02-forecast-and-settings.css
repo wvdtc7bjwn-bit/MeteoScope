@@ -1725,6 +1725,23 @@ html[data-theme="light"] .weekly-weather-issued strong {
   font-size: 12px;
 }
 
+.settings-license-copy details {
+  min-width: 0;
+  border-bottom: 1px solid var(--glass-divider);
+}
+
+.settings-license-copy summary {
+  padding-block: 8px;
+  cursor: pointer;
+}
+
+.settings-license-copy pre {
+  margin: 0 0 12px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .settings-policy-copy a,
 #map-attribution a {
   color: inherit;

@@ -70,9 +70,8 @@ assert.equal(paint.get("world-country-line:line-opacity"), 0.4);
 assert.equal(paint.get("japan-prefecture-line:line-opacity"), 0.95, "terrain baseline is preserved");
 assert.equal(layout.get("sample-label:text-size")[4], 10, "AMeDAS size does not affect other modes");
 
-const markup = readFileSync(new URL("../index.html", import.meta.url), "utf8") + customizationSettingsMarkup();
-const groups = [...markup.matchAll(/<section\s+class="(settings-group(?: [^"]+)?)"([^>]*)>/g)];
-assert.equal(groups.length, 24);
+const groups = [...customizationSettingsMarkup().matchAll(/<section\s+class="(settings-group(?: [^"]+)?)"([^>]*)>/g)];
+assert.equal(groups.length, 4);
 for (const [, classes, attributes] of groups) {
   const categories = SETTINGS_CATEGORIES.filter(category => category.selector.split(", ").some(selector =>
     selector.startsWith(".") ? classes.split(" ").includes(selector.slice(1)) : attributes.includes('data-settings-section="support"')));

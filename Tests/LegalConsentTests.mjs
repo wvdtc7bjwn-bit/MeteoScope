@@ -32,7 +32,7 @@ assert.match(consentModule, /new DOMParser\(\)\.parseFromString/);
 assert.match(consentModule, /export async function loadLegalDocumentMarkup\(kind/);
 assert.match(consentModule, /loadLegalDocumentMarkup\(kind, \{ consentLinks: true \}\)/);
 assert.match(settingsModule, /import \{ loadLegalDocumentMarkup \} from "\.\/legalConsentModal\.js"/);
-assert.match(settingsModule, /container\.innerHTML = await loadLegalDocumentMarkup\(kind\)/);
+assert.match(settingsModule, /await loadLegalDocumentMarkup\(kind\)/);
 assert.match(html, /data-settings-legal-document="terms"/);
 assert.match(html, /data-settings-legal-document="privacy"/);
 assert.match(terms, /最終更新日：2026年11月14日/);

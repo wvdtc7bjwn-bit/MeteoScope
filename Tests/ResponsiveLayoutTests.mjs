@@ -648,7 +648,9 @@ assert.match(renderEventSummary("M2.6", "10km"), />M2\.6<[^]*?>深さ10km</);
 assert.match(renderEventSummary("--", "10km"), />詳細確認中<[^]*?>深さ10km</);
 assert.match(renderEventSummary("M2.7", "ごく浅い"), />ごく浅い</);
 assert.doesNotMatch(renderEventSummary("M2.7", "ごく浅い"), /深さごく浅い/);
-assert.match(renderEventSummary("調査中", "調査中"), />深さ調査中</);
+const summaryWithPendingMetrics = renderEventSummary("調査中", "調査中");
+assert.match(summaryWithPendingMetrics, /title="規模調査中">M —</);
+assert.match(summaryWithPendingMetrics, /title="深さ調査中">深さ —</);
 const eventSummaryMarkup = eventSummaryContext.buildMobileEarthquakeEventText({
   statusLabel: "発生時刻：", time: "2026/11/20 10:46", place: '<img src=x onerror="bad()">',
   magnitude: "M2.6", depth: "10km", actionMarkup: '<button data-mobile-dock-control>近傍検索</button>'

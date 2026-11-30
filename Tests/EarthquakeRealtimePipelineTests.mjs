@@ -10,6 +10,7 @@ import { prepareEarthquakeSimulation } from "../src/simulation/earthquakeSimulat
 import { summarizeEewAreaNames } from "../src/eew/eewSummaryAreas.js";
 import { EEW_SUMMARY_AREA_GROUPS } from "../src/eew/eewSummaryAreaGroups.js";
 import { renderLongPeriodSummary } from "../src/ui/longPeriodGroundMotion.js";
+import { classifyEarthquakeTsunamiComment, getTsunamiLevelLabel } from "../src/tsunami.js";
 
 const issued = Date.parse("2026-11-13T10:54:00+09:00");
 const prompt = normalizeP2pEarthquake({ code: 551, id: "prompt", issue: { type: "ScalePrompt", time: "2026/11/13 10:54:00" }, earthquake: { time: "2026/11/13 10:52:00", maxScale: 30 } });
@@ -95,17 +96,43 @@ assert.equal(format.formatEarthquakeDepthText(0), "ごく浅い");
 // 実際の要約テンプレートを実行して文字と値を検査する。
 const panelSource = readFileSync(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8");
 const summarySource = panelSource.slice(panelSource.indexOf("function buildEarthquakeMobileContextMarkup("), panelSource.indexOf("function getTyphoonClassificationItems("));
-const metricSource = panelSource.slice(panelSource.indexOf("function formatEarthquakeUnknownMetric("), panelSource.indexOf("function getEarthquakeTsunamiState("));
+const metricSource = panelSource.slice(panelSource.indexOf("function renderExpandedEarthquakeSummary("), panelSource.indexOf("function getCurrentTsunamiState("));
+const tsunamiSource = panelSource.slice(panelSource.indexOf("function buildMobileTsunamiStatusMarkup("), panelSource.indexOf("function formatEarthquakeEventTime("));
 let displayLanguage = "ja";
 const ctx = vm.createContext({ ...format, summarizeEewAreaNames, renderLongPeriodSummary, escapeHtml, Number, localizeText: (s) => s, getCurrentLanguage: () => displayLanguage,
   getEarthquakeIntensityColor: () => "#ffff00", getEarthquakeIntensityTextClass: () => "intensity-dark",
   formatMobileEarthquakeTime: (s) => s, buildEarthquakeMobileViewSwitch: () => "", buildRecentEarthquakeScopeToggle: () => "",
-  buildMobileTsunamiStatusMarkup: () => "調査中", buildMobileEarthquakeSummaryCarousel: (data) => data.primaryMarkup });
-vm.runInContext(metricSource + summarySource, ctx);
+  classifyEarthquakeTsunamiComment, getTsunamiLevelLabel, buildMobileEarthquakeSummaryCarousel: (data) => data.primaryMarkup });
+vm.runInContext(metricSource + tsunamiSource + summarySource, ctx);
 const markup = ctx.buildEarthquakeMobileContextMarkup(prompt, null, "none", null, "ok", null, [], null, true);
 assert.match(markup, /震度速報/);
 assert.match(markup, /調査中/);
 assert.doesNotMatch(markup, /不明|M0\.0/);
+const incomplete = {
+  ...detail, maxIntensityShort: null, maxIntensityLabel: null, magnitude: 7.5, depth: null,
+  tsunamiComment: "震源の近傍で津波発生の可能性があります。\n日本への津波の有無については現在調査中です。"
+};
+const incompleteMarkup = ctx.buildEarthquakeMobileContextMarkup(incomplete);
+assert.match(incompleteMarkup, /is-under-investigation">\s*<small>最大震度<\/small>\s*<span>調査中<\/span>/u);
+assert.match(incompleteMarkup, />M7\.5<[^]*?title="深さ調査中">深さ —<[^]*?level-unknown">津波調査中</u);
+const noTsunamiComment = { ...incomplete, tsunamiComment: "" };
+assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment), /level-unknown">津波情報未確認</u);
+assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment, null, "unavailable"), /level-unavailable">津波情報を確認できません</u);
+assert.match(ctx.buildEarthquakeMobileContextMarkup(incomplete, null, "unavailable"), /level-unknown">津波調査中</u);
+assert.match(ctx.buildEarthquakeMobileContextMarkup({ ...incomplete, tsunamiComment: "津波の心配はありません" }), /level-none">津波の心配なし</u);
+assert.match(ctx.buildEarthquakeMobileContextMarkup({ ...incomplete, tsunamiComment: "津波警報等発表中" }), /level-warning">津波警報等発表中</u);
+const renderDetailBadge = earthquake => ctx.renderExpandedEarthquakeSummary({
+  earthquake, intensityColor: "#4b5563", intensityTextClass: "is-bright-text",
+  magnitude: "M7.5", depthText: "調査中", displayTime: "2026/11/13 10:52頃",
+  tsunamiState: ctx.getEarthquakeTsunamiState(earthquake)
+});
+assert.match(renderDetailBadge(incomplete), /class="is-under-investigation"[^>]*>\s*<small>最大震度<\/small>\s*<span>調査中<\/span>/u);
+assert.match(renderDetailBadge(incomplete), /earthquake-detail-tsunami level-unknown">津波調査中</u);
+assert.doesNotMatch(renderDetailBadge({ ...incomplete, maxIntensityShort: "3" }), /is-under-investigation/u);
+displayLanguage = "en";
+assert.match(ctx.buildEarthquakeMobileContextMarkup(incomplete), />Pending</);
+assert.match(renderDetailBadge(incomplete), />Pending</);
+displayLanguage = "ja";
 const knownMarkup = ctx.buildEarthquakeMobileContextMarkup(destination);
 assert.match(knownMarkup, /熊本県熊本地方/);
 assert.match(knownMarkup, />M4\.0<[^]*?>深さ10km</);

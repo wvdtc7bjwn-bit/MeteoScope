@@ -736,6 +736,8 @@ const STATIC_UI_TRANSLATIONS = new Map(Object.entries({
   "基本操作を確認": "Review basic controls",
   "データの出典と表示上の注意": "Data sources and display notes",
   "サービスの利用条件": "Service terms",
+  "ライセンス": "Licenses",
+  "使用ライブラリとフォントのライセンス": "Library and font licenses",
   "保存・通信する情報": "Stored and transmitted information",
   "現在の情報を画像で共有": "Share current information as an image",
   "このタブでは画像共有を利用できません": "Image sharing is unavailable on this tab",
