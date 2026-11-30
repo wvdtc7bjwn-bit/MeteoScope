@@ -71,7 +71,9 @@ assert.match(
 );
 assert.match(weatherMapSource, /\["==", \["get", "showCoordinateEventCount"\], true\]/u);
 
+const { buildEarthquakeMapCard } = await import("../src/map/mapDetailCard.js");
 const popupContext = createContext({
+  buildEarthquakeMapCard,
   escapePopup: escapeHtmlString,
   formatDistributionOriginTime,
   groupHypocenterItemsByCoordinate,
@@ -79,7 +81,7 @@ const popupContext = createContext({
   createTideStationFeatures: () => [],
   getHypocenterDepthColor: () => ""
 });
-for (const name of ["createEarthquakeFeatures", "buildEarthquakeMapCard", "getHypocenterPopupMeasurements", "buildHypocenterDistributionPopup"]) {
+for (const name of ["createEarthquakeFeatures", "getHypocenterPopupMeasurements", "buildHypocenterDistributionPopup"]) {
   const start = weatherMapSource.indexOf(`function ${name}(`);
   runInContext(weatherMapSource.slice(start, weatherMapSource.indexOf("\nfunction ", start + 1)), popupContext);
 }

@@ -1513,40 +1513,38 @@
   }
 
   .mobile-dock-tsunami-main {
+    --tsunami-summary-item-size: 50px;
     display: grid;
-    grid-template-columns: 50px minmax(0, 1fr) 62px;
-    align-items: center;
-    gap: 9px;
+    grid-template-columns: var(--tsunami-summary-item-size) minmax(0, 1fr);
+    grid-template-rows: var(--tsunami-summary-item-size);
+    align-content: center;
+    gap: 6px;
     min-width: 0;
-    min-height: 50px;
+    min-height: 0;
+    padding-bottom: 6px;
   }
 
-  .mobile-dock-tsunami-main.no-counts {
-    grid-template-columns: 50px minmax(0, 1fr);
+  .mobile-dock-tsunami-main.has-area-pager {
+    grid-template-columns: var(--tsunami-summary-item-size) minmax(0, 1fr) max-content;
   }
 
   .mobile-dock-tsunami-level {
     display: flex;
     flex-direction: column;
-    width: 50px;
-    height: 50px;
+    align-self: center;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    width: 100%;
+    aspect-ratio: 1;
     box-sizing: border-box;
-    border: 2px solid var(--mobile-tsunami-color, #8594a6);
-    border-radius: 13px;
-    color: #f7fbff;
+    border: 1px solid color-mix(in srgb, var(--mobile-tsunami-color, #8594a6) 62%, transparent);
+    border-radius: 8px;
+    color: var(--text);
     font-style: normal;
     line-height: 1;
-    background: color-mix(in srgb, var(--mobile-tsunami-color, #8594a6) 22%, rgba(5, 14, 28, 0.82));
+    background: color-mix(in srgb, var(--mobile-tsunami-color, #8594a6) 12%, transparent);
     box-shadow: none;
-  }
-
-  .mobile-dock-tsunami-level small {
-    color: rgba(230, 240, 249, 0.74);
-    font-size: 7px;
-    font-weight: 900;
+    transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
   }
 
   .mobile-dock-tsunami-level span {
@@ -1557,8 +1555,20 @@
 
   .mobile-dock-tsunami-text {
     display: grid;
-    gap: 2px;
+    align-content: center;
+    gap: 1px;
     min-width: 0;
+    padding-inline: 8px;
+  }
+
+  .mobile-dock-tsunami-text,
+  .mobile-dock-tsunami-loading {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  .mobile-dock-tsunami-loading {
+    margin-bottom: 6px;
   }
 
   .mobile-dock-typhoon-carousel { position: relative; height: 100%; min-height: 0; }
@@ -1688,85 +1698,70 @@
     white-space: nowrap;
   }
 
-  .mobile-dock-tsunami-text strong,
+  .mobile-dock-tsunami-text strong {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 850;
+    line-height: 17px;
+  }
+
+  .mobile-dock-tsunami-text > strong:not(:last-child) {
+    -webkit-line-clamp: 1;
+  }
+
+  .mobile-dock-tsunami-area > strong[hidden] {
+    display: none;
+  }
+
   .mobile-dock-tsunami-text > span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 750;
+    line-height: 1.2;
   }
 
-  .mobile-dock-tsunami-text strong {
-    color: #f5fbff;
-    font-size: 15px;
-    font-weight: 950;
-    line-height: 1.16;
+  .mobile-dock-tsunami-pager {
+    display: grid;
+    grid-template-columns: repeat(2, 30px);
+    align-content: center;
+    column-gap: 3px;
   }
 
-  .mobile-dock-tsunami-area-ticker {
-    min-width: 0;
-    height: 20px;
-    overflow: hidden;
-    opacity: 1;
-    transition: opacity 160ms ease;
-    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 7px), transparent 100%);
-    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 7px), transparent 100%);
+  .mobile-dock-tsunami-position {
+    grid-column: 1 / -1;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 750;
+    line-height: 16px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
-  .mobile-dock-tsunami-area-ticker.is-group-changing {
-    opacity: 0;
+  .mobile-dock-tsunami-pager button {
+    display: grid;
+    place-items: center;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
   }
 
-  .mobile-dock-tsunami-area-ticker-track {
-    display: inline-flex;
-    align-items: center;
-    width: max-content;
-    min-width: 100%;
-    height: 20px;
-  }
-
-  .mobile-dock-tsunami-area-ticker-sequence {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    height: 20px;
-  }
-
-  .mobile-dock-tsunami-area-ticker-sequence[hidden] {
-    display: none;
-  }
-
-  .mobile-dock-tsunami-area-ticker.is-animated .mobile-dock-tsunami-area-ticker-track {
-    animation: mobileTsunamiTickerLeft var(--mobile-tsunami-ticker-duration, 24s) linear infinite;
-    will-change: transform;
-  }
-
-  @keyframes mobileTsunamiTickerLeft {
-    from { transform: translate3d(0, 0, 0); }
-    to { transform: translate3d(-50%, 0, 0); }
-  }
-
-  .mobile-dock-tsunami-area-ticker-track strong {
-    flex: 0 0 auto;
-    overflow: visible;
-    text-overflow: clip;
-  }
-
-  .mobile-dock-tsunami-area-ticker.is-animated .mobile-dock-tsunami-area-ticker-sequence {
-    padding-right: 30px;
-  }
-
-  .mobile-dock-tsunami-level {
-    transition:
-      color 160ms ease,
-      border-color 160ms ease,
-      background-color 160ms ease;
-  }
-
-  .mobile-dock-tsunami-text > span {
-    color: rgba(220, 233, 246, 0.72);
-    font-size: 9px;
-    font-weight: 800;
-    line-height: 1.1;
+  .mobile-dock-tsunami-pager button:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -1774,46 +1769,6 @@
     .mobile-context-dock {
       transition: none !important;
     }
-
-    .mobile-dock-tsunami-area-ticker.is-animated .mobile-dock-tsunami-area-ticker-track {
-      max-width: 100%;
-      overflow: hidden;
-      animation: none;
-    }
-
-    .mobile-dock-tsunami-area-ticker-track strong {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-  }
-
-  .mobile-dock-tsunami-values {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 3px;
-    width: 62px;
-  }
-
-  .mobile-dock-tsunami-values span {
-    display: grid;
-    gap: 1px;
-    min-width: 0;
-    padding: 4px 2px;
-    border: 1px solid rgba(173, 201, 226, 0.18);
-    border-radius: 9px;
-    color: #f4fbff;
-    font-size: 11px;
-    font-weight: 950;
-    line-height: 1;
-    text-align: center;
-    background: rgba(5, 14, 28, 0.28);
-  }
-
-  .mobile-dock-tsunami-values em {
-    color: rgba(211, 229, 246, 0.62);
-    font-size: 7px;
-    font-style: normal;
-    font-weight: 850;
   }
 
   .mobile-dock-tide {

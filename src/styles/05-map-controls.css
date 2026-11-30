@@ -161,13 +161,13 @@
   height: 100%;
 }
 
-.legend-tsunami-coastal {
+.legend-tsunami-point {
   border-radius: 50%;
 }
 
-.legend-tsunami-offshore {
-  border-radius: 2px;
-  transform: rotate(45deg) scale(0.78);
+.legend-tsunami-observation-bar {
+  border-radius: 7px;
+  transform: scaleX(0.5);
 }
 
 .legend-estimated-intensity {
