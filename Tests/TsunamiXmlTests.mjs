@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 import { DOMParser } from "@xmldom/xmldom";
+import { buildEarthquakeMapCard } from "../src/map/mapDetailCard.js";
+import { formatEarthquakeDepthText, formatEarthquakeHypocenterText } from "../src/earthquakeFormat.js";
 import { classifyEarthquakeTsunamiComment, formatTsunamiHeight, getTsunamiLevelColor, getTsunamiObservationMarkerStyle, TSUNAMI_OBSERVATION_COLOR } from "../src/tsunami.js";
 
 globalThis.DOMParser = DOMParser;
@@ -184,13 +187,48 @@ const weatherMapSource = await readFile(
   new URL("../src/map/weatherMap.js", import.meta.url),
   "utf8"
 );
+const originXml = (name, coordinate) => `<Earthquake>
+  <OriginTime>2026-07-15T10:00:00+09:00</OriginTime>
+  <Hypocenter><Area><Name>${name}</Name><Coordinate>${coordinate}</Coordinate></Area></Hypocenter>
+  <Magnitude>7.4</Magnitude>
+</Earthquake>`;
+const originReport = parseTsunamiReport(`<Report><Head><EventID>20260715100000 20260715100100</EventID></Head>
+  <Body><Tsunami/>${originXml("三陸沖", "+39.0+143.3-10000/")}${originXml("茨城県沖", "+36.2+141.2")}${originXml("不明", "")}</Body>
+</Report>`, { code: "VTSE41" });
+assert.deepEqual(originReport.eventIds, ["20260715100000", "20260715100100"]);
+assert.deepEqual(originReport.earthquakes.map(({ coordinates, depth }) => [coordinates, depth]), [
+  [[143.3, 39], 10], [[141.2, 36.2], null]
+]);
+assert.equal(originReport.earthquakes[0].magnitude, "M7.4");
+assert.equal(parseTsunamiReport(`<Report><Head><InfoType>取消</InfoType></Head><Body><Text>取消</Text></Body></Report>`,
+  { code: "VTSE41" }).status, "取消");
+
+const featureContext = vm.createContext({
+  buildEarthquakeMapCard, formatEarthquakeDepthText, formatEarthquakeHypocenterText,
+  getEarthquakeMapView: (data) => data.earthquakeMapView,
+  localizeText: (value) => value
+});
+vm.runInContext(weatherMapSource.slice(weatherMapSource.indexOf("function createEarthquakeFeatures("),
+  weatherMapSource.indexOf("function createEarthquakeAreaIntensityMarkers(")), featureContext);
+const unrelated = { coordinates: [135, 34], hypocenterName: "最新地震" };
+const tsunamiView = { earthquakeMapView: "tsunami", selectedEarthquake: unrelated, earthquakes: [unrelated] };
+assert.equal(featureContext.createEarthquakeFeatures(tsunamiView).length, 0);
+const features = featureContext.createEarthquakeFeatures({
+  ...tsunamiView,
+  tsunami: { ...mapped, earthquakes: originReport.earthquakes }
+});
+const crosses = features.filter(({ properties }) => properties.markerType === "cross");
+assert.equal(features.length, mapped.mapFeatures.length + 2);
+assert.deepEqual(Array.from(crosses, ({ geometry }) => geometry.coordinates), [[143.3, 39], [141.2, 36.2]]);
+assert.match(crosses[0].properties.popup, /津波の原因となった地震/u);
+assert.doesNotMatch(crosses[0].properties.popup, /最大震度|最新地震/u);
 assert.match(
   weatherMapSource,
   /id:\s*TSUNAMI_POINT_LAYER_ID[\s\S]*?"circle-stroke-color":\s*"#050505"/
 );
 assert.match(weatherMapSource, /id:\s*"sample-tsunami-area-fill"[\s\S]*?\["has", "tsunamiLevel"\][\s\S]*?"fill-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
 assert.match(weatherMapSource, /id:\s*"sample-tsunami-area-line"[\s\S]*?\["has", "tsunamiLevel"\][\s\S]*?"line-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
-assert.match(weatherMapSource, /id:\s*TSUNAMI_POINT_LAYER_ID[\s\S]*?\["==", \["get", "tsunamiPoint"\], true\][\s\S]*?"circle-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
+assert.match(weatherMapSource, /id:\s*TSUNAMI_POINT_LAYER_ID[\s\S]*?\["==", \["get", "tsunamiObservationPending"\], true\][\s\S]*?"circle-opacity-transition":\s*\{ duration: 750, delay: 0 \}/);
 assert.match(weatherMapSource, /const TSUNAMI_BLINK_INTERVAL_MS = 1800/);
 assert.match(weatherMapSource, /prefers-reduced-motion: reduce/);
 assert.match(weatherMapSource, /syncTsunamiBlink\(mode, collection\)/);
@@ -200,9 +238,17 @@ assert.match(mapped.mapFeatures[0].properties.popup, /沿岸津波観測/u);
 assert.match(mapped.mapFeatures[0].properties.popup, /map-detail-card[\s\S]*<dt>最大波<\/dt><dd>0\.4m<\/dd>/u);
 assert.equal(mapped.mapFeatures[0].properties.label, "0.4m");
 assert.ok(mapped.mapFeatures[0].properties.tsunamiObservationBarHeight > 0);
+assert.equal(mapped.mapFeatures[0].properties.tsunamiObservationPending, false);
 assert.match(mapped.mapFeatures[1].properties.popup, /沖合津波観測/u);
 assert.equal(mapped.mapFeatures[1].properties.label, "観測中");
 assert.equal(mapped.mapFeatures[1].properties.tsunamiObservationBarHeight, 0);
+assert.equal(mapped.mapFeatures[1].properties.tsunamiObservationPending, true);
+
+const qualitativeMap = attachTsunamiMapData({ ...observation, observations: [
+  { ...observation.observations[0], maxHeight: "", maxHeightCondition: "微弱" }
+] }, new Map(), stationLookup);
+assert.equal(qualitativeMap.mapFeatures[0].properties.label, "微弱");
+assert.equal(qualitativeMap.mapFeatures[0].properties.tsunamiObservationPending, false);
 
 const areaCoastline = [[141.1, 40.6], [141.4, 40.5], [141.5, 40.4]];
 const areaMap = attachTsunamiMapData(warning, new Map([
@@ -213,6 +259,7 @@ assert.equal(areaLine.properties.color, getTsunamiLevelColor("warning"));
 assert.deepEqual(areaEstimate.geometry, { type: "Point", coordinates: areaCoastline[1] });
 assert.equal(areaEstimate.properties.color, TSUNAMI_OBSERVATION_COLOR);
 assert.equal(areaEstimate.properties.tsunamiObservationBarHeight, 0);
+assert.equal(areaEstimate.properties.tsunamiObservationPending, true);
 assert.match(areaEstimate.properties.popup, /青森県太平洋沿岸[\s\S]*津波到達中と推測/u);
 
 const cancelled = report(`

@@ -267,16 +267,11 @@ export function parseEarthquakeReport(text, entry) {
   const head = getFirstChild(report, "Head");
   const body = getFirstChild(report, "Body");
   const earthquake = getFirstChild(body, "Earthquake");
-  const hypocenter = getFirst(earthquake, "Hypocenter");
-  const hypocenterArea = getFirstChild(hypocenter, "Area");
-  const coordinateNode = getFirst(hypocenterArea, "Coordinate");
-  const coordinate = parseJmaCoordinate(getText(coordinateNode));
-  const magnitudeNode = getFirstChild(earthquake, "Magnitude");
+  const { coordinate, originTime, hypocenterName, magnitude } = parseEarthquakeOrigin(earthquake);
   const observation = getFirst(getFirstChild(body, "Intensity"), "Observation");
   const maxIntensity = normalizeIntensity(getText(getFirstChild(observation, "MaxInt")));
   const { intensityAreas, intensityCities, intensityStations } = parseIntensityObservation(observation);
   const reportDateTime = getText(getFirstChild(head, "ReportDateTime")) || getText(getFirstChild(control, "DateTime"));
-  const originTime = getText(getFirstChild(earthquake, "OriginTime"));
   const arrivalTime = getText(getFirstChild(earthquake, "ArrivalTime"));
   const targetDateTime = getText(getFirstChild(head, "TargetDateTime"));
   const eventId = normalizeEarthquakeEventId(
@@ -287,14 +282,13 @@ export function parseEarthquakeReport(text, entry) {
   const headline = getText(getFirst(getFirstChild(head, "Headline"), "Text"));
   const forecastComment = getFirst(getFirstChild(body, "Comments"), "ForecastComment");
   const tsunamiComment = getText(getFirst(forecastComment, "Text")) || getText(forecastComment);
-  const hypocenterName = getText(getFirstChild(hypocenterArea, "Name")) || "震源調査中";
   const eventKey = buildEarthquakeEventKey(entry, eventId, originTime, arrivalTime, targetDateTime);
   const id = eventKey || buildEarthquakeId(entry, originTime, coordinate, title);
   const reportPriority = getEarthquakeReportPriority({
     code: entry.code,
     title,
     reportTitle,
-    hypocenterName,
+    hypocenterName: hypocenterName || "震源調査中",
     maxIntensity,
     intensityCities
   });
@@ -313,11 +307,11 @@ export function parseEarthquakeReport(text, entry) {
     reportTimeRaw: reportDateTime,
     eventTime: parseJmaTime(originTime || arrivalTime) ?? parseJmaTime(targetDateTime) ?? "--",
     eventTimeRaw: originTime || arrivalTime || targetDateTime,
-    hypocenterName,
+    hypocenterName: hypocenterName || "震源調査中",
     coordinates: coordinate?.coordinates ?? null,
     coordinateDecimalPlaces: coordinate?.decimalPlaces ?? null,
     depth: coordinate?.depthKm ?? null,
-    magnitude: formatMagnitude(getText(magnitudeNode), magnitudeNode?.getAttribute("description")),
+    magnitude,
     maxIntensity,
     maxIntensityLabel: formatIntensity(maxIntensity),
     maxIntensityShort: formatIntensityShort(maxIntensity),
@@ -391,11 +385,12 @@ export function parseTsunamiReport(text, entry = {}) {
   const head = getFirstChild(report, "Head");
   const body = getFirstChild(report, "Body");
   const tsunami = getFirstChild(body, "Tsunami");
-  if (!tsunami) throw new Error("JMA tsunami XML does not contain a Tsunami body");
+  const status = getText(getFirstChild(head, "InfoType"));
+  if (!tsunami && status !== "取消") throw new Error("JMA tsunami XML does not contain a Tsunami body");
 
-  const eventId = normalizeEarthquakeEventId(
-    getText(getFirstChild(head, "EventID")) || getText(getFirstChild(control, "EventID"))
-  );
+  const eventIds = (getText(getFirstChild(head, "EventID")) || getText(getFirstChild(control, "EventID")))
+    .split(/\s+/u).filter(Boolean);
+  const eventId = eventIds[0] ?? "";
   const reportTimeRaw = getText(getFirstChild(head, "ReportDateTime"))
     || getText(getFirstChild(control, "DateTime"))
     || entry.updated
@@ -413,12 +408,26 @@ export function parseTsunamiReport(text, entry = {}) {
   const isOffshore = entry.code === "VTSE52";
   const parsedObservations = getChildren(observation, "Item")
     .flatMap((item) => parseTsunamiObservationItem(item, isOffshore));
+  const earthquakes = getChildren(body, "Earthquake").flatMap((earthquake) => {
+    const { coordinate, originTime, hypocenterName, magnitude, magnitudeNode } = parseEarthquakeOrigin(earthquake);
+    if (!coordinate) return [];
+    return [{
+      hypocenterName,
+      coordinates: coordinate.coordinates,
+      depth: coordinate.depthKm,
+      magnitude: getText(magnitudeNode) === "NaN"
+        ? magnitudeNode.getAttribute("description")?.normalize("NFKC") || "--"
+        : magnitude,
+      eventTime: parseJmaTime(originTime) ?? originTime
+    }];
+  });
 
   return {
     id: entry.id || `${eventId}:${entry.code}:${reportTimeRaw}`,
     eventId,
+    eventIds,
     xmlCode: entry.code || getXmlCodeFromUrl(entry.url),
-    status: getText(getFirstChild(head, "InfoType")),
+    status,
     training: /訓練|試験/u.test(getText(getFirstChild(control, "Status"))),
     issuedAtRaw: getText(getFirstChild(control, "DateTime")),
     title,
@@ -428,6 +437,7 @@ export function parseTsunamiReport(text, entry = {}) {
     targetDateTime: parseJmaTime(targetDateTime) ?? targetDateTime ?? "",
     validDateTime: parseJmaTime(validDateTime) ?? validDateTime ?? "",
     validDateTimeRaw: validDateTime,
+    earthquakes,
     areas,
     observations: isOffshore ? [] : parsedObservations,
     offshoreObservations: isOffshore ? parsedObservations : [],
@@ -529,6 +539,7 @@ export function mergeTsunamiReports(reports, { now = Date.now() } = {}) {
     targetDateTime: latest.targetDateTime,
     validDateTime: latest.validDateTime || latestForecast.validDateTime,
     validDateTimeRaw: latest.validDateTimeRaw || latestForecast.validDateTimeRaw,
+    earthquakes: latestForecast.status === "取消" ? [] : ordered.find((report) => report.earthquakes?.length)?.earthquakes ?? [],
     areas,
     observations,
     offshoreObservations,
@@ -1030,6 +1041,10 @@ function isTsunamiArrivalEstimated(value) {
   return /^(?:津波)?到達中と推測$/u.test(String(value ?? "").trim());
 }
 
+function isTsunamiObservationPending(value) {
+  return isTsunamiArrivalEstimated(value) || String(value ?? "").trim() === "観測中";
+}
+
 function getTsunamiForecastAreaMarkerCoordinates(coastlines) {
   let representativeLine = [];
   for (const { geometry } of coastlines) {
@@ -1068,7 +1083,7 @@ function buildTsunamiObservationMapFeature(observation) {
   if (!Array.isArray(observation?.coordinates) || observation.coordinates.length !== 2) return [];
   const style = getTsunamiObservationStyle(observation.offshore);
   const pendingStatus = [observation.maxHeightCondition, observation.maxHeight, observation.arrivalCondition]
-    .find((value) => isTsunamiArrivalEstimated(value) || String(value ?? "").trim() === "観測中");
+    .find(isTsunamiObservationPending);
   const height = pendingStatus || observation.maxHeight || observation.maxHeightCondition;
   return [{
     type: "Feature",
@@ -1091,6 +1106,7 @@ function buildTsunamiPointProperties(height, markerType, offshore) {
     strokeWidth: 2.2,
     sortKey: offshore ? 2100 : 2000,
     tsunamiObservationBarHeight: barHeight,
+    tsunamiObservationPending: isTsunamiObservationPending(height),
     label: height ? formatTsunamiHeight(height) : ""
   };
 }
@@ -1211,13 +1227,25 @@ function normalizeAreaCode(value) {
   return String(Number(digits));
 }
 
+function parseEarthquakeOrigin(earthquake) {
+  const area = getFirstChild(getFirst(earthquake, "Hypocenter"), "Area");
+  const magnitudeNode = getFirstChild(earthquake, "Magnitude");
+  return {
+    coordinate: parseJmaCoordinate(getText(getFirst(area, "Coordinate"))),
+    originTime: getText(getFirstChild(earthquake, "OriginTime")),
+    hypocenterName: getText(getFirstChild(area, "Name")),
+    magnitude: formatMagnitude(getText(magnitudeNode), magnitudeNode?.getAttribute("description")),
+    magnitudeNode
+  };
+}
+
 function parseJmaCoordinate(value) {
-  const match = String(value ?? "").match(/([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)([+-]\d+)?\//);
+  const match = String(value ?? "").trim().match(/^([+-]\d+(?:\.\d+)?)([+-]\d+(?:\.\d+)?)([+-]\d+)?\/?$/u);
   if (!match) return null;
   const latitude = Number(match[1]);
   const longitude = Number(match[2]);
   const depthMeters = match[3] ? Math.abs(Number(match[3])) : null;
-  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   return {
     coordinates: [longitude, latitude],
     decimalPlaces: [match[2], match[1]].map(value => value.split(".")[1]?.length ?? 0),

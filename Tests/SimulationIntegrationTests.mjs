@@ -17,12 +17,25 @@ vm.runInContext(displayed, ctx);
 assert.equal(ctx.getDisplayedEewEvents()[0], fake);
 ctx.eewState.activeEvents = [real]; assert.equal(ctx.getDisplayedEewEvents()[0], real, "real EEW takes precedence immediately");
 let stops = 0;
-Object.assign(ctx, { earlyAccessEnabled: true, activeTab: "radar", selectedEewEventId: "", simulationController: { active: true, stop() { stops++; ctx.simulationEewEvent = null; } },
-  syncEewConnectionIndicator() {}, syncEewAlertIndicator() {}, syncEewWaveAnimation() {}, showMobileEarthquakeSummaryPage() {} });
+const renderedSummaryPages = [];
+Object.assign(ctx, {
+  earlyAccessEnabled: true, activeTab: "earthquake", earthquakeContentMode: "earthquake",
+  earthquakeSummaryPage: "earthquake", selectedEewEventId: "", TABS: [{ id: "earthquake" }], latestDataByTab: {},
+  simulationController: { active: true, stop() { stops++; this.active = false; ctx.simulationEewEvent = null; } },
+  syncEewConnectionIndicator() {}, syncEewAlertIndicator() {}, syncEewWaveAnimation() {}, focusEewOnce() {},
+  updateCurrentView() { renderedSummaryPages.push(ctx.earthquakeSummaryPage); }
+});
 const handler = app.slice(app.indexOf("  function handleEewUpdate("), app.indexOf("  function syncEewEarlyAccess("));
 vm.runInContext(handler, ctx);
 ctx.handleEewUpdate({ activeEvents: [real] });
 assert.equal(stops, 1); assert.equal(ctx.getDisplayedEewEvents()[0], real);
+for (const [index, page] of ["tsunami", "tide"].entries()) {
+  ctx.earthquakeSummaryPage = page;
+  const revision = { ...real, serial: index + 2 };
+  ctx.handleEewUpdate({ activeEvents: [revision] });
+  assert.equal(renderedSummaryPages.at(-1), page, "an EEW revision preserves the selected summary");
+  assert.equal(ctx.getDisplayedEewEvents()[0], revision, "the newest EEW remains available");
+}
 
 const mapSource = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const featureBuilder = mapSource.slice(mapSource.indexOf("function createEewFeatureCollection("), mapSource.indexOf("function getJma2001WaveDistances("));

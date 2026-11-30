@@ -356,16 +356,19 @@ html[data-theme="light"] .remote-notice-card {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-soft);
   font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
   white-space: nowrap;
   box-shadow: none;
 }
 
-.warning-view-tabs .mobile-dock-action.active {
+:is(.warning-view-tabs, .mobile-dock-warning-actions) .mobile-dock-action {
+  color: var(--segmented-label);
+  font-size: clamp(9px, 2.8vw, 11px);
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+:is(.warning-view-tabs, .mobile-dock-warning-actions) .mobile-dock-action.active {
   color: var(--segmented-active-label);
 }
 
@@ -704,7 +707,6 @@ html[data-theme="light"] .warning-detail-list .warning-area-row:nth-child(odd) {
 
   .warning-view-tabs .mobile-dock-action {
     min-height: 32px;
-    font-size: 10px;
   }
 
   .warning-detail-list {

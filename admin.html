@@ -13,25 +13,23 @@
   <link rel="stylesheet" href="/src/admin.css" />
 </head>
 <body>
-  <a class="admin-skip-link" href="#admin-workspace">本文へ移動</a>
+  <a class="admin-skip-link" href="#admin-main">本文へ移動</a>
   <header class="admin-topbar">
     <a class="admin-brand" href="/" aria-label="MeteoScopeへ戻る">
       <span class="admin-brand-mark" aria-hidden="true">M</span>
       <span class="admin-brand-copy"><strong>MeteoScope</strong><small>運用管理</small></span>
     </a>
-    <a class="admin-back-link" href="/">アプリへ戻る</a>
+    <div class="admin-topbar-actions">
+      <a class="admin-back-link" href="/">アプリへ戻る<span aria-hidden="true"> ↗</span></a>
+      <button id="logout-button" class="admin-secondary-button" type="button" hidden>ログアウト</button>
+    </div>
   </header>
 
-  <main class="admin-shell">
+  <main id="admin-main" class="admin-shell" tabindex="-1">
     <section id="login-view" class="admin-auth-layout">
-      <div class="admin-auth-intro">
-        <span class="admin-label">ADMINISTRATION</span>
-        <h1>管理者画面</h1>
-        <p>サービスの稼働状況、利用者アカウント、通知、公開情報を管理します。</p>
-      </div>
       <div class="admin-card admin-login-card">
         <div class="admin-login-heading">
-          <h2>ログイン</h2>
+          <h1>管理者ログイン</h1>
           <p>管理者パスワードを入力してください。</p>
         </div>
         <form id="login-form" class="admin-login-form">
@@ -45,45 +43,31 @@
 
     <section id="dashboard-view" class="admin-dashboard" hidden>
       <aside class="admin-sidebar" aria-label="管理メニュー">
-        <div class="admin-sidebar-heading">
-          <span class="admin-label">メニュー</span>
-          <strong>運用管理</strong>
-        </div>
         <label class="admin-mobile-navigation" for="admin-section-select">管理項目
-          <select id="admin-section-select">
-            <option value="system-status">稼働状況</option>
-            <option value="free-tier-monitoring">使用量・無料枠</option>
-            <option value="account-management">アカウント</option>
-            <option value="maintenance-settings">メンテナンス</option>
-            <option value="notification-management">通知の配信</option>
-            <option value="early-access-management">アーリーアクセス</option>
-            <option value="notice-management">お知らせ・サポート</option>
-            <option value="cache-management">キャッシュ</option>
-          </select>
+          <select id="admin-section-select"></select>
         </label>
-        <nav class="admin-nav">
-          <a href="#system-status">稼働状況</a>
-          <a href="#free-tier-monitoring">使用量・無料枠</a>
-          <a href="#account-management">アカウント</a>
-          <a href="#maintenance-settings">メンテナンス</a>
-          <a href="#notification-management">通知の配信</a>
-          <a href="#early-access-management">アーリーアクセス</a>
-          <a href="#notice-management">お知らせ・サポート</a>
-          <a href="#cache-management">キャッシュ</a>
+        <nav class="admin-nav" aria-label="管理項目">
+          <div class="admin-nav-group">
+            <p>監視</p>
+            <a href="#system-status">稼働状況</a>
+            <a href="#free-tier-monitoring">使用量・無料枠</a>
+          </div>
+          <div class="admin-nav-group">
+            <p>利用者対応</p>
+            <a href="#account-management">アカウント</a>
+            <a href="#feedback-management">サポート・ご意見</a>
+            <a href="#notice-management">お知らせ</a>
+            <a href="#notification-management">通知の配信</a>
+          </div>
+          <div class="admin-nav-group">
+            <p>システム</p>
+            <a href="#maintenance-settings">メンテナンス</a>
+            <a href="#cache-management">キャッシュ</a>
+          </div>
         </nav>
-        <div class="admin-sidebar-footer">
-          <button id="logout-button" class="admin-secondary-button" type="button">ログアウト</button>
-        </div>
       </aside>
 
       <div id="admin-workspace" class="admin-workspace" tabindex="-1">
-        <header class="admin-page-header">
-          <div>
-            <span class="admin-label">運用管理</span>
-            <h1 id="admin-page-title" tabindex="-1">稼働状況</h1>
-            <p id="admin-page-description">API、保存先、通知処理の状態を確認します。</p>
-          </div>
-        </header>
         <p id="dashboard-message" class="admin-message admin-dashboard-message" role="status" aria-live="polite" aria-atomic="true"></p>
         <div id="admin-load-errors" class="admin-load-errors" hidden>
           <p id="admin-load-error-text" role="status"></p>
@@ -91,63 +75,48 @@
         </div>
 
         <div class="admin-grid">
-          <section id="system-status" class="admin-card admin-span-2">
-            <div class="admin-section-head">
-              <div class="admin-section-title">
-                <span class="admin-section-number">01</span>
-                <div><h2>稼働状況</h2><p>API、保存先、通知処理の状態</p></div>
-              </div>
-              <button id="refresh-status-button" class="admin-small-button" type="button">最新の状態に更新</button>
-            </div>
-            <dl id="status-list" class="admin-status-list admin-status-list--system"></dl>
+          <section id="system-status" aria-labelledby="system-status-title">
+            <header class="admin-page-header">
+              <div><h1 id="system-status-title" tabindex="-1">稼働状況</h1><p>保存先の接続と、現在地投稿の利用状況を確認できます。</p></div>
+              <button id="refresh-status-button" class="admin-small-button" type="button">更新</button>
+            </header>
+            <dl id="status-list" class="admin-status-list admin-status-list--system" aria-live="polite"></dl>
           </section>
 
-          <section id="free-tier-monitoring" class="admin-card admin-span-2">
-            <div class="admin-section-head">
-              <div class="admin-section-title">
-                <span class="admin-section-number">02</span>
-                <div><h2>Cloudflare無料枠</h2><p>アカウント全体の当日使用量と残量</p></div>
-              </div>
-              <button id="refresh-quota-button" class="admin-small-button" type="button">使用量を更新</button>
-            </div>
+          <section id="free-tier-monitoring" aria-labelledby="free-tier-title">
+            <header class="admin-page-header">
+              <div><h1 id="free-tier-title" tabindex="-1">使用量・無料枠</h1><p>Cloudflareアカウント全体の当日使用量と残量</p></div>
+              <button id="refresh-quota-button" class="admin-small-button" type="button">更新</button>
+            </header>
             <div class="admin-quota-overview">
-              <div>
-                <span class="admin-label">TODAY</span>
-                <strong id="quota-overall-status">確認中</strong>
-              </div>
+              <strong id="quota-overall-status">確認中</strong>
               <p id="quota-period-label">Cloudflare Analyticsから取得しています。</p>
             </div>
             <div id="quota-metrics" class="admin-quota-grid" aria-live="polite"></div>
             <p id="quota-note" class="admin-note">数値はCloudflare Analyticsによる概算です。請求・上限判定の確定値と一致しない場合があります。</p>
-            <h3>防災チャット（Gemma 4）</h3>
-            <dl id="warning-chat-metrics" class="admin-status-list admin-status-list--metrics" aria-live="polite"></dl>
-            <p class="admin-note">回数は既存D1の受付記録です。AI使用量は応答に含まれたNeuronsの合計で、他機能・他プロジェクト・ローカル検証分は含みません。未応答・記録失敗などの使用量は未確定です。見積もりは請求の実測値ではありません。</p>
-            <a href="https://dash.cloudflare.com/2a2eb25e3aa9744a586a8fa1165f6724/ai/workers-ai/usage" target="_blank" rel="noopener noreferrer">Cloudflareでアカウント全体のAI使用量を確認 ↗</a>
+            <div class="admin-section-block">
+              <h2>防災チャット（Gemma 4）</h2>
+              <dl id="warning-chat-metrics" class="admin-status-list admin-status-list--metrics" aria-live="polite"></dl>
+              <p class="admin-note">回数は既存D1の受付記録です。AI使用量は防災チャットの応答に含まれたNeuronsの合計です。未応答や記録失敗などの使用量は未確定です。見積もりは請求の実測値ではありません。</p>
+              <a class="admin-external-link" href="https://dash.cloudflare.com/2a2eb25e3aa9744a586a8fa1165f6724/ai/workers-ai/usage" target="_blank" rel="noopener noreferrer">CloudflareでAI使用量を確認 ↗</a>
+            </div>
           </section>
 
-          <section id="account-management" class="admin-card admin-span-2">
-            <div class="admin-section-head">
-              <div class="admin-section-title">
-                <span class="admin-section-number">03</span>
-                <div><h2>MeteoScopeアカウント</h2><p>利用状況の確認とアカウント管理</p></div>
-              </div>
-              <button id="refresh-accounts-button" class="admin-small-button" type="button">一覧を更新</button>
-            </div>
-            <details class="admin-details">
-              <summary>利用状況・クイズの記録</summary>
-              <dl id="quiz-metrics-list" class="admin-status-list admin-status-list--metrics"></dl>
-              <p class="admin-note">DAUはUTC当日にアカウント状態確認・ログイン・クイズ開始を行った重複なしの利用者数です。</p>
-            </details>
+          <section id="account-management" aria-labelledby="account-management-title">
+            <header class="admin-page-header">
+              <div><h1 id="account-management-title" tabindex="-1">アカウント</h1><p>登録アカウントと先行機能の利用許可を管理します。</p></div>
+              <button id="refresh-accounts-button" class="admin-small-button" type="button">更新</button>
+            </header>
             <div class="admin-account-management">
               <div class="admin-account-management-head">
-                <div><h3>登録アカウント</h3><p>削除すると関連するD1データも削除されます。</p></div>
+                <h2>登録アカウント</h2>
                 <span id="admin-account-count">0件</span>
               </div>
               <div class="admin-account-filters">
                 <label class="admin-field" for="admin-account-search"><span>アカウントを検索</span>
                   <input id="admin-account-search" type="search" placeholder="表示名・ログインID・アカウントID" autocomplete="off" />
                 </label>
-                <label class="admin-field" for="admin-account-filter"><span>先行機能の許可</span>
+                <label class="admin-field" for="admin-account-filter"><span>アーリーアクセス</span>
                   <select id="admin-account-filter">
                     <option value="all">すべて</option>
                     <option value="allowed">許可中</option>
@@ -159,58 +128,48 @@
               <div id="admin-account-list" class="admin-account-list"></div>
               <button id="load-more-accounts-button" class="admin-small-button admin-load-more" type="button" hidden>さらに表示</button>
             </div>
+            <details class="admin-details">
+              <summary>利用状況・クイズの記録</summary>
+              <dl id="quiz-metrics-list" class="admin-status-list admin-status-list--metrics"></dl>
+              <p class="admin-note">DAUはUTC当日にアカウント状態確認・ログイン・クイズ開始を行った重複なしの利用者数です。</p>
+            </details>
           </section>
 
-          <section id="maintenance-settings" class="admin-card">
-            <div class="admin-section-head">
-              <div class="admin-section-title">
-                <span class="admin-section-number">04</span>
-                <div><h2>メンテナンス表示</h2><p>利用者への一時案内</p></div>
-              </div>
+          <section id="maintenance-settings" aria-labelledby="maintenance-title">
+            <header class="admin-page-header">
+              <div><h1 id="maintenance-title" tabindex="-1">メンテナンス</h1><p>アプリを開いた利用者への案内を設定します。</p></div>
               <button id="save-config-button" class="admin-small-button" type="button">変更を保存</button>
+            </header>
+            <div class="admin-card admin-setting-panel">
+              <label class="admin-switch-row">
+                <span>メンテナンス案内を表示</span>
+                <input id="maintenance-enabled" type="checkbox" />
+              </label>
+              <label class="admin-field">
+                <span>表示文</span>
+                <textarea id="maintenance-message" rows="4" placeholder="現在メンテナンス中です。"></textarea>
+              </label>
             </div>
-            <label class="admin-switch-row">
-              <span><strong>表示する</strong><small>有効にするとアプリ内へ案内を表示します。</small></span>
-              <input id="maintenance-enabled" type="checkbox" aria-label="メンテナンス表示" />
-            </label>
-            <label class="admin-field">
-              <span>表示文</span>
-              <textarea id="maintenance-message" rows="4" placeholder="現在メンテナンス中です。"></textarea>
-            </label>
           </section>
 
-          <section id="cache-management" class="admin-card">
-            <div class="admin-section-head">
-              <div class="admin-section-title">
-                <span class="admin-section-number">05</span>
-                <div><h2>キャッシュ</h2><p>Cloudflare CDNの更新</p></div>
-              </div>
+          <section id="cache-management" aria-labelledby="cache-title">
+            <header class="admin-page-header">
+              <div><h1 id="cache-title" tabindex="-1">キャッシュ</h1><p>Cloudflare CDNのキャッシュを管理します。</p></div>
+            </header>
+            <div class="admin-card admin-setting-panel">
+              <h2>CDNキャッシュの削除</h2>
+              <p class="admin-muted">公開内容が更新されない場合に実行してください。Cloudflare APIトークンの設定が必要です。</p>
+              <button id="purge-cache-button" class="admin-danger-button" type="button">キャッシュを削除</button>
             </div>
-            <p class="admin-note">公開内容が更新されない場合に限り実行してください。Cloudflare APIトークンの設定が必要です。</p>
-            <button id="purge-cache-button" class="admin-secondary-button admin-block-action" type="button">キャッシュ削除APIを実行</button>
           </section>
 
-          <section id="notification-management" class="admin-card admin-span-2">
-            <div class="admin-section-head">
-              <div class="admin-section-title">
-                <span class="admin-section-number">06</span>
-                <div><h2>管理者通知管理</h2><p>Web通知とDiscord地震通知の運用</p></div>
-              </div>
-            </div>
-            <div class="admin-discord-test">
-              <div>
-                <span class="admin-label">DISCORD</span>
-                <h3>地震情報のテスト投稿</h3>
-                <p>1つ前の地震情報を使い、テキストのTEST投稿を1件送信します。ロール通知は行いません。</p>
-              </div>
-              <div class="admin-discord-test-actions">
-                <button id="discord-test-button" class="admin-secondary-button" type="button">テスト投稿</button>
-                <p id="discord-test-message" class="admin-message" role="status" aria-live="polite"></p>
-              </div>
-            </div>
+          <section id="notification-management" aria-labelledby="notification-title">
+            <header class="admin-page-header">
+              <div><h1 id="notification-title" tabindex="-1">通知の配信</h1><p>Web通知の予約と配信履歴、Discordの疎通確認</p></div>
+            </header>
             <div class="admin-split-layout">
               <form id="admin-push-form" class="admin-push-form admin-form-panel">
-                <h3>新しい通知</h3>
+                <h2>Web通知を作成</h2>
                 <label class="admin-field">
                   <span>通知タイトル</span>
                   <input id="admin-push-title" type="text" maxlength="80" placeholder="MeteoScopeからのお知らせ" required />
@@ -234,39 +193,39 @@
                 <p class="admin-note">予約後、1分間隔の通知処理で最大25端末ずつ配信します。配信を保証するものではありません。</p>
               </form>
               <div class="admin-history-panel">
-                <div class="admin-subsection-head"><h3>配信履歴</h3><span>新しい順</span></div>
+                <div class="admin-subsection-head"><h2>配信履歴</h2><span>新しい順</span></div>
                 <div id="admin-push-history" class="admin-push-history"></div>
               </div>
             </div>
-          </section>
-
-          <section id="early-access-management" class="admin-card admin-span-2">
-            <div class="admin-section-head"><div class="admin-section-title"><span class="admin-section-number">07</span><div><h2>アーリーアクセス</h2><p>アカウント単位の利用許可</p></div></div></div>
-            <p class="admin-muted">アカウント一覧でアーリーアクセスを許可した後、「産総研データの利用」を許可すると、対象ユーザーが地震設定で断層データの出典を選べます。</p>
-            <a href="#account-management">アカウント一覧へ</a>
-          </section>
-
-          <section id="notice-management" class="admin-card admin-span-2">
-            <div class="admin-section-head">
-              <div class="admin-section-title">
-                <span class="admin-section-number">08</span>
-                <div><h2>お知らせ</h2><p>アプリ内テロップとカード表示</p></div>
+            <div class="admin-discord-test">
+              <div>
+                <h2>Discord地震通知</h2>
+                <p>1つ前の地震情報を使ってテスト投稿を1件送信します。ロール通知は行いません。</p>
               </div>
+              <div class="admin-discord-test-actions">
+                <button id="discord-test-button" class="admin-secondary-button" type="button">テスト投稿</button>
+                <p id="discord-test-message" class="admin-message" role="status" aria-live="polite"></p>
+              </div>
+            </div>
+          </section>
+
+          <section id="notice-management" aria-labelledby="notice-title">
+            <header class="admin-page-header">
+              <div><h1 id="notice-title" tabindex="-1">お知らせ</h1><p>アプリ内のカードやテロップを編集します。</p></div>
               <div class="admin-button-row">
-                <button id="add-notice-button" class="admin-small-button" type="button">項目を追加</button>
+                <button id="add-notice-button" class="admin-small-button" type="button">追加</button>
                 <button id="save-notices-button" class="admin-primary-button admin-compact-button" type="button">変更を保存</button>
               </div>
-            </div>
+            </header>
             <div id="notice-list" class="admin-notice-list"></div>
-            <div class="admin-feedback-block">
-              <div class="admin-section-head">
-                <div class="admin-section-title admin-section-title--plain">
-                  <div><h2>サポート・ご意見</h2><p>受付内容、返信先、対応状況を確認</p></div>
-                </div>
-                <button id="refresh-feedback-button" class="admin-small-button" type="button">一覧を更新</button>
-              </div>
-              <div id="feedback-list" class="admin-feedback-list"></div>
-            </div>
+          </section>
+
+          <section id="feedback-management" aria-labelledby="feedback-title">
+            <header class="admin-page-header">
+              <div><h1 id="feedback-title" tabindex="-1">サポート・ご意見</h1><p>受け付けた内容と対応状況を確認します。</p></div>
+              <button id="refresh-feedback-button" class="admin-small-button" type="button">更新</button>
+            </header>
+            <div id="feedback-list" class="admin-feedback-list"></div>
           </section>
         </div>
       </div>

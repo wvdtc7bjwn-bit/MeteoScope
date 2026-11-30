@@ -1,3 +1,5 @@
+import { applyWarningPalette } from "../warningMapColors.js";
+
 const THEME_STORAGE_KEY = "meteoscope-theme";
 const THEME_VALUES = new Set(["system", "dark", "light"]);
 
@@ -45,8 +47,10 @@ function handleSystemThemeChange() {
 
 function applyTheme() {
   const resolvedTheme = resolveTheme();
-  document.documentElement.dataset.theme = resolvedTheme;
-  document.documentElement.dataset.themePreference = preference;
+  const root = document.documentElement;
+  root.dataset.theme = resolvedTheme;
+  root.dataset.themePreference = preference;
+  applyWarningPalette(root, resolvedTheme);
   document.querySelector('meta[name="theme-color"]')?.setAttribute(
     "content",
     resolvedTheme === "light" ? "#eaf1f8" : "#050914"

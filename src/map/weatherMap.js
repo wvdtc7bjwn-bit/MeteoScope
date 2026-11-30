@@ -2,11 +2,12 @@ import { normalizeCustomization, cameraDuration } from "../preferences/customiza
 import { createMapInformationController } from "./mapInformation.js";
 import { RAIN_RADAR_ZOOM_LEVELS } from "./radarRasterLevels.js";
 import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
-import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
+import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, createAmedasWindArrowImage, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
 import { getObservationColorScheme } from "../preferences/observationColors.js";
 import { calculateFocusPadding, createViewportFocus } from "./focusViewport.js";
 import { findMapPopupPosition } from "./mapPopupPosition.js";
 import { buildEarthquakeMapCard } from "./mapDetailCard.js";
+import { fitSingleLineText } from "../ui/fitSingleLineText.js";
 import { addTsunamiObservationBarLayer, setupTsunamiObservationBarImages, TSUNAMI_OBSERVATION_BAR_LAYER_ID } from "./tsunamiObservationBars.js";
 import { createEarthquakeCoordinateRange } from "../earthquake/coordinateRange.js";
 import { VECTOR_BASE_MAP_ENABLED, registerBaseMapProtocol, createMunicipalitySource, baseMapSourceLayer, municipalityStateTarget } from "./baseMapTiles.js";
@@ -70,6 +71,7 @@ import { getHypocenterDepthColor } from "./hypocenterDepthStyle.js";
 import {
   splitLineAtAntimeridian,
   unwrapLineAtAntimeridian,
+  unwrapLongitudeNear,
   splitPolygonRingAtAntimeridian
 } from "./geoLine.js";
 import {
@@ -162,15 +164,18 @@ const HYPOCENTER_CROSS_PAINT = {
 let jma2001WaveDistanceCalculator = null;
 let jma2001WaveDistanceLoadPromise = null;
 const TSUNAMI_POINT_LAYER_ID = "sample-tsunami-point";
+const TIDE_STATION_HIT_LAYER_ID = "sample-tide-station-hit";
+const WORLD_EARTHQUAKE_SELECTION_LAYER_ID = "sample-world-earthquake-selection";
 const TSUNAMI_OBSERVATION_LAYERS = [TSUNAMI_POINT_LAYER_ID, TSUNAMI_OBSERVATION_BAR_LAYER_ID];
-const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line", "sample-line-dashed", "sample-circle", ...TSUNAMI_OBSERVATION_LAYERS, "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label", "sample-label"];
+const COASTAL_OBSERVATION_LAYERS = [TIDE_STATION_HIT_LAYER_ID, ...TSUNAMI_OBSERVATION_LAYERS];
+const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line", "sample-line-dashed", "sample-circle", WORLD_EARTHQUAKE_SELECTION_LAYER_ID, ...COASTAL_OBSERVATION_LAYERS, "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label", "sample-label"];
 const AMEDAS_INTERACTIVE_LAYERS = ["sample-circle", "sample-wind-arrow", AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, "sample-amedas-value", "sample-label"];
 const AMEDAS_VALUE_FILTER = ["all",
   ["==", ["geometry-type"], "Point"],
   ["==", ["get", "markerType"], "amedas"],
   ["has", "amedasValueLabel"]
 ];
-const EARTHQUAKE_INTERACTIVE_LAYERS = [EEW_AREA_FILL_LAYER_ID, "sample-circle", ...TSUNAMI_OBSERVATION_LAYERS, "sample-cross", "earthquake-station-intensity-marker", "sample-volcano-hit", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line"];
+const EARTHQUAKE_INTERACTIVE_LAYERS = [EEW_AREA_FILL_LAYER_ID, "sample-circle", ...COASTAL_OBSERVATION_LAYERS, "sample-cross", "earthquake-station-intensity-marker", "sample-volcano-hit", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line"];
 const TSUNAMI_BLINK_INTERVAL_MS = 1800;
 const TSUNAMI_DIMMED_OPACITY_FACTOR = 0.38;
 const EARTHQUAKE_STATION_RADIUS = 10;
@@ -1242,24 +1247,27 @@ export function createWeatherMap(elementId, options = {}) {
       pendingRender = { mode, data };
       return;
     }
-    const worldEarthquakeView = mode === "earthquake" && data?.earthquakeMapView === "world";
+    const earthquakeMapView = getEarthquakeMapView(data);
+    const worldEarthquakeView = mode === "earthquake" && earthquakeMapView === "world";
     const worldEarthquakeNow = worldEarthquakeView ? Date.now() : 0;
     const nextWorldEarthquakeColorChange = worldEarthquakeView
       ? getNextWorldEarthquakeColorChange(data.worldEarthquakes ?? [], worldEarthquakeNow) : 0;
     scheduleWorldEarthquakeColorChange(nextWorldEarthquakeColorChange);
     const previousView = lastRenderedData && getEarthquakeMapView(lastRenderedData);
     const distributionChanged = previousView === "distribution" && (
-      mode !== "earthquake" || getEarthquakeMapView(data) !== previousView
+      mode !== "earthquake" || earthquakeMapView !== previousView
       || data.distribution !== lastRenderedData.distribution
       || data.distribution3DEnabled !== lastRenderedData.distribution3DEnabled
     );
-    if (distributionChanged || worldEarthquakeView !== (previousView === "world")) {
+    const tsunamiViewChanged = (earthquakeMapView === "tsunami" || previousView === "tsunami")
+      && (earthquakeMapView !== previousView || data?.tsunami?.earthquakes !== lastRenderedData?.tsunami?.earthquakes);
+    if (distributionChanged || tsunamiViewChanged || worldEarthquakeView !== (previousView === "world")) {
       hideMapInfo("earthquake-distribution");
     }
     lastRenderedMode = mode;
     lastRenderedData = data;
     setWorldEarthquakeMapZoom(worldEarthquakeView);
-    if (mode !== "earthquake" || !["recent", "world"].includes(getEarthquakeMapView(data))
+    if (mode !== "earthquake" || !["recent", "world"].includes(earthquakeMapView)
       || data?.earthquakeContentMode === "volcano") viewportFocus.clear();
     if (mode === "earthquake" && data?.historicalEarthquakeDetailVisible === true) {
       hideMapInfo("earthquake-distribution");
@@ -1282,14 +1290,16 @@ export function createWeatherMap(elementId, options = {}) {
     }
     let collection = EMPTY_GEOJSON;
     if (mode === "earthquake" || mode === "amedas") {
-      if (mode === "earthquake" && ["recent", "world"].includes(getEarthquakeMapView(data))
+      if (mode === "earthquake" && ["recent", "world", "tsunami"].includes(earthquakeMapView)
         && data?.earthquakeContentMode !== "volcano") {
         const earthquake = data.selectedEarthquake
           ?? data.earthquakes?.find((item) => String(item.id) === String(data.selectedEarthquakeId ?? ""))
           ?? data.earthquakes?.[0];
         const inputs = worldEarthquakeView
           ? ["world", data.worldEarthquakes, data.selectedWorldEarthquakeId, nextWorldEarthquakeColorChange]
-          : [
+          : earthquakeMapView === "tsunami"
+            ? ["tsunami", data.tsunami?.earthquakes, data.tsunami?.mapFeatures]
+            : [
               "recent", earthquake?.id, earthquake?.coordinates, earthquake?.coordinateDecimalPlaces, earthquake?.intensityStations,
               earthquake?.intensityAreaFeatures, Boolean(earthquake?.estimatedIntensity?.images?.length),
               earthquake ? buildEarthquakePopup(earthquake) : "",
@@ -1786,6 +1796,19 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     });
 
     map.addLayer({
+      id: WORLD_EARTHQUAKE_SELECTION_LAYER_ID,
+      type: "circle",
+      source: SAMPLE_SOURCE_ID,
+      filter: ["==", ["get", "worldEarthquakeSelected"], true],
+      paint: {
+        "circle-radius": ["+", ["get", "radius"], 5],
+        "circle-opacity": 0,
+        "circle-stroke-width": 1.5,
+        "circle-stroke-color": activeTheme === "light" ? "#167997" : WORLD_EARTHQUAKE_SELECTED_COLOR
+      }
+    });
+
+    map.addLayer({
       id: "sample-circle",
       type: "circle",
       source: SAMPLE_SOURCE_ID,
@@ -1811,6 +1834,13 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       }
     });
 
+    map.addLayer({
+      id: TIDE_STATION_HIT_LAYER_ID,
+      type: "circle",
+      source: SAMPLE_SOURCE_ID,
+      filter: ["==", ["get", "markerType"], "tide-station"],
+      paint: { "circle-radius": 18, "circle-opacity": 0 }
+    });
     addTsunamiObservationBarLayer(map, SAMPLE_SOURCE_ID);
     map.addLayer({
       id: TSUNAMI_POINT_LAYER_ID,
@@ -1818,7 +1848,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       source: SAMPLE_SOURCE_ID,
       filter: ["all",
         ["==", ["geometry-type"], "Point"],
-        ["==", ["get", "tsunamiPoint"], true]
+        ["==", ["get", "tsunamiObservationPending"], true]
       ],
       layout: {
         "circle-sort-key": ["coalesce", ["get", "sortKey"], 0]
@@ -2006,13 +2036,14 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         "icon-rotation-alignment": "map",
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
-        "icon-padding": 0
+        "icon-padding": 0,
+        "symbol-sort-key": ["coalesce", ["get", "sortKey"], 0]
       },
       paint: {
         "icon-color": ["get", "color"],
-        "icon-opacity": 0.94,
-        "icon-halo-color": "rgba(5, 9, 20, 0.72)",
-        "icon-halo-width": 1.1
+        "icon-opacity": 1,
+        "icon-halo-color": AMEDAS_MARKER_OUTLINE_COLOR,
+        "icon-halo-width": AMEDAS_MARKER_OUTLINE_WIDTH
       }
     });
 
@@ -2783,11 +2814,17 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     EARTHQUAKE_INTERACTIVE_LAYERS.forEach((layerID) => {
       map.on("click", layerID, (event) => {
         if (activeMode !== "earthquake") return;
-        const isTsunamiObservation = TSUNAMI_OBSERVATION_LAYERS.includes(layerID);
-        if (!isTsunamiObservation && map.queryRenderedFeatures(event.point, { layers: TSUNAMI_OBSERVATION_LAYERS }).length) return;
-        const feature = layerID === "sample-circle"
-          ? (event.features?.find((item) => item?.properties?.tideStationCode) ?? event.features?.[0])
-          : event.features?.[0];
+        if (!COASTAL_OBSERVATION_LAYERS.includes(layerID)
+          && map.queryRenderedFeatures(event.point, { layers: COASTAL_OBSERVATION_LAYERS }).length) return;
+        if (layerID === TIDE_STATION_HIT_LAYER_ID) {
+          const station = findNearestTideStation(map, event);
+          if (station) window.dispatchEvent(new CustomEvent("tide-station-select", {
+            detail: { stationCode: station.properties.tideStationCode }
+          }));
+          hideMapInfo("earthquake-distribution");
+          return;
+        }
+        const feature = event.features?.[0];
         if (layerID === "sample-fill" && feature?.properties?.markerType !== "ashfall") return;
         const worldEventId = feature?.properties?.worldEarthquakeId;
         if (layerID === "sample-circle" && worldEventId) {
@@ -2802,14 +2839,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
           }));
         }
         if (feature?.properties?.isHistoricalEarthquake === true) {
-          hideMapInfo("earthquake-distribution");
-          return;
-        }
-        const tideStationCode = String(feature?.properties?.tideStationCode ?? "").trim();
-        if (layerID === "sample-circle" && tideStationCode) {
-          window.dispatchEvent(new CustomEvent("tide-station-select", {
-            detail: { stationCode: tideStationCode }
-          }));
           hideMapInfo("earthquake-distribution");
           return;
         }
@@ -2836,18 +2865,22 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
           hideMapInfo("earthquake-distribution");
           return;
         }
+        const worldAnchor = worldEventId ? [
+          unwrapLongitudeNear(feature.geometry.coordinates[0], event.lngLat.lng),
+          feature.geometry.coordinates[1]
+        ] : null;
         showMapInfo(
           "earthquake-distribution",
-          event.lngLat,
+          worldAnchor ?? event.lngLat,
           popup,
-          (layerID === "sample-volcano-hit" || feature?.properties?.markerType === "ashfall") ? "volcano" : "",
-          isTsunamiObservation ? feature.geometry.coordinates : null
+          worldEventId ? "world-earthquake" : (layerID === "sample-volcano-hit" || feature?.properties?.markerType === "ashfall") ? "volcano" : "",
+          TSUNAMI_OBSERVATION_LAYERS.includes(layerID) ? feature.geometry.coordinates : null
         );
       });
       map.on("mouseenter", layerID, (event) => {
         if (activeMode === "earthquake" && (
           layerID === "sample-volcano-hit"
-          || event.features?.some((feature) => feature?.properties?.tideStationCode)
+          || layerID === TIDE_STATION_HIT_LAYER_ID
           || event.features?.some((feature) =>
             isHypocenterDistributionMarker(feature)
             || (feature?.properties?.popup && (layerID !== "sample-fill" || feature?.properties?.markerType === "ashfall"))
@@ -3036,6 +3069,13 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       mapInfoElement.scrollTop = 0;
     }
     mapInfoElement.hidden = false;
+    if (variant === "world-earthquake") {
+      const title = mapInfoElement.querySelector(".map-detail-title");
+      if (title) {
+        title.title = title.textContent;
+        fitSingleLineText(title);
+      }
+    }
     positionMapInfo();
   }
 
@@ -3785,6 +3825,7 @@ function clampNumber(value, min, max) {
 
 function createBaseStyle(theme = "dark") {
   const colors = MAP_THEME_COLORS[theme] ?? MAP_THEME_COLORS.dark;
+  const warningColor = getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status, theme);
   const style = {
     version: 8,
     sources: {
@@ -3874,7 +3915,7 @@ function createBaseStyle(theme = "dark") {
         ...(!VECTOR_BASE_MAP_ENABLED ? { filter: ["!", ["in", ["get", "code"], ["literal", WARNING_GEOMETRY_FIX_CODES]]] } : {}),
         layout: { visibility: "none" },
         paint: {
-          "fill-color": getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status),
+          "fill-color": warningColor,
           "fill-antialias": true,
           "fill-opacity": getWarningOverlayOpacityExpression("status")
         }
@@ -3885,7 +3926,7 @@ function createBaseStyle(theme = "dark") {
         source: MUNICIPALITY_FIX_SOURCE_ID,
         layout: { visibility: "none" },
         paint: {
-          "fill-color": getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status),
+          "fill-color": warningColor,
           "fill-antialias": true,
           "fill-opacity": getWarningOverlayOpacityExpression("status")
         }
@@ -4055,8 +4096,10 @@ function buildGsjActiveFaultPopup(properties = {}) {
 function applyMapTheme(map, theme) {
   if (!map) return;
   const colors = MAP_THEME_COLORS[theme] ?? MAP_THEME_COLORS.dark;
+  const warningColor = getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status, theme);
   const paintUpdates = [
     ["background", "background-color", colors.background],
+    ...WARNING_STATUS_OVERLAY_LAYER_IDS.map((id) => [id, "fill-color", warningColor]),
     ["earthquake-coordinate-range", "line-color", theme === "light" ? "#111111" : "#ffffff"],
     ["world-land-fill", "fill-color", colors.worldLand],
     ["japan-lake-fill", "fill-color", colors.background],
@@ -4083,6 +4126,7 @@ function applyMapTheme(map, theme) {
     ["sample-volcano", "icon-halo-width", colors.volcanoBaseHaloWidth],
     ["sample-volcano-selection", "circle-color", colors.background],
     ["sample-volcano-selection", "circle-stroke-color", theme === "light" ? "#167997" : "#61d7ff"],
+    [WORLD_EARTHQUAKE_SELECTION_LAYER_ID, "circle-stroke-color", theme === "light" ? "#167997" : WORLD_EARTHQUAKE_SELECTED_COLOR],
     ["sample-volcano-label", "text-color", colors.typhoonLabel],
     ["sample-volcano-label", "text-halo-color", colors.typhoonLabelHalo],
     [JSHIS_MAJOR_FAULT_FILL_LAYER_ID, "fill-color", colors.activeFaultFill],
@@ -4144,28 +4188,7 @@ function buildVolcanoLevelOneCondition() {
 
 function setupWindArrowImage(map) {
   if (map.hasImage(WIND_ARROW_IMAGE_ID)) return;
-
-  const size = 64;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) return;
-
-  context.clearRect(0, 0, size, size);
-  context.fillStyle = "#ffffff";
-  context.beginPath();
-  context.moveTo(32, 4);
-  context.lineTo(52, 31);
-  context.lineTo(40, 28);
-  context.lineTo(40, 58);
-  context.lineTo(24, 58);
-  context.lineTo(24, 28);
-  context.lineTo(12, 31);
-  context.closePath();
-  context.fill();
-
-  map.addImage(WIND_ARROW_IMAGE_ID, context.getImageData(0, 0, size, size), { sdf: true });
+  map.addImage(WIND_ARROW_IMAGE_ID, createAmedasWindArrowImage(), { sdf: true });
 }
 
 function setupVolcanoMarkerImage(map) {
@@ -4649,7 +4672,7 @@ function updateWarningMunicipalityPaint(map, mode, data = {}) {
   });
 }
 
-function getWarningOverlayColorExpression(stateKey) {
+function getWarningOverlayColorExpression(stateKey, theme) {
   return [
     "match",
     ["feature-state", stateKey],
@@ -4664,7 +4687,7 @@ function getWarningOverlayColorExpression(stateKey) {
     "warning",
     getWarningColor("warning"),
     "advisory",
-    getWarningColor("advisory"),
+    getWarningColor("advisory", theme),
     "rgba(0, 0, 0, 0)"
   ];
 }
@@ -5554,7 +5577,7 @@ function createAmedasFeatures(data) {
 }
 
 function getAmedasSortKey(metricId, value) {
-  return metricId === "temperature" || metricId === "precipitation" ? value : 0;
+  return metricId === "temperature" || metricId === "precipitation" || metricId === "wind" ? value : 0;
 }
 
 function buildCircleZoomExpression({
@@ -5665,6 +5688,7 @@ function createEarthquakeFeatures(data, now = Date.now()) {
         properties: {
           markerType: "world-earthquake",
           worldEarthquakeId: event.id,
+          worldEarthquakeSelected: selected,
           color: recent ? WORLD_EARTHQUAKE_RECENT_COLOR : selected ? WORLD_EARTHQUAKE_SELECTED_COLOR : WORLD_EARTHQUAKE_MARKER_COLOR,
           ...(selected && recent ? { strokeColor: WORLD_EARTHQUAKE_SELECTED_COLOR } : {}),
           radius: radius + (selected ? 3 : 0),
@@ -5756,7 +5780,7 @@ function createEarthquakeFeatures(data, now = Date.now()) {
       const longitude = Number(item.longitude);
       const latitude = Number(item.latitude);
       if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return [];
-      const selected = String(item.id) === selectedId;
+      const selected = detailVisible && String(item.id) === selectedId;
       const magnitude = item?.magnitude == null ? Number.NaN : Number(item.magnitude);
       return [{
         type: "Feature",
@@ -5765,7 +5789,7 @@ function createEarthquakeFeatures(data, now = Date.now()) {
           color: getEarthquakeIntensityColor(item.maxIntensity === "felt" ? "1" : item.maxIntensity),
           opacity: selected ? 1 : 0.64,
           strokeWidth: selected ? 2.5 : 0.7,
-          markerType: detailVisible && selected ? "cross" : "hypocenter-distribution",
+          markerType: selected ? "cross" : "hypocenter-distribution",
           isHistoricalEarthquake: true,
           earthquakeHistoryId: String(item.id),
           markerScaleMode: "fixed",
@@ -5818,6 +5842,20 @@ function createEarthquakeFeatures(data, now = Date.now()) {
         lineWidth: feature.properties?.lineWidth ?? 3
       }
     }));
+  if (getEarthquakeMapView(data) === "tsunami") {
+    const epicenters = (data.tsunami?.earthquakes ?? []).flatMap((earthquake) => (
+      createEarthquakeEpicenterFeatures(earthquake, () => buildEarthquakeMapCard({
+        title: formatEarthquakeHypocenterText(earthquake, localizeText("震源")),
+        description: localizeText("津波の原因となった地震"),
+        time: earthquake.eventTime ? `${localizeText("発生")} ${earthquake.eventTime}` : "",
+        facts: [
+          [localizeText("規模"), earthquake.magnitude || "--"],
+          [localizeText("深さ"), formatEarthquakeDepthText(earthquake.depth)]
+        ]
+      }))
+    ));
+    return [...tsunamiFeatures, ...epicenters];
+  }
   const earthquakes = data?.earthquakes ?? [];
   const selectedId = String(data?.selectedEarthquakeId ?? "");
   const earthquake = data?.selectedEarthquake
@@ -5858,20 +5896,6 @@ function createEarthquakeFeatures(data, now = Date.now()) {
     }];
   });
 
-  const epicenterFeature = Array.isArray(earthquake.coordinates)
-    ? [{
-      type: "Feature",
-      geometry: { type: "Point", coordinates: earthquake.coordinates },
-      properties: {
-        color: "#ff2b12",
-        markerType: "cross",
-        sortKey: 1000,
-        label: "",
-        popup: buildEarthquakePopup(earthquake)
-      }
-    }]
-    : [];
-
   return [
     ...tideStationFeatures,
     ...tsunamiFeatures,
@@ -5879,8 +5903,23 @@ function createEarthquakeFeatures(data, now = Date.now()) {
     ...areaIntensityMarkers,
     ...stationFeatures,
     ...[createEarthquakeCoordinateRange(earthquake)].filter(Boolean),
-    ...epicenterFeature
+    ...createEarthquakeEpicenterFeatures(earthquake, buildEarthquakePopup)
   ];
+}
+
+function createEarthquakeEpicenterFeatures(earthquake, buildPopup) {
+  if (!Array.isArray(earthquake.coordinates)) return [];
+  return [{
+    type: "Feature",
+    geometry: { type: "Point", coordinates: earthquake.coordinates },
+    properties: {
+      color: "#ff2b12",
+      markerType: "cross",
+      sortKey: 1000,
+      label: "",
+      popup: buildPopup(earthquake)
+    }
+  }];
 }
 
 function createEarthquakeAreaIntensityMarkers(features) {
@@ -6003,15 +6042,30 @@ function createTideStationFeatures(data) {
         color: selected ? "#38bdf8" : "#5e93ad",
         opacity: selected ? 1 : 0.7,
         markerType: "tide-station",
-        markerScaleMode: "fixed",
-        radius: selected ? 6.2 : 3.7,
-        strokeWidth: selected ? 2.4 : 1.2,
+        markerScaleMode: "earthquake-zoom",
+        radius: selected ? 8 : 6,
+        strokeWidth: selected ? 2.4 : 1.5,
         sortKey: selected ? 1900 : 120,
         tideStationCode: String(station.code),
         label: ""
       }
     }];
   });
+}
+
+function findNearestTideStation(map, event) {
+  let nearest = null;
+  let nearestDistance = Infinity;
+  for (const feature of event.features ?? []) {
+    const [longitude, latitude] = feature.geometry.coordinates;
+    const point = map.project([unwrapLongitudeNear(longitude, event.lngLat.lng), latitude]);
+    const distance = (point.x - event.point.x) ** 2 + (point.y - event.point.y) ** 2;
+    if (distance < nearestDistance) {
+      nearest = feature;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
 }
 
 function ashfallColor(area) {

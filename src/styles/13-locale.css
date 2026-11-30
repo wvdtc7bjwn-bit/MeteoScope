@@ -29,7 +29,7 @@ html[lang="en"] #amedas-sub-tabs .amedas-sub-button {
 }
 html[data-theme="light"] .mobile-dock-typhoon-empty { color: #36516b; }
 html[lang="en"] .warning-chat-toolbar { grid-template-columns: 122px minmax(0, 1fr) auto; gap: 8px; padding-inline: 12px; }
-html[lang="en"] .mobile-dock-mode-switch > .mobile-dock-action {
+html[lang="en"] :is(.mobile-dock-mode-switch, .warning-view-tabs) > .mobile-dock-action {
   padding-inline: 3px;
   font-size: clamp(10px, 2.5vw, 12px);
 }
