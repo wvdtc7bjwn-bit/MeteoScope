@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { mergeRefreshedData } from "../src/app/refreshedData.js";
 
 const {
   buildLocalTsunamiTestData,
@@ -46,6 +47,14 @@ assert.equal(advisoryReport.highestLevel, "advisory");
 assert.equal(advisoryReport.areas.length, 3);
 assert.ok(advisoryReport.areas.every((area) => area.level === "advisory"));
 
+const forecast = buildLocalTsunamiTestData(baseData, "forecast", areaGeoJson, stationData, { now });
+assert.equal(forecast.tsunami.highestLevel, "forecast");
+assert.equal(forecast.tsunami.isActive, false);
+assert.equal(mergeRefreshedData("earthquake", { ...baseData, tsunamiRevision: 1 }, forecast), forecast);
+assert.ok(forecast.tsunami.mapFeatures.some(
+  (feature) => feature.properties.tsunamiLevel === "forecast" && feature.properties.lineWidth === 4.5
+));
+
 const majorWarningData = buildLocalTsunamiTestData(
   baseData,
   "major-warning",
@@ -57,10 +66,10 @@ assert.equal(majorWarningData.tsunamiStatus, "available");
 assert.equal(majorWarningData.tsunami.highestLevel, "major-warning");
 assert.equal(majorWarningData.tsunami.eventId, "20260724113000");
 assert.ok(majorWarningData.tsunami.mapFeatures.some(
-  (feature) => feature.properties.tsunamiLevel === "major-warning"
+  (feature) => feature.properties.tsunamiLevel === "major-warning" && feature.properties.lineWidth === 8.5
 ));
 assert.ok(majorWarningData.tsunami.mapFeatures.some(
-  (feature) => feature.properties.tsunamiLevel === "warning"
+  (feature) => feature.properties.tsunamiLevel === "warning" && feature.properties.lineWidth === 7
 ));
 
 const observationData = buildLocalTsunamiTestData(

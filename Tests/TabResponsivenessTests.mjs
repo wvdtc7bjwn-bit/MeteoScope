@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { yieldAfterPaint } from "../src/scheduling.js";
 import { CUSTOMIZATION_DEFAULTS } from "../src/preferences/customization.js";
+import { setupTsunamiObservationBarImages } from "../src/map/tsunamiObservationBars.js";
 
 const keys = ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout", "document"];
 const originals = keys.map((key) => Object.getOwnPropertyDescriptor(globalThis, key));
@@ -59,6 +60,7 @@ const context = vm.createContext({
   customization: CUSTOMIZATION_DEFAULTS,
   performance, console, TABS: [{ id: "radar" }, { id: "earthquake" }, { id: "amedas" }],
   activeTab: "radar", tabAutoFocusGeneration: 0, activeLoadRequestId: 0,
+  tsunamiCoastFocusPending: false, shouldAutoFocusTsunamiCoast: () => false,
   warningDetailsRequest: null, communityReportsVisible: false,
   simulationController: null,
   jmaTemperatureController: { update: input => temperatureStops.push(input.enabled) },
@@ -96,6 +98,7 @@ const paints2 = [];
 const renders2 = [];
 const ctx2 = vm.createContext({
   mapRenderGeneration: 0, scheduledMapRenderFrame: 0, activeTab: "earthquake",
+  tsunamiCoastFocusPending: false,
   window: { requestAnimationFrame: cb => { frames2.push(cb); return frames2.length; }, cancelAnimationFrame: () => {} },
   yieldAfterPaint: () => new Promise(resolve => paints2.push(resolve)),
   weatherMap: { renderData: (tab, data) => renders2.push([tab, data]) }
@@ -146,6 +149,7 @@ const shapeSource = { setData() { shapesTransferred++; } };
 const sourceCache = new WeakMap();
 const visibility = [];
 const renderCtx = vm.createContext({
+  setupTsunamiObservationBarImages,
   customization: CUSTOMIZATION_DEFAULTS, syncMapInformation: noop,
   map: { getSource: id => id === "shapes" ? shapeSource : sampleSource, getLayer: () => true, setLayoutProperty: (...args) => visibility.push(args) },
   viewportFocus: { clear() {} }, EARTHQUAKE_SHAPE_SOURCE_ID: 'shapes', EARTHQUAKE_SHAPE_LAYERS: new Set(['sample-fill']),

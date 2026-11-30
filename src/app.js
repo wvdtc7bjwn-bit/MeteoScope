@@ -8,7 +8,8 @@ import { loadTemperatureEstimationEnabled, saveTemperatureEstimationEnabled } fr
 import {
   buildTyphoonFocusCoordinates,
   buildWorldTyphoonFocusCoordinates,
-  buildEarthquakeFocusCoordinates
+  buildEarthquakeFocusCoordinates,
+  buildTsunamiFocusCoordinates
 } from "./app/focusCoordinates.js";
 import {
   loadAmedasPrecipitationPeriod,
@@ -214,6 +215,12 @@ let earthquakeHistoryDetailFetchLimit = EARTHQUAKE_XML_INITIAL_DETAIL_FETCH_LIMI
 async function fetchEarthquakeTabData({
   earthquakeDetailFetchLimit = earthquakeHistoryDetailFetchLimit
 } = {}) {
+  if (import.meta.env.DEV && new URLSearchParams(globalThis.location?.search).has("tsunamiTest")) {
+    const { applyLocalTsunamiTestScenario } = await import("./dev/tsunamiTestScenario.js");
+    const testData = await applyLocalTsunamiTestScenario({ earthquakes: [], tideStations: [] });
+    if (testData.tsunami?.isTestScenario) return testData;
+  }
+
   const [earthquakeData, tideResult] = await Promise.all([
     fetchEarthquakeXmlList({ earthquakeDetailFetchLimit }),
     fetchTideStationCatalog().catch((error) => {
@@ -221,15 +228,11 @@ async function fetchEarthquakeTabData({
       return { stations: [], unavailable: true };
     })
   ]);
-  const data = {
+  return {
     ...earthquakeData,
     tideStations: tideResult.stations ?? [],
     tideStationsUnavailable: tideResult.unavailable === true
   };
-  if (!import.meta.env.DEV) return data;
-
-  const { applyLocalTsunamiTestScenario } = await import("./dev/tsunamiTestScenario.js");
-  return applyLocalTsunamiTestScenario(data);
 }
 
 const KIKIKURU_DATA_TTL_MS = 60 * 1000;
@@ -382,6 +385,7 @@ export function createWeatherApp() {
   let historicalEarthquakeDetailController = null;
   let historicalEarthquakeDetailRequestId = 0;
   let earthquakeSummaryPage = "earthquake";
+  let tsunamiCoastFocusPending = false;
   const eewAutoFocus = createEewAutoFocus();
   let eewState = {
     activeEvents: [],
@@ -508,14 +512,14 @@ export function createWeatherApp() {
   let tabAutoFocusGeneration = 0;
   let tabAutoFocusSettled = Promise.resolve();
 
-  function isTsunamiInundationAvailable(tabId = activeTab) {
+  function isTsunamiSummaryActive(tabId = activeTab) {
     return tabId === "earthquake"
       && earthquakeContentMode === "earthquake"
       && earthquakeSummaryPage === "tsunami";
   }
 
   function renderLeftPanelState(tab, panelState) {
-    const tsunamiInundationAvailable = isTsunamiInundationAvailable(tab.id);
+    const tsunamiInundationAvailable = isTsunamiSummaryActive(tab.id);
     const tsunamiInundationVisible = tsunamiInundationAvailable && earthquakeTsunamiInundationVisible;
     weatherMap?.setTsunamiInundationVisible(tsunamiInundationVisible);
     updateLeftPanel(tab, tab.id === "earthquake"
@@ -675,6 +679,7 @@ export function createWeatherApp() {
   }
 
   function handleTsunamiSourceChange() {
+    if (latestDataByTab.earthquake?.tsunami?.isTestScenario) return;
     const snapshot = tsunamiSourceStore.snapshot();
     // Publish the text state immediately; geometry/observation lookups follow.
     latestDataByTab.earthquake = {...latestDataByTab.earthquake,...snapshot};
@@ -841,6 +846,7 @@ export function createWeatherApp() {
     if (tabChanged) simulationController?.stop();
     if (tabChanged && earthquakeArchiveAreaDrawing) cancelEarthquakeArchiveAreaDrawing();
     if (tabChanged) tabAutoFocusGeneration += 1;
+    if (tabChanged) tsunamiCoastFocusPending = shouldAutoFocusTsunamiCoast(tab.id);
     const autoFocusGeneration = tabAutoFocusGeneration;
     if (activeTab === "warnings" && tab.id !== "warnings" && warningDetailsRequest?.abortOnTabChange) {
       warningDetailsRequest.controller.abort();
@@ -1736,7 +1742,7 @@ if (layerId === "river") {
     weatherMap?.setActiveFaultVisible(earthquakeContentMode === "earthquake" && earthquakeActiveFaultVisible);
     weatherMap?.setPlateBoundaryVisible(earthquakeContentMode === "earthquake" && earthquakePlateBoundaryVisible);
     weatherMap?.setPlateDepthContoursVisible(earthquakeContentMode === "earthquake" && earthquakePlateDepthContoursVisible);
-    weatherMap?.setTsunamiInundationVisible(isTsunamiInundationAvailable() && earthquakeTsunamiInundationVisible);
+    weatherMap?.setTsunamiInundationVisible(isTsunamiSummaryActive() && earthquakeTsunamiInundationVisible);
     void selectTab("earthquake");
   }
 
@@ -2318,7 +2324,7 @@ if (layerId === "river") {
   function setEarthquakeMapLayerVisible(layerId, visible) {
     const isVisible = Boolean(visible);
     if (layerId === "tsunamiInundation") {
-      if (!isTsunamiInundationAvailable()) return;
+      if (!isTsunamiSummaryActive()) return;
       earthquakeTsunamiInundationVisible = isVisible;
       refreshActivePanel();
       return;
@@ -2397,6 +2403,26 @@ if (layerId === "river") {
       followViewport: true,
       duration: 850
     });
+  }
+
+  function shouldAutoFocusTsunamiCoast(tabId = activeTab) {
+    return customization.controls.tsunamiFocus && isTsunamiSummaryActive(tabId);
+  }
+
+  function focusPendingTsunamiCoast(data) {
+    if (!shouldAutoFocusTsunamiCoast()) {
+      tsunamiCoastFocusPending = false;
+      return;
+    }
+    const report = data.tsunami;
+    if (!report?.areas?.some((area) => area.level && area.level !== "none")) {
+      if (report || ["not-reported", "unavailable"].includes(data.tsunamiStatus)) tsunamiCoastFocusPending = false;
+      return;
+    }
+    const coordinates = buildTsunamiFocusCoordinates(report);
+    if (!weatherMap || !coordinates.length || getDisplayedEewEvents().length) return;
+    tsunamiCoastFocusPending = false;
+    weatherMap.fitToCoordinates(coordinates, { maxZoom: 8, followViewport: true });
   }
 
   function scheduleTabAutoFocus(tabId, generation) {
@@ -2620,6 +2646,7 @@ if (layerId === "river") {
       if (tabId === "earthquake") await yieldAfterPaint();
       if (generation !== mapRenderGeneration || activeTab !== tabId) return;
       weatherMap?.renderData(tabId, displayData);
+      if (tabId === "earthquake" && tsunamiCoastFocusPending) focusPendingTsunamiCoast(displayData);
     });
   }
 
@@ -4706,6 +4733,7 @@ if (layerId === "river") {
     weatherMap = createWeatherMap("map", {
       customization,
       initialView: launchOptions.initialView,
+      onUserCameraMove: () => { tsunamiCoastFocusPending = false; },
       onViewChange: view => {
         if (customization.startup.viewport === "previous") storeCustomizationValue(LAST_VIEW_KEY, view);
       }
@@ -4794,6 +4822,7 @@ if (layerId === "river") {
       onChange: (page) => {
         if (!["earthquake", "tsunami", "tide"].includes(page) || earthquakeSummaryPage === page) return;
         earthquakeSummaryPage = page;
+        tsunamiCoastFocusPending = shouldAutoFocusTsunamiCoast();
         if (activeTab === "earthquake" && earthquakeContentMode === "earthquake") {
           refreshActivePanel();
           if (isWorldEarthquakeView()) void refreshWorldEarthquakes();
@@ -5041,6 +5070,7 @@ if (layerId === "river") {
       getMapView: () => weatherMap?.getCameraView(),
       onCustomizationChange: (group, patch) => {
         customization = saveCustomization({ ...customization, [group]: { ...customization[group], ...patch } });
+        if (group === "controls" && !customization.controls.tsunamiFocus) tsunamiCoastFocusPending = false;
         applySurfaceAppearance(customization.appearance);
         if (group === "appearance") return;
         if (group === "startup") {

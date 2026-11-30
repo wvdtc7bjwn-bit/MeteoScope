@@ -1,14 +1,16 @@
+export const TSUNAMI_OBSERVATION_COLOR = "#50c7ef";
+
 const TSUNAMI_LEVELS = {
-  "major-warning": { label: "大津波警報", color: "#b400ff", rank: 4, lineWidth: 6 },
-  warning: { label: "津波警報", color: "#ff2b12", rank: 3, lineWidth: 5 },
-  advisory: { label: "津波注意報", color: "#f4d000", rank: 2, lineWidth: 4 },
-  forecast: { label: "津波予報", color: "#168bd2", rank: 1, lineWidth: 3 },
+  "major-warning": { label: "大津波警報", color: "#b400ff", rank: 4, lineWidth: 8.5 },
+  warning: { label: "津波警報", color: "#ff2b12", rank: 3, lineWidth: 7 },
+  advisory: { label: "津波注意報", color: "#f4d000", rank: 2, lineWidth: 6 },
+  forecast: { label: "津波予報", color: TSUNAMI_OBSERVATION_COLOR, rank: 1, lineWidth: 4.5 },
   none: { label: "発表終了", color: "#8594a6", rank: 0, lineWidth: 2 }
 };
 
 const TSUNAMI_OBSERVATION_STYLES = {
-  coastal: { label: "沿岸津波観測", color: "#ff2b12", markerType: "tsunami-coastal" },
-  offshore: { label: "沖合津波観測", color: "#ff2b12", markerType: "tsunami-offshore" }
+  coastal: { label: "沿岸津波観測", markerType: "tsunami-coastal" },
+  offshore: { label: "沖合津波観測", markerType: "tsunami-offshore" }
 };
 
 export function getTsunamiLevelLabel(level) {
@@ -30,6 +32,25 @@ export function getHighestTsunamiLevel(areas = []) {
 
 export function getTsunamiLevelLineWidth(level) {
   return TSUNAMI_LEVELS[level]?.lineWidth ?? TSUNAMI_LEVELS.none.lineWidth;
+}
+
+export function formatTsunamiHeight(value) {
+  const height = String(value ?? "").trim() || "高さ未発表";
+  return height.replace(/[０-９．ｍ]/gu, (character) => character.normalize("NFKC"));
+}
+
+export function getTsunamiObservationMarkerStyle(value) {
+  const metres = Number(formatTsunamiHeight(value).match(/^(\d+(?:\.\d+)?)\s*(?:m|メートル)?\s*(?:以上)?$/u)?.[1]);
+  if (!Number.isFinite(metres) || metres <= 0) return { barHeight: 0, color: TSUNAMI_OBSERVATION_COLOR };
+  const level = metres > 3 ? "major-warning"
+    : metres > 1 ? "warning"
+    : metres >= 0.2 ? "advisory" : null;
+  // Emphasize differences below one metre while keeping larger readings within the map.
+  const pixels = 40 * Math.min(metres, 1) + 12 * Math.max(0, metres - 1);
+  return {
+    barHeight: Math.round(Math.min(100, Math.max(14, pixels))),
+    color: level ? getTsunamiLevelColor(level) : TSUNAMI_OBSERVATION_COLOR
+  };
 }
 
 export function getTsunamiObservationStyle(offshore = false) {

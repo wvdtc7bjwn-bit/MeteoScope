@@ -6,6 +6,8 @@ import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_M
 import { getObservationColorScheme } from "../preferences/observationColors.js";
 import { calculateFocusPadding, createViewportFocus } from "./focusViewport.js";
 import { findMapPopupPosition } from "./mapPopupPosition.js";
+import { buildEarthquakeMapCard } from "./mapDetailCard.js";
+import { addTsunamiObservationBarLayer, setupTsunamiObservationBarImages, TSUNAMI_OBSERVATION_BAR_LAYER_ID } from "./tsunamiObservationBars.js";
 import { createEarthquakeCoordinateRange } from "../earthquake/coordinateRange.js";
 import { VECTOR_BASE_MAP_ENABLED, registerBaseMapProtocol, createMunicipalitySource, baseMapSourceLayer, municipalityStateTarget } from "./baseMapTiles.js";
 import { waitForInitialMapGeometry } from "./initialMapReadiness.js";
@@ -159,14 +161,16 @@ const HYPOCENTER_CROSS_PAINT = {
 };
 let jma2001WaveDistanceCalculator = null;
 let jma2001WaveDistanceLoadPromise = null;
-const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line", "sample-line-dashed", "sample-circle", "sample-tsunami-coastal", "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-tsunami-offshore", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label", "sample-label"];
+const TSUNAMI_POINT_LAYER_ID = "sample-tsunami-point";
+const TSUNAMI_OBSERVATION_LAYERS = [TSUNAMI_POINT_LAYER_ID, TSUNAMI_OBSERVATION_BAR_LAYER_ID];
+const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line", "sample-line-dashed", "sample-circle", ...TSUNAMI_OBSERVATION_LAYERS, "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label", "sample-label"];
 const AMEDAS_INTERACTIVE_LAYERS = ["sample-circle", "sample-wind-arrow", AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, "sample-amedas-value", "sample-label"];
 const AMEDAS_VALUE_FILTER = ["all",
   ["==", ["geometry-type"], "Point"],
   ["==", ["get", "markerType"], "amedas"],
   ["has", "amedasValueLabel"]
 ];
-const EARTHQUAKE_INTERACTIVE_LAYERS = [EEW_AREA_FILL_LAYER_ID, "sample-circle", "sample-tsunami-coastal", "sample-cross", "earthquake-station-intensity-marker", "sample-tsunami-offshore", "sample-volcano-hit", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line"];
+const EARTHQUAKE_INTERACTIVE_LAYERS = [EEW_AREA_FILL_LAYER_ID, "sample-circle", ...TSUNAMI_OBSERVATION_LAYERS, "sample-cross", "earthquake-station-intensity-marker", "sample-volcano-hit", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line"];
 const TSUNAMI_BLINK_INTERVAL_MS = 1800;
 const TSUNAMI_DIMMED_OPACITY_FACTOR = 0.38;
 const EARTHQUAKE_STATION_RADIUS = 10;
@@ -623,7 +627,11 @@ export function createWeatherMap(elementId, options = {}) {
     map.on("movestart", event => {
       baseMapTiles?.cancelPrefetch();
       terrainTileLoader?.cancelPrefetch();
-      if (event.originalEvent) { viewportFocus.clear(); simulationCameraInteractionHandler?.(); }
+      if (event.originalEvent) {
+        viewportFocus.clear();
+        simulationCameraInteractionHandler?.();
+        options.onUserCameraMove?.();
+      }
     });
     const cancelPrefetchWhenHidden = () => {
       if (!document.hidden) return;
@@ -1300,6 +1308,7 @@ export function createWeatherMap(elementId, options = {}) {
       }
       if (mode === "earthquake") {
         const parts = splitEarthquakeCollection(collection);
+        setupTsunamiObservationBarImages(map, data?.tsunami?.mapFeatures ?? []);
         setGeoJsonSourceData(map.getSource(EARTHQUAKE_SHAPE_SOURCE_ID), parts.shapes);
         setGeoJsonSourceData(source, parts.points);
       } else {
@@ -1331,7 +1340,7 @@ export function createWeatherMap(elementId, options = {}) {
       && activeEews.length === 0
       && (collection?.features ?? []).some((feature) => (
         feature?.properties?.tsunamiLevel
-        || ["tsunami-coastal", "tsunami-offshore"].includes(feature?.properties?.markerType)
+        || feature?.properties?.tsunamiPoint === true
       ));
     const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
     if (!hasTsunami || prefersReducedMotion) {
@@ -1365,8 +1374,8 @@ export function createWeatherMap(elementId, options = {}) {
     const updates = [
       ["sample-tsunami-area-fill", "fill-opacity", ["*", ["coalesce", ["get", "fillOpacity"], 0.2], factor]],
       ["sample-tsunami-area-line", "line-opacity", ["*", ["coalesce", ["get", "lineOpacity"], 0.9], factor]],
-      ["sample-tsunami-coastal", "circle-opacity", ["*", ["coalesce", ["get", "opacity"], 0.92], factor]],
-      ["sample-tsunami-offshore", "text-opacity", factor]
+      [TSUNAMI_POINT_LAYER_ID, "circle-opacity", ["*", ["coalesce", ["get", "opacity"], 0.92], factor]],
+      [TSUNAMI_OBSERVATION_BAR_LAYER_ID, "icon-opacity", factor]
     ];
     updates.forEach(([layerId, property, value]) => {
       if (map.getLayer(layerId)) map.setPaintProperty(layerId, property, value);
@@ -1786,8 +1795,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         ["!=", ["get", "markerType"], "amedas"],
         ["!=", ["get", "markerType"], "cross"],
         ["!=", ["get", "markerType"], "volcano"],
-        ["!=", ["get", "markerType"], "tsunami-coastal"],
-        ["!=", ["get", "markerType"], "tsunami-offshore"],
+        ["!=", ["get", "tsunamiPoint"], true],
         ["!=", ["get", "markerType"], "earthquake-area-intensity"],
         ["!=", ["get", "markerType"], "earthquake-station"]
       ],
@@ -1803,13 +1811,14 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       }
     });
 
+    addTsunamiObservationBarLayer(map, SAMPLE_SOURCE_ID);
     map.addLayer({
-      id: "sample-tsunami-coastal",
+      id: TSUNAMI_POINT_LAYER_ID,
       type: "circle",
       source: SAMPLE_SOURCE_ID,
       filter: ["all",
         ["==", ["geometry-type"], "Point"],
-        ["==", ["get", "markerType"], "tsunami-coastal"]
+        ["==", ["get", "tsunamiPoint"], true]
       ],
       layout: {
         "circle-sort-key": ["coalesce", ["get", "sortKey"], 0]
@@ -2022,41 +2031,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       },
       paint: {
         ...HYPOCENTER_CROSS_PAINT
-      }
-    });
-
-    map.addLayer({
-      id: "sample-tsunami-offshore",
-      type: "symbol",
-      source: SAMPLE_SOURCE_ID,
-      filter: ["all",
-        ["==", ["geometry-type"], "Point"],
-        ["==", ["get", "markerType"], "tsunami-offshore"]
-      ],
-      layout: {
-        "text-field": "◆",
-        "text-font": ["Noto Sans JP"],
-        "text-size": [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          3,
-          10,
-          7,
-          14,
-          10,
-          17
-        ],
-        "text-allow-overlap": true,
-        "text-ignore-placement": true,
-        "symbol-sort-key": ["coalesce", ["get", "sortKey"], 0]
-      },
-      paint: {
-        "text-color": ["coalesce", ["get", "color"], "#ff2b12"],
-        "text-opacity": 1,
-        "text-opacity-transition": { duration: 750, delay: 0 },
-        "text-halo-color": "#050505",
-        "text-halo-width": 2
       }
     });
 
@@ -2809,6 +2783,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     EARTHQUAKE_INTERACTIVE_LAYERS.forEach((layerID) => {
       map.on("click", layerID, (event) => {
         if (activeMode !== "earthquake") return;
+        const isTsunamiObservation = TSUNAMI_OBSERVATION_LAYERS.includes(layerID);
+        if (!isTsunamiObservation && map.queryRenderedFeatures(event.point, { layers: TSUNAMI_OBSERVATION_LAYERS }).length) return;
         const feature = layerID === "sample-circle"
           ? (event.features?.find((item) => item?.properties?.tideStationCode) ?? event.features?.[0])
           : event.features?.[0];
@@ -2864,7 +2840,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
           "earthquake-distribution",
           event.lngLat,
           popup,
-          (layerID === "sample-volcano-hit" || feature?.properties?.markerType === "ashfall") ? "volcano" : ""
+          (layerID === "sample-volcano-hit" || feature?.properties?.markerType === "ashfall") ? "volcano" : "",
+          isTsunamiObservation ? feature.geometry.coordinates : null
         );
       });
       map.on("mouseenter", layerID, (event) => {
@@ -5831,7 +5808,7 @@ function createEarthquakeFeatures(data, now = Date.now()) {
   const tsunamiFeatures = (data?.tsunami?.mapFeatures ?? [])
     .filter((feature) => (
       data?.tideStationsVisible !== true
-      || !["tsunami-coastal", "tsunami-offshore"].includes(feature?.properties?.markerType)
+      || feature?.properties?.tsunamiPoint !== true
     ))
     .map((feature) => ({
       ...feature,
@@ -6044,22 +6021,6 @@ function ashfallColor(area) {
 
 function getVolcanoMarkerColor(level) {
   return getVolcanoLevelColor(level);
-}
-
-function buildEarthquakeMapCard({ title, time, description, facts = [], detailsMarkup = "", note, actionMarkup = "" }) {
-  return `
-    <section class="map-detail-card earthquake-map-popup">
-      <h3 class="map-detail-title">${escapePopup(title)}</h3>
-      ${description ? `<p class="map-detail-meta">${escapePopup(description)}</p>` : ""}
-      ${time ? `<p class="map-detail-meta map-detail-time">${escapePopup(time)}</p>` : ""}
-      ${facts.length ? `<dl class="earthquake-map-popup-facts">
-        ${facts.map(([label, value]) => `<div><dt>${escapePopup(label)}</dt><dd>${escapePopup(value)}</dd></div>`).join("")}
-      </dl>` : ""}
-      ${detailsMarkup}
-      ${note ? `<p class="map-detail-meta">${escapePopup(note)}</p>` : ""}
-      ${actionMarkup}
-    </section>
-  `;
 }
 
 function isHypocenterDistributionMarker(feature) {

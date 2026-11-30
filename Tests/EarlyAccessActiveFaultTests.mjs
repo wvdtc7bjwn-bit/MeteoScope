@@ -161,8 +161,9 @@ for (const [state, canChoose] of [
 }
 assert.deepEqual(preferenceWrites, ["gsj", "jshis", "gsj", "jshis"]);
 
-const popupContext = createContext({ escapePopup: escapeHtmlString });
-for (const name of ["buildEarthquakeMapCard", "buildJshisMajorFaultPopup", "formatJshisMagnitude", "formatJshisProbability", "buildGsjActiveFaultPopup"]) {
+const { buildEarthquakeMapCard } = await import("../src/map/mapDetailCard.js");
+const popupContext = createContext({ escapePopup: escapeHtmlString, buildEarthquakeMapCard });
+for (const name of ["buildJshisMajorFaultPopup", "formatJshisMagnitude", "formatJshisProbability", "buildGsjActiveFaultPopup"]) {
   const start = weatherMapClient.indexOf(`function ${name}(`);
   runInContext(weatherMapClient.slice(start, weatherMapClient.indexOf("\nfunction ", start + 1)), popupContext);
 }
