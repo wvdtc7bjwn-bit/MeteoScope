@@ -114,7 +114,8 @@ const MODE_CLASS = {
 
 const SAMPLE_SOURCE_ID = "weather-samples";
 const EARTHQUAKE_SHAPE_SOURCE_ID = "earthquake-shapes";
-const EARTHQUAKE_SHAPE_LAYERS = new Set(["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line", "sample-line-dashed"]);
+const TSUNAMI_COAST_LINE_LAYER_ID = "sample-tsunami-area-line";
+const EARTHQUAKE_SHAPE_LAYERS = new Set(["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", TSUNAMI_COAST_LINE_LAYER_ID, "sample-line-dashed"]);
 const earthquakeCollectionPartsCache = new WeakMap();
 
 function splitEarthquakeCollection(collection) {
@@ -168,16 +169,17 @@ const TIDE_STATION_HIT_LAYER_ID = "sample-tide-station-hit";
 const WORLD_EARTHQUAKE_SELECTION_LAYER_ID = "sample-world-earthquake-selection";
 const TSUNAMI_OBSERVATION_LAYERS = [TSUNAMI_POINT_LAYER_ID, TSUNAMI_OBSERVATION_BAR_LAYER_ID];
 const COASTAL_OBSERVATION_LAYERS = [TIDE_STATION_HIT_LAYER_ID, ...TSUNAMI_OBSERVATION_LAYERS];
-const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line", "sample-line-dashed", "sample-circle", WORLD_EARTHQUAKE_SELECTION_LAYER_ID, ...COASTAL_OBSERVATION_LAYERS, "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label", "sample-label"];
+const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", TSUNAMI_COAST_LINE_LAYER_ID, "sample-line-dashed", "sample-circle", WORLD_EARTHQUAKE_SELECTION_LAYER_ID, ...COASTAL_OBSERVATION_LAYERS, "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label", "sample-label"];
 const AMEDAS_INTERACTIVE_LAYERS = ["sample-circle", "sample-wind-arrow", AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, "sample-amedas-value", "sample-label"];
 const AMEDAS_VALUE_FILTER = ["all",
   ["==", ["geometry-type"], "Point"],
   ["==", ["get", "markerType"], "amedas"],
   ["has", "amedasValueLabel"]
 ];
-const EARTHQUAKE_INTERACTIVE_LAYERS = [EEW_AREA_FILL_LAYER_ID, "sample-circle", ...COASTAL_OBSERVATION_LAYERS, "sample-cross", "earthquake-station-intensity-marker", "sample-volcano-hit", "sample-fill", "sample-tsunami-area-fill", "sample-line", "sample-tsunami-area-line"];
-const TSUNAMI_BLINK_INTERVAL_MS = 1800;
-const TSUNAMI_DIMMED_OPACITY_FACTOR = 0.38;
+const EARTHQUAKE_INTERACTIVE_LAYERS = [EEW_AREA_FILL_LAYER_ID, "sample-circle", ...COASTAL_OBSERVATION_LAYERS, "sample-cross", "earthquake-station-intensity-marker", "sample-volcano-hit", "sample-fill", "sample-tsunami-area-fill", "sample-line", TSUNAMI_COAST_LINE_LAYER_ID];
+// Durations alternate between lit and unlit phases, starting with a long flash.
+const TSUNAMI_COAST_BLINK_DURATIONS_MS = [1200, 320, 260, 320, 260, 1200];
+const TSUNAMI_COAST_LINE_OPACITY = 0.9;
 const EARTHQUAKE_STATION_RADIUS = 10;
 const EARTHQUAKE_STATION_STROKE_WIDTH = 1;
 const SAMPLE_CIRCLE_BASE_RADIUS = ["coalesce", ["get", "radius"], 8];
@@ -533,8 +535,9 @@ export function createWeatherMap(elementId, options = {}) {
   let terrainCoverage = "auto";
   let terrainSyncPending = false;
   let terrainTileLoader = null;
-  let tsunamiBlinkTimer = 0;
-  let tsunamiBlinkVisible = true;
+  const tsunamiMotionPreference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let tsunamiCoastAvailable = false;
+  let tsunamiCoastBlinkTimer = 0;
   let eewHypocenterBlinkTimer = 0;
   let eewHypocenterBlinkVisible = true;
   let activeFaultVisible = true;
@@ -644,10 +647,15 @@ export function createWeatherMap(elementId, options = {}) {
       terrainTileLoader?.cancelPrefetch();
     };
     document.addEventListener("visibilitychange", cancelPrefetchWhenHidden);
+    document.addEventListener("visibilitychange", syncTsunamiCoastBlink);
+    tsunamiMotionPreference?.addEventListener?.("change", syncTsunamiCoastBlink);
     map.once("remove", () => {
       baseMapTiles?.cancelPrefetch();
       terrainTileLoader?.cancelPrefetch();
       document.removeEventListener("visibilitychange", cancelPrefetchWhenHidden);
+      document.removeEventListener("visibilitychange", syncTsunamiCoastBlink);
+      tsunamiMotionPreference?.removeEventListener?.("change", syncTsunamiCoastBlink);
+      window.clearTimeout(tsunamiCoastBlinkTimer);
     });
     map.on("idle", () => {
       const connection = navigator.connection;
@@ -677,6 +685,7 @@ export function createWeatherMap(elementId, options = {}) {
     if (mode !== activeMode) viewportFocus.clear();
     if (mode !== "earthquake") simulationOverlay.clear();
     activeMode = mode;
+    syncTsunamiCoastBlink();
     if (mode !== "earthquake") setWorldEarthquakeMapZoom(false);
     updateTsunamiInundationLayer();
     const container = map?.getContainer();
@@ -1289,6 +1298,7 @@ export function createWeatherMap(elementId, options = {}) {
       }
     }
     let collection = EMPTY_GEOJSON;
+    tsunamiCoastAvailable = false;
     if (mode === "earthquake" || mode === "amedas") {
       if (mode === "earthquake" && ["recent", "world", "tsunami"].includes(earthquakeMapView)
         && data?.earthquakeContentMode !== "volcano") {
@@ -1318,6 +1328,7 @@ export function createWeatherMap(elementId, options = {}) {
       }
       if (mode === "earthquake") {
         const parts = splitEarthquakeCollection(collection);
+        tsunamiCoastAvailable = parts.shapes.features.some(({ properties }) => properties?.tsunamiLevel);
         setupTsunamiObservationBarImages(map, data?.tsunami?.mapFeatures ?? []);
         setGeoJsonSourceData(map.getSource(EARTHQUAKE_SHAPE_SOURCE_ID), parts.shapes);
         setGeoJsonSourceData(source, parts.points);
@@ -1328,7 +1339,6 @@ export function createWeatherMap(elementId, options = {}) {
       sampleDataMode = mode;
     }
     syncSampleVisibility();
-    syncTsunamiBlink(mode, collection);
     updateHypocenter3D(mode, data);
     const typhoonCollection = updateTyphoonLayers(mode, data);
     updateWarningAreaLookup(mode, data);
@@ -1345,51 +1355,32 @@ export function createWeatherMap(elementId, options = {}) {
     updateWarningMunicipalityPaint(map, mode, data);
   }
 
-  function syncTsunamiBlink(mode, collection) {
-    const hasTsunami = mode === "earthquake"
+  function syncTsunamiCoastBlink() {
+    const layerId = TSUNAMI_COAST_LINE_LAYER_ID;
+    const layerExists = Boolean(map?.getLayer(layerId));
+    const enabled = layerExists && tsunamiCoastAvailable
+      && activeMode === "earthquake" && activeMode === sampleDataMode
       && activeEews.length === 0
-      && (collection?.features ?? []).some((feature) => (
-        feature?.properties?.tsunamiLevel
-        || feature?.properties?.tsunamiPoint === true
-      ));
-    const prefersReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
-    if (!hasTsunami || prefersReducedMotion) {
-      const needsReset = Boolean(tsunamiBlinkTimer) || !tsunamiBlinkVisible;
-      if (tsunamiBlinkTimer) window.clearInterval(tsunamiBlinkTimer);
-      tsunamiBlinkTimer = 0;
-      tsunamiBlinkVisible = true;
-      if (needsReset) setTsunamiMapOpacity(1);
+      && !document.hidden && !tsunamiMotionPreference?.matches;
+    if (!enabled) {
+      if (!tsunamiCoastBlinkTimer) return;
+      window.clearTimeout(tsunamiCoastBlinkTimer);
+      tsunamiCoastBlinkTimer = 0;
+      if (layerExists) map.setPaintProperty(layerId, "line-opacity", TSUNAMI_COAST_LINE_OPACITY);
       return;
     }
-    if (tsunamiBlinkTimer) return;
+    if (tsunamiCoastBlinkTimer) return;
 
-    tsunamiBlinkVisible = true;
-    setTsunamiMapOpacity(1);
-    tsunamiBlinkTimer = window.setInterval(() => {
-      if (!map?.isStyleLoaded?.() || document.hidden) return;
-      if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true) {
-        window.clearInterval(tsunamiBlinkTimer);
-        tsunamiBlinkTimer = 0;
-        tsunamiBlinkVisible = true;
-        setTsunamiMapOpacity(1);
-        return;
-      }
-      tsunamiBlinkVisible = !tsunamiBlinkVisible;
-      setTsunamiMapOpacity(tsunamiBlinkVisible ? 1 : TSUNAMI_DIMMED_OPACITY_FACTOR);
-    }, TSUNAMI_BLINK_INTERVAL_MS);
-  }
-
-  function setTsunamiMapOpacity(factor) {
-    if (!map?.isStyleLoaded?.()) return;
-    const updates = [
-      ["sample-tsunami-area-fill", "fill-opacity", ["*", ["coalesce", ["get", "fillOpacity"], 0.2], factor]],
-      ["sample-tsunami-area-line", "line-opacity", ["*", ["coalesce", ["get", "lineOpacity"], 0.9], factor]],
-      [TSUNAMI_POINT_LAYER_ID, "circle-opacity", ["*", ["coalesce", ["get", "opacity"], 0.92], factor]],
-      [TSUNAMI_OBSERVATION_BAR_LAYER_ID, "icon-opacity", factor]
-    ];
-    updates.forEach(([layerId, property, value]) => {
-      if (map.getLayer(layerId)) map.setPaintProperty(layerId, property, value);
-    });
+    let phase = 0;
+    function showPhase() {
+      const opacity = phase % 2 === 0 ? TSUNAMI_COAST_LINE_OPACITY : 0;
+      if (map.getLayer(layerId)) map.setPaintProperty(layerId, "line-opacity", opacity);
+      tsunamiCoastBlinkTimer = window.setTimeout(() => {
+        phase = (phase + 1) % TSUNAMI_COAST_BLINK_DURATIONS_MS.length;
+        showPhase();
+      }, TSUNAMI_COAST_BLINK_DURATIONS_MS[phase]);
+    }
+    showPhase();
   }
 
   function setCurrentLocationVisible(visible) {
@@ -1735,8 +1726,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       filter: ["all", ["==", ["geometry-type"], "Polygon"], ["has", "tsunamiLevel"]],
       paint: {
         "fill-color": ["get", "color"],
-        "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.2],
-        "fill-opacity-transition": { duration: 750, delay: 0 }
+        "fill-opacity": ["coalesce", ["get", "fillOpacity"], 0.2]
       }
     });
 
@@ -1758,18 +1748,19 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     });
 
     map.addLayer({
-      id: "sample-tsunami-area-line",
+      id: TSUNAMI_COAST_LINE_LAYER_ID,
       type: "line",
       source: EARTHQUAKE_SHAPE_SOURCE_ID,
       filter: ["all",
         ["any", ["==", ["geometry-type"], "Polygon"], ["==", ["geometry-type"], "LineString"]],
         ["has", "tsunamiLevel"]
       ],
+      layout: { "line-cap": "round", "line-join": "round" },
       paint: {
         "line-color": ["get", "color"],
-        "line-opacity": 0.9,
-        "line-width": ["coalesce", ["get", "lineWidth"], 2],
-        "line-opacity-transition": { duration: 750, delay: 0 }
+        "line-opacity": TSUNAMI_COAST_LINE_OPACITY,
+        "line-opacity-transition": { duration: 0, delay: 0 },
+        "line-width": ["coalesce", ["get", "lineWidth"], 2]
       }
     });
 
@@ -1856,7 +1847,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       paint: {
         "circle-color": ["get", "color"],
         "circle-opacity": ["coalesce", ["get", "opacity"], 0.92],
-        "circle-opacity-transition": { duration: 750, delay: 0 },
         "circle-radius": SAMPLE_CIRCLE_RADIUS_EXPRESSION,
         "circle-stroke-color": "#050505",
         "circle-stroke-width": SAMPLE_CIRCLE_STROKE_WIDTH_EXPRESSION
@@ -3449,6 +3439,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
           && (!EARTHQUAKE_SHAPE_LAYERS.has(layerId) || activeMode === "earthquake") ? "visible" : "none");
     });
     syncAmedasValueMarkerVisibility(map, visible && activeMode === "amedas", customization.information.stationValues);
+    syncTsunamiCoastBlink();
     syncMapInformation();
   }
 
