@@ -50,7 +50,7 @@ function summarize(values) {
   };
 }
 
-function buildDailyCounts(items, startDate, endDate) {
+function buildDailyCounts(items, startDate, endDate, availableDates) {
   const counts = new Map();
   items.forEach((item) => {
     if (item.sourceDate) counts.set(item.sourceDate, (counts.get(item.sourceDate) ?? 0) + 1);
@@ -59,16 +59,20 @@ function buildDailyCounts(items, startDate, endDate) {
   const first = parseDay(startDate) ?? parseDay(itemDates[0]);
   const last = parseDay(endDate) ?? parseDay(itemDates.at(-1));
   if (first === null || last === null || last < first) return [];
+  const availableDays = Array.isArray(availableDates) ? new Set(availableDates) : null;
   const daily = [];
   for (let day = first; day <= last; day += DAY_MS) {
     const sourceDate = new Date(day).toISOString().slice(0, 10);
-    daily.push({ sourceDate, count: counts.get(sourceDate) ?? 0 });
+    const count = availableDays && !availableDays.has(sourceDate) ? null : counts.get(sourceDate) ?? 0;
+    daily.push({ sourceDate, count });
   }
   return daily;
 }
 
 function buildActivityComparison(daily) {
-  if (daily.length < 2) return { comparable: false, firstCount: null, secondCount: null, changePercent: null };
+  if (daily.length < 2 || daily.some((day) => day.count === null)) {
+    return { comparable: false, firstCount: null, secondCount: null, changePercent: null };
+  }
   const split = Math.ceil(daily.length / 2);
   const firstCount = daily.slice(0, split).reduce((total, item) => total + item.count, 0);
   const secondCount = daily.slice(split).reduce((total, item) => total + item.count, 0);
@@ -467,7 +471,7 @@ function projectCoordinateToSection(coordinate, section) {
  * Summarize the currently displayed hypocenters. The cross section follows the
  * selected points' principal axis; it is a reading aid, not a plate model.
  */
-export function buildEarthquakeDistributionAnalysis(items, { startDate = "", endDate = "", plateData = null } = {}) {
+export function buildEarthquakeDistributionAnalysis(items, { startDate = "", endDate = "", availableDates, plateData = null } = {}) {
   const normalized = (Array.isArray(items) ? items : []).map((item) => ({
     sourceDate: toJapanDate(item?.originTime || item?.time || item?.sourceDate),
     latitude: toFiniteNumber(item?.latitude),
@@ -477,7 +481,7 @@ export function buildEarthquakeDistributionAnalysis(items, { startDate = "", end
   })).filter((item) => item.sourceDate || item.latitude !== null || item.longitude !== null);
   const depths = normalized.map((item) => item.depthKm).filter((value) => value !== null && value >= 0);
   const magnitudes = normalized.map((item) => item.magnitude).filter((value) => value !== null);
-  const daily = buildDailyCounts(normalized, startDate, endDate);
+  const daily = buildDailyCounts(normalized, startDate, endDate, availableDates);
   return {
     count: normalized.length,
     depth: summarize(depths),

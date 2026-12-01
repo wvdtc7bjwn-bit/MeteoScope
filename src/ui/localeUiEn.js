@@ -577,10 +577,19 @@ JVDNの火山ページを開く|Open the JVDN volcano page
 気象庁「日々の震源リスト」|JMA daily hypocenter list
 当日・前日は防災情報XMLで発表された有感地震のみを表示しています。同一発表座標の地震は件数付きで重ねて表示します。|For today and yesterday, only felt earthquakes announced in JMA disaster-information XML are shown. Earthquakes with identical published coordinates are grouped with a count.
 2日前以前の震源要素は暫定値で、後日変更される場合があります。|Hypocenter parameters for two or more days ago are provisional and may be revised.
-2日前以前の「日々の震源リスト」による全規模・全深さの日別収録件数。当日・前日の有感地震XMLは含みません。|Daily recorded counts across all magnitudes and depths from the daily hypocenter lists, up to two days ago. Today's and yesterday's felt-earthquake XML bulletins are excluded.
-地図で範囲を囲って検索すると、震源分布とプレート等深線の向きから深さ断面を表示します。|Draw a search area on the map to show a depth section oriented using the earthquake distribution and plate-depth contours.
-プレート境界：地図に表示中・等深線：表示中|Plate boundaries: shown on map · Depth contours: shown
-プレート境界：地図に表示中|Plate boundaries: shown on map
+表示結果|Map results
+地図の範囲|Map area
+検索結果の集計|Search results summary
+囲み範囲の集計|Selected area summary
+日別の地震回数（件）|Daily earthquake counts
+全国の日別地震回数（件）|Nationwide daily earthquake counts
+全国の日別地震回数|Nationwide daily earthquake counts
+空白はデータを取得できていない日です。|Gaps indicate days with unavailable data.
+検索できる日付がありません。|There are no dates available to search.
+検索結果の日別地震回数|Daily earthquake counts for the search results
+囲み範囲の日別地震回数|Daily earthquake counts in the selected area
+全規模・全深さの収録件数です。当日・前日の有感地震XMLは含みません。|Counts across all magnitudes and depths. Today's and yesterday's felt-earthquake XML bulletins are excluded.
+地図で範囲を囲むと、震源の深さ断面を確認できます。|Draw an area on the map to view a depth cross-section.
 気象庁の天気分布予報を地図上に表示します。|Showing JMA gridded weather forecasts on the map.
 出典：USGS。確認済みの解析。|Source: USGS. Reviewed analysis.
 出典：USGS。確認状態未確定の解析。|Source: USGS. Review status not confirmed.

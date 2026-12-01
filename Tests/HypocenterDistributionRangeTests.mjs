@@ -112,7 +112,7 @@ assert.match(panel, /HYPOCENTER_DISTRIBUTION_MAGNITUDE_OPTIONS/u);
 assert.match(panel, /HYPOCENTER_DISTRIBUTION_DEPTH_OPTIONS/u);
 assert.match(panel, /validateDistributionRangeDraft/u);
 assert.match(panel, /指定期間の震央分布を取得中です。/u);
-assert.match(panel, /指定期間を検索しています/u);
+assert.match(panel, /status === "ok" \? buildEarthquakeDistributionAnalysisMarkup/u);
 assert.match(panel, /取得中…/u);
 assert.doesNotMatch(
   panel,
@@ -126,6 +126,7 @@ assert.match(panel, /最大\$\{HYPOCENTER_DISTRIBUTION_MAX_RANGE_DAYS\}日/u);
 assert.doesNotMatch(panel, /最大5か月/u);
 assert.doesNotMatch(panel, /90日/u);
 assert.match(app, /startHypocenterAreaSelection/u);
+assert.match(app, /function selectEarthquakeDistributionRangeMode\(enabled\) \{[^]*?updateEarthquakeDistributionFilters\(\{ rangeEnabled: enabled \}\)/u);
 assert.match(app, /earthquakeDistributionAreaDrawing/u);
 assert.match(app, /updateEarthquakeDistributionFilters\(\{ areaPolygon \}\)/u);
 assert.doesNotMatch(app, /updateEarthquakeDistributionFilters\(\{ areaPolygon, rangeEnabled: true \}\)/u);
