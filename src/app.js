@@ -408,7 +408,7 @@ export function createWeatherApp() {
     updatedAt: null
   };
   let realtimeEarthquakeUpdateId = 0;
-  const tsunamiSourceStore = createTsunamiSourceStore();
+  const tsunamiSourceStore = createTsunamiSourceStore({ onForecastExpiry: handleTsunamiSourceChange });
   let wolfxTsunamiClient = null;
   const earthquakeSummaryOverride = createEarthquakeSummaryOverride({
     onExpire: () => {
