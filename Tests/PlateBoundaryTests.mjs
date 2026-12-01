@@ -119,10 +119,8 @@ assert.match(map, /createPlateDepthSurface3DLayer/u);
 assert.match(map, /plateDepth3D\.setEnabled/u);
 assert.match(map, /createHypocenter3DLayer/u);
 assert.match(map, /hypocenter3D\.setEnabled/u);
-assert.match(panel, /data-earthquake-map-layer/u);
+assert.doesNotMatch(panel, /data-earthquake-(?:map-layer|distribution-presentation)/u, "Layer and 3D choices belong to the map menu, separate from earthquake details");
 assert.match(panel, /legend-plate-depth/u);
-assert.match(panel, /hypocenter-presentation[^>]+data-mobile-dock-control/u);
-assert.match(panel, /hypocenter-presentation-switch mobile-dock-segmented/u);
 assert.match(panel, /data\?\.earthquakeView === "distribution"/u);
 assert.match(panel, /legend-hypocenter-depth/u);
 assert.match(style, /\.legend-hypocenter-depth\s*\{[^}]*border-radius:\s*50%/u);
@@ -130,23 +128,6 @@ assert.match(style, /\.mobile-dock-segmented button\s*\{[^}]*touch-action:\s*pan
 assert.match(
   style,
   /\.earthquake-view-toggle button\.active(?:,\s*[^{}]+)?\s*\{[^}]*background:\s*transparent/u,
-);
-assert.match(style, /\.earthquake-distribution-presentation-card\s*\{[^}]*box-shadow:\s*none/u);
-assert.match(
-  style,
-  /\.earthquake-distribution-presentation-card \.hypocenter-presentation\s*\{[^}]*background:\s*transparent[^}]*box-shadow:\s*none/u,
-);
-assert.match(
-  style,
-  /\.earthquake-distribution-presentation-card \.hypocenter-presentation-switch::before\s*\{[^}]*box-shadow:\s*none/u,
-);
-assert.match(
-  style,
-  /html\[data-theme="light"\] \.earthquake-distribution-presentation-card \.hypocenter-presentation\s*\{[^}]*background:\s*transparent[^}]*box-shadow:\s*none/u,
-);
-assert.match(
-  style,
-  /html\[data-theme="light"\] \.earthquake-distribution-presentation-card \.hypocenter-presentation-switch::before\s*\{[^}]*box-shadow:\s*none/u,
 );
 assert.match(index, /id="earthquake-layer-toggle"/u);
 assert.match(index, /data-earthquake-map-layer="activeFault"/u);

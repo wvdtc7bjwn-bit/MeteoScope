@@ -26,6 +26,16 @@ const oneDay = buildEarthquakeDistributionAnalysis([
 ], { startDate: "2026-09-01", endDate: "2026-09-01" });
 assert.equal(oneDay.activity.comparable, false);
 
+const incompletePeriod = buildEarthquakeDistributionAnalysis([
+  { sourceDate: "2026-09-01", latitude: 35, longitude: 139, depthKm: 10, magnitude: 2 }
+], {
+  startDate: "2026-09-01",
+  endDate: "2026-09-03",
+  availableDates: ["2026-09-01", "2026-09-03"]
+});
+assert.deepEqual(incompletePeriod.daily.map((day) => day.count), [1, null, 0]);
+assert.equal(incompletePeriod.activity.comparable, false);
+
 // A one-day selection can have a narrow footprint. A bent slab profile must
 // retain depth order instead of being re-sorted into a backtracking curve.
 assert.equal(buildPlateProfilePath([
@@ -134,10 +144,11 @@ assert.ok(northeastJapanSection.crossSection.plateProfiles.some((profile) => (
 )));
 
 const leftPanel = await readFile(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8");
-assert.match(leftPanel, /選択範囲の地震解析/u);
+assert.match(leftPanel, /囲み範囲の集計/u);
+assert.match(leftPanel, /全国の日別地震回数/u);
 assert.match(leftPanel, /深さ断面/u);
 assert.match(leftPanel, /深さ断面（km）/u);
-assert.match(leftPanel, /プレート境界そのものの断面ではありません/u);
+assert.match(leftPanel, /に沿った簡易断面です/u);
 assert.match(leftPanel, /data-earthquake-distribution-show-plate-layers/u);
 assert.match(leftPanel, /plateSource === "mri"/u);
 assert.match(leftPanel, /0km収束境界/u);

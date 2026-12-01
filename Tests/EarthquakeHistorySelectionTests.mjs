@@ -98,7 +98,7 @@ const ui = vm.createContext({
   Element: MockElement, HTMLInputElement: class {}, HTMLSelectElement: class {}, HTMLFormElement: class {},
   document: { getElementById: id => id === "earthquake-list" ? list : dock }, setupSegmentedControls: () => {}
 });
-vm.runInContext(panelSource.slice(panelSource.indexOf("export function setupEarthquakeSelector("), panelSource.indexOf("export function setupEarthquakeMapLayerToggles(")).replace(/^export /u, ""), ui);
+vm.runInContext(panelSource.slice(panelSource.indexOf("export function setupEarthquakeSelector("), panelSource.indexOf("function buildDescription(")).replace(/^export /u, ""), ui);
 ui.setupEarthquakeSelector({ onArchiveDetailBack: () => backCalls++ });
 const event = { target: new MockElement(), preventDefault() { this.prevented = true; }, stopPropagation() { this.stopped = true; } };
 for (const listener of dock.listeners) listener(event);

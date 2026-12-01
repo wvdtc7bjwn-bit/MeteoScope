@@ -522,7 +522,6 @@
     justify-self: end;
   }
 
-  .mobile-dock-warning-main.is-loading,
   .mobile-dock-earthquake-empty-state.is-loading {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -594,87 +593,12 @@
     padding-top: 17px;
   }
 
-  .mobile-dock-warning-main {
-    display: grid;
-    grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    min-height: 47px;
-  }
-
-  .mobile-dock-kikikuru-main {
-    display: flex;
-    justify-content: space-between;
-  }
-
-  .mobile-dock-kikikuru-main > .warning-badge,
-  .mobile-dock-kikikuru-main > .mobile-dock-loading-status {
-    flex-shrink: 0;
-  }
-
   .mobile-dock-warning-actions .mobile-dock-action {
     padding-inline: 2px;
   }
 
   html[lang="en"] .mobile-dock-kikikuru-slot {
     --mobile-dock-compact-switch-width: 110px;
-  }
-
-  .mobile-dock-warning-text {
-    display: grid;
-    gap: 3px;
-    min-width: 0;
-  }
-
-  .mobile-dock-warning-text strong {
-    min-width: 0;
-    overflow: hidden;
-    color: #f5fbff;
-    font-size: 16px;
-    font-weight: 800;
-    line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mobile-dock-warning-text span {
-    min-width: 0;
-    overflow: hidden;
-    color: rgba(218, 230, 244, 0.72);
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 1.1;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mobile-dock-warning-badges {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .mobile-dock-warning-badges .warning-badge {
-    min-height: 20px;
-    padding: 3px 7px 4px;
-    font-size: 10px;
-  }
-
-  .mobile-dock-warning-badge {
-    justify-self: start;
-    justify-content: center;
-    max-width: 100%;
-    min-width: 68px;
-    padding: 5px 9px;
-    border: 0;
-    border-radius: 999px;
-    overflow: hidden;
-    font-size: 12px;
-    font-weight: 900;
-    line-height: 1.1;
-    text-align: center;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .mobile-dock-typhoon {

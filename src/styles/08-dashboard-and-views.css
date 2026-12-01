@@ -1906,19 +1906,26 @@ html[data-theme="light"] .typhoon-world-attribution a {
 .earthquake-distribution-range-presets {
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  align-items: center;
   gap: 5px;
 }
 
+.earthquake-distribution-range-presets span {
+  padding-inline-start: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .earthquake-distribution-range-presets button {
-  min-height: 27px;
+  min-height: 34px;
   border: 1px solid rgba(137, 170, 220, 0.2);
   border-radius: 8px;
   color: rgba(219, 232, 247, 0.72);
   background: rgba(20, 40, 64, 0.7);
   font: inherit;
-  font-size: 10px;
-  font-weight: 850;
+  font-size: 11px;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -2079,6 +2086,47 @@ html[data-theme="light"] .typhoon-world-attribution a {
   border-color: rgba(137, 170, 220, 0.24);
   color: rgba(222, 235, 249, 0.78);
   background: rgba(27, 48, 72, 0.76);
+}
+
+.earthquake-distribution-controls .earthquake-distribution-area-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.earthquake-distribution-area-scope {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.earthquake-distribution-controls .earthquake-distribution-area-actions {
+  flex-wrap: wrap;
+}
+
+.earthquake-distribution-controls .earthquake-distribution-area-actions button {
+  flex: 0 0 auto;
+  padding-inline: 10px;
+  border-color: var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.earthquake-distribution-controls .earthquake-distribution-area-actions button:is(.is-drawing, :hover, :focus-visible) {
+  border-color: var(--segmented-active-label);
+  color: var(--segmented-active-label);
+}
+
+.earthquake-distribution-controls .earthquake-distribution-area-controls p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .earthquake-distribution-range-controls p {

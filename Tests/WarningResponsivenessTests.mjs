@@ -604,7 +604,7 @@ assert.match(
 );
 assert.match(
   leftPanelSource,
-  /buildRiverFloodListMarkup[\s\S]*?getRiverForecastDisplayName\(report\)[\s\S]*?localizeWarningDisplayText\(report\.levelLabel\)/
+  /buildRiverFloodListMarkup[\s\S]*?getRiverForecastDisplayName\(report\)[\s\S]*?buildRiverFloodBadge\(report, report\.levelLabel\)/
 );
 assert.match(
   leftPanelSource,

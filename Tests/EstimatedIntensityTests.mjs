@@ -107,8 +107,8 @@ assert.match(mapSource, /markerType:\s*"earthquake-station"/u);
 assert.match(mapSource, /formatEarthquakeIntensityMarkerText\(intensity\)/u);
 assert.match(read("src", "earthquakeIntensity.js"), /code\.includes\("未入電"\)/u);
 
-const panelSource = read("src", "ui", "leftPanel.js");
-assert.match(panelSource, /\["estimatedIntensity",\s*"推計震度"/u);
+assert.match(read("index.html"), /id="earthquake-layer-toggle-choices"[^>]*>[\s\S]*?<button[^>]*data-earthquake-map-layer="estimatedIntensity"[^>]*hidden>推計震度<\/button>/u);
+assert.match(read("src", "ui", "weatherDistributionToggle.js"), /estimatedIntensityChoice\.hidden = !estimatedIntensityAvailable/u);
 
 console.log("Estimated intensity tests passed.");
 

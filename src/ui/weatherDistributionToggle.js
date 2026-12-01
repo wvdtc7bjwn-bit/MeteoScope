@@ -189,9 +189,11 @@ export function setupEarthquakeLayerToggle({
   });
   if (!controller) return;
   const tsunamiChoice = root?.querySelector?.('[data-earthquake-map-layer="tsunamiInundation"]');
-  updateEarthquakeLayerToggle = ({ visible = false, layers = {}, presentation3d = false, plateSource = "slab2", tsunamiInundationAvailable = false } = {}) => {
+  const estimatedIntensityChoice = root?.querySelector?.('[data-earthquake-map-layer="estimatedIntensity"]');
+  updateEarthquakeLayerToggle = ({ visible = false, layers = {}, presentation3d = false, plateSource = "slab2", tsunamiInundationAvailable = false, estimatedIntensityAvailable = false } = {}) => {
     if (sourceSelect) sourceSelect.value = plateSource;
     if (tsunamiChoice) tsunamiChoice.hidden = !tsunamiInundationAvailable;
+    if (estimatedIntensityChoice) estimatedIntensityChoice.hidden = !estimatedIntensityAvailable;
     controller.update({
     visible,
     isSelected: (choice) => choice.dataset.earthquakeMapLayer

@@ -42,8 +42,8 @@ export function translateDynamicUiEn(text, translate) {
   if ((match = text.match(/^セントロイド時刻：(.+?)（日本時間）(?:\s*／\s*深さ(.+))?$/u))) return `Centroid time: ${match[1]} JST${match[2] ? ` / Depth ${match[2]}` : ""}`;
   if ((match = text.match(/^北 ↑ ・東 → ／ (青|黒)：押し、白：引き。(USGS|気象庁)の(.+)。下半球等積投影。$/u))) return `N ↑ · E → / ${match[1] === "青" ? "Blue" : "Black"}: compression; white: dilatation. Rendered from ${match[2] === "気象庁" ? "JMA" : "USGS"} ${match[3].includes("モーメントテンソル") ? "moment tensor (full tensor)" : "nodal planes (double-couple component)"}. Lower-hemisphere equal-area projection.`;
   if ((match = text.match(/^下半球等積投影の発震機構図。上が北、右が東。(青|黒)は押し、白は引き。$/u))) return `Lower-hemisphere equal-area focal mechanism. North up, east right. ${match[1] === "青" ? "Blue" : "Black"}: compression; white: dilatation.`;
-  if ((match = text.match(/^プレート境界：(.+?)。断面は(囲み範囲|表示範囲)内の(.+)に沿う簡易表示で、プレート境界そのものの断面ではありません。$/u))) return `${translate(`プレート境界：${match[1]}`)}. This simplified section follows ${translate(match[3]).toLowerCase()} within the ${match[2] === "囲み範囲" ? "selected" : "visible"} area; it is not a cross-section of the plate boundary itself.`;
-  if ((match = text.match(/^(囲み範囲|表示範囲)の地震解析$/u))) return `Earthquake analysis · ${match[1] === "囲み範囲" ? "Selected area" : "Visible area"}`;
+  if ((match = text.match(/^(.+)に沿った簡易断面です。$/u))) return `Simplified cross-section: ${translate(match[1])}.`;
+  if ((match = text.match(/^取得(\d+)日分$/u))) return `${match[1]} ${match[1] === "1" ? "day" : "days"} loaded`;
   if ((match = text.match(/^相対湿度\s*(.+)$/u))) return `Relative humidity ${match[1]}`;
   if ((match = text.match(/^露点差\s*(.+)$/u))) return `Dew-point depression ${match[1]}`;
   if ((match = text.match(/^地上気温 (.+?)℃、露点差 (.+?)℃です。露点差が小さいほど、地上付近の空気は湿っています。$/u))) return `Surface temperature ${match[1]}°C; dew-point depression ${match[2]}°C. A smaller depression indicates moister near-surface air.`;
