@@ -658,7 +658,6 @@ assert.match(styles, /\.weather-distribution-toggle-choices::before\s*\{[\s\S]*?
 assert.match(styles, /\.weather-distribution-toggle-choices button\.active::before\s*\{[\s\S]*?transform:\s*translate\(8px, -50%\);/);
 assert.doesNotMatch(panel, /mobile-dock-earthquake-layer-list/);
 assert.doesNotMatch(panel, /buildMobileEarthquakeLayerButton/);
-assert.doesNotMatch(panel, /buildHypocenterPresentationToggle\(data\.distribution3DEnabled === true, true\)/);
 const mobileEarthquakeIntensityStyle = styles.match(
   /\.mobile-dock-earthquake-intensity\s*\{([^}]*)\}/
 )?.[1] ?? "";
@@ -860,7 +859,7 @@ for (const loadingLabel of [
   assert.match(panel, new RegExp(`"${loadingLabel}"`));
 }
 assert.match(panel, /const nearestMarkup = estimatedMarkup \|\| \(amedasLoadingLabel[\s\S]*?buildMobileDockLoadingStatus\(amedasLoadingLabel\)/);
-assert.match(panel, /mobile-dock-warning-main is-loading[\s\S]*?buildMobileDockLoadingStatus\(loadingLabel\)/);
+assert.match(panel, /buildWarningStatusRow\(title, buildMobileDockLoadingStatus\(loadingLabel\)\)/);
 assert.match(panel, /status === "loading"[\s\S]*?buildMobileDockLoadingStatus\("台風情報を読み込み中"\)/);
 assert.match(panel, /mobile-dock-earthquake-empty-state\$\{isLoading[\s\S]*?buildMobileDockLoadingStatus\("地震情報を読み込み中"\)/);
 assert.doesNotMatch(panel, /weatherChartLoading \? "取得中" : "天気図"/);
@@ -883,7 +882,7 @@ assert.match(
 assert.match(styles, /\.mobile-dock-weather-timeline\s*\{[\s\S]*?height:\s*52px;/);
 assert.match(styles, /\.mobile-dock-loading-status\s*\{[\s\S]*?display:\s*inline-flex;[\s\S]*?border-radius:\s*999px;/);
 assert.match(styles, /\.mobile-dock-weather-timeline\s*>\s*\.mobile-dock-loading-status\s*\{[\s\S]*?position:\s*absolute;/);
-assert.match(styles, /\.mobile-dock-warning-main\.is-loading[\s\S]*?place-items:\s*center;/);
+assert.match(styles, /\.warning-status-row > :last-child,[\s\S]*?margin-inline-start:\s*auto;/);
 assert.match(styles, /\.mobile-dock-weather-timeline\.is-loading \.weather-time-timeline\s*\{[\s\S]*?opacity:\s*0\.42;/);
 assert.match(styles, /\.mobile-dock-radar \.weather-time-timeline\s*\{[\s\S]*?height:\s*42px;[\s\S]*?margin:\s*10px 0 0;/);
 assert.match(

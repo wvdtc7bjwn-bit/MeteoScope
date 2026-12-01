@@ -181,6 +181,9 @@ export function updateLeftPanel(tab, state = {}, { onRequestLocation, tsunamiInu
   const amedasMetric = getAmedasMetric(state.amedasMetric ?? state.data?.activeMetric);
   const warningView = state.warningView ?? state.data?.activeWarningView ?? "status";
   const activeKikikuruLayer = state.activeKikikuruLayer ?? state.data?.activeKikikuruLayer ?? KIKIKURU_LAYER_OPTIONS[0]?.id;
+  const warningStatus = tab.id === "warnings"
+    ? buildWarningStatusPresentation(state, warningView, activeKikikuruLayer)
+    : null;
   const modeLabel = tab.id === "warnings"
     ? localizeWarningDisplayText(getWarningViewTitle(warningView))
     : (tab.id === "earthquake" && state.earthquakeContentMode === "volcano"
@@ -205,7 +208,7 @@ export function updateLeftPanel(tab, state = {}, { onRequestLocation, tsunamiInu
     ? panelTime.replace("更新時刻:", "更新:").replace(/\b\d{4}\//, "")
     : panelTime);
   setPanelTimeVisible(tab.id !== "radar" && tab.id !== "typhoon" && tab.id !== "earthquake");
-  renderCurrentLocationCard(tab, state.currentLocation, { warningView, activeKikikuruLayer, data: state.data });
+  renderCurrentLocationCard(warningStatus);
   setWarningSocialSharePayload(tab, state, warningView);
   renderRadarOverlayTabs(tab, state.weatherChartEnabled, state.weatherChartStatus, state.weatherChart ?? state.data?.weatherChart);
   renderKikikuruLayerTabs(tab, warningView, activeKikikuruLayer);
@@ -222,7 +225,7 @@ export function updateLeftPanel(tab, state = {}, { onRequestLocation, tsunamiInu
   renderEarthquakeList(tab, state);
   renderAmedasDailyChart(tab, state, amedasMetric);
   renderAmedasRanking(tab, state, amedasMetric);
-  renderMobileContextDock(tab, state, { amedasMetric, warningView });
+  renderMobileContextDock(tab, state, { amedasMetric, warningView, activeKikikuruLayer, warningStatus });
   updateLocalTemperatureView(tab.id === "amedas" && amedasMetric.id === "temperature" ? state.localTemperature : null);
   renderLegend(tab.id, amedasMetric.id, warningView, state.data, tsunamiInundationVisible);
   restoreSidebarScroll();
@@ -1439,7 +1442,6 @@ export function setupEarthquakeSelector({
   onArchiveRetry,
   onNearbySearch,
   onNearbyClear,
-  onDistributionPresentationChange,
   onDistributionFilterChange,
   onDistributionRangeModeChange,
   onDistributionAreaSearch,
@@ -1606,11 +1608,6 @@ export function setupEarthquakeSelector({
       event.preventDefault();
       event.stopPropagation();
       onArchiveDetailBack?.();
-      return;
-    }
-    const presentationButton = event.target.closest("[data-earthquake-distribution-presentation]");
-    if (presentationButton) {
-      onDistributionPresentationChange?.(presentationButton.dataset.earthquakeDistributionPresentation);
       return;
     }
     const retryButton = event.target.closest("[data-earthquake-distribution-retry]");
@@ -1818,23 +1815,6 @@ export function setupEarthquakeSelector({
   mobileDock?.addEventListener("pointercancel", finishVolcanoAshForecastDrag);
 }
 
-export function setupEarthquakeMapLayerToggles({ onChange }) {
-  const handleClick = (event) => {
-    if (!(event.target instanceof Element)) return;
-    const button = event.target.closest("[data-earthquake-map-layer]");
-    if (!button) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    onChange?.(
-      button.dataset.earthquakeMapLayer,
-      button.dataset.earthquakeLayerVisible === "on"
-    );
-  };
-
-  document.getElementById("mobile-context-dock")?.addEventListener("click", handleClick);
-  document.getElementById("earthquake-list")?.addEventListener("click", handleClick);
-}
-
 function buildDescription(tab, state) {
   if (tab.id === "amedas") {
     const metric = getAmedasMetric(state.amedasMetric ?? state.data?.activeMetric);
@@ -1850,6 +1830,11 @@ function buildDescription(tab, state) {
     return `${metricLabel} · 地図表示 ${count}地点`;
   }
   if (tab.id === "warnings") {
+    if ((state.warningView ?? state.data?.activeWarningView) === "river") {
+      const riverFlood = state.data?.riverFlood;
+      return riverFlood?.status === "ok" && riverFlood.reports?.length
+        ? localizeText("発表中の指定河川洪水予報を河川区間ごとに表示しています。") : "";
+    }
     if (state.status === "loading") return localizeText("市区町村ごとの警報・注意報を取得中です。");
     if (state.status === "error") return localizeText("警報・注意報データを取得できませんでした。");
     if (state.data?.activeWarningView === "kikikuru") {
@@ -1862,11 +1847,6 @@ function buildDescription(tab, state) {
     }
     if (state.data?.activeWarningView === "early") {
       return localizeText("早期注意情報（警報級の可能性）を発表区域ごとに表示しています。");
-    }
-    if (state.data?.activeWarningView === "river") {
-      if (state.data?.riverFlood?.status === "loading") return localizeText("指定河川洪水予報を取得中です。");
-      if (state.data?.riverFlood?.status === "error") return localizeText("指定河川洪水予報を取得できませんでした。");
-      return localizeText("発表中の指定河川洪水予報を河川区間ごとに表示しています。");
     }
     return localizeText("都道府県ごとに、市区町村の注意報・警報・危険警報・特別警報を表示しています。");
   }
@@ -2895,7 +2875,7 @@ function syncMobileDockSegmentIndicator(segment) {
   segment.style.setProperty("--mobile-dock-drag-x", "0px");
 }
 
-function buildMobileContextDockContent(tab, state, { amedasMetric, warningView } = {}) {
+function buildMobileContextDockContent(tab, state, { amedasMetric, warningView, activeKikikuruLayer, warningStatus } = {}) {
   if (tab.id === "radar") {
     const frames = state.data?.frames ?? [];
     const index = clampIndex(Number(state.data?.activeFrameIndex ?? 0), frames.length);
@@ -2963,34 +2943,7 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView }
     `;
   }
   if (tab.id === "warnings") {
-    const info = state.currentLocation;
-    const warnings = warningView === "early" ? (info?.earlyWarnings ?? []) : (info?.warnings ?? []);
-    const area = [info?.prefecture, info?.areaName].filter(Boolean).join(" ") || "現在地の発表状況";
-    const warningLoading = state.status === "loading"
-      || info?.status === "loading"
-      || (warningView === "early" && !state.data?.earlyDetailsLoaded && !state.data?.earlyDetailsFailed)
-      || (warningView === "kikikuru" && (state.data?.kikikuru?.deferred || state.data?.currentKikikuruStatus?.status === "loading"))
-      || (warningView === "river" && (!state.data?.riverFlood?.status || state.data.riverFlood.status === "loading"));
-    const warningLoadingLabel = warningLoading
-      ? ({
-          early: "早期注意情報を読み込み中",
-          kikikuru: "キキクルを読み込み中",
-          river: "指定河川洪水予報を読み込み中",
-          status: "警報・注意報を読み込み中"
-        }[warningView] ?? "警報・注意報を読み込み中")
-      : "";
-    return buildWarningMobileContextMarkup({
-      activeKikikuruLayer: state.activeKikikuruLayer ?? state.data?.activeKikikuruLayer ?? KIKIKURU_LAYER_OPTIONS[0].id,
-      area,
-      currentKikikuruStatus: state.data?.currentKikikuruStatus,
-      currentLocation: info,
-      dataStatus: state.status,
-      warningsAvailable: warningView === "early" ? Boolean(state.data?.earlyDetailsLoaded) : Array.isArray(state.data?.activeAreas),
-      loadingLabel: warningLoadingLabel,
-      warningView,
-      warnings,
-      riverFlood: state.data?.riverFlood
-    });
+    return buildWarningMobileContextMarkup(warningView, activeKikikuruLayer, warningStatus);
   }
   if (tab.id === "typhoon") {
     return buildTyphoonMobileContextMarkup(state.data ?? {}, state.status);
@@ -4118,63 +4071,84 @@ function getTyphoonStatusPresentation(transitionStatus, systemType) {
   return type ? { label: "種別", text: type } : null;
 }
 
-function buildWarningMobileContextMarkup({ activeKikikuruLayer, area, currentKikikuruStatus, currentLocation, dataStatus, warningsAvailable, loadingLabel, riverFlood, warningView, warnings }) {
-  if (warningView === "river") return buildRiverFloodMobileContextMarkup(riverFlood, currentLocation, loadingLabel);
-  if (warningView === "kikikuru") {
-    return buildKikikuruMobileContextMarkup(activeKikikuruLayer, currentLocation, currentKikikuruStatus, loadingLabel);
-  }
-  const locationMessage = ["status", "early"].includes(warningView)
-    ? getLocalWarningUnavailableText(currentLocation) : "";
-  const locationLoading = currentLocation?.status === "loading"
-    || (currentLocation?.status === "found" && currentLocation.geographyStatus === "loading");
-  const activeLoadingLabel = locationMessage ? (locationLoading ? locationMessage : "") : loadingLabel;
-  const errorMessage = dataStatus === "error" || warningsAvailable === false ? "取得失敗" : "";
-  const topWarning = getPrimaryMobileWarning(warnings);
-  const warningBadges = warningView === "status" && !loadingLabel
-    ? buildWarningBadgesMarkup(warnings)
-    : "";
-  const statusText = localizeWarningDisplayText(topWarning?.label ?? "発表なし");
-  const level = topWarning?.level ?? "none";
-  const badgeColorClass = getMobileWarningBadgeColorClass(warningView, level);
+function buildWarningMobileContextMarkup(warningView, activeKikikuruLayer, status) {
   return `
-    <div class="mobile-dock-content mobile-dock-warning" aria-busy="${Boolean(activeLoadingLabel)}">
+    <div class="mobile-dock-content mobile-dock-warning" aria-busy="${status.busy}">
       ${buildWarningMobileActionRow(warningView, activeKikikuruLayer)}
-      ${activeLoadingLabel
-        ? `<div class="mobile-dock-warning-main is-loading">${buildMobileDockLoadingStatus(activeLoadingLabel)}</div>`
-        : locationMessage
-        ? `<div class="mobile-dock-warning-main"><div class="mobile-dock-warning-text"><strong>${escapeHtml(localizeWarningDisplayText(locationMessage))}</strong></div></div>`
-        : errorMessage
-        ? `<div class="mobile-dock-warning-main"><div class="mobile-dock-warning-text"><strong>${escapeHtml(localizeWarningDisplayText(area))}</strong></div><span>${escapeHtml(localizeWarningDisplayText(errorMessage))}</span></div>`
-        : `<div class="mobile-dock-warning-main">
-            <div class="mobile-dock-warning-text">
-              <strong>${escapeHtml(localizeWarningDisplayText(area))}</strong>
-            </div>
-            ${warningBadges
-              ? `<div class="mobile-dock-warning-badges warning-badges">${warningBadges}</div>`
-              : `<span class="warning-badge mobile-dock-warning-badge ${escapeHtml(badgeColorClass)}">${escapeHtml(statusText)}</span>`}
-          </div>`}
+      ${status.markup}
     </div>
   `;
 }
 
-function buildKikikuruMobileContextMarkup(layer, location, status, loadingLabel) {
+function buildWarningStatusPresentation(state, warningView, activeKikikuruLayer) {
+  const info = state.currentLocation;
+  const data = state.data;
+  if (warningView === "kikikuru") {
+    return buildCurrentKikikuruPresentation(activeKikikuruLayer, info, data?.currentKikikuruStatus,
+      state.status === "loading" || data?.kikikuru?.deferred);
+  }
+  if (warningView === "river") {
+    return buildRiverFloodPresentation(data?.riverFlood, info, state.status);
+  }
+
+  const early = warningView === "early";
+  const defaultTitle = early ? "現在地・早期注意情報" : "現在地の発表状況";
+  const title = localizeWarningDataText([info?.prefecture, info?.areaName].filter(Boolean).join(" "), defaultTitle) || defaultTitle;
+  const locationMessage = getLocalWarningUnavailableText(info);
+  if (locationMessage) {
+    const busy = info?.status === "loading" || (info?.status === "found" && info?.geographyStatus === "loading");
+    const badge = busy ? buildMobileDockLoadingStatus(locationMessage) : buildWarningStatusBadge(locationMessage);
+    return { busy, markup: buildWarningStatusRow(title, badge), note: busy ? "" : info?.message };
+  }
+
+  const available = early ? Boolean(data?.earlyDetailsLoaded) : Array.isArray(data?.activeAreas);
+  const busy = state.status === "loading"
+    || (early && state.status !== "error" && !available && !data?.earlyDetailsFailed);
+  if (busy) {
+    const loadingLabel = early ? "早期注意情報を読み込み中" : "警報・注意報を読み込み中";
+    return { busy, markup: buildWarningStatusRow(title, buildMobileDockLoadingStatus(loadingLabel)) };
+  }
+  if (state.status === "error" || !available) {
+    return { busy: false, markup: buildWarningStatusRow(title, buildWarningStatusBadge("取得失敗")) };
+  }
+
+  const warnings = (early ? info.earlyWarnings : info.warnings) ?? [];
+  const primary = early ? getPrimaryMobileWarning(warnings) : null;
+  const badgeClass = early ? "early-warning-badge early-warning-badge-" : "warning-badge-";
+  const renderBadge = (warning) => buildWarningStatusBadge(warning.label, `${badgeClass}${warning.level ?? "none"}`);
+  const badges = (primary ? [primary] : warnings).map(renderBadge).join("");
+  const additionalBadges = primary
+    ? warnings.filter((warning) => warning !== primary).map(renderBadge).join("")
+    : "";
+  const earlyArea = info.earlyWarningArea?.displayAreaName || info.earlyWarningArea?.areaName;
+  return {
+    busy: false,
+    markup: buildWarningStatusRow(title, badges ? `<span class="warning-status-badges">${badges}</span>` : buildWarningStatusBadge("発表なし")),
+    updatedAt: early ? info.earlyUpdatedAt : info.updatedAt,
+    place: early && earlyArea && earlyArea !== info.areaName ? localizeWarningDataText(earlyArea, "Current forecast area") : "",
+    detailAreaCode: warnings.length ? info.areaCode : "",
+    additionalBadges
+  };
+}
+
+function buildCurrentKikikuruPresentation(layer, location, status, dataLoading = false) {
   const hasLocation = location?.status === "found";
-  const risk = hasLocation && status?.status === "ready" && status.elementId === layer ? status : undefined;
-  const pendingLabel = location?.status === "loading" ? "現在地取得中" : (hasLocation && !risk ? loadingLabel : "");
+  const selectedStatus = status?.elementId === layer ? status : undefined;
+  const risk = hasLocation && selectedStatus?.status === "ready" ? selectedStatus : undefined;
+  const pendingLabel = location?.status === "loading" ? "現在地取得中"
+    : hasLocation && !risk && (dataLoading || selectedStatus?.status === "loading") ? "キキクルを読み込み中" : "";
   const riskLabel = risk
     ? (risk.rank > 0 ? risk.label : "危険度表示なし")
     : (hasLocation ? "取得できません" : "現在地未取得");
-  return `
-    <div class="mobile-dock-content mobile-dock-warning" aria-busy="${Boolean(pendingLabel)}">
-      ${buildWarningMobileActionRow("kikikuru", layer)}
-      <div class="mobile-dock-warning-main mobile-dock-kikikuru-main">
-        <div class="mobile-dock-warning-text"><strong>${escapeHtml(localizeWarningDisplayText("現在地の危険度"))}</strong></div>
-        ${pendingLabel
-          ? buildMobileDockLoadingStatus(pendingLabel)
-          : buildCurrentKikikuruBadgeMarkup(riskLabel, risk, "mobile-dock-warning-badge")}
-      </div>
-    </div>
-  `;
+  const badge = pendingLabel ? buildMobileDockLoadingStatus(pendingLabel)
+    : buildCurrentKikikuruBadgeMarkup(riskLabel, risk);
+  return {
+    busy: Boolean(pendingLabel),
+    updatedAt: risk?.latestTime ?? "",
+    place: hasLocation ? localizeWarningDataText([location.prefecture, location.areaName].filter(Boolean).join(" "), "Current location") : "",
+    note: ["error", "denied"].includes(location?.status) ? location.message : "",
+    markup: buildWarningStatusRow("現在地の危険度", badge)
+  };
 }
 
 function getLocalWarningUnavailableText(info) {
@@ -4184,50 +4158,55 @@ function getLocalWarningUnavailableText(info) {
   return info.geographyStatus === "loading" ? "地域情報を取得中" : "地域情報を取得できません";
 }
 
-function buildRiverFloodMobileContextMarkup(riverFlood = {}, currentLocation = {}, loadingLabel = "") {
-  const reports = Array.isArray(riverFlood?.reports) ? riverFlood.reports : [];
-  const report = selectRiverFloodSummaryReport(riverFlood, currentLocation);
-  const failed = riverFlood?.status === "error";
-  const label = localizeWarningDisplayText(failed ? "取得失敗" : (report?.levelLabel ?? "発表なし"));
-  const forecastAreaName = getRiverForecastDisplayName(report);
-  return `
-    <div class="mobile-dock-content mobile-dock-warning mobile-dock-river" aria-busy="${Boolean(loadingLabel)}">
-      ${buildWarningMobileActionRow("river")}
-      ${loadingLabel
-        ? `<div class="mobile-dock-warning-main is-loading">${buildMobileDockLoadingStatus(loadingLabel)}</div>`
-        : `<div class="mobile-dock-warning-main">
-            <div class="mobile-dock-warning-text">
-              <strong>${escapeHtml(forecastAreaName)}</strong>
-            </div>
-            <span class="river-flood-level river-flood-level-${escapeHtml(report?.level ?? 0)}">${escapeHtml(label)}</span>
-          </div>`}
-    </div>
-  `;
+function buildRiverFloodPresentation(riverFlood, currentLocation, dataStatus) {
+  const status = riverFlood?.status;
+  const failed = status === "error" || (!status && dataStatus === "error");
+  const busy = !failed && (!status || status === "loading");
+  const report = status === "ok" ? selectRiverFloodSummaryReport(riverFlood, currentLocation) : undefined;
+  const badge = busy ? buildMobileDockLoadingStatus("指定河川洪水予報を読み込み中")
+    : buildRiverFloodBadge(report, failed ? "取得失敗" : report?.levelLabel);
+  return {
+    busy,
+    markup: buildWarningStatusRow(getRiverForecastDisplayName(report), badge),
+    updatedAt: report?.levelLabel === "予報区域外" ? "" : report?.updatedAt
+  };
+}
+
+function buildWarningStatusRow(title, badge) {
+  return `<div class="warning-status-row"><strong>${escapeHtml(localizeWarningDisplayText(title))}</strong>${badge}</div>`;
+}
+
+function buildWarningStatusBadge(label, className = "is-neutral") {
+  return `<span class="warning-badge warning-status-badge ${escapeHtml(className)}">${escapeHtml(localizeWarningDisplayText(label))}</span>`;
+}
+
+function buildRiverFloodBadge(report, label = "発表なし") {
+  const level = Number(report?.level) || 0;
+  return buildWarningStatusBadge(label, `river-flood-level river-flood-level-${level}${level === 0 ? " is-neutral" : ""}`);
 }
 
 function selectRiverFloodSummaryReport(riverFlood = {}, currentLocation = {}) {
-  const reports = Array.isArray(riverFlood?.reports) ? riverFlood.reports : [];
-  const sortedReports = [...reports].sort((left, right) => Number(right.level ?? 0) - Number(left.level ?? 0));
-  if (currentLocation?.status !== "found") return sortedReports[0];
+  const reports = getRiverFloodReports(riverFlood);
+  if (currentLocation?.status !== "found") return reports[0];
 
   const currentCode = normalizeRiverAreaCode(currentLocation.areaCode);
   const currentName = String(currentLocation.areaName ?? "").trim();
-  const containingReports = sortedReports.filter((report) => (report.affectedAreas ?? []).some((area) => {
+  const containingReport = reports.find((report) => (report.affectedAreas ?? []).some((area) => {
     const areaCode = normalizeRiverAreaCode(area.cityCode);
     return (currentCode && areaCode === currentCode) || (currentName && String(area.city ?? "").trim() === currentName);
   }));
-  if (containingReports.length) return containingReports[0];
+  if (containingReport) return containingReport;
 
   const origin = normalizeCoordinatePair(currentLocation.coordinates);
   const features = riverFlood?.riverFeatures?.features ?? [];
-  if (!origin || !features.length) return sortedReports[0];
+  if (!origin || !features.length) return reports[0];
 
   const nearest = features.reduce((result, feature) => {
     const distanceKm = getDistanceToRiverGeometryKm(origin, feature?.geometry);
     if (!Number.isFinite(distanceKm) || (result && result.distanceKm <= distanceKm)) return result;
     return { feature, distanceKm };
   }, null);
-  if (!nearest) return sortedReports[0];
+  if (!nearest) return reports[0];
 
   const properties = nearest.feature?.properties ?? {};
   const activeReport = reports.find((report) => String(report.id) === String(properties.reportId ?? ""));
@@ -4280,9 +4259,9 @@ function buildWarningBadgeMarkup(warning = {}) {
   return `<span class="warning-badge warning-badge-${escapeHtml(warning.level ?? "none")}">${escapeHtml(localizeWarningDisplayText(warning.label ?? ""))}</span>`;
 }
 
-function buildCurrentKikikuruBadgeMarkup(label, { rank = 0, color = "#7f91a8" } = {}, extraClass = "") {
+function buildCurrentKikikuruBadgeMarkup(label, { rank = 0, color = "#7f91a8" } = {}) {
   const textClass = rank === 0 ? " is-neutral" : (rank <= 2 ? " is-dark-text" : "");
-  return `<span class="warning-badge current-location-kikikuru-badge${extraClass ? ` ${extraClass}` : ""}${textClass}" style="--current-kikikuru-color:${escapeHtml(color)}">${escapeHtml(localizeWarningDisplayText(label))}</span>`;
+  return `<span class="warning-badge warning-status-badge current-location-kikikuru-badge${textClass}" style="--current-kikikuru-color:${escapeHtml(color)}">${escapeHtml(localizeWarningDisplayText(label))}</span>`;
 }
 
 function buildWarningBadgesMarkup(warnings = []) {
@@ -4816,58 +4795,28 @@ function syncWeatherTimelineActiveTick(timeline, activeIndex) {
   });
 }
 
-function renderCurrentLocationCard(tab, info, context = {}) {
+function renderCurrentLocationCard(status) {
   const root = document.getElementById("current-location-card");
   if (!root) return;
-  const contextLabel = localizeWarningDisplayText(getCurrentLocationCardLabel(context.warningView, context.activeKikikuruLayer));
 
-  if (tab.id !== "warnings" || !info || info.status === "idle") {
+  if (!status) {
     root.hidden = true;
     root.innerHTML = "";
     return;
   }
 
   root.hidden = false;
-  root.className = `current-location-card current-location-card-${escapeHtml(info.status)}`;
-
-  if (info.status === "loading") {
-    root.innerHTML = `
-      <span>${escapeHtml(contextLabel)}</span>
-      <strong>${escapeHtml(localizeWarningDataText(info.message ?? "現在地を取得中です...", "Loading current location..."))}</strong>
-    `;
-    return;
-  }
-
-  if (info.status === "error") {
-    root.innerHTML = `
-      <span>${escapeHtml(contextLabel)}</span>
-      <strong>${escapeHtml(localizeWarningDataText(info.message ?? "現在地を取得できませんでした。", "Could not get your current location."))}</strong>
-    `;
-    return;
-  }
-
-  const card = buildCurrentLocationCardContent(info, context);
-  const badgesMarkup = card.badges.length > 0
-    ? `<div class="current-location-warnings">${card.badges.join("")}</div>`
+  const detailButton = status.detailAreaCode
+    ? `<button type="button" data-current-location-area-code="${escapeHtml(status.detailAreaCode)}">${escapeHtml(localizeText("詳細"))}</button>`
     : "";
-  const detailButton = card.detailAreaCode && card.badges.length > 0
-    ? `<button type="button" data-current-location-area-code="${escapeHtml(card.detailAreaCode)}">${escapeHtml(localizeText("詳細"))}</button>`
-    : "";
-  const currentPlace = localizeWarningDataText([info.prefecture, info.areaName].filter(Boolean).join(" ") || "現在地", "Current location");
-
-  root.innerHTML = `
-    <div class="current-location-head">
-      <span>${escapeHtml(card.label)}</span>
+  root.innerHTML = `${status.markup}
+    ${status.place || status.updatedAt || detailButton ? `<div class="warning-status-meta">
+      ${status.place ? `<span>${escapeHtml(status.place)}</span>` : ""}
+      ${status.updatedAt ? `<small>${escapeHtml(localizeText("更新時刻"))}: ${escapeHtml(formatWarningTime(status.updatedAt))}</small>` : ""}
       ${detailButton}
-    </div>
-    <div class="current-location-place-row">
-      <strong>${escapeHtml(currentPlace)}</strong>
-      ${card.updatedAt ? `<small>${escapeHtml(localizeText("更新時刻"))}: ${escapeHtml(formatWarningTime(card.updatedAt))}</small>` : ""}
-    </div>
-    ${card.badgesFirst ? badgesMarkup : ""}
-    <p>${escapeHtml(card.message)}</p>
-    ${card.badgesFirst ? "" : badgesMarkup}
-  `;
+    </div>` : ""}
+    ${status.note ? `<p>${escapeHtml(localizeWarningDataText(status.note, "Could not match warnings to your current location."))}</p>` : ""}
+    ${status.additionalBadges ? `<div class="warning-status-badges">${status.additionalBadges}</div>` : ""}`;
 }
 
 function setWarningSocialSharePayload(tab, state, warningView = "status") {
@@ -4904,99 +4853,6 @@ function setWarningSocialSharePayload(tab, state, warningView = "status") {
       updatedAt: warning.updatedAt ?? ""
     }))
   });
-}
-
-function getCurrentLocationCardLabel(warningView = "status", activeKikikuruLayer = "land") {
-  if (warningView === "early") return "現在地・早期注意情報";
-  if (warningView === "kikikuru") {
-    const layerLabel = KIKIKURU_LAYER_OPTIONS.find((item) => item.id === activeKikikuruLayer)?.label ?? "キキクル";
-    return `現在地・${layerLabel}`;
-  }
-  if (warningView === "river") return "現在地・指定河川洪水予報";
-  return "現在地・警報注意報";
-}
-
-function buildCurrentLocationCardContent(info, { warningView = "status", activeKikikuruLayer = "land", data = {} } = {}) {
-  if (warningView === "early") {
-    const warnings = info.earlyWarnings ?? [];
-    const areaName = localizeWarningDataText(
-      info.earlyWarningArea?.displayAreaName || info.earlyWarningArea?.areaName || info.areaName,
-      "Current forecast area"
-    );
-    return {
-      label: localizeWarningDisplayText("現在地・早期注意情報"),
-      message: getCurrentLanguage() === "en"
-        ? (warnings.length ? `Early warning information is in effect for ${areaName}.` : localizeText("現在地に発表中の早期注意情報はありません。"))
-        : (warnings.length
-          ? `${info.earlyWarningArea?.displayAreaName || info.earlyWarningArea?.areaName || info.areaName}に早期注意情報があります。`
-          : "現在地に発表中の早期注意情報はありません。"),
-      updatedAt: info.earlyUpdatedAt,
-      detailAreaCode: info.areaCode,
-      badges: warnings.map((warning) => `<span class="warning-badge early-warning-badge early-warning-badge-${escapeHtml(warning.level)}">${escapeHtml(localizeWarningDisplayText(warning.label))}</span>`)
-    };
-  }
-
-  if (warningView === "kikikuru") {
-    const status = data?.currentKikikuruStatus ?? {};
-    const layerLabel = KIKIKURU_LAYER_OPTIONS.find((item) => item.id === activeKikikuruLayer)?.label ?? "キキクル";
-    const isLoading = status.status === "loading";
-    const isReady = status.status === "ready";
-    const statusLabel = isLoading ? "取得中" : (isReady ? status.label : "取得できません");
-    const localizedLayerLabel = localizeWarningDisplayText(layerLabel);
-    const localizedRiskLabel = localizeWarningDisplayText(status.label);
-    return {
-      label: getCurrentLanguage() === "en" ? `Current location · ${localizedLayerLabel}` : `現在地・${layerLabel}`,
-      message: getCurrentLanguage() === "en"
-        ? (isLoading
-          ? localizeText("現在地直下の危険度を確認しています。")
-          : (isReady ? `${localizedLayerLabel} at your location: ${localizedRiskLabel}.` : `${localizedLayerLabel} is unavailable at your location.`))
-        : (isLoading
-          ? "現在地直下の危険度を確認しています。"
-          : (isReady ? `現在地直下の${layerLabel}は「${status.label}」です。` : `現在地直下の${layerLabel}を確認できませんでした。`)),
-      updatedAt: status.latestTime,
-      detailAreaCode: "",
-      badgesFirst: true,
-      badges: [buildCurrentKikikuruBadgeMarkup(statusLabel, isReady ? status : undefined)]
-    };
-  }
-
-  if (warningView === "river") {
-    const report = selectRiverFloodSummaryReport(data?.riverFlood, info);
-    const outsideArea = report?.levelLabel === "予報区域外";
-    const forecastAreaName = getRiverForecastDisplayName(report);
-    return {
-      label: localizeWarningDisplayText("現在地・指定河川洪水予報"),
-      message: getCurrentLanguage() === "en"
-        ? (report
-          ? (outsideArea ? `Outside the forecast area. The nearest designated river is ${forecastAreaName}.` : `Your location is within the ${forecastAreaName} area.`)
-          : localizeText("現在地周辺の指定河川情報はありません。"))
-        : (report
-          ? (outsideArea ? `予報区域外です。最も近い河川は${report.forecastAreaName}です。` : `${report.forecastAreaName}の予報区域に含まれています。`)
-          : "現在地周辺の指定河川情報はありません。"),
-      updatedAt: outsideArea ? "" : report?.updatedAt,
-      detailAreaCode: "",
-      badgesFirst: true,
-      badges: report ? [
-        `<span class="river-flood-current-name">${escapeHtml(forecastAreaName)}</span>`,
-        `<span class="river-flood-level river-flood-level-${escapeHtml(report.level ?? 0)}">${escapeHtml(localizeWarningDisplayText(report.levelLabel ?? "発表なし"))}</span>`
-      ] : []
-    };
-  }
-
-  const warnings = info.warnings ?? [];
-  return {
-    label: "現在地・警報注意報",
-    message: info.message ?? "",
-    updatedAt: info.updatedAt,
-    detailAreaCode: info.areaCode,
-    badges: warnings.map(buildWarningBadgeMarkup)
-  };
-}
-
-function getMobileWarningBadgeColorClass(warningView, level) {
-  if (warningView === "early") return `early-warning-badge-${level}`;
-  if (["advisory", "warning", "danger", "emergency"].includes(level)) return `warning-badge-${level}`;
-  return "mobile-dock-warning-badge-none";
 }
 
 function getWarningSeverityRank(level) {
@@ -5182,6 +5038,11 @@ function renderWarningDetails(tab, state, warningView = "status") {
   lastWarningDetailsAreaCode = selectedWarningAreaCode;
   lastWarningDetailsLayer = activeKikikuruLayer;
 
+  if (warningView === "river") {
+    renderRiverFloodDetails(root, state.data?.riverFlood);
+    return;
+  }
+
   if (state.status === "loading") {
     root.innerHTML = `
       <div class="warning-empty">${escapeHtml(localizeText("取得中..."))}</div>
@@ -5204,11 +5065,6 @@ function renderWarningDetails(tab, state, warningView = "status") {
     activeWarningAreasByCode = new Map();
     activeWarningDetailsLoaded = false;
     renderKikikuruWarningDetails(root, state, activeKikikuruLayer);
-    return;
-  }
-
-  if (warningView === "river") {
-    renderRiverFloodDetails(root, state.data?.riverFlood);
     return;
   }
 
@@ -5248,26 +5104,9 @@ function renderRiverFloodDetails(root, riverFlood = {}) {
   const reports = getRiverFloodReports(riverFlood);
   activeRiverFloodReportsById = new Map(reports.map((report) => [String(report.id), report]));
   activeWarningAreasByCode = new Map();
-  if (!riverFlood?.status || riverFlood.status === "loading") {
-    root.innerHTML = `
-      <div class="warning-empty">${escapeHtml(localizeText("指定河川洪水予報を取得中..."))}</div>
-    `;
-    return;
-  }
-  if (riverFlood.status === "error") {
-    root.innerHTML = `
-      <div class="warning-empty">${escapeHtml(localizeText("指定河川洪水予報を取得できませんでした"))}</div>
-    `;
-    return;
-  }
-  if (!reports.length) {
-    root.innerHTML = `
-      <div class="warning-empty">${escapeHtml(localizeText("現在、指定河川洪水予報は発表されていません"))}</div>
-    `;
-    return;
-  }
+  activeWarningDetailsLoaded = false;
   root.innerHTML = buildRiverFloodListMarkup(reports);
-  animateWarningDetailContent(root);
+  if (reports.length) animateWarningDetailContent(root);
 }
 
 function getRiverFloodReports(riverFlood = {}) {
@@ -5286,7 +5125,7 @@ function buildRiverFloodListMarkup(reports = []) {
         <small>${escapeHtml(localizeText("更新時刻"))}: ${escapeHtml(formatWarningTime(report.updatedAt))}</small>
       </span>
       <span class="river-flood-row-status">
-        <span class="river-flood-level river-flood-level-${escapeHtml(report.level)}">${escapeHtml(localizeWarningDisplayText(report.levelLabel))}</span>
+        ${buildRiverFloodBadge(report, report.levelLabel)}
       </span>
     </button>`).join("")}</div>`;
 }
@@ -5374,7 +5213,7 @@ function openRiverFloodModal(reportId, fallback = {}) {
     <div class="warning-modal-body">
     <section class="warning-modal-section">
       <h3>${escapeHtml(localizeText("発表状況"))}</h3>
-      <span class="river-flood-level river-flood-level-${escapeHtml(report.level)}">${escapeHtml(localizeWarningDisplayText(report.levelLabel))}</span>
+      ${buildRiverFloodBadge(report, report.levelLabel)}
       ${buildRiverBulletinTextMarkup(report)}
     </section>
     ${buildRiverStationSection(report.stations)}
@@ -6486,7 +6325,6 @@ function renderEarthquakeList(tab, state) {
   const viewToggle = buildEarthquakeViewToggle(view);
   const recentScope = state.recentEarthquakeScope;
   const isWorld = view === "recent" && recentScope === "world";
-  const mapLayerControls = buildEarthquakeMapLayerControls(state.data ?? {});
   const earthquakes = state.data?.earthquakes ?? [];
   const selectedEarthquake = state.data?.selectedEarthquake ?? earthquakes[0] ?? null;
   if (selectedEarthquake && !isWorld) {
@@ -6570,13 +6408,13 @@ function renderEarthquakeList(tab, state) {
 
   if (view === "distribution") {
     renderDetailPages(
-      `${viewToggle}${mapLayerControls}${buildEarthquakeDistributionMarkup(state.data ?? {})}`
+      `${viewToggle}${buildEarthquakeDistributionMarkup(state.data ?? {})}`
     );
     return;
   }
 
   const renderRecent = (earthquakeMarkup) => renderDetailPages(
-    `${viewToggle}${recentScope ? buildRecentEarthquakeScopeToggle(recentScope) : ""}${mapLayerControls}${earthquakeMarkup}`
+    `${viewToggle}${recentScope ? buildRecentEarthquakeScopeToggle(recentScope) : ""}${earthquakeMarkup}`
   );
 
   if (isWorld) {
@@ -6780,33 +6618,6 @@ function formatVolcanoForecastTime(value, includeDate = true) {
     minute: "2-digit",
     hourCycle: "h23"
   }).format(date);
-}
-
-function buildEarthquakeMapLayerControls(data) {
-  const layers = [
-    ...(data.earthquakeMapView !== "world" && data.selectedEarthquake?.estimatedIntensity
-      ? [["estimatedIntensity", "推計震度", data.estimatedIntensityVisible !== false]]
-      : []),
-    ["activeFault", "主要活断層", data.activeFaultVisible !== false],
-    ["plateBoundary", "プレート境界", data.plateBoundaryVisible !== false],
-    ["plateDepthContours", "プレート等深線", data.plateDepthContoursVisible !== false]
-  ];
-  return `
-    <section class="earthquake-map-layer-controls${layers.length > 3 ? " has-estimated-intensity" : ""}" aria-label="地震地図の表示項目">
-      ${layers.map(([id, label, visible]) => `
-        <button
-          type="button"
-          class="earthquake-map-layer-button${visible ? " active" : ""}"
-          data-earthquake-map-layer="${escapeHtml(id)}"
-          data-earthquake-layer-visible="${visible ? "off" : "on"}"
-          aria-pressed="${visible ? "true" : "false"}"
-        >
-          <span>${escapeHtml(label)}</span>
-          <strong>${visible ? "ON" : "OFF"}</strong>
-        </button>
-      `).join("")}
-    </section>
-  `;
 }
 
 function buildEarthquakeViewToggle(activeView) {
@@ -7015,55 +6826,45 @@ function buildEarthquakeDistributionMarkup(data) {
     ? requestedRangeEndDate
     : requestedRangeStartDate;
   const rangeExceeded = rangeEnabled
+    && Boolean(rangeStartDate && rangeEndDate)
     && !isHypocenterDistributionRangeWithinLimit(rangeStartDate, rangeEndDate);
-  const rangeLoading = rangeEnabled && (status === "loading" || status === "refreshing");
-  const isPendingDate = snapshot && Number(snapshot.dayOffset) !== dayOffset;
-  const displayedCount = isPendingDate || rangeLoading
-    ? "取得中"
-    : `${count.toLocaleString("ja-JP")}件`;
+  const loading = status === "loading" || status === "refreshing" || status === "idle";
+  const resolvedStartDate = snapshot?.rangeStartDate ?? rangeStartDate;
+  const resolvedEndDate = snapshot?.rangeEndDate ?? rangeEndDate;
   const sourceType = snapshot?.selectedSource === "jma-xml"
     ? "jma-xml"
     : snapshot?.rangeMode
       ? "jma-combined"
       : "jma-daily";
-  const resultMeta = status === "error"
-    ? "更新を確認できません"
-    : `${sourceType === "jma-xml" ? "有感地震・XML" : sourceType === "jma-combined" ? `指定期間${snapshot?.rangeDayCount ?? 0}日` : "暫定値"}・${hasArea ? "囲み範囲" : "全域"}`;
+  const resultMeta = sourceType === "jma-xml" ? "有感地震・XML"
+    : sourceType === "jma-combined" ? `取得${snapshot.rangeDayCount}日分`
+    : "暫定値";
   const syncStatusMarkup = buildDistributionSyncStatus(snapshot);
-  const statusMarkup = status === "loading"
-    ? `<div class="earthquake-empty">${rangeEnabled ? "指定期間の震央分布を取得中です。" : "気象庁の震央分布を取得中です。"}</div>`
-    : status === "error" && !snapshot
+  const statusMarkup = loading
+    ? `<p class="earthquake-distribution-result" role="status">${rangeEnabled ? "指定期間の震央分布を取得中です。" : "気象庁の震央分布を取得中です。"}</p>`
+    : status === "error"
       ? `<div class="earthquake-empty">${escapeHtml(data.distributionError ?? "震央分布を取得できませんでした")}<button type="button" class="earthquake-distribution-retry" data-earthquake-distribution-retry>再試行</button></div>`
       : `<div class="earthquake-distribution-result">
           <div class="earthquake-distribution-result-date">
-            <span>${rangeEnabled ? "表示期間" : "表示対象日"}</span>
+            <span>表示結果</span>
             <strong>${escapeHtml(rangeEnabled
-              ? `${formatDistributionFullDate(rangeStartDate)}〜${formatDistributionFullDate(rangeEndDate)}`
+              ? `${formatArchiveDate(resolvedStartDate)}〜${formatArchiveDate(resolvedEndDate)}`
               : selectedDate ? formatDistributionFullDate(selectedDate) : "取得日不明")}</strong>
           </div>
           <div class="earthquake-distribution-result-count">
-            <strong>${escapeHtml(displayedCount)}</strong>
-            <span>${escapeHtml(rangeLoading
-              ? "指定期間を検索しています"
-              : isPendingDate || status === "refreshing"
-                ? "日付を切り替えています"
-                : resultMeta)}</span>
+            <strong>${count.toLocaleString("ja-JP")}件</strong>
+            <span>${escapeHtml(resultMeta)}</span>
           </div>
         </div>`;
   return `
     <section class="earthquake-distribution-panel" aria-label="震央分布の条件">
-      <div class="earthquake-distribution-control-card earthquake-distribution-period-card">
+      <div class="earthquake-distribution-controls">
         <div class="earthquake-distribution-section-head">
-          <strong>表示期間</strong>
-          <span>${rangeEnabled
-            ? rangeExceeded
-              ? `${HYPOCENTER_DISTRIBUTION_MAX_RANGE_DAYS}日を超えています`
-              : `最大${HYPOCENTER_DISTRIBUTION_MAX_RANGE_DAYS}日`
-            : "1日ごとに確認"}</span>
-        </div>
-        <div class="earthquake-distribution-range-mode mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented" role="group" aria-label="震央分布の期間">
-          <button type="button" class="mobile-dock-action${rangeEnabled ? "" : " active"}" data-earthquake-distribution-range-mode="day" aria-pressed="${rangeEnabled ? "false" : "true"}">1日</button>
-          <button type="button" class="mobile-dock-action${rangeEnabled ? " active" : ""}" data-earthquake-distribution-range-mode="range" aria-pressed="${rangeEnabled ? "true" : "false"}">期間指定</button>
+          <h3>表示期間</h3>
+          <div class="earthquake-distribution-range-mode mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented" role="group" aria-label="震央分布の期間">
+            <button type="button" class="mobile-dock-action${rangeEnabled ? "" : " active"}" data-earthquake-distribution-range-mode="day" aria-pressed="${rangeEnabled ? "false" : "true"}">1日</button>
+            <button type="button" class="mobile-dock-action${rangeEnabled ? " active" : ""}" data-earthquake-distribution-range-mode="range" aria-pressed="${rangeEnabled ? "true" : "false"}">期間指定</button>
+          </div>
         </div>
         ${rangeEnabled
           ? buildDistributionRangeControls(
@@ -7071,36 +6872,28 @@ function buildEarthquakeDistributionMarkup(data) {
             rangeEndDate,
             availableDates,
             rangeExceeded,
-            rangeLoading
+            loading
           )
           : buildDistributionDateButton(selectedDate, false, maximumOffset === 0, dayOffset, maximumOffset, availableDates)}
-        ${buildDistributionAreaControls(hasArea, areaDrawing)}
-      </div>
-      <div class="earthquake-distribution-control-card">
-        <div class="earthquake-distribution-section-head">
-          <strong>絞り込み</strong>
-          <span>規模・深さ</span>
-        </div>
         <div class="earthquake-distribution-filters">
           ${buildDistributionSelect("minMagnitude", "規模", filters.minMagnitude, HYPOCENTER_DISTRIBUTION_MAGNITUDE_OPTIONS)}
           ${buildDistributionSelect("maxDepth", "深さ", filters.maxDepth, HYPOCENTER_DISTRIBUTION_DEPTH_OPTIONS)}
         </div>
-      </div>
-      <div class="earthquake-distribution-control-card earthquake-distribution-presentation-card">
-        ${buildHypocenterPresentationToggle(data.distribution3DEnabled === true)}
+        ${buildDistributionAreaControls(hasArea, areaDrawing)}
       </div>
       ${statusMarkup}
       ${buildEarthquakeDepthLegend()}
-      ${buildEarthquakeDistributionAnalysisMarkup(snapshot, {
-        startDate: rangeEnabled ? rangeStartDate : selectedDate,
-        endDate: rangeEnabled ? rangeEndDate : selectedDate,
+      ${status === "ok" ? buildEarthquakeDistributionAnalysisMarkup(snapshot, {
+        startDate: rangeEnabled ? resolvedStartDate : selectedDate,
+        endDate: rangeEnabled ? resolvedEndDate : selectedDate,
+        availableDates: rangeEnabled ? snapshot?.availableDates : undefined,
         hasArea,
         plateData: data.distributionPlateData,
         plateDataStatus: data.distributionPlateDataStatus,
         plateSource: data.plateDepthSource,
         plateBoundaryVisible: data.plateBoundaryVisible === true,
         plateDepthContoursVisible: data.plateDepthContoursVisible === true
-      })}
+      }) : ""}
       ${buildEarthquakeDistributionTrend(snapshot)}
       ${syncStatusMarkup}
       ${buildEarthquakeDistributionSourceNote(snapshot)}
@@ -7124,14 +6917,14 @@ function buildDistributionRangeControls(
   }).join("");
   return `
     <div class="earthquake-distribution-range-controls" data-range-loading="${rangeLoading ? "true" : "false"}">
-      <div class="earthquake-distribution-range-presets" role="group" aria-label="期間のプリセット">${presets}</div>
+      <div class="earthquake-distribution-range-presets" role="group" aria-label="期間のプリセット">${presets}<span>最大${HYPOCENTER_DISTRIBUTION_MAX_RANGE_DAYS}日</span></div>
       <label><span>開始日</span><input type="date" data-earthquake-distribution-range-date="startDate" value="${escapeHtml(startDate)}" aria-invalid="${rangeExceeded ? "true" : "false"}" ${rangeLoading ? "disabled" : ""}></label>
       <label><span>終了日</span><input type="date" data-earthquake-distribution-range-date="endDate" value="${escapeHtml(endDate)}" aria-invalid="${rangeExceeded ? "true" : "false"}" ${rangeLoading ? "disabled" : ""}></label>
       <button
         type="button"
         class="earthquake-distribution-range-search"
         data-earthquake-distribution-range-search
-        ${rangeExceeded || rangeLoading ? "disabled" : ""}
+        ${!startDate || !endDate || rangeExceeded || rangeLoading ? "disabled" : ""}
         aria-busy="${rangeLoading ? "true" : "false"}"
       >${rangeLoading ? "取得中…" : "この期間で検索"}</button>
       <p
@@ -7145,9 +6938,14 @@ function buildDistributionRangeControls(
 }
 
 function buildDistributionAreaControls(hasArea, areaDrawing, scope = "distribution") {
+  const isDistribution = scope === "distribution";
+  const help = areaDrawing ? "1本指やマウスで範囲を囲みます。2本指やホイールで拡大・縮小できます。" : hasArea
+    ? "地図上の囲み範囲内の震央を検索します。"
+    : "囲って検索すると、地図上で指定した範囲だけに絞れます。";
   return `
     <div class="earthquake-distribution-area-controls">
-      <div class="earthquake-distribution-area-actions">
+      ${isDistribution ? `<span class="earthquake-distribution-area-scope">${hasArea ? "囲み範囲" : "全域"}</span>` : ""}
+      <div class="earthquake-distribution-area-actions" role="group" aria-label="地図の範囲">
         <button
           type="button"
           class="earthquake-distribution-area-search${areaDrawing ? " is-drawing" : ""}"
@@ -7156,7 +6954,7 @@ function buildDistributionAreaControls(hasArea, areaDrawing, scope = "distributi
         >${areaDrawing ? "範囲選択を中止" : hasArea ? "囲み直す" : "囲って検索"}</button>
         ${hasArea ? `<button type="button" class="earthquake-distribution-area-clear" data-earthquake-${scope}-area-clear>範囲解除</button>` : ""}
       </div>
-      <p>${areaDrawing ? "1本指やマウスで範囲を囲みます。2本指やホイールで拡大・縮小できます。" : hasArea ? "地図上の囲み範囲内の震央を検索します。" : "囲って検索すると、地図上で指定した範囲だけに絞れます。"}</p>
+      ${areaDrawing || !isDistribution ? `<p>${help}</p>` : ""}
     </div>
   `;
 }
@@ -7207,54 +7005,52 @@ function buildDistributionSyncStatus(snapshot) {
 
 function buildEarthquakeDistributionTrend(snapshot) {
   if (!snapshot) return "";
-  return `
-    <section class="earthquake-distribution-analytics" aria-label="震央分布の集計グラフ">
-      ${buildEarthquakeDailyTrend(snapshot.dailyCounts)}
-    </section>
-  `;
-}
-
-function buildEarthquakeDailyTrend(dailyCounts) {
-  const points = (Array.isArray(dailyCounts) ? dailyCounts : [])
+  const points = (Array.isArray(snapshot.dailyCounts) ? snapshot.dailyCounts : [])
     .filter((item) => item?.source !== "jma-xml")
     .map((item) => ({ sourceDate: String(item?.sourceDate ?? ""), count: Math.max(0, Number(item?.count) || 0) }))
     .filter((item) => /^\d{4}-\d{2}-\d{2}$/u.test(item.sourceDate))
     .sort((a, b) => a.sourceDate.localeCompare(b.sourceDate));
-  if (!points.length) {
-    return '<div class="earthquake-distribution-chart-empty">日別件数はデータ更新後に表示されます。</div>';
-  }
+  return `
+    <section class="earthquake-distribution-analytics" aria-labelledby="earthquake-distribution-trend-heading">
+      <h3 id="earthquake-distribution-trend-heading">全国の日別地震回数（件）</h3>
+      ${points.length ? `${buildEarthquakeDailyTrend(points, "全国の日別地震回数")}
+        <p class="earthquake-distribution-chart-caption">全規模・全深さの収録件数です。当日・前日の有感地震XMLは含みません。</p>`
+        : '<p class="earthquake-distribution-chart-caption">日別件数はデータ更新後に表示されます。</p>'}
+    </section>
+  `;
+}
+
+function buildEarthquakeDailyTrend(points, label) {
   const maximum = getChartAxisMaximum(Math.max(0, ...points.map((point) => point.count)));
   const width = 320;
-  const height = 142;
+  const height = 134;
   const left = 34;
   const right = 8;
   const top = 10;
-  const bottom = 28;
+  const bottom = 23;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
   const coordinates = points.map((point, index) => ({
     ...point,
     x: left + (points.length === 1 ? plotWidth / 2 : plotWidth * index / (points.length - 1)),
-    y: top + plotHeight * (1 - point.count / maximum)
+    y: point.count === null ? null : top + plotHeight * (1 - point.count / maximum)
   }));
-  const grid = [0, 0.5, 1].map((ratio) => {
-    const y = top + plotHeight * (1 - ratio);
-    const value = Math.round(maximum * ratio);
-    return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" class="earthquake-chart-grid"></line><text x="${left - 6}" y="${y + 3}" text-anchor="end" class="earthquake-chart-axis-text">${value}</text>`;
+  const grid = [...new Set([0, Math.floor(maximum / 2), maximum])].map((value) => {
+    const y = top + plotHeight * (1 - value / maximum);
+    return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" class="earthquake-chart-grid"></line><text x="${left - 6}" y="${y + 3}" text-anchor="end" class="earthquake-chart-axis-text">${value.toLocaleString("ja-JP")}</text>`;
   }).join("");
-  const polyline = coordinates.map((point) => `${point.x},${point.y}`).join(" ");
-  const circles = coordinates.map((point) => `<circle cx="${point.x}" cy="${point.y}" r="2.5" class="earthquake-chart-point"><title>${escapeHtml(formatDistributionFullDate(point.sourceDate))} ${point.count}件</title></circle>`).join("");
+  const path = coordinates.map((point, index) => point.y === null ? ""
+    : `${coordinates[index - 1]?.y == null ? "M" : "L"}${point.x},${point.y}`).join(" ");
+  const circles = coordinates.filter((point) => point.y !== null).map((point) =>
+    `<circle cx="${point.x}" cy="${point.y}" r="2" class="earthquake-chart-point"><title>${escapeHtml(formatDistributionFullDate(point.sourceDate))} ${point.count.toLocaleString("ja-JP")}件</title></circle>`
+  ).join("");
   const labelIndexes = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
   const labels = labelIndexes.map((index) => {
     const point = coordinates[index];
-    const anchor = index === 0 ? "start" : index === points.length - 1 ? "end" : "middle";
+    const anchor = points.length === 1 ? "middle" : index === 0 ? "start" : index === points.length - 1 ? "end" : "middle";
     return `<text x="${point.x}" y="${height - 8}" text-anchor="${anchor}" class="earthquake-chart-axis-text">${escapeHtml(formatDistributionDate(point.sourceDate))}</text>`;
   }).join("");
-  return `
-    <div class="earthquake-distribution-chart-head"><strong>日別の総地震回数</strong><span>古い日 → 最新</span></div>
-    <svg class="earthquake-distribution-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="収録${HYPOCENTER_DISTRIBUTION_DAY_COUNT}日間の日別総地震回数">${grid}<polyline points="${polyline}" class="earthquake-chart-line"></polyline>${circles}${labels}</svg>
-    <p class="earthquake-distribution-chart-caption">2日前以前の「日々の震源リスト」による全規模・全深さの日別収録件数。当日・前日の有感地震XMLは含みません。</p>
-  `;
+  return `<svg class="earthquake-distribution-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(label)}">${grid}<path d="${path}" class="earthquake-chart-line"></path>${circles}${labels}</svg>`;
 }
 
 function getChartAxisMaximum(value) {
@@ -7300,8 +7096,8 @@ function buildEarthquakeDistributionMobileContextMarkup(data) {
   const rangeStartDate = filters.startDate || snapshot?.rangeStartDate || "";
   const rangeEndDate = filters.endDate || snapshot?.rangeEndDate || "";
   const count = snapshot?.items?.length ?? 0;
-  const isPendingDate = snapshot && Number(snapshot.dayOffset) !== dayOffset;
-  const loading = status === "loading" || (rangeEnabled && status === "refreshing")
+  const isPendingDate = !rangeEnabled && snapshot && Number(snapshot.dayOffset) !== dayOffset;
+  const loading = status === "loading" || status === "refreshing"
     || (!snapshot && status === "idle") || (isPendingDate && status !== "error");
   const countMarkup = loading ? buildMobileDockLoadingStatus("震央分布を読み込み中")
     : `<strong>${status === "error" ? escapeHtml(localizeText("取得失敗"))
@@ -7346,39 +7142,41 @@ function buildEarthquakeDistributionAnalysisMarkup(snapshot, options) {
   if (!analysis.count) return "";
   const depthMedian = formatAnalysisValue(analysis.depth.median, "km", 0);
   const magnitudeMaximum = formatAnalysisValue(analysis.magnitude.max, "M", 1);
-  const activity = formatActivityChange(analysis.activity);
-  const selectionLabel = options.hasArea ? "囲み範囲" : "表示範囲";
+  const dailyChartLabel = options.hasArea ? "囲み範囲の日別地震回数" : "検索結果の日別地震回数";
   const sectionAxisLabel = analysis.crossSection?.axisSource === "plate-boundary-axis"
     ? "近傍の収束境界から等深線を横切る方向"
     : analysis.crossSection?.axisSource === "plate-contour-axis"
       ? "等深線を横切る方向"
       : "震源分布の主軸";
-  const plateStatus = options.plateBoundaryVisible
-    ? `プレート境界：地図に表示中${options.plateDepthContoursVisible ? "・等深線：表示中" : ""}`
-    : "プレート境界：地図で非表示";
   const plateAction = options.plateBoundaryVisible && options.plateDepthContoursVisible
     ? ""
     : '<button type="button" class="earthquake-analysis-plate-button" data-earthquake-distribution-show-plate-layers>プレート境界・等深線を表示</button>';
   return `
-    <section class="earthquake-distribution-analysis" aria-label="選択範囲の地震解析">
-      <div class="earthquake-distribution-chart-head"><strong>${escapeHtml(selectionLabel)}の地震解析</strong><span>集計結果</span></div>
-      <div class="earthquake-analysis-summary">
-        ${buildAnalysisMetric("地震回数", `${analysis.count.toLocaleString("ja-JP")}件`)}
-        ${buildAnalysisMetric("深さ中央値", depthMedian)}
+    <section class="earthquake-distribution-analysis" aria-labelledby="earthquake-distribution-analysis-heading">
+      <h3 id="earthquake-distribution-analysis-heading">${options.hasArea ? "囲み範囲の集計" : "検索結果の集計"}</h3>
+      <dl class="earthquake-analysis-summary">
         ${buildAnalysisMetric("最大規模", magnitudeMaximum)}
-        ${buildAnalysisMetric("活動変化", activity)}
-      </div>
-      ${buildSelectedEarthquakeDailyTrend(analysis.daily, selectionLabel)}
-      ${options.hasArea
-        ? buildEarthquakeCrossSection(analysis.crossSection, options.plateDataStatus, options.plateSource)
-        : '<div class="earthquake-analysis-section-empty">地図で範囲を囲って検索すると、震源分布とプレート等深線の向きから深さ断面を表示します。</div>'}
-      <div class="earthquake-analysis-plate-status"><p class="earthquake-distribution-analysis-note">${escapeHtml(plateStatus)}。断面は${escapeHtml(selectionLabel)}内の${escapeHtml(sectionAxisLabel)}に沿う簡易表示で、プレート境界そのものの断面ではありません。</p>${plateAction}</div>
+        ${buildAnalysisMetric("深さ中央値", depthMedian)}
+        ${analysis.activity.comparable ? buildAnalysisMetric("活動変化", formatActivityChange(analysis.activity)) : ""}
+      </dl>
+      ${analysis.daily.length > 1 ? `
+        <h4 class="earthquake-analysis-subhead">日別の地震回数（件）</h4>
+        ${buildEarthquakeDailyTrend(analysis.daily, dailyChartLabel)}
+        ${analysis.daily.some((day) => day.count === null) ? '<p class="earthquake-distribution-chart-caption">空白はデータを取得できていない日です。</p>' : ""}
+      ` : ""}
+      ${options.hasArea ? `
+        ${buildEarthquakeCrossSection(analysis.crossSection, options.plateDataStatus, options.plateSource)}
+        ${analysis.crossSection.available && options.plateDataStatus !== "loading" ? `
+          <p class="earthquake-distribution-analysis-note">${escapeHtml(sectionAxisLabel)}に沿った簡易断面です。</p>
+          ${plateAction}
+        ` : ""}
+      ` : '<p class="earthquake-distribution-analysis-note">地図で範囲を囲むと、震源の深さ断面を確認できます。</p>'}
     </section>
   `;
 }
 
 function buildAnalysisMetric(label, value) {
-  return `<div><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`;
+  return `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
 }
 
 function formatAnalysisValue(value, suffix, fractionDigits) {
@@ -7395,38 +7193,6 @@ function formatActivityChange(activity) {
   if (!Number.isFinite(activity.changePercent)) return "増加";
   const rounded = Math.round(activity.changePercent);
   return `${rounded > 0 ? "+" : ""}${rounded}%`;
-}
-
-function buildSelectedEarthquakeDailyTrend(daily, selectionLabel) {
-  if (!daily.length) return '<div class="earthquake-distribution-chart-empty">日付情報が不足しているため、日別推移を作成できません。</div>';
-  const maximum = getChartAxisMaximum(Math.max(0, ...daily.map((point) => point.count)));
-  const width = 320;
-  const height = 114;
-  const left = 30;
-  const right = 8;
-  const top = 8;
-  const bottom = 24;
-  const plotWidth = width - left - right;
-  const plotHeight = height - top - bottom;
-  const coordinates = daily.map((point, index) => ({
-    ...point,
-    x: left + (daily.length === 1 ? plotWidth / 2 : plotWidth * index / (daily.length - 1)),
-    y: top + plotHeight * (1 - point.count / maximum)
-  }));
-  const grid = [0, 1].map((ratio) => {
-    const y = top + plotHeight * (1 - ratio);
-    return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" class="earthquake-chart-grid"></line><text x="${left - 5}" y="${y + 3}" text-anchor="end" class="earthquake-chart-axis-text">${Math.round(maximum * ratio)}</text>`;
-  }).join("");
-  const polyline = coordinates.map((point) => `${point.x},${point.y}`).join(" ");
-  const labels = [...new Set([0, Math.floor((daily.length - 1) / 2), daily.length - 1])].map((index) => {
-    const point = coordinates[index];
-    const anchor = index === 0 ? "start" : index === daily.length - 1 ? "end" : "middle";
-    return `<text x="${point.x}" y="${height - 7}" text-anchor="${anchor}" class="earthquake-chart-axis-text">${escapeHtml(formatDistributionDate(point.sourceDate))}</text>`;
-  }).join("");
-  return `
-    <div class="earthquake-analysis-subhead"><strong>日別の地震回数</strong><span>古い日 → 最新</span></div>
-    <svg class="earthquake-distribution-chart earthquake-analysis-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(selectionLabel)}の日別地震回数">${grid}<polyline points="${polyline}" class="earthquake-chart-line"></polyline>${coordinates.map((point) => `<circle cx="${point.x}" cy="${point.y}" r="2.3" class="earthquake-chart-point"><title>${escapeHtml(formatDistributionFullDate(point.sourceDate))} ${point.count}件</title></circle>`).join("")}${labels}</svg>
-  `;
 }
 
 function buildEarthquakeCrossSection(crossSection, plateDataStatus, plateSource) {
@@ -7596,23 +7362,10 @@ function buildDistributionDateButton(
     <div class="earthquake-distribution-date-navigation${compact ? " compact" : ""}">
       <button type="button" class="earthquake-distribution-date-step" data-earthquake-distribution-date-step="1" data-current-day-offset="${dayOffset}"${compact ? " data-mobile-dock-control" : ""}${dayOffset >= maximumOffset ? " disabled" : ""} aria-label="${previousLabel}">${isEnglish ? "Prev" : "前日"}</button>
       <label class="earthquake-distribution-date-control${compact ? " compact" : ""}">
-      ${compact ? "" : `<span>${isEnglish ? "Date" : "日付"}</span>`}
       <input type="date" class="earthquake-distribution-date-input" data-earthquake-distribution-date data-selected-date="${escapeHtml(selectedDate)}" value="${escapeHtml(selectedDate)}" min="${escapeHtml(oldestDate)}" max="${escapeHtml(latestDate)}"${compact ? " data-mobile-dock-control" : ""}${disabled ? " disabled" : ""} aria-label="${isEnglish ? "Select the epicenter distribution date" : "震央分布の日付を選択"}">
       </label>
       <button type="button" class="earthquake-distribution-date-step" data-earthquake-distribution-date-step="-1" data-current-day-offset="${dayOffset}"${compact ? " data-mobile-dock-control" : ""}${dayOffset <= 0 ? " disabled" : ""} aria-label="${nextLabel}">${isEnglish ? "Next" : "翌日"}</button>
     </div>`;
-}
-
-function buildHypocenterPresentationToggle(is3D, compact = false) {
-  return `
-    <div class="hypocenter-presentation${compact ? " compact" : ""}"${compact ? " data-mobile-dock-control" : ""}>
-      ${compact ? "" : `<span><strong>地下の立体表示</strong><small>震源・等深線の深さ方向を強調</small></span>`}
-      <div class="hypocenter-presentation-switch mobile-dock-segmented" role="group" aria-label="震源とプレート等深線の立体表示">
-        <button type="button" class="${is3D ? "" : "active"}" data-earthquake-distribution-presentation="flat" aria-pressed="${is3D ? "false" : "true"}">平面</button>
-        <button type="button" class="${is3D ? "active" : ""}" data-earthquake-distribution-presentation="3d" aria-pressed="${is3D ? "true" : "false"}">立体</button>
-      </div>
-    </div>
-  `;
 }
 
 function buildEarthquakeMobileViewSwitch(activeView, scope) {

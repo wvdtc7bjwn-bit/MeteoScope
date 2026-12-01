@@ -385,11 +385,13 @@ const PLATE_DEPTH_COLOR_EXPRESSION = [
   300, "#45d3ee",
   700, "#1c44d2"
 ];
+// tileSize sets MapLibre's tile selection density. The PNGs keep their
+// original pixels and are drawn with nearest-neighbor sampling.
 const KIKIKURU_ZOOM_LEVELS = [
-  { id: "z4", z: 4, minzoom: 3, maxzoom: 5 },
-  { id: "z6", z: 6, minzoom: 5, maxzoom: 7 },
-  { id: "z8", z: 8, minzoom: 7, maxzoom: 10 },
-  { id: "z10", z: 10, minzoom: 10, maxzoom: 22 }
+  { id: "z4", z: 4, minzoom: 2.5, maxzoom: 3.5, tileSize: 256 },
+  { id: "z6", z: 6, minzoom: 3.5, maxzoom: 5.5, tileSize: 128 },
+  { id: "z8", z: 8, minzoom: 5.5, maxzoom: 7.5, tileSize: 128 },
+  { id: "z10", z: 10, minzoom: 7.5, maxzoom: 22, tileSize: 128 }
 ];
 const RADAR_ZOOM_LEVELS = [
   { id: "z2", z: 2, minzoom: 1, maxzoom: 3 },
@@ -5333,7 +5335,7 @@ function addKikikuruRasterSourceAndLayer(map, element, level, tileUrl) {
   map.addSource(sourceId, {
     type: "raster",
     tiles: [tileUrl],
-    tileSize: 256,
+    tileSize: level.tileSize,
     minzoom: level.z,
     maxzoom: level.z,
     bounds: [118, 20, 150, 48],

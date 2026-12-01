@@ -756,7 +756,6 @@ html[data-theme="light"] :is(#panel-time, .panel-description, .legend-note, .set
 
 html[data-theme="light"] :is(
   .radar-time-controls,
-  .current-location-card,
   .location-insight-panel,
   .warning-detail-prefecture,
   .warning-detail-area,
@@ -775,7 +774,6 @@ html[data-theme="light"] :is(
 
 html[data-theme="light"] :is(
   .radar-time-controls,
-  .current-location-card,
   .location-insight-panel,
   .typhoon-select-button,
   .typhoon-detail-item,
@@ -790,7 +788,6 @@ html[data-theme="light"] :is(
 
 html[data-theme="light"] :is(
   .radar-time-controls,
-  .current-location-card,
   .location-insight-panel,
   .typhoon-select-button,
   .typhoon-detail-item,
@@ -1057,11 +1054,11 @@ html[data-theme="light"] .mobile-context-dock::before {
   background: rgba(74, 93, 115, 0.44);
 }
 
-html[data-theme="light"] :is(.mobile-dock-row, .mobile-dock-warning-text, .mobile-dock-earthquake-text, .mobile-dock-tsunami-text) strong {
+html[data-theme="light"] :is(.mobile-dock-row, .mobile-dock-earthquake-text, .mobile-dock-tsunami-text) strong {
   color: #14283f;
 }
 
-html[data-theme="light"] :is(.mobile-dock-kicker, .mobile-dock-row span, .mobile-dock-warning-text span) {
+html[data-theme="light"] :is(.mobile-dock-kicker, .mobile-dock-row span) {
   color: #60758b;
 }
 
@@ -1260,7 +1257,7 @@ html[data-theme="light"] :is(.earthquake-history-item, .earthquake-archive-item,
   -webkit-backdrop-filter: none;
 }
 
-html[data-theme="light"] :is(.earthquake-view-toggle, .earthquake-distribution-range-mode, .earthquake-map-layer-button, .earthquake-distribution-panel, .earthquake-empty) {
+html[data-theme="light"] :is(.earthquake-view-toggle, .earthquake-distribution-range-mode, .earthquake-empty) {
   border-color: rgba(72, 100, 132, 0.2);
   background: rgba(246, 250, 255, 0.94);
   color: #20364e;
@@ -1278,12 +1275,6 @@ html[data-theme="light"] :is(.earthquake-view-toggle, .earthquake-distribution-r
   color: var(--segmented-active-label);
   box-shadow: none;
 }
-html[data-theme="light"] .earthquake-map-layer-button { color: #60758a; }
-html[data-theme="light"] .earthquake-map-layer-button.active {
-  border-color: rgba(36, 139, 201, 0.38);
-  background: rgba(101, 183, 232, 0.17);
-  color: #15668f;
-}
 html[data-theme="light"] .mobile-dock-earthquake-layer {
   border-color: rgba(61, 91, 121, 0.18);
   color: rgba(49, 77, 103, 0.62);
@@ -1298,31 +1289,9 @@ html[data-theme="light"] .legend-active-fault { background: #d83b24; }
 html[data-theme="light"] .legend-plate-convergent { background: #c8322b; }
 html[data-theme="light"] .legend-plate-transform { background: #7650b5; }
 html[data-theme="light"] .legend-plate-other { background: #148b7b; }
-html[data-theme="light"] .earthquake-distribution-filters label,
-html[data-theme="light"] .earthquake-depth-legend,
-html[data-theme="light"] .earthquake-distribution-note,
-html[data-theme="light"] .earthquake-distribution-result-date span,
-html[data-theme="light"] .earthquake-distribution-result-count span { color: #536b82; }
-html[data-theme="light"] .earthquake-distribution-result-date strong,
-html[data-theme="light"] .earthquake-distribution-result-count strong,
-html[data-theme="light"] .earthquake-depth-legend-title span:first-child { color: #20364e; }
-html[data-theme="light"] .earthquake-distribution-chart-head strong { color: #20364e; }
-html[data-theme="light"] .earthquake-distribution-chart-head span,
-html[data-theme="light"] .earthquake-distribution-chart-caption,
-html[data-theme="light"] .earthquake-analysis-summary span,
-html[data-theme="light"] .earthquake-analysis-subhead span,
-html[data-theme="light"] .earthquake-distribution-analysis-note,
-html[data-theme="light"] .earthquake-chart-axis-text { color: #536b82; fill: #536b82; }
 html[data-theme="light"] .earthquake-chart-grid { stroke: rgba(56, 85, 115, 0.16); }
+html[data-theme="light"] .earthquake-chart-line { stroke: #1676ad; }
 html[data-theme="light"] .earthquake-chart-point { stroke: rgba(255, 255, 255, 0.9); }
-html[data-theme="light"] .earthquake-distribution-chart-empty {
-  background: rgba(57, 91, 126, 0.06);
-  color: #536b82;
-}
-html[data-theme="light"] .earthquake-distribution-panel {
-  border-color: transparent;
-  background: transparent;
-}
 html[data-theme="light"] .earthquake-archive-search {
   border-color: rgba(72, 100, 132, 0.16);
   background: rgba(246, 250, 255, 0.9);
@@ -1336,35 +1305,8 @@ html[data-theme="light"] .earthquake-nearby-search-button { border-color: rgba(6
 html[data-theme="light"] .earthquake-nearby-context { border-color: rgba(72, 100, 132, 0.18); color: #536b82; }
 html[data-theme="light"] .earthquake-nearby-context button { border-color: rgba(72, 100, 132, 0.22); }
 html[data-theme="light"] .earthquake-archive-list-more { color: #245875; background: rgba(101, 183, 232, 0.12); }
-html[data-theme="light"] :is(
-  .earthquake-distribution-control-card,
-  .earthquake-depth-legend,
-  .earthquake-distribution-analysis,
-  .earthquake-distribution-analytics
-) {
-  border-color: rgba(72, 100, 132, 0.16);
-  background: rgba(246, 250, 255, 0.76);
-}
-html[data-theme="light"] .earthquake-distribution-analysis {
-  background: linear-gradient(145deg, rgba(231, 247, 255, 0.9), rgba(246, 250, 255, 0.82));
-}
-html[data-theme="light"] .earthquake-analysis-summary { background: rgba(255, 255, 255, 0.62); }
-html[data-theme="light"] .earthquake-analysis-summary strong,
-html[data-theme="light"] .earthquake-analysis-subhead strong { color: #20364e; }
-html[data-theme="light"] .earthquake-analysis-section-empty { background: rgba(57, 91, 126, 0.06); color: #536b82; }
 html[data-theme="light"] .earthquake-analysis-section-point { fill: rgba(36, 147, 203, 0.76); stroke: rgba(255, 255, 255, 0.96); }
-html[data-theme="light"] .earthquake-analysis-plate-legend { color: #536b82; }
 html[data-theme="light"] .earthquake-analysis-plate-origin { fill: #f7fbff; }
-html[data-theme="light"] .earthquake-analysis-plate-button { border-color: rgba(36, 139, 201, 0.33); background: rgba(101, 183, 232, 0.15); color: #15668f; }
-html[data-theme="light"] .earthquake-distribution-presentation-card {
-  box-shadow: none;
-}
-html[data-theme="light"] .earthquake-distribution-result {
-  border-color: rgba(36, 139, 201, 0.2);
-  background: rgba(104, 190, 234, 0.13);
-}
-html[data-theme="light"] .earthquake-distribution-section-head strong { color: #20364e; }
-html[data-theme="light"] .earthquake-distribution-section-head span { color: #667d92; }
 html[data-theme="light"] :is(.earthquake-distribution-range-controls input, .earthquake-distribution-date-input) {
   border-color: rgba(72, 100, 132, 0.22);
   color: #20364e;
@@ -1424,34 +1366,6 @@ html[data-theme="light"] .hypocenter-date-wheel-highlight {
   background: rgba(89, 159, 207, 0.1);
 }
 
-html[data-theme="light"] .hypocenter-presentation {
-  border-color: rgba(68, 98, 128, 0.16);
-  background: rgba(225, 235, 244, 0.72);
-}
-
-html[data-theme="light"] .earthquake-distribution-presentation-card .hypocenter-presentation {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-html[data-theme="light"] .earthquake-distribution-presentation-card .hypocenter-presentation-switch::before {
-  box-shadow: none;
-}
-
-html[data-theme="light"] .hypocenter-presentation > span strong { color: #20364e; }
-html[data-theme="light"] .hypocenter-presentation > span small { color: #667d92; }
-html[data-theme="light"] .hypocenter-presentation-switch {
-  border-color: var(--segmented-track-border);
-  background: var(--segmented-track-background);
-  box-shadow: var(--segmented-track-shadow);
-}
-html[data-theme="light"] .hypocenter-presentation-switch button { color: #61768a; }
-html[data-theme="light"] .hypocenter-presentation-switch button.active {
-  background: transparent;
-  color: var(--segmented-active-label);
-  box-shadow: none;
-}
 html[data-theme="light"] .earthquake-distribution-note a { color: #087cb8; }
 
 html[data-theme="light"] .earthquake-tsunami-details {

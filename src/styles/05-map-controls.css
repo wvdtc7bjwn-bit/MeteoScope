@@ -133,7 +133,7 @@
   text-underline-offset: 2px;
 }
 
-[data-earthquake-map-layer="tsunamiInundation"][hidden] {
+[data-earthquake-map-layer][hidden] {
   display: none;
 }
 
