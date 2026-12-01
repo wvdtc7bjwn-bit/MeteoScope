@@ -212,6 +212,7 @@
 
   .mobile-context-dock {
     --mobile-dock-compact-switch-width: clamp(72px, 20vw, 86px);
+    --mobile-dock-summary-heading-height: 22px;
     position: fixed;
     right: auto;
     bottom: calc(max(0px, env(safe-area-inset-bottom)) + 76px);
@@ -530,7 +531,6 @@
 
   .mobile-dock-typhoon > .mobile-dock-loading-status,
   .mobile-dock-volcano > .mobile-dock-loading-status,
-  .is-summary-chart > .mobile-dock-loading-status,
   .mobile-dock-world-time-control.is-empty > .mobile-dock-loading-status {
     place-self: center;
   }
@@ -654,24 +654,12 @@
     white-space: nowrap;
   }
 
-  .mobile-dock-typhoon-text {
-    display: grid;
-    flex: 1 1 auto;
-    gap: 3px;
-    min-width: 0;
-  }
-
   .mobile-dock-typhoon-title-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     gap: 7px;
     min-width: 0;
-  }
-
-  .mobile-dock-typhoon-title-row > strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .mobile-dock-typhoon-classifications {
@@ -720,16 +708,6 @@
   .mobile-dock-typhoon-classification.is-strength.is-neutral {
     border-color: rgba(207, 232, 255, 0.18);
     background: rgba(104, 124, 145, 0.72);
-  }
-
-  .mobile-dock-typhoon-status {
-    overflow: hidden;
-    color: #9edfff;
-    font-size: 10px;
-    font-weight: 900;
-    line-height: 1.15;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .mobile-dock-typhoon-values {
@@ -899,14 +877,24 @@
     padding-bottom: 5px;
   }
 
-  .mobile-dock-earthquake-summary-page[data-mobile-earthquake-summary="tsunami"] {
-    grid-template-rows: 26px 66px;
+  .mobile-dock-typhoon-page,
+  .mobile-dock-earthquake-summary-page:is([data-mobile-earthquake-summary="tsunami"], .mobile-dock-tide) {
+    grid-template-rows: var(--mobile-dock-summary-heading-height) minmax(0, 1fr);
+    gap: 3px;
   }
 
-  .mobile-dock-summary-dots {
+  .mobile-dock-typhoon-page {
+    padding: 1px 18px 4px;
+  }
+
+  .mobile-dock-earthquake-summary-page:is([data-mobile-earthquake-summary="tsunami"], .mobile-dock-tide) {
+    padding: 0 18px 6px;
+  }
+
+  .mobile-context-dock > .mobile-dock-summary-dots {
     position: absolute;
     right: 84px;
-    bottom: 0;
+    bottom: 11px;
     display: flex;
     gap: 3px;
     pointer-events: auto;
@@ -932,11 +920,11 @@
 
   .mobile-dock-typhoon-page-heading > span,
   .mobile-dock-tsunami-heading,
-  .mobile-tide-empty-heading {
+  .mobile-tide-heading {
     display: grid;
     width: max-content;
     min-width: 88px;
-    height: 26px;
+    height: var(--mobile-dock-summary-heading-height, 26px);
     padding-inline: 12px;
     justify-self: start;
     place-items: center;
@@ -1117,17 +1105,8 @@
     white-space: nowrap;
   }
 
-  .mobile-dock-eew-supporting:is(.is-notice, .is-connection) {
+  .mobile-dock-eew-supporting.is-notice {
     color: #ffd0c7;
-  }
-
-  .mobile-dock-eew-connection-banner {
-    margin: 0;
-    color: #ffd0a3;
-    font-size: 9px;
-    font-weight: 850;
-    line-height: 1.2;
-    text-align: center;
   }
 
   .mobile-dock-earthquake-empty-state {
@@ -1288,13 +1267,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .is-event-summary .mobile-dock-eew-connection-banner {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .is-event-summary .mobile-dock-earthquake-headline strong {
     font-weight: 750;
   }
@@ -1433,15 +1405,10 @@
     gap: 6px;
     min-width: 0;
     min-height: 0;
-    padding-bottom: 6px;
   }
 
   .mobile-dock-tsunami-main.has-area-pager {
     grid-template-columns: var(--tsunami-summary-item-size) minmax(0, 1fr) max-content;
-  }
-
-  .mobile-dock-tsunami-main.is-no-bulletin {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .mobile-dock-tsunami-level {
@@ -1483,10 +1450,6 @@
     border-radius: 8px;
   }
 
-  .mobile-dock-tsunami-loading {
-    margin-bottom: 6px;
-  }
-
   .mobile-dock-typhoon-carousel { position: relative; height: 100%; min-height: 0; }
   .mobile-dock-typhoon-viewport { position: relative; height: 100%; overflow: hidden; margin-inline: -18px; }
   .mobile-dock-typhoon-track {
@@ -1503,14 +1466,10 @@
     width: 50%;
     height: 100%;
     min-width: 0;
-    padding: 1px 18px 4px;
     box-sizing: border-box;
     display: grid;
-    grid-template-rows: 22px minmax(0, 1fr);
-    gap: 3px;
   }
   .mobile-dock-typhoon-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 700; }
-  .mobile-dock-typhoon-page-heading > span { height: 22px; }
   .mobile-dock-typhoon-page-heading .mobile-dock-typhoon-switch { font-size: 10px; line-height: 1.1; min-height: 22px; }
   .mobile-dock-typhoon-page-heading > small { font-size: 10px; font-weight: 500; }
   .mobile-dock-typhoon-page .mobile-dock-typhoon { height: 100%; min-height: 0; padding: 0; }
@@ -1603,15 +1562,24 @@
     .mobile-dock-world-model-toggle > i { display: none; }
   }
 
-  .mobile-dock-typhoon-empty {
+  .mobile-dock-empty-message {
     align-self: center;
     overflow: hidden;
-    color: rgba(224, 236, 249, 0.84);
+    padding: 12px 8px;
+    color: #c5d0df;
     font-size: 13px;
     font-weight: 900;
+    line-height: 1.5;
     text-align: center;
     text-overflow: ellipsis;
+  }
+
+  .mobile-dock-empty-message.is-no-bulletin {
     white-space: nowrap;
+  }
+
+  html[data-theme="light"] .mobile-dock-empty-message {
+    color: #36516b;
   }
 
   .mobile-dock-tsunami-text strong {
@@ -1628,12 +1596,6 @@
 
   .mobile-dock-tsunami-text > strong:not(:last-child) {
     -webkit-line-clamp: 1;
-  }
-
-  .mobile-dock-tsunami-main.is-no-bulletin strong {
-    display: block;
-    font-size: clamp(12px, 3.6vw, 15px);
-    white-space: nowrap;
   }
 
   .mobile-dock-tsunami-area > strong[hidden] {
@@ -1693,19 +1655,15 @@
     }
   }
 
-  .mobile-dock-tide {
-    display: grid;
-    grid-template-rows: 26px 62px;
-    align-content: center;
-    gap: 3px;
-  }
-
-  .mobile-tide-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto 26px;
+  .mobile-dock-chart-head {
+    display: flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
+  }
+
+  .mobile-dock-chart-head > .mobile-tide-heading {
+    margin-inline-end: auto;
   }
 
   .mobile-tide-station {
@@ -1715,83 +1673,85 @@
     min-width: 0;
   }
 
-  .mobile-tide-station > span {
-    color: #6fdcff;
-    font-size: 8px;
-    font-weight: 900;
+  .mobile-tide-content {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 3px;
+    min-height: 0;
+  }
+
+  .mobile-tide-reading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
   }
 
   .mobile-tide-station strong {
-    overflow: hidden;
     color: #f4faff;
-    font-size: 13px;
     font-weight: 950;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .mobile-tide-station small {
     overflow: hidden;
     color: rgba(211, 228, 243, 0.64);
-    font-size: 8px;
     font-weight: 750;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .mobile-tide-latest {
-    display: grid;
-    gap: 1px;
-    text-align: right;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: baseline;
+    gap: 5px;
+    white-space: nowrap;
   }
 
   .mobile-tide-latest strong {
     color: #f4faff;
-    font-size: 15px;
     font-weight: 950;
     line-height: 1;
   }
 
   .mobile-tide-latest span {
     color: rgba(211, 228, 243, 0.7);
-    font-size: 8px;
     font-weight: 800;
   }
 
-  .mobile-tide-close {
+  .mobile-dock-chart-close {
     position: relative;
-    width: 26px;
-    height: 26px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
     padding: 0;
     border: 1px solid rgba(174, 204, 230, 0.2);
-    border-radius: 9px;
+    border-radius: 50%;
+    color: #d8e7f5;
     background: rgba(7, 17, 33, 0.22);
   }
 
-  .mobile-tide-close::before,
-  .mobile-tide-close::after {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 12px;
-    height: 1.5px;
-    border-radius: 999px;
-    background: #d8e7f5;
+  .mobile-dock-chart-close::before {
+    --chart-back-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m14 6-6 6 6 6' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    width: 18px;
+    height: 18px;
+    background: currentColor;
+    -webkit-mask: var(--chart-back-icon) center / contain no-repeat;
+    mask: var(--chart-back-icon) center / contain no-repeat;
     content: "";
   }
 
-  .mobile-tide-close::before { transform: translate(-50%, -50%) rotate(45deg); }
-  .mobile-tide-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
-
   .mobile-tide-body {
-    position: relative;
     min-width: 0;
-    height: 62px;
+    min-height: 0;
   }
 
   .mobile-tide-period {
     min-width: 42px;
-    height: 24px;
+    height: 22px;
     padding: 0 8px;
     border: 1px solid rgba(109, 204, 242, 0.34);
     border-radius: 999px;
@@ -1802,17 +1762,14 @@
   }
 
   .mobile-tide-chart {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 62px;
+    position: relative;
+    height: 100%;
   }
 
   .mobile-tide-chart svg {
     display: block;
     width: 100%;
-    height: 52px;
+    height: calc(100% - 10px);
     overflow: visible;
   }
 
@@ -1856,7 +1813,6 @@
     position: absolute;
     bottom: 0;
     color: rgba(203, 221, 238, 0.58);
-    font-size: 7px;
     font-weight: 750;
   }
 
@@ -1872,7 +1828,6 @@
     justify-content: center;
     gap: 10px;
     color: rgba(211, 228, 242, 0.66);
-    font-size: 7px;
     font-weight: 800;
   }
 
@@ -1892,32 +1847,11 @@
 
   .mobile-tide-graph-status {
     display: grid;
-    height: 62px;
+    height: 100%;
     place-items: center;
     color: rgba(213, 229, 243, 0.72);
     font-size: 10px;
     font-weight: 800;
-  }
-
-  .mobile-tide-empty {
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    gap: 3px;
-    height: 62px;
-    color: rgba(211, 228, 243, 0.68);
-    text-align: center;
-  }
-
-  .mobile-tide-empty strong {
-    color: #edf7ff;
-    font-size: 12px;
-    font-weight: 900;
-  }
-
-  .mobile-tide-empty span {
-    font-size: 9px;
-    font-weight: 750;
   }
 
   .mobile-dock-range-input {
@@ -2298,97 +2232,84 @@
 #mobile-context-dock.has-amedas-chart {
   --glass-shell-static-background: rgba(12, 22, 38, 0.98);
   cursor: default;
-  padding-bottom: 6px;
+  padding-bottom: 17px;
 }
 
 .mobile-dock-amedas-chart {
+  --amedas-summary-close-space: 30px;
   position: relative;
+  display: grid;
   height: 100%;
-  padding-top: 2px;
+  padding-top: 1px;
   box-sizing: border-box;
 }
 
-.mobile-amedas-chart-back {
+.mobile-dock-amedas-chart > .mobile-dock-chart-close {
   position: absolute;
-  top: -2px;
-  right: 0;
+  top: 1px;
+  inset-inline-end: 0;
   z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
-  box-sizing: border-box;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--panel-soft);
-  color: var(--text);
-  font: inherit;
-  font-size: 11px;
-  cursor: pointer;
 }
 
-.mobile-amedas-chart-back > svg {
-  display: block;
-  width: 18px;
-  height: 18px;
-}
-
-.mobile-amedas-chart-back:hover {
+.mobile-dock-chart-close:hover {
   background: rgba(86, 183, 242, 0.14);
 }
 
-.mobile-amedas-chart-back:focus-visible {
+.mobile-dock-chart-close:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 
 #amedas-summary-chart {
   position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 3px;
+  min-height: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .is-summary-chart .amedas-temperature-chart-head {
-  min-height: 22px;
-  margin-bottom: 1px;
-  padding-right: 34px;
+  min-height: var(--mobile-dock-summary-heading-height, 22px);
+  margin: 0;
   gap: 8px;
+  padding-inline-end: var(--amedas-summary-close-space);
 }
 
 .is-summary-chart .amedas-temperature-chart-head > div:first-child {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
 }
 
-/* Past-day graphs have no latest-reading headline; leave room for inspection. */
-.is-summary-chart .amedas-temperature-chart-head:not(:has(.amedas-temperature-chart-current)) > div:first-child {
+/* Leave room for the inspected value and its full timestamp. */
+.is-summary-chart.is-inspecting .amedas-temperature-chart-head > div:first-child {
   max-width: calc(100% - 130px);
 }
 
 .is-summary-chart .amedas-temperature-chart-current {
   display: flex;
-  flex-direction: row-reverse;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
 }
 
-.is-summary-chart .amedas-temperature-chart-head > div:first-child strong {
+.is-summary-chart .amedas-temperature-chart-head > div:first-child strong,
+.mobile-tide-station strong {
   min-width: 0;
   overflow: hidden;
-  font-size: 14px;
-  line-height: 1.2;
+  font-size: 13px;
+  font-weight: 950;
+  line-height: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.is-summary-chart .amedas-temperature-chart-head span {
-  font-size: 10px;
-  line-height: 1.2;
+.is-summary-chart .amedas-temperature-chart-head span,
+.mobile-tide-station small,
+.mobile-tide-latest span {
+  font-size: 8px;
 }
 
 .is-summary-chart .amedas-temperature-chart-head > div:first-child span {
@@ -2397,18 +2318,52 @@
   white-space: nowrap;
 }
 
-.is-summary-chart .amedas-temperature-chart-current > .amedas-temperature-chart-value {
-  font-size: 18px;
+.is-summary-chart .amedas-temperature-chart-current > .amedas-temperature-chart-value,
+.mobile-tide-latest strong,
+.is-summary-chart .amedas-chart-inspection-reading strong {
+  font-size: 15px;
 }
 
-.is-summary-chart .amedas-temperature-chart-grid text,
-.is-summary-chart .amedas-temperature-chart-axis text {
+.is-summary-chart .amedas-temperature-chart-axis text,
+.mobile-tide-axis-start,
+.mobile-tide-axis-end,
+.mobile-tide-legend {
+  font-size: 7px;
+}
+
+.mobile-dock-amedas-plot {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.mobile-dock-amedas-plot .amedas-temperature-chart-plot {
+  height: 100%;
+}
+
+.mobile-dock-amedas-plot .amedas-temperature-chart-note {
+  margin: 2px 0 0;
+  font-size: 8px;
+  line-height: 1.2;
+}
+
+.is-summary-chart .amedas-temperature-chart-grid text {
   font-size: 8px;
 }
 
+.is-summary-chart .amedas-temperature-chart-axis line:first-of-type {
+  stroke: var(--muted);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+  stroke-dasharray: none;
+}
+
 .is-summary-chart .amedas-chart-inspection {
+  position: absolute;
+  inset: 0;
   min-height: 0;
   padding: 0;
+  pointer-events: none;
 }
 
 .is-summary-chart .amedas-chart-inspection-hint,
@@ -2418,22 +2373,24 @@
 
 .is-summary-chart .amedas-chart-inspection-reading {
   position: absolute;
-  top: 0;
-  right: 34px;
+  top: calc(var(--mobile-dock-summary-heading-height, 22px) / 2);
+  inset-inline-end: var(--amedas-summary-close-space);
   display: flex;
   flex-direction: row;
   align-items: baseline;
   gap: 6px;
   background: var(--glass-shell-static-background);
   line-height: 1.2;
+  transform: translateY(-50%);
 }
 
 .is-summary-chart .amedas-chart-inspection-reading[hidden] {
   display: none;
 }
 
-.is-summary-chart .amedas-chart-inspection-reading strong {
-  font-size: 18px;
+.is-summary-chart .amedas-chart-inspection-reading time {
+  order: 1;
+  font-size: 8px;
 }
 
 .is-summary-chart.is-inspecting .amedas-temperature-chart-current {
@@ -2441,7 +2398,13 @@
 }
 
 .is-summary-chart .amedas-temperature-chart-empty {
-  min-height: 30px;
-  padding: 0 34px 0 0;
+  margin: 0;
+  padding: 0;
   font-size: 12px;
+  text-align: center;
+}
+
+.is-summary-chart > :is(.amedas-temperature-chart-empty, .mobile-dock-loading-status) {
+  grid-row: 1 / -1;
+  place-self: center;
 }
