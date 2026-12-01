@@ -82,7 +82,8 @@ assert.equal(frames.length, 1, "Routine refreshes do not scroll again");
 console.log("AMeDAS loading stability: preserved height and one reveal after readiness passed");
 
 const compactSvg = context.buildAmedasDailyChartSvg([{minute: 0, value: 0}, {minute: 600, value: 1}], 0, 1, {id: "precipitation"}, 0, "1h", null, AMEDAS_SUMMARY_CHART_LAYOUT, "summary-inspection");
-assert.match(compactSvg, /viewBox="0 0 320 68"/);
+assert.match(compactSvg, /viewBox="0 0 320 68" preserveAspectRatio="none"/);
+assert.match(compactSvg, /<line x1="30" x2="316"[^>]*\/><text x="25"[^>]*text-anchor="end" dominant-baseline="central"/);
 assert.match(compactSvg, /aria-describedby="summary-inspection"/);
 assert.doesNotMatch(compactSvg, /amedas-daily-chart-inspection/);
 assert.equal([...compactSvg.matchAll(/<g><line/g)].length, 2, "Two readable range labels in the compact plot");
@@ -99,7 +100,8 @@ const start = panel.indexOf("function buildMobileContextDockContent(");
 vm.runInContext(panel.slice(start, panel.indexOf("\nfunction ", start + 10)), dockContext);
 for (const status of ["loading", "error", "ok"]) {
   const markup = dockContext.buildMobileContextDockContent({id: "amedas"}, {selectedAmedasStationId: "x", amedasSummaryChartVisible: true, amedasDailyChart: {status}});
-  assert.match(markup, /data-amedas-summary-back/);
+  assert.doesNotMatch(markup, /mobile-amedas-heading|>アメダス</);
+  assert.match(markup, /class="mobile-dock-chart-close"[^>]*data-amedas-summary-back/);
   assert.match(markup, /id="amedas-summary-chart"/);
   assert.doesNotMatch(markup, /data-mobile-amedas-metric=/);
 }

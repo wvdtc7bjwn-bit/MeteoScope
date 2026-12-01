@@ -19,15 +19,6 @@ html[lang="en"] #amedas-sub-tabs .amedas-sub-button {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 #settings-language-options > button { width: 100%; min-width: 0; }
-.mobile-dock-typhoon-empty {
-  color: #c5d0df;
-  font-size: 13px;
-  line-height: 1.5;
-  white-space: normal;
-  text-align: center;
-  padding: 12px 8px;
-}
-html[data-theme="light"] .mobile-dock-typhoon-empty { color: #36516b; }
 html[lang="en"] .warning-chat-toolbar { grid-template-columns: 122px minmax(0, 1fr) auto; gap: 8px; padding-inline: 12px; }
 html[lang="en"] :is(.mobile-dock-mode-switch, .warning-view-tabs) > .mobile-dock-action {
   padding-inline: 3px;

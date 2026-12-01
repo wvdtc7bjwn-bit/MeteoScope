@@ -41,12 +41,18 @@ const mockTyphoons = [
 ];
 const jmaMarkup = context.buildTyphoonMobileContextMarkup({ forecastMode: "jma", typhoons: mockTyphoons, selectedTyphoonId: "demo-2" });
 assert.match(jmaMarkup, /data-typhoon-id="demo-1"[^>]*>2\/2/);
+assert.match(jmaMarkup, /<strong>台風98号<\/strong>/);
 assert.equal((jmaMarkup.match(/data-typhoon-id=/g) ?? []).length, 1, "only one cycling control is rendered");
 assert.match(jmaMarkup, /925 hPa/);
 assert.match(jmaMarkup, /50 m\/s/);
 assert.match(jmaMarkup, /70 m\/s/);
 assert.match(jmaMarkup, /最大風速/);
 assert.match(jmaMarkup, /超大型/);
+for (const transitionStatus of ["台風5号は温帯低気圧に変わりました", "台風6号は熱帯低気圧に変わりました"]) {
+  const transitionMarkup = context.buildTyphoonMobilePageMarkup({ typhoons: [{ ...mockTyphoons[1], transitionStatus }] });
+  assert(transitionMarkup.includes(`<div class="mobile-dock-empty-message" role="status">${transitionStatus}</div>`));
+  assert.doesNotMatch(transitionMarkup, /mobile-dock-typhoon-title-row|mobile-dock-typhoon-classifications|mobile-dock-typhoon-values/);
+}
 language = "en";
 assert.match(context.buildTyphoonMobileContextMarkup(data), /JST/);
 assert.match(context.buildTyphoonMobileContextMarkup(data), /Hide ECMWF IFS ENS/);

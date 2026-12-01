@@ -1884,14 +1884,8 @@ function buildDescription(tab, state) {
       if (state.status === "error") return "火山情報を取得できませんでした。前回取得した情報の最新性を確認できていません。";
       return `気象庁発表の噴火警報・予報、解説情報、観測報、${getVolcanoAshForecastLabel()}を表示しています。`;
     }
-    if (state.status === "loading") {
-      return localizeText("気象庁防災情報XMLから地震情報を取得中です。");
-    }
-    if (state.status === "error") {
-      return localizeText("地震情報を取得できませんでした。");
-    }
     const count = state.data?.earthquakes?.length ?? 0;
-    return count > 0 ? "" : localizeText("直近の地震情報はありません。");
+    return count > 0 ? "" : localizeText(getRecentEarthquakeStatusLabel(state.recentEarthquakeStatus));
   }
   if (tab.id === "radar" && state.weatherChartEnabled) {
     if (state.weatherChartStatus === "loading") return "天気図データを取得中です。";
@@ -2886,7 +2880,7 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView, 
     if (state.selectedAmedasStationId && state.amedasSummaryChartVisible) {
       const isEnglish = getCurrentLanguage() === "en";
       return `<div class="mobile-dock-amedas-chart" data-mobile-dock-control>
-        <button type="button" class="mobile-amedas-chart-back" data-mobile-dock-control data-amedas-summary-back aria-label="${isEnglish ? "Back to AMeDAS metrics" : "アメダスの項目選択に戻る"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button>
+        <button type="button" class="mobile-dock-chart-close" data-mobile-dock-control data-amedas-summary-back aria-label="${isEnglish ? "Back to AMeDAS metrics" : "アメダスの項目選択に戻る"}"></button>
         <section id="amedas-summary-chart" class="amedas-temperature-chart is-summary-chart" aria-live="polite"></section>
       </div>`;
     }
@@ -2978,10 +2972,9 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView, 
       state.data?.tsunami,
       state.data?.tsunamiStatus,
       state.data?.tideObservation,
-      state.status,
+      state.recentEarthquakeStatus,
       state.data?.eewSummaryOverride ? null : state.data?.eew,
       state.data?.eewEvents,
-      state.data?.eewConnection,
       Boolean(state.data?.eewSummaryOverride),
       state.recentEarthquakeScope
     );
@@ -2996,14 +2989,12 @@ function isSegmentButtonActive(button) {
 }
 
 function buildTideObservationMobileContextMarkup(tideObservation = {}) {
+  const heading = `<div class="mobile-tide-heading">${escapeHtml(localizeText("潮位観測"))}</div>`;
   const station = tideObservation.station;
   if (!station) {
     return `
-      <div class="mobile-tide-empty-heading">潮位観測</div>
-      <div class="mobile-tide-empty">
-        <strong>観測点を選択</strong>
-        <span>地図上の潮位観測点をタップしてください</span>
-      </div>
+      ${heading}
+      <div class="mobile-dock-empty-message">${escapeHtml(localizeText("地図上の潮位観測点をタップしてください"))}</div>
     `;
   }
   const rangeHours = [1, 6, 12, 24].includes(Number(tideObservation.rangeHours))
@@ -3025,12 +3016,8 @@ function buildTideObservationMobileContextMarkup(tideObservation = {}) {
       : buildMobileDockLoadingStatus("潮位を読み込み中")}</div>`;
 
   return `
-      <div class="mobile-tide-head">
-        <div class="mobile-tide-station">
-          <span>潮位観測</span>
-          <strong>${escapeHtml(station.name)}</strong>
-          <small>${escapeHtml([station.agency, latestTime].filter(Boolean).join(" / "))}</small>
-        </div>
+      <div class="mobile-dock-chart-head">
+        ${heading}
         <button
           type="button"
           class="mobile-tide-period"
@@ -3038,14 +3025,20 @@ function buildTideObservationMobileContextMarkup(tideObservation = {}) {
           data-tide-range-hours="${nextRangeHours}"
           aria-label="表示期間 ${escapeHtml(rangeLabel)}。タップで${escapeHtml(nextRangeLabel)}に変更"
         >${escapeHtml(rangeLabel)}</button>
-        <div class="mobile-tide-latest">
-          <strong>${escapeHtml(observed)}</strong>
-          <span>${escapeHtml(deviation)}</span>
-        </div>
-        <button type="button" class="mobile-tide-close" data-mobile-dock-control data-tide-observation-close aria-label="潮位グラフを閉じる"></button>
+        <button type="button" class="mobile-dock-chart-close" data-mobile-dock-control data-tide-observation-close aria-label="潮位グラフを閉じる"></button>
       </div>
-      <div class="mobile-tide-body">
-        ${graph}
+      <div class="mobile-tide-content">
+        <div class="mobile-tide-reading">
+          <div class="mobile-tide-station">
+            <strong>${escapeHtml(station.name)}</strong>
+            <small>${escapeHtml([station.agency, latestTime].filter(Boolean).join(" / "))}</small>
+          </div>
+          <div class="mobile-tide-latest">
+            <strong>${escapeHtml(observed)}</strong>
+            <span>${escapeHtml(deviation)}</span>
+          </div>
+        </div>
+        <div class="mobile-tide-body">${graph}</div>
       </div>
   `;
 }
@@ -3066,7 +3059,6 @@ function buildTideObservationGraph(tideObservation, rangeHours) {
   const includeDate = rangeHours >= 12;
   const startLabel = formatTideAxisTime(graph.points[0].time, includeDate);
   const endLabel = formatTideAxisTime(graph.points.at(-1).time, includeDate);
-
   return `
     <div class="mobile-tide-chart">
       <svg viewBox="0 0 ${graph.width} ${graph.height}" preserveAspectRatio="none" role="img" aria-label="${escapeHtml(`${stationGraphLabel(tideObservation.station)}の潮位グラフ`)}">
@@ -3387,10 +3379,10 @@ function buildTyphoonMobileContextMarkup(data = {}, status = "ok") {
             </section>
           `).join("")}
         </div>
-        <div class="mobile-dock-typhoon-dots mobile-dock-summary-dots" role="group" aria-label="${isEnglish ? "Display source" : "表示元"}">
-          ${pages.map(([id, label]) => `<button type="button" class="${id === mode ? "active" : ""}" data-mobile-dock-control data-typhoon-forecast-mode="${id}" aria-pressed="${id === mode}" aria-label="${label}"></button>`).join("")}
-        </div>
       </div>
+    </div>
+    <div class="mobile-dock-typhoon-dots mobile-dock-summary-dots" role="group" aria-label="${isEnglish ? "Display source" : "表示元"}">
+      ${pages.map(([id, label]) => `<button type="button" class="${id === mode ? "active" : ""}" data-mobile-dock-control data-typhoon-forecast-mode="${id}" aria-pressed="${id === mode}" aria-label="${label}"></button>`).join("")}
     </div>
   `;
 }
@@ -3519,13 +3511,17 @@ function buildTyphoonMobilePageMarkup(data = {}, status = "ok") {
     return `<div class="mobile-dock-content mobile-dock-typhoon" aria-busy="true">${buildMobileDockLoadingStatus("台風情報を読み込み中")}</div>`;
   }
   if (status === "error" && !typhoons.length) {
-    return `<div class="mobile-dock-content mobile-dock-typhoon"><div class="mobile-dock-typhoon-empty" role="status">${escapeHtml(localizeText("台風情報を取得できませんでした。"))}</div></div>`;
+    return `<div class="mobile-dock-content mobile-dock-typhoon"><div class="mobile-dock-empty-message" role="status">${escapeHtml(localizeText("台風情報を取得できませんでした。"))}</div></div>`;
   }
   if (!typhoons.length || data.hasTyphoon === false) {
-    return `<div class="mobile-dock-content mobile-dock-typhoon"><div class="mobile-dock-typhoon-empty">${escapeHtml(NO_TYPHOON_MESSAGE)}</div></div>`;
+    return `<div class="mobile-dock-content mobile-dock-typhoon"><div class="mobile-dock-empty-message is-no-bulletin" role="status">${escapeHtml(localizeText(NO_TYPHOON_MESSAGE))}</div></div>`;
   }
   const selectedTyphoonId = data.selectedTyphoonId ?? "";
   const { activeIndex, activeTyphoon } = getActiveTyphoonSelection(typhoons, selectedTyphoonId);
+  const transitionStatus = activeTyphoon?.transitionStatus ?? activeTyphoon?.details?.transitionStatus;
+  if (transitionStatus) {
+    return `<div class="mobile-dock-content mobile-dock-typhoon"><div class="mobile-dock-empty-message" role="status">${escapeHtml(localizeText(transitionStatus))}</div></div>`;
+  }
   const name = activeTyphoon?.details?.name ?? activeTyphoon?.name ?? `台風 ${activeIndex + 1}`;
   const summaryName = formatTyphoonSummaryName(name);
   const pressure = normalizeSummaryValue(activeTyphoon?.details?.pressure);
@@ -3539,18 +3535,13 @@ function buildTyphoonMobilePageMarkup(data = {}, status = "ok") {
       `).join("")}
     </span>
   ` : "";
-  const transitionStatus = activeTyphoon?.transitionStatus ?? activeTyphoon?.details?.transitionStatus ?? "";
-
   return `
     <div class="mobile-dock-content mobile-dock-typhoon">
 
       <div class="mobile-dock-typhoon-main">
-        <div class="mobile-dock-typhoon-text">
-          <div class="mobile-dock-typhoon-title-row">
-            <strong>${escapeHtml(summaryName)}</strong>
-            ${summaryClassificationMarkup}
-          </div>
-          ${transitionStatus ? `<span class="mobile-dock-typhoon-status">${escapeHtml(transitionStatus)}</span>` : ""}
+        <div class="mobile-dock-typhoon-title-row">
+          <strong>${escapeHtml(summaryName)}</strong>
+          ${summaryClassificationMarkup}
         </div>
         <div class="mobile-dock-typhoon-values" aria-label="台風の解析値">
           <span><em>中心気圧</em>${escapeHtml(pressure)}</span>
@@ -3595,17 +3586,12 @@ function buildEarthquakeMobileContextMarkup(
   tsunami,
   tsunamiStatus,
   tideObservation,
-  status = "ok",
+  status = "loading",
   eew = null,
   eewEvents = [],
-  eewConnection = null,
   isInfoOverride = false,
   recentScope = null
 ) {
-  const eewConnectionNotice = eewConnection?.status
-    && !["connected", "stopped"].includes(eewConnection.status)
-    ? `<p class="mobile-dock-eew-connection-banner" role="status">EEW受信を再接続中</p>`
-    : "";
   if (eew) {
     const isCancellation = eew.isCancel === true;
     const simulationPending = eew.isSimulation && eew.waitingForDetection;
@@ -3710,12 +3696,9 @@ function buildEarthquakeMobileContextMarkup(
   }
   if (!earthquake) {
     const isLoading = status === "loading";
-    const statusText = status === "error"
-        ? localizeText("地震情報を取得できませんでした。")
-        : localizeText("直近の地震情報はありません。");
     const primaryMarkup = buildEarthquakeMobileRecentContent(recentScope, `
-      <div class="mobile-dock-earthquake-empty-state${isLoading ? " is-loading" : ""}" role="${status === "error" ? "alert" : "status"}" aria-live="polite" aria-busy="${isLoading}">
-        ${eewConnectionNotice || (isLoading ? buildMobileDockLoadingStatus("地震情報を読み込み中") : escapeHtml(statusText))}
+      <div class="mobile-dock-earthquake-empty-state${isLoading ? " is-loading" : ""}">
+        ${buildRecentEarthquakeStatusContent(status)}
       </div>
     `);
     return buildMobileEarthquakeSummaryCarousel({
@@ -3761,7 +3744,7 @@ function buildEarthquakeMobileContextMarkup(
         statusLabel: isInfoOverride ? earthquake?.reportTitle || "地震情報" : "発生時刻：",
         time, place: formatEarthquakeHypocenterText(earthquake), magnitude, depth,
         longPeriodMarkup: renderLongPeriodSummary(earthquake.longPeriod),
-        actionMarkup: nearbyAction, noticeMarkup: eewConnectionNotice, tsunamiMarkup
+        actionMarkup: nearbyAction, tsunamiMarkup
       })}
     </div>
   `);
@@ -3794,7 +3777,7 @@ function getEarthquakeDepthMetric(depth) {
   return depth === "調査中" ? { text: "深さ —", title: ' title="深さ調査中"' } : { text: depth, title: "" };
 }
 
-function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, depth, actionMarkup = "", noticeMarkup = "", tsunamiMarkup = "", longPeriodMarkup = "" }) {
+function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, depth, actionMarkup = "", tsunamiMarkup = "", longPeriodMarkup = "" }) {
   const magnitudePending = magnitude === "調査中";
   const magnitudeLabel = magnitudePending ? "M —" : magnitude && magnitude !== "--" ? magnitude : "詳細確認中";
   const depthMetric = getEarthquakeDepthMetric(depth);
@@ -3805,7 +3788,6 @@ function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, d
       <div class="mobile-dock-earthquake-status-line">
         <span class="mobile-dock-earthquake-status-label" title="${escapeHtml(statusLabel)}">${escapeHtml(statusLabel)}</span>
         <time class="mobile-dock-earthquake-time" title="${escapeHtml(displayTime)}">${escapeHtml(displayTime)}</time>
-        ${noticeMarkup}
       </div>
       <div class="mobile-dock-earthquake-headline">
         <strong title="${escapeHtml(place)}">${escapeHtml(place)}</strong>
@@ -3848,6 +3830,18 @@ function buildWorldEarthquakeEventSummary(state, selectedId) {
 
 function buildEarthquakeMobileRecentContent(scope, summaryMarkup) {
   return `${buildEarthquakeMobileViewSwitch("recent", scope)}${summaryMarkup}`;
+}
+
+function getRecentEarthquakeStatusLabel(status) {
+  if (status === "ok") return "直近の地震情報はありません。";
+  if (status === "error") return "地震情報を取得できませんでした。";
+  return "地震情報を読み込み中";
+}
+
+function buildRecentEarthquakeStatusContent(status) {
+  const label = getRecentEarthquakeStatusLabel(status);
+  if (status !== "ok" && status !== "error") return buildMobileDockLoadingStatus(label);
+  return `<span role="${status === "error" ? "alert" : "status"}">${escapeHtml(localizeText(label))}</span>`;
 }
 
 function getTyphoonClassificationItems(details = {}) {
@@ -3906,18 +3900,18 @@ function buildMobileEarthquakeSummaryCarousel({
             ${buildTideObservationMobileContextMarkup(tideObservation)}
           </section>
         </div>
-        <div class="mobile-dock-earthquake-summary-dots mobile-dock-summary-dots" aria-label="${isEnglish ? "Choose a summary" : "要約表示の切り替え"}">
-          ${summaryPages.map(([page, label]) => `
-            <button
-              type="button"
-              data-mobile-dock-control
-              data-mobile-earthquake-summary-dot="${page}"
-              data-mobile-earthquake-summary-target="${page}"
-              aria-label="${isEnglish ? `Show ${localizeText(label, "en")}` : `${label}へ切り替え`}"
-            ></button>
-          `).join("")}
-        </div>
       </div>
+    </div>
+    <div class="mobile-dock-earthquake-summary-dots mobile-dock-summary-dots" role="group" aria-label="${isEnglish ? "Choose a summary" : "要約表示の切り替え"}">
+      ${summaryPages.map(([page, label]) => `
+        <button
+          type="button"
+          data-mobile-dock-control
+          data-mobile-earthquake-summary-dot="${page}"
+          data-mobile-earthquake-summary-target="${page}"
+          aria-label="${isEnglish ? `Show ${localizeText(label, "en")}` : `${label}へ切り替え`}"
+        ></button>
+      `).join("")}
     </div>
   `;
 }
@@ -3928,11 +3922,7 @@ function buildMobileTsunamiSummaryMarkup(earthquake, tsunami, tsunamiStatus) {
     return `<div class="mobile-dock-earthquake-empty-state mobile-dock-tsunami-loading is-loading">${buildMobileDockLoadingStatus(state.label)}</div>`;
   }
   if (state.noBulletin) {
-    return `<div class="mobile-dock-tsunami-main is-no-bulletin">
-      <div class="mobile-dock-tsunami-text" role="status">
-        <strong>${escapeHtml(localizeText(state.label))}</strong>
-      </div>
-    </div>`;
+    return `<div class="mobile-dock-empty-message is-no-bulletin" role="status">${escapeHtml(localizeText(state.label))}</div>`;
   }
   const report = state.tsunami;
   const areas = (report?.areas ?? [])
@@ -3945,7 +3935,7 @@ function buildMobileTsunamiSummaryMarkup(earthquake, tsunami, tsunamiStatus) {
   const level = areas[selectedIndex]?.level ?? state.level;
   const latestObservation = report?.observations?.[0] ?? report?.offshoreObservations?.[0];
   const reportTime = formatMobileEarthquakeTime(report?.reportTime);
-  const title = latestObservation?.stationName
+  const title = (report?.expired ? state.label : latestObservation?.stationName)
     || (state.level === "none" ? "警報・注意報なし" : state.label || "発表状況を確認中");
   const observationDetail = !areas.length && latestObservation
     ? [
@@ -3954,7 +3944,7 @@ function buildMobileTsunamiSummaryMarkup(earthquake, tsunami, tsunamiStatus) {
     ].filter(Boolean).join(" · ")
     : "";
   const statusText = reportTime !== "--"
-    ? `発表 ${reportTime}`
+    ? `${report?.awaitingXml ? (report.source === "wolfx" ? localizeText("Wolfx速報") : localizeText("照合中")) : localizeText("発表")} ${reportTime}`
     : latestObservation ? "観測情報" : "受信状況";
   const areaMarkup = areas.map((area, index) => `
     <strong data-mobile-tsunami-area="${escapeHtml(area.code || area.name)}" data-level="${escapeHtml(area.level)}"${index === selectedIndex ? "" : " hidden"}>${escapeHtml(area.name)}</strong>
@@ -5708,7 +5698,7 @@ function renderAmedasDailyChart(tab, state, metric, root = document.getElementBy
   if (chart.status === "loading") {
     // Retain the previous chart's footprint so the ranking below cannot jump
     // into its place while the replacement observation is fetched.
-    root.style.minHeight = `${root.getBoundingClientRect().height}px`;
+    if (!compact) root.style.minHeight = `${root.getBoundingClientRect().height}px`;
     root.innerHTML = compact
       ? buildMobileDockLoadingStatus("AMeDAS観測値を読み込み中")
       : `${periodToggle}<p class="amedas-temperature-chart-empty">${escapeHtml(chart.stationName || "観測点")}の${escapeHtml(getAmedasDailySeriesTitle(metric.id, seriesDayOffset, precipitationPeriod.id))}を読み込んでいます...</p>`;
@@ -5733,6 +5723,9 @@ function renderAmedasDailyChart(tab, state, metric, root = document.getElementBy
   const temperatureNormal = !compact && metric.id === "temperature" ? chart.data?.temperatureNormal : null;
   const chartLayout = compact ? AMEDAS_SUMMARY_CHART_LAYOUT : AMEDAS_CHART_LAYOUT;
   const inspectionId = `${root.id || "amedas-daily-chart"}-inspection`;
+  const graph = buildAmedasDailyChartSvg(points, chart.data?.min, chart.data?.max, metric, seriesDayOffset, precipitationPeriod.id, temperatureNormal, chartLayout, inspectionId, chart.data);
+  const unavailableNote = chart.data?.unavailableDates?.length
+    ? `<p class="amedas-temperature-chart-note">${escapeHtml(chart.data.unavailableDates.map(formatAmedasChartDate).join("・"))}${getCurrentLanguage() === "en" ? ": observations unavailable" : "の観測値を取得できませんでした。"}</p>` : "";
   root.style.setProperty("--amedas-series-color", metric.id === "temperature" ? "#E6EDF5" : metric.color);
   root.style.setProperty("--amedas-gust-color", metric.color);
   root.innerHTML = `
@@ -5758,8 +5751,7 @@ function renderAmedasDailyChart(tab, state, metric, root = document.getElementBy
         ${buildAmedasTemperatureNormalLegend(temperatureNormal, metric, chart.data?.normalSegments)}
       </div>
     ` : ""}
-    ${buildAmedasDailyChartSvg(points, chart.data?.min, chart.data?.max, metric, seriesDayOffset, precipitationPeriod.id, temperatureNormal, chartLayout, inspectionId, chart.data)}
-    ${chart.data?.unavailableDates?.length ? `<p class="amedas-temperature-chart-note">${escapeHtml(chart.data.unavailableDates.map(formatAmedasChartDate).join("・"))}${getCurrentLanguage() === "en" ? ": observations unavailable" : "の観測値を取得できませんでした。"}</p>` : ""}
+    ${compact ? `<div class="mobile-dock-amedas-plot">${graph}${unavailableNote}</div>` : `${graph}${unavailableNote}`}
     <div class="amedas-chart-inspection" id="${inspectionId}">
       <p class="amedas-chart-inspection-hint">${getCurrentLanguage() === "en" ? (compact ? "Trace to inspect observations" : "Trace the graph to inspect observations. Use arrow keys when focused.") : (compact ? "なぞって時刻ごとの観測値を確認" : "グラフをなぞると観測値を表示（キーボードは←→）")}</p>
       <div class="amedas-chart-inspection-reading" hidden aria-live="off"><time></time><strong></strong><small></small></div>
@@ -5804,6 +5796,7 @@ function buildAmedasDailyChartPeriodToggle(dayOffset) {
 
 function buildAmedasDailyChartSvg(points, minValue, maxValue, metric, dayOffset = 0, precipitationPeriodId = "1h", temperatureNormal = null, layout = AMEDAS_CHART_LAYOUT, inspectionId = "amedas-daily-chart-inspection", timeline = {}) {
   const { width, height, inset } = layout;
+  const compact = layout === AMEDAS_SUMMARY_CHART_LAYOUT;
   const plotWidth = width - inset.left - inset.right;
   const plotHeight = height - inset.top - inset.bottom;
   const isPrecipitation = metric.id === "precipitation";
@@ -5815,7 +5808,7 @@ function buildAmedasDailyChartSvg(points, minValue, maxValue, metric, dayOffset 
     : [];
   const chartMinimum = Math.min(...[minValue, ...normalValues].filter(Number.isFinite));
   const chartMaximum = Math.max(...[maxValue, ...normalValues].filter(Number.isFinite));
-  const gustMax = metric.id === "wind" && layout !== AMEDAS_SUMMARY_CHART_LAYOUT
+  const gustMax = metric.id === "wind" && !compact
     ? Math.max(...points.map((point) => point.gust).filter(Number.isFinite), Number.NEGATIVE_INFINITY)
     : Number.NEGATIVE_INFINITY;
   const { min, max, ticks } = getAmedasChartAxis(
@@ -5829,10 +5822,11 @@ function buildAmedasDailyChartSvg(points, minValue, maxValue, metric, dayOffset 
     .map((segment) => segment.map((point) => `${xFor(point.minute).toFixed(1)},${yFor(point[valueKey]).toFixed(1)}`));
   const segments = buildSegments("value");
 
-  const gridTicks = layout === AMEDAS_SUMMARY_CHART_LAYOUT ? [ticks[0], ticks.at(-1)] : ticks;
+  const gridTicks = compact ? [ticks[0], ticks.at(-1)] : ticks;
   const grids = gridTicks.map((value) => {
     const y = yFor(value).toFixed(1);
-    return `<g><line x1="${inset.left}" x2="${width - inset.right}" y1="${y}" y2="${y}"/><text x="${inset.left - 8}" y="${Number(y) + 4}" text-anchor="end">${formatAmedasDailyAxis(value, metric)}</text></g>`;
+    const labelY = compact ? y : Number(y) + 4;
+    return `<g><line x1="${inset.left}" x2="${width - inset.right}" y1="${y}" y2="${y}"/><text x="${inset.left - (compact ? 5 : 8)}" y="${labelY}" text-anchor="end"${compact ? ' dominant-baseline="central"' : ""}>${formatAmedasDailyAxis(value, metric)}</text></g>`;
   }).join("");
   const times = [0, 1, 2, 3, 4].map(index => {
     const minute = index * rangeMinutes / 4;
@@ -5842,7 +5836,7 @@ function buildAmedasDailyChartSvg(points, minValue, maxValue, metric, dayOffset 
       ? `${formatAmedasChartDate(timeline.dates?.[minute / 1440])} ` : "";
     const label = `${date}${String(hour).padStart(2, "0")}${getCurrentLanguage() === "en" ? "" : "時"}`;
     const anchor = index === 0 ? "start" : index === 4 ? "end" : "middle";
-    return `<line${rangeMinutes === 2880 && minute === 1440 ? ' class="amedas-chart-day-boundary"' : ""} x1="${x}" x2="${x}" y1="${inset.top}" y2="${height - inset.bottom}"/><text x="${x}" y="${height - 5}" text-anchor="${anchor}">${label}</text>`;
+    return `<line${rangeMinutes === 2880 && minute === 1440 ? ' class="amedas-chart-day-boundary"' : ""} x1="${x}" x2="${x}" y1="${inset.top}" y2="${height - inset.bottom}"/><text x="${x}" y="${height - (compact ? 2 : 5)}" text-anchor="${anchor}">${label}</text>`;
   }).join("");
   const shapes = isPrecipitation && !isRollingPrecipitation
     ? points.filter(point => Number.isFinite(point.value) && point.value > 0).map((point) => {
@@ -5854,7 +5848,7 @@ function buildAmedasDailyChartSvg(points, minValue, maxValue, metric, dayOffset 
     : segments.map((items) => metric.id === "snow" && items.length === 1
       ? `<circle cx="${items[0].split(",")[0]}" cy="${items[0].split(",")[1]}" r="2"/>`
       : `<polyline points="${items.join(" ")}"/>`).join("");
-  const gustPaths = metric.id === "wind" && layout !== AMEDAS_SUMMARY_CHART_LAYOUT
+  const gustPaths = metric.id === "wind" && !compact
     ? buildSegments("gust").map((items) => `<polyline points="${items.join(" ")}"/>`).join("")
     : "";
   const referenceLines = buildAmedasTemperatureNormalLines(temperatureNormal, metric, inset, width, yFor, normalSegments, xFor);
@@ -5863,7 +5857,7 @@ function buildAmedasDailyChartSvg(points, minValue, maxValue, metric, dayOffset 
     ? `<circle class="amedas-chart-latest" cx="${xFor(latestPoint.minute).toFixed(1)}" cy="${yFor(latestPoint.value).toFixed(1)}" r="3.5"/>` : "";
 
   return `
-    <svg class="amedas-temperature-chart-plot" viewBox="0 0 ${width} ${height}" data-axis-min="${min}" data-axis-max="${max}" tabindex="0" aria-describedby="${inspectionId}" role="img" aria-label="${escapeHtml(getAmedasDailySeriesTitle(metric.id, dayOffset, precipitationPeriodId))}">
+    <svg class="amedas-temperature-chart-plot" viewBox="0 0 ${width} ${height}"${compact ? ' preserveAspectRatio="none"' : ""} data-axis-min="${min}" data-axis-max="${max}" tabindex="0" aria-describedby="${inspectionId}" role="img" aria-label="${escapeHtml(getAmedasDailySeriesTitle(metric.id, dayOffset, precipitationPeriodId))}">
       <g class="amedas-temperature-chart-grid">${grids}</g>
       <g class="amedas-temperature-chart-axis">${times}</g>
       ${referenceLines ? `<g class="amedas-temperature-chart-reference-lines">${referenceLines}</g>` : ""}
@@ -6433,24 +6427,8 @@ function renderEarthquakeList(tab, state) {
     return;
   }
 
-  if (state.status === "loading") {
-    renderRecent(`<div class="earthquake-empty" role="status" aria-live="polite">${escapeHtml(
-      localizeText("気象庁防災情報XMLから地震情報を取得中です。")
-    )}</div>`);
-    return;
-  }
-
-  if (state.status === "error") {
-    renderRecent(`<div class="earthquake-empty" role="alert">${escapeHtml(
-      localizeText("気象庁防災情報XMLから地震情報を取得できませんでした。")
-    )}</div>`);
-    return;
-  }
-
   if (!earthquakes.length) {
-    renderRecent(`<div class="earthquake-empty">${escapeHtml(
-      localizeText("直近の地震情報はありません。")
-    )}</div>`);
+    renderRecent(`<div class="earthquake-empty">${buildRecentEarthquakeStatusContent(state.recentEarthquakeStatus)}</div>`);
     return;
   }
 
@@ -7483,10 +7461,13 @@ function getCurrentTsunamiState(earthquake, tsunami, status) {
   if (["loading", "checking"].includes(status) && !tsunami) {
     return {level:"unknown",label:status === "loading" ? "津波情報を読み込み中" : "津波情報を照合中",tsunami:null,waiting:true};
   }
+  if (status === "unavailable" && !tsunami) {
+    return {level:"unavailable",label:"津波情報未確認",tsunami:null};
+  }
   if (status === "available" && tsunami) {
     return {
       level: tsunami.highestLevel,
-      label: tsunami.isCancellation ? "解除" : tsunami.highestLevel === "unknown" ? "津波情報未確認" : getTsunamiLevelLabel(tsunami.highestLevel),
+      label: tsunami.expired ? "津波予報の有効期限切れ" : tsunami.isCancellation ? "解除" : tsunami.highestLevel === "unknown" ? "津波情報未確認" : getTsunamiLevelLabel(tsunami.highestLevel),
       tsunami
     };
   }

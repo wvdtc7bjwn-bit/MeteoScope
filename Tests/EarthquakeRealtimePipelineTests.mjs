@@ -98,13 +98,20 @@ const panelSource = readFileSync(new URL("../src/ui/leftPanel.js", import.meta.u
 const summarySource = panelSource.slice(panelSource.indexOf("function buildEarthquakeMobileContextMarkup("), panelSource.indexOf("function getTyphoonClassificationItems("));
 const metricSource = panelSource.slice(panelSource.indexOf("function renderExpandedEarthquakeSummary("), panelSource.indexOf("function getCurrentTsunamiState("));
 const tsunamiSource = panelSource.slice(panelSource.indexOf("function buildMobileTsunamiStatusMarkup("), panelSource.indexOf("function formatEarthquakeEventTime("));
+const loadingSource = panelSource.slice(panelSource.indexOf("function buildMobileDockLoadingStatus("), panelSource.indexOf("function getActiveTyphoonSelection("));
 let displayLanguage = "ja";
 const ctx = vm.createContext({ ...format, summarizeEewAreaNames, renderLongPeriodSummary, escapeHtml, Number, localizeText: (s) => s, getCurrentLanguage: () => displayLanguage,
   getEarthquakeIntensityColor: () => "#ffff00", getEarthquakeIntensityTextClass: () => "intensity-dark",
   formatMobileEarthquakeTime: (s) => s, buildEarthquakeMobileViewSwitch: () => "", buildRecentEarthquakeScopeToggle: () => "",
   classifyEarthquakeTsunamiComment, getTsunamiLevelLabel, buildMobileEarthquakeSummaryCarousel: (data) => data.primaryMarkup });
-vm.runInContext(metricSource + tsunamiSource + summarySource, ctx);
-const markup = ctx.buildEarthquakeMobileContextMarkup(prompt, null, "none", null, "ok", null, [], null, true);
+vm.runInContext(metricSource + tsunamiSource + summarySource + loadingSource, ctx);
+const renderEmptyRecent = (status) => ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, status);
+assert.match(renderEmptyRecent(undefined), /role="status"[^]*地震情報を読み込み中/);
+assert.doesNotMatch(renderEmptyRecent("loading"), /直近の地震情報はありません|取得できませんでした/);
+assert.match(renderEmptyRecent("ok"), /role="status">直近の地震情報はありません。/);
+assert.match(renderEmptyRecent("error"), /role="alert">地震情報を取得できませんでした。/);
+assert.doesNotMatch(renderEmptyRecent("loading"), /EEW受信を再接続中/);
+const markup = ctx.buildEarthquakeMobileContextMarkup(prompt, null, "none", null, "ok", null, [], true);
 assert.match(markup, /震度速報/);
 assert.match(markup, /調査中/);
 assert.doesNotMatch(markup, /不明|M0\.0/);
@@ -152,6 +159,12 @@ displayLanguage = "ja";
 const knownMarkup = ctx.buildEarthquakeMobileContextMarkup(destination);
 assert.match(knownMarkup, /熊本県熊本地方/);
 assert.match(knownMarkup, />M4\.0<[^]*?>深さ10km</);
+assert.doesNotMatch(knownMarkup, /EEW受信を再接続中/);
+const activeEewMarkup = ctx.buildEarthquakeMobileContextMarkup(destination, null, "none", null, "ok", {
+  hypocenter: "茨城県北部", magnitude: 4.6, depth: 30, maxIntensity: "3"
+});
+assert.match(activeEewMarkup, /緊急地震速報[^]*茨城県北部/);
+assert.doesNotMatch(activeEewMarkup, /熊本県熊本地方/, "An active EEW continues to use its own summary");
 const longPeriodMarkup = ctx.buildEarthquakeMobileContextMarkup({ ...destination, longPeriod: { maxClass: 3, status: "issued" } });
 assert.match(longPeriodMarkup, /深さ10km[^]*?>最大階級3</);
 assert.doesNotMatch(ctx.buildEarthquakeMobileContextMarkup({ ...destination, longPeriod: { maxClass: 0 } }), /最大階級/);
@@ -271,6 +284,15 @@ const raceResult = await pendingXml;
 assert.equal(raceResult.earthquakes[0].hypocenterName, destination.hypocenterName, "非同期XML結果でP2P続報を上書きしない");
 assert.equal(raceResult.earthquakes[0].magnitude, "4.0");
 assert.equal(mapCalls, 2, "変更があった場合だけ再統合する");
+
+mapCalls = 0;
+mergeCtx.realtimeEarthquakeState.earthquakes = [];
+mergeCtx.latestDataByTab.earthquake = { earthquakes: [], tsunamiStatus: "none" };
+const pendingRealtime = mergeCtx.mergeEarthquakeRealtimeData(mergeCtx.latestDataByTab.earthquake, []);
+mergeCtx.latestDataByTab.earthquake = { earthquakes: [], tsunamiStatus: "none", earthquakeFeedStatus: "ok" };
+releaseMap();
+assert.equal((await pendingRealtime).earthquakeFeedStatus, "ok", "リアルタイム更新がXMLの取得完了を巻き戻さない");
+
 await appCtx.handleRealtimeEarthquakeUpdate({ earthquakes: [detail], connection: connected });
 await appCtx.handleRealtimeEarthquakeUpdate({ earthquakes: [detail], connection: { status: "stopped" } });
 assert.equal(xmlRequests, 2, "ページ非表示で意図的に停止したときはXMLを追加取得しない");
