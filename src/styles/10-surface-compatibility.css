@@ -210,7 +210,6 @@ html[data-theme="light"] :is(
     .mobile-dock-chip-grid,
     .amedas-sub-tabs.mobile-dock-segmented,
     .amedas-precipitation-period-tabs,
-    .hypocenter-presentation-switch,
     .amedas-chart-period-toggle,
     .amedas-ranking-toggle
   ),
@@ -219,7 +218,6 @@ html[data-theme="light"] :is(
     .mobile-dock-chip-grid,
     .amedas-sub-tabs.mobile-dock-segmented,
     .amedas-precipitation-period-tabs,
-    .hypocenter-presentation-switch,
     .amedas-chart-period-toggle,
     .amedas-ranking-toggle
   ) {
@@ -242,7 +240,6 @@ html[data-theme="light"] :is(
    keep their existing scroll performance while sharing the same material. */
 :is(
   .radar-time-controls,
-  .current-location-card,
   .location-insight-panel,
   .warning-detail-prefecture,
   .warning-detail-area,
@@ -253,7 +250,6 @@ html[data-theme="light"] :is(
   .earthquake-history-item,
   .earthquake-archive-item,
   .earthquake-observation-list,
-  .earthquake-distribution-control-card,
   .weekly-weather-day,
   .weekly-weather-hourly-panel,
   .settings-group,
@@ -268,7 +264,6 @@ html[data-theme="light"] :is(
 ),
 html[data-theme="light"] :is(
   .radar-time-controls,
-  .current-location-card,
   .location-insight-panel,
   .warning-detail-prefecture,
   .warning-detail-area,
@@ -279,7 +274,6 @@ html[data-theme="light"] :is(
   .earthquake-history-item,
   .earthquake-archive-item,
   .earthquake-observation-list,
-  .earthquake-distribution-control-card,
   .weekly-weather-day,
   .weekly-weather-hourly-panel,
   .settings-group,

@@ -427,56 +427,11 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
 .earthquake-world-event-copy > span { color: var(--muted); font-size: 12px; }
 .earthquake-world-event > a { display: inline-block; margin: 0 10px 8px 62px; font-size: 12px; }
 
-.earthquake-map-layer-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin: 0 0 10px;
-}
-
-.earthquake-map-layer-button {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  min-height: 43px;
-  padding: 7px 5px 6px;
-  border: 1px solid rgba(137, 170, 220, 0.2);
-  border-radius: 11px;
-  background: rgba(8, 17, 31, 0.38);
-  color: rgba(216, 230, 247, 0.68);
-  font: inherit;
-  cursor: pointer;
-}
-
-.earthquake-map-layer-button span {
-  overflow: hidden;
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.earthquake-map-layer-button strong {
-  color: currentColor;
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-}
-
-.earthquake-map-layer-button.active {
-  border-color: rgba(87, 190, 244, 0.48);
-  background: rgba(38, 137, 201, 0.16);
-  color: #8bdcff;
-}
-
 .earthquake-distribution-panel {
   display: grid;
-  gap: 10px;
-  padding: 2px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  gap: 12px;
+  padding: 4px 3px 8px;
+  color: var(--text);
 }
 
 .earthquake-archive-search {
@@ -672,47 +627,30 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 .earthquake-archive-list-note { padding: 9px 2px 2px; text-align: center; }
 .earthquake-archive-source { grid-column: 1 / -1; display: block; padding: 8px 12px 0; color: var(--muted); font-size: 11px; text-align: left; }
 
-.earthquake-distribution-control-card {
-  padding: 10px;
-  border: 1px solid rgba(137, 170, 220, 0.18);
-  border-radius: 13px;
-  background: rgba(8, 18, 34, 0.52);
-}
-
-.earthquake-distribution-presentation-card {
-  box-shadow: none;
-}
-
-.earthquake-distribution-presentation-card .hypocenter-presentation {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-}
-
-.earthquake-distribution-presentation-card .hypocenter-presentation-switch::before {
-  box-shadow: none;
+.earthquake-distribution-controls {
+  display: grid;
+  gap: 9px;
 }
 
 .earthquake-distribution-section-head {
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: 6px 12px;
 }
 
-.earthquake-distribution-section-head strong {
-  color: #edf7ff;
-  font-size: 11px;
-  font-weight: 900;
-}
-
-.earthquake-distribution-section-head span {
-  color: rgba(216, 230, 247, 0.58);
-  font-size: 9px;
+.earthquake-distribution-panel h3 {
+  margin: 0;
+  font-size: 14px;
   font-weight: 750;
+  line-height: 1.4;
+}
+
+.earthquake-distribution-section-head .earthquake-distribution-range-mode {
+  flex: 0 1 168px;
+  width: auto;
+  margin: 0;
 }
 
 .earthquake-distribution-filters {
@@ -721,18 +659,21 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
   gap: 7px;
 }
 
-.earthquake-distribution-filters label {
+.earthquake-distribution-filters label,
+.earthquake-distribution-controls .earthquake-distribution-range-controls label {
   display: grid;
   gap: 4px;
   min-width: 0;
-  color: rgba(216, 230, 247, 0.68);
-  font-size: 10px;
-  font-weight: 800;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .earthquake-distribution-filters select {
   width: 100%;
   min-width: 0;
+  min-height: 38px;
+  font-size: 14px;
 }
 
 .earthquake-distribution-date-control {
@@ -921,77 +862,13 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
   color: var(--segmented-active-label);
 }
 
-.hypocenter-presentation {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.hypocenter-presentation > span {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-
-.hypocenter-presentation > span strong {
-  color: #edf7ff;
-  font-size: 11px;
-  line-height: 1.2;
-}
-
-.hypocenter-presentation > span small {
-  color: rgba(216, 230, 247, 0.58);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.hypocenter-presentation-switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  width: 108px;
-  padding: 2px;
-  border: 1px solid var(--segmented-track-border);
-  border-radius: 999px;
-  background: var(--segmented-track-background);
-  box-shadow: var(--segmented-track-shadow);
-}
-
-.hypocenter-presentation-switch button {
-  height: 25px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(216, 230, 247, 0.64);
-  font: inherit;
-  font-size: 9.5px;
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.hypocenter-presentation-switch button.active {
-  background: transparent;
-  color: var(--segmented-active-label);
-  box-shadow: none;
-}
-
 .earthquake-distribution-result {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 12px;
-  margin-top: 0;
-  padding: 11px 12px;
-  border: 1px solid rgba(84, 182, 236, 0.2);
-  border-radius: 13px;
-  background: rgba(22, 65, 96, 0.26);
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .earthquake-distribution-result-date,
@@ -1003,59 +880,55 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 
 .earthquake-distribution-result-date span,
 .earthquake-distribution-result-count span {
-  color: rgba(216, 230, 247, 0.62);
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.2;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
 }
 
 .earthquake-distribution-result-date strong {
-  overflow: hidden;
-  color: #edf7ff;
-  font-size: 15px;
-  line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .earthquake-distribution-result-count { text-align: right; }
 .earthquake-distribution-result-count strong {
-  color: #f5fbff;
   font-size: 21px;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+
+p.earthquake-distribution-result {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .earthquake-depth-legend {
   display: grid;
-  gap: 4px;
-  margin-top: 0;
-  padding: 10px 11px;
-  border: 1px solid rgba(137, 170, 220, 0.16);
-  border-radius: 12px;
-  background: rgba(8, 18, 34, 0.38);
-  color: rgba(216, 230, 247, 0.72);
-  font-size: 9.5px;
-  font-weight: 700;
+  gap: 5px;
+  padding: 3px 0;
+  color: var(--muted);
+  font-size: 10px;
 }
 
 .earthquake-depth-legend-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: rgba(216, 230, 247, 0.68);
-  font-size: 9.5px;
 }
 
 .earthquake-depth-legend-title span:first-child {
-  color: rgba(238, 247, 255, 0.9);
-  font-weight: 800;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 650;
 }
 
 .earthquake-depth-gradient {
-  height: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 999px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  height: 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
 }
 
 .earthquake-depth-gradient-labels {
@@ -1080,61 +953,41 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
   transform: translateX(-100%);
 }
 
-.earthquake-distribution-analytics {
-  margin-top: 0;
-  padding: 10px 11px 8px;
-  border: 1px solid rgba(137, 170, 220, 0.16);
-  border-radius: 12px;
-  background: rgba(8, 18, 34, 0.38);
-}
-
+.earthquake-distribution-analytics,
 .earthquake-distribution-analysis {
   display: grid;
-  gap: 9px;
-  margin-top: 0;
-  padding: 11px;
-  border: 1px solid rgba(84, 182, 236, 0.24);
-  border-radius: 12px;
-  background: linear-gradient(145deg, rgba(20, 67, 97, 0.4), rgba(8, 18, 34, 0.44));
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
 }
 
 .earthquake-analysis-summary {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid rgba(137, 170, 220, 0.15);
-  border-radius: 9px;
-  background: rgba(5, 14, 28, 0.22);
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 18px;
+  row-gap: 6px;
+  margin: 0;
 }
 
 .earthquake-analysis-summary > div {
   display: grid;
-  gap: 2px;
-  min-height: 43px;
-  align-content: center;
-  padding: 7px 8px;
+  flex: 1 1 auto;
+  gap: 3px;
 }
 
-.earthquake-analysis-summary > div:nth-child(odd) { border-right: 1px solid rgba(137, 170, 220, 0.13); }
-.earthquake-analysis-summary > div:nth-child(n + 3) { border-top: 1px solid rgba(137, 170, 220, 0.13); }
-
-.earthquake-analysis-summary span,
-.earthquake-analysis-subhead span,
-.earthquake-distribution-analysis-note {
-  color: rgba(216, 230, 247, 0.61);
-  font-size: 8.5px;
-  font-weight: 720;
-  line-height: 1.3;
+.earthquake-analysis-summary dt,
+.earthquake-analysis-subhead span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 550;
 }
 
-.earthquake-analysis-summary strong {
-  overflow: hidden;
-  color: #edf7ff;
-  font-size: 14px;
+.earthquake-analysis-summary dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 740;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .earthquake-analysis-subhead {
@@ -1142,15 +995,10 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 1px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  font-weight: 700;
 }
-
-.earthquake-analysis-subhead strong {
-  color: rgba(237, 247, 255, 0.94);
-  font-size: 10px;
-}
-
-.earthquake-analysis-chart { margin-top: -5px; }
 
 .earthquake-analysis-section-chart { margin-top: -6px; }
 
@@ -1178,9 +1026,8 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
   flex-wrap: wrap;
   gap: 4px 9px;
   margin: -5px 0 0;
-  color: rgba(224, 237, 248, 0.7);
-  font-size: 8.5px;
-  font-weight: 700;
+  color: var(--muted);
+  font-size: 11px;
   line-height: 1.35;
 }
 
@@ -1197,11 +1044,8 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 }
 
 .earthquake-analysis-section-empty {
-  padding: 10px;
-  border-radius: 8px;
-  background: rgba(95, 133, 175, 0.08);
-  color: rgba(216, 230, 247, 0.65);
-  font-size: 9px;
+  color: var(--muted);
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -1213,54 +1057,29 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 }
 
 .earthquake-distribution-analysis-note {
-  margin: -1px 0 0;
-}
-
-.earthquake-analysis-plate-status {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .earthquake-analysis-plate-button {
-  min-height: 28px;
-  padding: 5px 8px;
-  border: 1px solid rgba(94, 194, 243, 0.38);
-  border-radius: 8px;
-  background: rgba(55, 143, 192, 0.16);
-  color: #a9e4ff;
+  justify-self: start;
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
   font: inherit;
-  font-size: 8.5px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 650;
   line-height: 1.2;
   cursor: pointer;
 }
 
 .earthquake-analysis-plate-button:is(:hover, :focus-visible) {
-  border-color: rgba(126, 215, 255, 0.75);
-  background: rgba(55, 143, 192, 0.3);
-  outline: none;
-}
-
-.earthquake-distribution-chart-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 0;
-}
-
-.earthquake-distribution-chart-head strong {
-  color: #edf7ff;
-  font-size: 11px;
-}
-
-.earthquake-distribution-chart-head span,
-.earthquake-distribution-chart-caption {
-  color: rgba(216, 230, 247, 0.58);
-  font-size: 8.5px;
-  font-weight: 650;
+  border-color: var(--segmented-active-label);
 }
 
 .earthquake-distribution-chart {
@@ -1277,17 +1096,17 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 }
 
 .earthquake-chart-axis-text {
-  fill: rgba(216, 230, 247, 0.62);
+  fill: var(--muted);
   font-family: inherit;
-  font-size: 8px;
-  font-weight: 700;
+  font-size: 9px;
+  font-weight: 550;
 }
 .earthquake-chart-line {
   fill: none;
   stroke: #55baf0;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 2.25;
+  stroke-width: 1.6;
 }
 .earthquake-chart-point {
   fill: #78d2ff;
@@ -1297,27 +1116,19 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 
 .earthquake-distribution-chart-caption {
   margin: 0;
-  line-height: 1.4;
-}
-
-.earthquake-distribution-chart-empty {
-  margin-top: 9px;
-  padding: 22px 10px;
-  border-radius: 9px;
-  background: rgba(95, 133, 175, 0.08);
-  color: rgba(216, 230, 247, 0.65);
-  font-size: 10px;
-  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 .earthquake-distribution-note {
-  margin: 10px 0 0;
-  color: rgba(216, 230, 247, 0.62);
-  font-size: 10px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
   line-height: 1.55;
 }
 
-.earthquake-distribution-note a { color: #78c9fa; }
+.earthquake-distribution-note a { color: var(--segmented-active-label); }
 .earthquake-distribution-retry {
   display: block;
   margin-top: 9px;
@@ -1547,10 +1358,6 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 .earthquake-nearby-context { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px; border: 1px solid rgba(121, 188, 226, 0.24); border-radius: 9px; color: rgba(216, 230, 247, 0.8); font-size: 11px; }
 .earthquake-nearby-context label { display: inline-flex; align-items: center; gap: 6px; }
 .earthquake-nearby-context button { min-height: 30px; border: 1px solid rgba(121, 188, 226, 0.28); border-radius: 7px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-
-.earthquake-map-layer-controls.has-estimated-intensity {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
 
 .earthquake-history-load-more {
   appearance: none;

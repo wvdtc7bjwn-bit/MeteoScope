@@ -43,4 +43,14 @@ assert.equal(writes.at(-1), 10);
 setLimit("radar");
 assert.equal(writes.at(-1), DEFAULT_VIEW.maxZoom);
 context.setRadarOverlayZoomLimit(null, "earthquake");
-console.log("Map zoom limit tests passed");
+
+const kikikuruLevels = vm.runInNewContext(source.match(/const KIKIKURU_ZOOM_LEVELS = (\[[\s\S]*?\]);/u)[1]);
+for (const [zoom, tileZoom] of [[2.5, 4], [3.49, 4], [3.5, 6], [4, 6], [5.49, 6], [5.5, 8], [7.49, 8], [7.5, 10], [12, 10]]) {
+  const levels = kikikuruLevels.filter(level => zoom >= level.minzoom && zoom < level.maxzoom);
+  assert.equal(levels.length, 1, `One Kikikuru layer covers zoom ${zoom}`);
+  const [level] = levels;
+  assert.equal(level.z, tileZoom);
+  const coveringZoom = Math.round(zoom + Math.log2(512 / level.tileSize));
+  assert.ok(coveringZoom >= tileZoom, `MapLibre can request the selected tile zoom at ${zoom}`);
+}
+console.log("Map zoom limits and Kikikuru raster zoom bands passed");
