@@ -881,10 +881,11 @@ export function createWeatherApp() {
     focusEewOnce();
   }
 
-  async function selectTab(tabId) {
+  async function selectTab(tabId, { focusInitialEarthquake = false } = {}) {
     const switchStartedAt = performance.now();
     const tab = TABS.find((item) => item.id === tabId) ?? TABS[0];
     const tabChanged = activeTab !== tab.id;
+    const shouldFocus = tabChanged || focusInitialEarthquake;
     if (tabChanged) simulationController?.stop();
     if (tabChanged && earthquakeArchiveAreaDrawing) cancelEarthquakeArchiveAreaDrawing();
     if (tabChanged) tabAutoFocusGeneration += 1;
@@ -928,7 +929,9 @@ export function createWeatherApp() {
     if (tab.id === "warnings" && activeWarningView === "early") {
       void refreshWarningDetails({ includeEarlyWarnings: true });
     }
-    if (cachedData) {
+    const waitingForInitialEarthquakes = focusInitialEarthquake && earthquakeContentMode === "earthquake"
+      && !cachedData?.earthquakes?.length;
+    if (cachedData && !waitingForInitialEarthquakes) {
       let cachedViewUpdated = false;
       try {
         updateCurrentView(tab, cachedData, { deferPanel: true });
@@ -938,7 +941,7 @@ export function createWeatherApp() {
       }
       if (cachedViewUpdated) {
         if (isTabDataFresh(tab.id)) restoreTyphoonRadarOverlay(tab);
-        if (tabChanged) scheduleTabAutoFocus(tab.id, autoFocusGeneration);
+        if (shouldFocus) scheduleTabAutoFocus(tab.id, autoFocusGeneration);
         if (tab.id === "earthquake") {
           if (earthquakeContentMode === "volcano") void refreshVolcanoData();
           else void refreshEarthquakeData();
@@ -1002,7 +1005,7 @@ export function createWeatherApp() {
       }
       updateCurrentView(tab, data, { deferPanel: true });
       restoreTyphoonRadarOverlay(tab);
-      if (tabChanged) scheduleTabAutoFocus(tab.id, autoFocusGeneration);
+      if (shouldFocus) scheduleTabAutoFocus(tab.id, autoFocusGeneration);
       if (tab.id === "warnings") void refreshRiverFloodData();
       scheduleBackgroundPrefetch(tab.id);
       recordDiagnostic("tab-switch", {
@@ -2107,7 +2110,9 @@ if (layerId === "river") {
     if (isEarthquakeArchiveVisible()) {
       updateCurrentView(TABS.find((candidate) => candidate.id === "earthquake"), latestDataByTab.earthquake ?? {});
       if (customization.controls.earthquakeFocus) weatherMap?.flyToLocation(item.coordinates, {
-        ...(customization.controls.earthquakeZoom === 7.4 ? { minZoom: 6.5 } : { zoom: customization.controls.earthquakeZoom }), duration: 750
+        ...(customization.controls.earthquakeZoom === 7.4 ? { minZoom: 6.5 } : { zoom: customization.controls.earthquakeZoom }),
+        followViewport: true,
+        duration: 750
       });
     }
     void loadSelectedHistoricalEarthquakeDetail(item);
@@ -2149,12 +2154,15 @@ if (layerId === "river") {
       selectedHistoricalEarthquakeDetail = { id, status: "ok", event, error: "" };
       if (isEarthquakeArchiveVisible()) {
         updateCurrentView(TABS.find((candidate) => candidate.id === "earthquake"), latestDataByTab.earthquake ?? {});
-        const coordinates = [
-          item.coordinates,
-          ...(event.stations ?? []).map((station) => station.coordinates)
-        ].filter((point) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite));
+        const coordinates = buildEarthquakeFocusCoordinates({
+          coordinates: item.coordinates,
+          intensityStations: event.stations,
+          intensityAreaFeatures: event.intensityAreaFeatures
+        });
         if (customization.controls.earthquakeFocus && coordinates.length > 1) weatherMap?.fitToCoordinates(coordinates, {
-          maxZoom: customization.controls.earthquakeZoom === 7.4 ? 8.8 : customization.controls.earthquakeZoom, duration: 850
+          maxZoom: customization.controls.earthquakeZoom === 7.4 ? 8.8 : customization.controls.earthquakeZoom,
+          followViewport: true,
+          duration: 850
         });
       }
     } catch (error) {
@@ -4848,7 +4856,10 @@ if (layerId === "river") {
     weatherMap = createWeatherMap("map", {
       customization,
       initialView: launchOptions.initialView,
-      onUserCameraMove: () => { tsunamiCoastFocusPending = false; },
+      onUserCameraMove: () => {
+        tsunamiCoastFocusPending = false;
+        tabAutoFocusGeneration += 1;
+      },
       onViewChange: view => {
         if (customization.startup.viewport === "previous") storeCustomizationValue(LAST_VIEW_KEY, view);
       }
@@ -5177,7 +5188,7 @@ if (layerId === "river") {
       scheduleCriticalWarningPrefetch();
       void adminNoticePush.initialize().then(() => refreshSettingsModalView());
       void startLocationWatchOnLaunch();
-      void selectTab(activeTab);
+      void selectTab(activeTab, { focusInitialEarthquake: activeTab === "earthquake" && !launchOptions.initialView });
       void refreshEarlyAccess();
       onboarding.showFirstRun();
       earthquakeLongPressHint.showFirstRun();
