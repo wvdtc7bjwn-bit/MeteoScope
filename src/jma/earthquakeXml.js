@@ -23,6 +23,7 @@ import {
   getTsunamiLevelLineWidth,
   getTsunamiLevelRank,
   getHighestTsunamiLevel,
+  getTsunamiForecastDeadline,
   getTsunamiObservationMarkerStyle,
   getTsunamiObservationStyle
 } from "../tsunami.js";
@@ -76,9 +77,7 @@ export async function fetchEarthquakeXmlList({
 } = {}) {
   const feeds = await fetchEarthquakeFeeds();
   const currentFeedAvailable = feeds.some(({ url }) => url === JMA_ENDPOINTS.earthquakeXmlFeed);
-  const allEntries = getUniqueEarthquakeEntries(feeds.flatMap(({ feed }) => getElements(feed, "entry")
-    .map(parseFeedEntry)
-    .filter((entry) => entry.url)));
+  const allEntries = getEarthquakeFeedEntries(feeds);
   const allEarthquakeEntries = allEntries
     .filter((entry) => EARTHQUAKE_XML_CODES.test(entry.code));
   const normalizedEarthquakeDetailFetchLimit = Math.max(
@@ -90,14 +89,11 @@ export async function fetchEarthquakeXmlList({
   );
   const earthquakeEntries = allEarthquakeEntries
     .slice(0, normalizedEarthquakeDetailFetchLimit);
-  const tsunamiEntries = allEntries
-    .filter((entry) => TSUNAMI_XML_CODES.test(entry.code))
-    .slice(0, TSUNAMI_XML_DETAIL_FETCH_LIMIT);
   const longPeriodEntries = allEntries.filter(entry => entry.code === LONG_PERIOD_XML_CODE)
     .slice(0, LONG_PERIOD_DETAIL_FETCH_LIMIT);
-  const [earthquakeResults, tsunamiResults, longPeriodResults] = await Promise.all([
+  const [earthquakeResults, { reports: tsunamiReports, status: tsunamiStatus }, longPeriodResults] = await Promise.all([
     Promise.allSettled(earthquakeEntries.map(fetchEarthquakeDetail)),
-    Promise.allSettled(tsunamiEntries.map(fetchTsunamiDetail)),
+    fetchTsunamiReportsFromEntries(allEntries, currentFeedAvailable),
     Promise.allSettled(longPeriodEntries.map(async entry => parseLongPeriodReport(await fetchText(entry.url, {
       ttlMs: EARTHQUAKE_REPORT_TTL_MS, cache: "no-store"
     }), entry)))
@@ -124,9 +120,6 @@ export async function fetchEarthquakeXmlList({
       return [];
     })
   ]);
-  const tsunamiReports = tsunamiResults
-    .filter((result) => result.status === "fulfilled" && result.value && !result.value.training)
-    .map((result) => result.value);
   const tsunamiReportsByEventId = mergeTsunamiReportsByEventId(tsunamiReports);
   const earthquakesWithMapData = [];
   let mapSliceStarted = performance.now();
@@ -149,14 +142,12 @@ export async function fetchEarthquakeXmlList({
     currentFeedAvailable ? tsunamiLookup : new Map(),
     currentFeedAvailable ? tsunamiStationLookup : buildEmptyTsunamiStationLookup()
   );
-  const tsunamiStatus = !currentFeedAvailable || (tsunamiEntries.length > 0 && tsunamiReports.length === 0)
-    ? "unavailable"
-    : tsunami ? "available" : "none";
   const updatedAt = earthquakes[0]?.reportTime ?? getLatestFeedUpdatedTime(feeds) ?? "未取得";
 
   return {
     source: "xml",
     sourceLabel: "気象庁防災情報XML",
+    earthquakeFeedStatus: currentFeedAvailable ? "ok" : "error",
     earthquakes,
     tsunami,
     tsunamiStatus,
@@ -203,13 +194,15 @@ export async function attachEarthquakeMapDataList(earthquakes) {
 
 async function fetchEarthquakeFeeds() {
   const feedUrls = [JMA_ENDPOINTS.earthquakeXmlFeed, JMA_ENDPOINTS.earthquakeXmlLongFeed].filter(Boolean);
-  const results = await Promise.allSettled(feedUrls.map(async (url) => ({
-    url,
-    feed: parseXml(await fetchText(url, {
-      ttlMs: url === JMA_ENDPOINTS.earthquakeXmlFeed ? EARTHQUAKE_REFRESH_INTERVAL_MS : EARTHQUAKE_LONG_FEED_TTL_MS,
-      cache: "no-store"
-    }))
-  })));
+  const results = await Promise.allSettled(feedUrls.map(async (url) => {
+    const isCurrentFeed = url === JMA_ENDPOINTS.earthquakeXmlFeed;
+    const feed = parseEarthquakeFeed(await fetchText(url, {
+      ttlMs: isCurrentFeed ? EARTHQUAKE_REFRESH_INTERVAL_MS : EARTHQUAKE_LONG_FEED_TTL_MS,
+      cache: "no-store",
+      staleIfError: !isCurrentFeed
+    }));
+    return { url, feed };
+  }));
   const feeds = results
     .filter((result) => result.status === "fulfilled" && result.value?.feed)
     .map((result) => result.value);
@@ -218,13 +211,36 @@ async function fetchEarthquakeFeeds() {
     ?? new Error("Earthquake XML feed unavailable");
 }
 
-function getUniqueEarthquakeEntries(entries) {
+function getEarthquakeFeedEntries(feeds) {
   const unique = new Map();
-  entries.forEach((entry) => {
-    const key = entry.url || entry.id;
-    if (key && !unique.has(key)) unique.set(key, entry);
-  });
+  for (const { feed } of feeds) {
+    for (const element of getElements(feed, "entry")) {
+      const entry = parseFeedEntry(element);
+      if (entry.url && !unique.has(entry.url)) unique.set(entry.url, entry);
+    }
+  }
   return [...unique.values()].sort((a, b) => getDateMs(b.updated) - getDateMs(a.updated));
+}
+
+async function fetchTsunamiReportsFromEntries(entries, currentFeedAvailable) {
+  const tsunamiEntries = entries.filter(entry => TSUNAMI_XML_CODES.test(entry.code)).slice(0, TSUNAMI_XML_DETAIL_FETCH_LIMIT);
+  const results = await Promise.allSettled(tsunamiEntries.map(fetchTsunamiDetail));
+  const reports = results.flatMap(result => result.status === "fulfilled" && result.value && !result.value.training ? [result.value] : []);
+  const status = !currentFeedAvailable || (tsunamiEntries.length > 0 && !reports.length)
+    ? "unavailable" : reports.length ? "available" : "none";
+  return { reports, status };
+}
+
+export async function fetchTsunamiXmlReports() {
+  const url = JMA_ENDPOINTS.earthquakeXmlFeed;
+  const feed = parseEarthquakeFeed(await fetchText(url, { ttlMs: 0, cache: "no-store", staleIfError: false }));
+  return fetchTsunamiReportsFromEntries(getEarthquakeFeedEntries([{ feed }]), true);
+}
+
+function parseEarthquakeFeed(text) {
+  const feed = parseXml(text);
+  if (feed.documentElement?.localName !== "feed") throw new Error("JMA earthquake feed unavailable");
+  return feed;
 }
 
 function getLatestFeedUpdatedTime(feeds) {
@@ -500,9 +516,7 @@ function parseTsunamiObservationItem(item, offshore) {
 }
 
 export function mergeTsunamiReports(reports, { now = Date.now() } = {}) {
-  const validReports = (reports ?? []).filter((report) => (
-    report && !isExpiredTsunamiForecastReport(report, now)
-  ));
+  const validReports = (reports ?? []).filter((report) => report && !(getTsunamiForecastDeadline(report) <= now));
   if (!validReports.length) return null;
 
   const grouped = new Map();
@@ -549,14 +563,6 @@ export function mergeTsunamiReports(reports, { now = Date.now() } = {}) {
     sourceUrls: [...new Set(ordered.map((report) => report.url).filter(Boolean))],
     mapFeatures: []
   };
-}
-
-function isExpiredTsunamiForecastReport(report, now) {
-  const validUntil = getDateMs(report?.validDateTimeRaw);
-  if (!validUntil || validUntil > now) return false;
-
-  const activeAreas = (report?.areas ?? []).filter((area) => area.level !== "none");
-  return activeAreas.length > 0 && activeAreas.every((area) => area.level === "forecast");
 }
 
 export function mergeTsunamiReportsByEventId(reports) {

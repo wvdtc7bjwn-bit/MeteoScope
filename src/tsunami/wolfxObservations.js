@@ -1,7 +1,7 @@
 import { isWolfxTsunamiPayload } from "./sourceStore.js";
 
 export const WOLFX_TSUNAMI_URL="https://api.wolfx.jp/jma_tsunami.json";
-// Observation-only HTTP client: no extra Wolfx WebSocket or server/D1 traffic.
+// HTTP transport for the Wolfx tsunami feed and its observations.
 export function createWolfxTsunamiObservationClient({onUpdate=()=>{},onStatus=()=>{},fetchImpl=globalThis.fetch?.bind(globalThis),setTimer=setTimeout,clearTimer=clearTimeout,now=()=>Date.now()}={}) {
   let running=false,active=false,generation=0,timer=null,request=null,controller=null,freshnessTimer=null,freshnessVersion=0;
   const schedule=()=>{clearTimer(timer);timer=null;if(running)timer=setTimer(()=>{timer=null;void refresh();},active?30000:300000);};

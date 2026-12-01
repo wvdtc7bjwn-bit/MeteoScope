@@ -33,7 +33,7 @@ store.setConnection('disconnected');assert.match(store.snapshot().tsunami.update
 assert.equal(store.snapshot().tsunami.isCancellation,true);
 assert(store.acceptP2p(p2p(7,'Watch')));assert.equal(store.snapshot().tsunami.observations.length,0,'a new cycle cannot inherit old observations without matching event IDs');
 store.acceptWolfx(wolf(8,0));assert.equal(store.snapshot().tsunami.observations[0].maxHeight,'0m');
-assert.equal(store.snapshot().tsunami.highestLevel,'advisory','Wolfx contributes observations only');
+assert.equal(store.snapshot().tsunami.highestLevel,'advisory','observation-only Wolfx updates preserve the warning');
 for(const patch of [{trusted:false},{status:'unknown'},{status:'uninitialized'},{validUntil:t(100)},{validUntil:null}]) {
   assert.equal(normalizeWolfxObservations(wolf(9,9,patch),{now}),null);
   store.acceptWolfx(wolf(9,9,patch));
@@ -100,6 +100,7 @@ const source=readFileSync(new URL('../src/app.js',import.meta.url),'utf8');
 const raceStore=createTsunamiSourceStore({now:()=>now});raceStore.acceptP2p(p2p(1));let releaseMap;
 const geometry=new Promise(resolve=>releaseMap=resolve);
 const app=vm.createContext({tsunamiSourceStore:raceStore,wolfxTsunamiClient:null,
+ syncTsunamiSourceTiming:()=>raceStore.snapshot(),
  loadTsunamiAreaLookup:()=>geometry,loadTsunamiStationLookup:async()=>new Map(),
  attachTsunamiMapData:tsunami=>({...tsunami,mapped:true})});
 vm.runInContext(source.slice(source.indexOf('  async function mergeTsunamiSourceData('),source.indexOf('  async function mergeEarthquakeRealtimeData(')),app);
@@ -162,57 +163,154 @@ for(const status of ['loading','checking']){
 }
 const notIssued=presentation.getCurrentTsunamiState(null,null,'not-reported');
 assert.equal(notIssued.label,'現在、津波情報は発表されていません');assert.equal(notIssued.level,'none');assert.equal(notIssued.noBulletin,true);assert.equal(notIssued.tsunami,null);
+assert.equal(presentation.getCurrentTsunamiState({ tsunamiComment: '津波の心配はありません' }, null, 'unavailable').level, 'unavailable');
 console.log('Tsunami reception: loading, no bulletin, cross-check and transport error remain distinct');
 
-// The displayed November 30 forecast expires at 15:00 JST the next day.
-const deadline = Date.parse('2026-12-01T15:00:00+09:00');
-const forecast = { ...xml(1, 'forecast'), eventId: '20261130121430',
-  reportTimeRaw: '2026-11-30T13:00:00+09:00', validDateTimeRaw: '2026-12-01T15:00:00+09:00' };
-let forecastNow = deadline - 1000;
-const forecastTimers = new Map();
-const published = [];
-let timerSequence = 0;
-const forecasts = createTsunamiSourceStore({
-  now: () => forecastNow,
-  setTimer: (run, delay) => {
-    const id = ++timerSequence;
-    forecastTimers.set(id, { run: () => { forecastTimers.delete(id); run(); }, delay });
-    return id;
-  },
-  clearTimer: id => forecastTimers.delete(id),
-  onForecastExpiry: () => published.push(forecasts.snapshot())
+// Drive the real app callbacks with controlled time, HTTP and XML responses.
+const rolloverTimers = new Map();
+const xmlRequests = [];
+const flush = () => new Promise(resolve => setImmediate(resolve));
+let rolloverTime = base + 120 * 60000;
+let rolloverTimerId = 0;
+const at = minute => base + minute * 60000;
+const setRolloverTimer = (fn, ms) => {
+  const id = ++rolloverTimerId;
+  rolloverTimers.set(id, { fn, at: rolloverTime + ms });
+  return id;
+};
+const advanceTo = minute => {
+  rolloverTime = at(minute);
+  for (const [id, timer] of rolloverTimers) {
+    if (timer.at <= rolloverTime) {
+      rolloverTimers.delete(id);
+      timer.fn();
+    }
+  }
+};
+const rolloverStore = createTsunamiSourceStore({ now: () => rolloverTime });
+const datedWolfx = (minute, eventId, trustedUntil, { areas = [], expiresAt, status = 'active' } = {}) => ({
+  status, trusted: true, validUntil: t(trustedUntil), observations: [], areas,
+  report: { product: 'VTSE41', id: `wolfx-${eventId}`, time: t(minute), issuedAt: t(minute), status: 'issued',
+    eventIds: [eventId], validUntil: expiresAt ? t(expiresAt) : null }
 });
-forecasts.acceptXml([forecast]);
-assert.equal(forecasts.snapshot().tsunami.highestLevel, 'forecast');
-const beforeExpiry = forecasts.revision;
-const [expiryTimer] = forecastTimers.values();
-assert.equal(expiryTimer.delay, 1000);
-forecastNow = deadline;
-expiryTimer.run();
-assert.deepEqual(published, [{ tsunami: null, tsunamiStatus: 'not-reported', tsunamiRevision: beforeExpiry + 1 }]);
-const expiredState = presentation.getCurrentTsunamiState({ eventId: forecast.eventId, tsunamiReport: forecast },
-  published[0].tsunami, published[0].tsunamiStatus);
-assert.equal(expiredState.label, notIssued.label);
-assert.equal(expiredState.tsunami, null, 'the expired forecast must leave no current issuance time or mapped areas');
-assert.equal(forecasts.acceptXml([forecast]), false, 'the long feed must not reintroduce an expired bulletin');
-assert.equal(forecasts.snapshot().tsunamiStatus, 'not-reported');
-forecasts.acceptXml([], { status: 'unavailable' });
-assert.equal(forecasts.snapshot().tsunamiStatus, 'unavailable', 'a feed failure must retain its unavailable state');
+const advisory = { code: '201', name: '青森県太平洋沿岸', level: 'advisory', maxWave: { text: '1m' } };
+const pastForecast = { ...xml(115, 'forecast'), eventId: 'OLD', validDateTimeRaw: t(121) };
+rolloverStore.acceptXml([pastForecast]);
+const rolloverApp = vm.createContext({
+  Date: { now: () => rolloverTime }, setTimeout: setRolloverTimer, clearTimeout: id => rolloverTimers.delete(id),
+  latestDataByTab: {}, activeTab: 'earthquake', refreshActivePanel() {}, realtimeEarthquakeState: {},
+  tsunamiSourceStore: rolloverStore, tsunamiDeadlineTimer: null, tsunamiDeadline: null, tsunamiXmlRequest: null,
+  wolfxTsunamiClient: null, recordDiagnostic() {}, handleRealtimeEarthquakeUpdate() {},
+  loadTsunamiAreaLookup: async () => buildTsunamiAreaLookup(geo),
+  loadTsunamiStationLookup: async () => buildTsunamiStationLookup({ stations: [] }),
+  attachTsunamiMapData,
+  fetchTsunamiXmlReports: () => new Promise(resolve => xmlRequests.push(resolve))
+});
+vm.runInContext(source.slice(source.indexOf('  function handleTsunamiSourceChange('), source.indexOf('  async function mergeEarthquakeRealtimeData(')), rolloverApp);
+const displayed = () => rolloverApp.latestDataByTab.earthquake;
+rolloverApp.handleTsunamiSourceChange();
+assert.equal(displayed().tsunami.highestLevel, 'forecast');
+assert.equal(displayed().tsunami.expired, false);
+assert.equal(displayed().tsunamiNextDeadline, at(121));
+advanceTo(121);
+assert.equal(displayed().tsunamiStatus, 'not-reported', 'the app clears the XML forecast at its own deadline while idle');
+assert.equal(displayed().tsunami, null, 'an expired forecast has no current areas, origin or issuance time');
+assert.equal(presentation.getCurrentTsunamiState({ tsunamiReport: pastForecast }, displayed().tsunami, displayed().tsunamiStatus).label, notIssued.label);
+assert.equal(rolloverStore.acceptXml([pastForecast]), false, 'old XML cannot restore the forecast after expiry');
 
-const openedAfterExpiry = createTsunamiSourceStore({ now: () => forecastNow });
-openedAfterExpiry.acceptXml([forecast]);
+const openedAfterExpiry = createTsunamiSourceStore({ now: () => rolloverTime });
+openedAfterExpiry.acceptXml([pastForecast]);
 assert.equal(openedAfterExpiry.snapshot().tsunamiStatus, 'not-reported');
+openedAfterExpiry.acceptXml([], { status: 'unavailable' });
+assert.equal(openedAfterExpiry.snapshot().tsunamiStatus, 'unavailable');
 assert.equal(openedAfterExpiry.snapshot().tsunami, null);
 
-forecastNow = deadline - 1000;
-const newerForecast = { ...forecast, reportTimeRaw: '2026-12-01T14:59:30+09:00' };
-forecasts.acceptXml([newerForecast]);
-const [supersededTimer] = forecastTimers.values();
-forecasts.acceptXml([{ ...newerForecast, reportTimeRaw: '2026-12-01T14:59:40+09:00', areas: xml(1).areas }]);
-assert.equal(forecastTimers.size, 0, 'a replacement warning cancels the earlier forecast timer');
-forecastNow = deadline;
-supersededTimer.run();
-assert.equal(published.length, 1);
-assert.equal(forecasts.snapshot().tsunami.highestLevel, 'warning', 'forecast expiry cannot clear an active warning');
-assert.equal(forecasts.snapshot().tsunami.isActive, true);
-console.log('Tsunami forecast expiry: no bulletin in the current view, automatic update at deadline, recovery and active warning retention passed');
+let incoming = datedWolfx(121, 'NEXT', 123);
+const rolloverClient = createWolfxTsunamiObservationClient({
+  now: () => rolloverTime, setTimer: setRolloverTimer, clearTimer: id => rolloverTimers.delete(id),
+  fetchImpl: async () => ({ ok: true, json: async () => incoming }),
+  onUpdate: rolloverApp.handleWolfxTsunamiUpdate
+});
+rolloverApp.wolfxTsunamiClient = rolloverClient;
+rolloverClient.start();
+await flush();
+assert.equal(displayed().tsunamiStatus, 'checking', 'the new signal is visible immediately after the old forecast expires');
+assert.equal(xmlRequests.length, 1, 'the signal requests a fresh XML feed');
+incoming = datedWolfx(121, 'NEXT', 123, { areas: [advisory] });
+await rolloverClient.refresh();
+assert.equal(xmlRequests.length, 1, 'an in-flight XML cross-check is shared with the next poll');
+assert.equal(displayed().tsunami.source, 'wolfx');
+assert.equal(displayed().tsunami.highestLevel, 'advisory');
+assert.match(displayed().tsunami.updateNotice, /照合中/u);
+assert((await rolloverApp.mergeTsunamiSourceData({})).tsunami.mapFeatures.length > 0, 'the Wolfx advisory maps to the local coastline');
+xmlRequests[0]({ reports: [pastForecast], status: 'available' });
+await flush();
+assert.equal(displayed().tsunami.eventId, 'NEXT', 'late expired XML cannot restore the old bulletin');
+
+// The next response fails to extend Wolfx trust. Keep the old XML from implying safety.
+advanceTo(123);
+assert.equal(displayed().tsunamiStatus, 'unavailable');
+assert.equal(displayed().tsunami, null);
+await flush();
+
+incoming = datedWolfx(123, 'RECOVERY', 128, { status: 'forecast_only', expiresAt: 126,
+  areas: [{ ...advisory, level: 'forecast', maxWave: { text: '0.2m未満' } }] });
+await rolloverClient.refresh();
+assert.equal(displayed().tsunami.eventId, 'RECOVERY', 'a different bulletin can be received immediately after loss of trust');
+assert.equal(displayed().tsunami.highestLevel, 'forecast');
+assert.equal(xmlRequests.length, 2);
+rolloverApp.handleWolfxTsunamiUpdate(datedWolfx(121, 'NEXT', 123, { areas: [advisory] }));
+assert.equal(displayed().tsunami.eventId, 'RECOVERY', 'an expired response for an older bulletin cannot revoke the new bulletin');
+
+const matchingReport = {
+  ...xml(123, 'forecast'), eventId: 'RECOVERY', reportTimeRaw: '2026-11-18T12:03:00+09:00',
+  validDateTimeRaw: t(126), earthquakes: [tsunamiEarthquake]
+};
+xmlRequests[1]({ reports: [{ ...matchingReport, eventId: 'OTHER' }], status: 'available' });
+await flush();
+assert.equal(displayed().tsunami.source, 'wolfx', 'a coincident publication time with a different event ID does not confirm the report');
+await rolloverClient.refresh();
+assert.equal(xmlRequests.length, 3);
+xmlRequests[2]({ reports: [matchingReport], status: 'available' });
+await flush();
+assert.equal(displayed().tsunami.source, 'xml');
+assert.equal(displayed().tsunami.awaitingXml, false);
+assert.deepEqual(displayed().tsunami.earthquakes, [tsunamiEarthquake]);
+assert.equal(displayed().tsunami.eventId, 'RECOVERY');
+
+advanceTo(126);
+assert.equal(displayed().tsunamiStatus, 'not-reported', 'the official forecast expires even while Wolfx trust stays valid');
+assert.equal((await rolloverApp.mergeTsunamiSourceData({})).tsunami, null);
+await flush();
+rolloverClient.stop();
+
+rolloverStore.acceptXml([{ ...xml(126, 'forecast'), validDateTimeRaw: t(128) }]);
+rolloverApp.handleTsunamiSourceChange();
+const supersededTimer = [...rolloverTimers.values()].find(timer => timer.at === at(128));
+assert(supersededTimer);
+rolloverStore.acceptXml([xml(127, 'warning')]);
+rolloverApp.handleTsunamiSourceChange();
+assert.equal(rolloverTimers.size, 0);
+const warningRevision = displayed().tsunamiRevision;
+advanceTo(128);
+supersededTimer.fn();
+assert.equal(displayed().tsunamiRevision, warningRevision, 'a canceled timer cannot publish after an official replacement warning');
+assert.equal(displayed().tsunami.highestLevel, 'warning');
+
+let overlapTime = at(120);
+const overlap = createTsunamiSourceStore({ now: () => overlapTime });
+overlap.acceptXml([pastForecast]);
+overlap.acceptWolfx(datedWolfx(120, 'EARLY', 130));
+assert.equal(overlap.snapshot().tsunami.highestLevel, 'forecast');
+overlapTime = at(121);
+assert.equal(overlap.snapshot().tsunamiStatus, 'checking', 'a pending Wolfx bulletin takes precedence at the old forecast deadline');
+
+const clearance = createTsunamiSourceStore({ now: () => at(130) });
+clearance.acceptXml([{ ...xml(124, 'advisory'), headline: '一部地域の津波注意報を解除しました。' }]);
+assert.equal(clearance.snapshot().tsunami.isCancellation, false);
+clearance.acceptWolfx(datedWolfx(125, 'NEXT', 131, { areas: [advisory] }));
+clearance.acceptXml([xml(124, 'none')]);
+assert.equal(clearance.snapshot().tsunami.eventId, 'NEXT');
+clearance.acceptXml([{ ...xml(126, 'none'), eventId: 'NEXT' }]);
+assert.equal(clearance.snapshot().tsunami.isCancellation, true, 'a newer official all-clear supersedes the Wolfx bulletin');
+console.log('Tsunami rollover: forecast expiry, post-expiry reception, XML cross-check, trust expiry and official all-clear passed');
