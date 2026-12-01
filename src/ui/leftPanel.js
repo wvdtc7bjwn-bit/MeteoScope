@@ -3,14 +3,14 @@ import { buildLocalTemperatureButton, updateLocalTemperatureView } from "./local
 import { renderMobileWeatherTimelineToolbar, getMobileWeatherFocusSelector } from "./mobileWeatherTimeline.js";
 import { renderLightningLegendSymbol } from "./lightningLegend.js";
 import { buildRecentEarthquakeScopeToggle, buildWorldEarthquakesList, getWorldEarthquakeStatusText } from "./panels/worldEarthquakesPanel.js";
-import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR } from "../earthquake/worldEarthquakes.js";
+import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
 import { fitSingleLineText } from "./fitSingleLineText.js";
 import { VOLCANO_ALERT_LEVEL_GUIDE, renderVolcanoList } from "./panels/volcanoPanel.js";
 import { updateWeatherBulletinsPanel } from "./panels/weatherBulletinsPanel.js";
 import { TSUNAMI_INUNDATION_DEPTHS, TSUNAMI_INUNDATION_MAP_URL, TSUNAMI_INUNDATION_SOURCE_URL } from "../map/tsunamiInundationLayer.js";
 import { escapeHtmlString as escapeHtml } from "../utils/html.js";
 import { updateHistorySelection } from "./historySelection.js";
-import { prepareSidebarScroll } from "./sidebarScroll.js";
+import { prepareSidebarRowAnchor, prepareSidebarScroll } from "./sidebarScroll.js";
 import { EEW_WARNING_AREA_COLOR, isEewWarningArea } from "../eew/eewForecastAreas.js";
 import { summarizeEewAreaNames } from "../eew/eewSummaryAreas.js";
 import { renderFocalMechanism } from "./focalMechanism.js";
@@ -46,7 +46,8 @@ import {
   formatEarthquakeDepthText,
   formatEarthquakeHypocenterText,
   formatEarthquakeMagnitude,
-  getEarthquakeUnknownText
+  getEarthquakeUnknownText,
+  isDistantEarthquakeReport
 } from "../earthquakeFormat.js";
 import {
   buildEarthquakeObservationRows,
@@ -1682,7 +1683,13 @@ export function setupEarthquakeSelector({
     }
     const button = event.target.closest("[data-earthquake-id]");
     if (!button) return;
-    onChange?.(button.dataset.earthquakeId);
+    const { earthquakeId } = button.dataset;
+    const restoreRow = root.contains(button) ? prepareSidebarRowAnchor(root, button) : null;
+    onChange?.(earthquakeId);
+    if (restoreRow) {
+      const row = root.querySelector(`[data-earthquake-id="${CSS.escape(earthquakeId)}"]`);
+      if (row) restoreRow(row);
+    }
   };
   root.addEventListener("click", handleClick);
   mobileDock?.addEventListener("click", handleClick);
@@ -2107,7 +2114,7 @@ function renderLegend(tabId, amedasMetricId, warningView = "status", data = null
 
 function renderMapLegendItems(items, unit = "") {
   return items.map(([label, className, color, symbol]) => {
-    const swatchStyle = color ? ` style="background:${escapeHtml(color)}"` : "";
+    const swatchStyle = color ? ` style="--legend-swatch-color:${escapeHtml(color)}"` : "";
     const visibleLabel = formatLegendLabelWithUnit(localizeText(label), unit);
     const icon = renderLightningLegendSymbol(symbol);
     if (icon) return `<div class="legend-item"><span class="legend-swatch legend-discharge-symbol" style="color:${escapeHtml(color)}">${icon}</span>${escapeHtml(visibleLabel)}</div>`;
@@ -2306,7 +2313,7 @@ if (tabId === "warnings" && warningView === "early") {
       return [
         ["発生から1時間以内（USGS）", "", WORLD_EARTHQUAKE_RECENT_COLOR],
         ["発生から1時間超（USGS）", "", WORLD_EARTHQUAKE_MARKER_COLOR],
-        ["選択中の震央", "legend-selected-epicenter", ""],
+        ["選択中の震央", "legend-selected-epicenter", WORLD_EARTHQUAKE_SELECTED_COLOR],
         ...mapLayerLegend
       ];
     }
@@ -3777,7 +3784,7 @@ function buildEarthquakeMobileContextMarkup(
     earthquake?.maxIntensityShort ?? earthquake?.maxIntensityLabel,
     unknownText
   );
-  const intensityBadge = getEarthquakeIntensityBadge(intensity, intensityTextClass);
+  const intensityBadge = getEarthquakeIntensityBadge(earthquake, intensity, intensityTextClass);
   const magnitude = formatEarthquakeMagnitude(earthquake?.magnitude, {
     prefix: true,
     compact: true,
@@ -3794,7 +3801,7 @@ function buildEarthquakeMobileContextMarkup(
   const primaryMarkup = buildEarthquakeMobileRecentContent(recentScope, `
     <div class="mobile-dock-earthquake-main is-event-summary">
       <em class="mobile-dock-earthquake-intensity ${intensityBadge.textClass}">
-        <small>最大震度</small>
+        ${intensityBadge.label ? `<small>${intensityBadge.label}</small>` : ""}
         <span>${escapeHtml(intensityBadge.text)}</span>
       </em>
       ${buildMobileEarthquakeEventText({
@@ -3818,19 +3825,27 @@ function buildEarthquakeMobileContextMarkup(
   });
 }
 
-function getEarthquakeIntensityBadge(intensity, textClass) {
-  if (intensity !== "調査中") return { text: intensity, textClass };
+function getEarthquakeIntensityBadge(earthquake, intensity, textClass) {
+  if (intensity !== "調査中") return { label: "最大震度", text: intensity, textClass };
+  if (isDistantEarthquakeReport(earthquake)) {
+    return { text: localizeText("遠地"), textClass: "is-distant-earthquake" };
+  }
   return {
+    label: "最大震度",
     text: getCurrentLanguage() === "en" ? "Pending" : intensity,
     textClass: "is-under-investigation"
   };
 }
 
+function getEarthquakeDepthMetric(depth) {
+  return depth === "調査中" ? { text: "深さ —", title: ' title="深さ調査中"' } : { text: depth, title: "" };
+}
+
 function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, depth, actionMarkup = "", noticeMarkup = "", tsunamiMarkup = "", longPeriodMarkup = "" }) {
   const magnitudePending = magnitude === "調査中";
-  const depthPending = depth === "調査中";
   const magnitudeLabel = magnitudePending ? "M —" : magnitude && magnitude !== "--" ? magnitude : "詳細確認中";
-  const depthLabel = depthPending ? "深さ —" : depth && depth !== "--" ? (depth === "ごく浅い" ? depth : `深さ${depth}`) : "";
+  const depthMetric = getEarthquakeDepthMetric(depth);
+  const depthLabel = depthMetric.title || depth === "ごく浅い" ? depthMetric.text : depth && depth !== "--" ? `深さ${depth}` : "";
   const displayTime = /^\d{4}\/\d{2}\/\d{2}\s+\d{1,2}:\d{2}$/u.test(String(time)) ? `${time}頃` : time;
   return `
     <div class="mobile-dock-earthquake-text${actionMarkup ? " has-aside" : ""}">
@@ -3845,7 +3860,7 @@ function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, d
       <div class="mobile-dock-earthquake-facts">
         <span class="mobile-dock-earthquake-fact-values"${magnitudePending ? ' title="規模調査中"' : ""}>${escapeHtml(magnitudeLabel)}</span>
         ${depthLabel ? '<span class="mobile-dock-earthquake-fact-separator" aria-hidden="true">/</span>' : ""}
-        ${depthLabel ? `<span class="mobile-dock-earthquake-depth"${depthPending ? ' title="深さ調査中"' : ""}>${escapeHtml(depthLabel)}</span>` : ""}
+        ${depthLabel ? `<span class="mobile-dock-earthquake-depth"${depthMetric.title}>${escapeHtml(depthLabel)}</span>` : ""}
         ${longPeriodMarkup}
         ${tsunamiMarkup}
       </div>
@@ -6535,7 +6550,7 @@ function renderEarthquakeList(tab, state) {
       ${buildTideObservationDedicatedDetailMarkup(state.data?.tideObservation)}
     </div>
   `;
-    const cacheable = view === "history" || isWorld;
+    const cacheable = view !== "distribution";
     if (cacheable && earthquakeDetailMarkup.get(root) === markup) return;
     render(markup);
     if (cacheable) earthquakeDetailMarkup.set(root, markup);
@@ -7633,12 +7648,12 @@ function renderExpandedEarthquakeSummary({
     earthquake.maxIntensityShort ?? earthquake.maxIntensityLabel,
     unknownText
   );
-  const intensityBadge = getEarthquakeIntensityBadge(intensityMetricText, intensityTextClass);
-  const depthMetricText = formatEarthquakeUnknownMetric(depthText, unknownText);
+  const intensityBadge = getEarthquakeIntensityBadge(earthquake, intensityMetricText, intensityTextClass);
+  const depthMetric = getEarthquakeDepthMetric(formatEarthquakeUnknownMetric(depthText, unknownText));
   return `
     <span class="earthquake-card-intensity earthquake-card-intensity-detail">
       <strong class="${intensityBadge.textClass}" style="--earthquake-item-intensity-bg: ${escapeHtml(intensityColor)};">
-        <small>最大震度</small>
+        ${intensityBadge.label ? `<small>${intensityBadge.label}</small>` : ""}
         <span${intensityMetricText === "不明" ? ' class="is-unknown-value"' : ""}>${escapeHtml(intensityBadge.text)}</span>
       </strong>
     </span>
@@ -7651,7 +7666,7 @@ function renderExpandedEarthquakeSummary({
     </span>
     <span class="earthquake-detail-metrics${showTsunami ? "" : " earthquake-detail-metrics-two"}">
       <strong>${escapeHtml(magnitudeMetricText)}</strong>
-      <strong>${escapeHtml(depthMetricText)}</strong>
+      <strong${depthMetric.title}>${escapeHtml(depthMetric.text)}</strong>
       ${showTsunami ? `<strong class="earthquake-detail-tsunami level-${escapeHtml(tsunamiState?.level ?? "unknown")}">${escapeHtml(tsunamiMetricText)}</strong>` : ""}
     </span>
   `;

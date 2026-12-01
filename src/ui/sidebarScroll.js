@@ -25,3 +25,18 @@ export function prepareSidebarScroll(sidebar, key, { loading = false } = {}) {
   state.pendingTop = null;
   return () => { sidebar.scrollTop = top; };
 }
+
+// Expanding a row can remove the earlier details that were above it.
+export function prepareSidebarRowAnchor(root, anchor) {
+  const top = anchor.getBoundingClientRect().top;
+  const wasFocused = anchor.ownerDocument?.activeElement === anchor;
+  return (row = anchor) => {
+    if (row !== anchor && wasFocused) row.focus({ preventScroll: true });
+    for (let node = root; node; node = node.parentElement) {
+      if (node.scrollHeight <= node.clientHeight) continue;
+      const delta = row.getBoundingClientRect().top - top;
+      if (Math.abs(delta) < 0.5) break;
+      node.scrollTop += delta;
+    }
+  };
+}
