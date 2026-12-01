@@ -465,14 +465,14 @@ function renderOverview(model) {
       ? copy.summaryAttention
       : copy.summaryClear;
   return `
-    <section class="disaster-dashboard-overview is-${overview.tone}" aria-label="${escapeHtml(copy.overview)}">
-      <span class="disaster-dashboard-overview-mark" aria-hidden="true"></span>
+    <section class="disaster-dashboard-overview is-${overview.tone}" aria-labelledby="disaster-dashboard-overview-heading">
       <div>
-        <span>${escapeHtml(copy.overview)}</span>
-        <strong>${escapeHtml(summary)}</strong>
+        <h3 id="disaster-dashboard-overview-heading">${escapeHtml(copy.overview)}</h3>
+        <p>${escapeHtml(summary)}</p>
       </div>
       <dl>
-        <div><dt>${escapeHtml(copy.activeCount)}</dt><dd>${overview.activeRiskCount}</dd></div>
+        <dt>${escapeHtml(copy.activeCount)}</dt>
+        <dd>${overview.activeRiskCount}</dd>
       </dl>
     </section>
   `;

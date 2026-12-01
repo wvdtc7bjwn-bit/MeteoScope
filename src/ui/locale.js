@@ -1630,6 +1630,7 @@ const DYNAMIC_UI_TRANSLATIONS = new Map(Object.entries({
   "注意": "Caution",
   "潮位観測値を取得できませんでした。": "Could not load tide observations.",
   "調査中": "Under investigation",
+  "遠地": "Distant",
   "津波警報": "Tsunami Warning",
   "津波注意報": "Tsunami Advisory",
   "津波予報": "Tsunami Forecast",

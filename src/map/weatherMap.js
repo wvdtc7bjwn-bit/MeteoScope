@@ -47,6 +47,7 @@ import {
   DEFAULT_VIEW,
   getAmedasObservationColor,
   getEarthquakeIntensityColor,
+  getEarthquakeIntensityLabel,
   getEarthquakeIntensityRank,
   formatEarthquakeIntensityMarkerText,
   getEarthquakeIntensityMarkerTextColor,
@@ -5755,13 +5756,7 @@ function createEarthquakeFeatures(data, now = Date.now()) {
       ? eventDetail.event?.stations ?? []
       : [];
     const historicalAreaFeatures = detailVisible && eventDetail?.id === selectedId && eventDetail?.status === "ok"
-      ? (eventDetail.event?.intensityAreaFeatures ?? []).map((feature) => ({
-        ...feature,
-        properties: {
-          ...(feature.properties ?? {}),
-          color: getEarthquakeIntensityColor(feature.properties?.intensity)
-        }
-      }))
+      ? createEarthquakeAreaShapes(eventDetail.event?.intensityAreaFeatures ?? [])
       : [];
     const historicalAreaMarkers = createEarthquakeAreaIntensityMarkers(historicalAreaFeatures);
     const historyItems = (data?.earthquakeArchiveItems ?? []).filter((item) => (
@@ -5856,15 +5851,7 @@ function createEarthquakeFeatures(data, now = Date.now()) {
   if (!earthquake) return [...tideStationFeatures, ...tsunamiFeatures];
 
   const hasEstimatedIntensity = (earthquake.estimatedIntensity?.images ?? []).length > 0;
-  const areaFeatures = (hasEstimatedIntensity ? [] : (earthquake.intensityAreaFeatures ?? [])).map((feature) => ({
-    ...feature,
-    properties: {
-      ...(feature.properties ?? {}),
-      color: getEarthquakeIntensityColor(feature.properties?.intensity),
-      fillOpacity: feature.properties?.fillOpacity ?? 0.48,
-      lineWidth: feature.properties?.lineWidth ?? 1.3
-    }
-  }));
+  const areaFeatures = createEarthquakeAreaShapes(hasEstimatedIntensity ? [] : (earthquake.intensityAreaFeatures ?? []));
   const areaIntensityMarkers = createEarthquakeAreaIntensityMarkers(
     earthquake.intensityAreaFeatures ?? []
   );
@@ -5913,6 +5900,22 @@ function createEarthquakeEpicenterFeatures(earthquake, buildPopup) {
   }];
 }
 
+function createEarthquakeAreaShapes(features) {
+  return features.map((feature) => {
+    const properties = feature.properties ?? {};
+    return {
+      ...feature,
+      properties: {
+        ...properties,
+        color: getEarthquakeIntensityColor(properties.intensity),
+        fillOpacity: properties.fillOpacity ?? 0.48,
+        lineWidth: properties.lineWidth ?? 1.3,
+        popup: buildEarthquakeAreaPopup(properties)
+      }
+    };
+  });
+}
+
 function createEarthquakeAreaIntensityMarkers(features) {
   const markersByArea = new Map();
   for (const feature of features ?? []) {
@@ -5938,11 +5941,7 @@ function createEarthquakeAreaIntensityMarkers(features) {
           intensityText,
           textColor: getEarthquakeIntensityMarkerTextColor(intensity),
           sortKey: getEarthquakeIntensityRank(intensity),
-          popup: buildEarthquakeMapCard({
-            title: feature.properties?.areaName ?? "地震情報細分区域",
-            description: feature.properties?.prefecture,
-            facts: [[localizeText("最大震度"), feature.properties?.intensityLabel?.replace(/^震度\s*/, "") || intensityText || localizeText("不明")]]
-          })
+          popup: buildEarthquakeAreaPopup(feature.properties)
         }
       },
       anchorArea: anchor.area
@@ -6147,6 +6146,15 @@ function buildEarthquakeStationPopup(station, earthquake) {
     description: [station.prefecture, station.areaName, station.cityName].filter(Boolean).join(" "),
     time: `${localizeText("発生")} ${earthquake.eventTime ?? "--"}`,
     facts: [[localizeText("震度"), String(station.intensityLabel ?? "").replace(/^震度\s*/, "") || getEarthquakeUnknownText(earthquake)]]
+  });
+}
+
+function buildEarthquakeAreaPopup({ areaName, prefecture, intensity, intensityLabel }) {
+  const label = String(intensityLabel || getEarthquakeIntensityLabel(intensity) || "");
+  return buildEarthquakeMapCard({
+    title: areaName || localizeText("地震情報細分区域"),
+    description: prefecture,
+    facts: [[localizeText("最大震度"), label.replace(/^震度\s*/u, "") || localizeText("不明")]]
   });
 }
 

@@ -1,4 +1,3 @@
-import { escapeHtml } from "../utils/html.js";
 import { buildEarthquakeMapCard } from "../map/mapDetailCard.js";
 import {
   getEarthquakeIntensityColor,
@@ -11,6 +10,7 @@ import {
 import { fetchJson, fetchText, parseJmaTime } from "./jmaClient.js";
 import { buildHistoricalIntensityAreaFeatures } from "./earthquakeHistoryDetail.js";
 import { yieldToMainThread } from "../scheduling.js";
+import { isDistantEarthquakeReport } from "../earthquakeFormat.js";
 import { attachLongPeriodReports, normalizeLongPeriodClass, selectLatestLongPeriodReport } from "../earthquake/longPeriodGroundMotion.js";
 import {
   attachIntensityStationCoordinates,
@@ -708,6 +708,7 @@ function mergeEarthquakeReports(primary, fallback) {
     eventId: primary.eventId || fallback.eventId,
     title: primary.title || fallback.title,
     reportTitle: primary.reportTitle || fallback.reportTitle,
+    isDistant: isDistantEarthquakeReport(primary) || isDistantEarthquakeReport(fallback),
     reportTime: primary.reportTime && primary.reportTime !== "--" ? primary.reportTime : fallback.reportTime,
     reportTimeRaw: primary.reportTimeRaw || fallback.reportTimeRaw,
     eventTime: primary.eventTime && primary.eventTime !== "--" ? primary.eventTime : fallback.eventTime,
@@ -858,7 +859,7 @@ export function attachEarthquakeMapData(earthquake, areaLookup, stationLookup) {
     reportedCodes.add(code);
     const observed = observedByCode.get(code);
     return observed && getEarthquakeIntensityRank(observed.properties.intensity) > getEarthquakeIntensityRank(feature.properties.intensity)
-      ? { ...feature, properties: { ...feature.properties, ...observed.properties, popup: buildEarthquakeAreaPopup({ areaName: observed.properties.areaName, intensityLabel: observed.properties.intensityLabel }) } }
+      ? { ...feature, properties: { ...feature.properties, ...observed.properties } }
       : feature;
   });
   intensityAreaFeatures.push(...observedFeatures.filter((feature) => !reportedCodes.has(normalizeAreaCode(feature.properties.areaCode))));
@@ -899,7 +900,6 @@ export function buildIntensityAreaFeatures(areas, areaLookup) {
         fillOpacity: 0.48,
         lineWidth: 1.3,
         sortKey: area.rank,
-        popup: buildEarthquakeAreaPopup(area),
         featureIndex: index
       }
     }));
@@ -1285,15 +1285,6 @@ function getIntensityRank(value) {
 function getIntensityColor(value) {
   return getEarthquakeIntensityColor(value);
 }
-
-function buildEarthquakeAreaPopup(area) {
-  return `
-    <strong>${escapeHtml(area.areaName ?? "地震情報細分区域")}</strong><br>
-    <span>${escapeHtml(area.prefecture ?? "")}</span><br>
-    <span>${escapeHtml(area.intensityLabel ?? "震度不明")}</span>
-  `;
-}
-
 
 function getAncestor(node, localName) {
   let current = node?.parentElement ?? node?.parentNode ?? null;

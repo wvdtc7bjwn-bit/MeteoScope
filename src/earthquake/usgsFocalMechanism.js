@@ -30,18 +30,25 @@ export function parseUsgsMechanism(detail) {
       if (!hasTensor && !planes.length) continue;
       const origin = time(p.eventtime);
       if (!Number.isFinite(origin)) continue;
+      const isMomentTensor = type === 'moment-tensor';
+      // ComCat's percent-double-couple property stores a fraction, e.g. 0.7641 for 76.41%.
+      const doubleCouple = isMomentTensor ? number(p['percent-double-couple']) : null;
+      const stationCount = number(p['num-stations-used']);
       return { id:detail.id, usgs:true, archive:true, time:origin, place:detail.properties?.place ?? '',
-        mw:number(p['derived-magnitude'] ?? p.magnitude), magnitudeType:p['derived-magnitude-type'] || 'Mw',
+        mw:isMomentTensor ? number(p['derived-magnitude']) : null, magnitudeType:p['derived-magnitude-type'] || 'Mw',
+        doubleCouple:doubleCouple !== null && doubleCouple >= 0 && doubleCouple <= 1 ? doubleCouple : null,
+        stationCount:Number.isInteger(stationCount) && stationCount >= 0 ? stationCount : null,
         planes, tensor:hasTensor ? tensor.map(v => v/Math.max(...tensor.map(Math.abs))) : null,
         axes: ['p','t'].flatMap(name => {
           const azimuth=number(p[`${name}-axis-azimuth`]), plunge=number(p[`${name}-axis-plunge`]);
           return azimuth !== null && azimuth >= 0 && azimuth <= 360 && plunge !== null && plunge >= 0 && plunge <= 90
             ? [{name:name.toUpperCase(), ...projectMechanismDirection(azimuth,plunge)}] : [];
         }),
-        label:type === 'moment-tensor' ? 'USGS モーメントテンソル解' : 'USGS 初動発震機構解',
-        review:p['review-status'] ?? p['evaluation-status'] ?? '',
-        centroidTime:Number.isFinite(time(p['derived-eventtime'])) ? time(p['derived-eventtime']) : null,
-        centroidDepth:number(p['derived-depth']), source:`https://earthquake.usgs.gov/earthquakes/eventpage/${detail.id}/${type}` };
+        label:isMomentTensor ? 'USGS モーメントテンソル解' : 'USGS 初動発震機構解',
+        review:p['review-status'] ?? (isMomentTensor ? 'automatic' : ''),
+        centroidTime:isMomentTensor && Number.isFinite(time(p['derived-eventtime'])) ? time(p['derived-eventtime']) : null,
+        centroidDepth:isMomentTensor ? number(p['derived-depth']) : null,
+        type, source:`https://earthquake.usgs.gov/earthquakes/eventpage/${detail.id}/${type}` };
     }
   }
   return null;

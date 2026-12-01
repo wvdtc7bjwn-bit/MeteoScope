@@ -769,7 +769,6 @@ html[data-theme="light"] .disaster-dashboard-modal .warning-modal-panel.disaster
   letter-spacing: 0;
 }
 
-.disaster-dashboard-modal .disaster-dashboard-overview,
 .disaster-dashboard-modal .disaster-dashboard-group {
   border-radius: var(--modal-card-radius);
   box-shadow: none;

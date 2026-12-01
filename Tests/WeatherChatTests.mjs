@@ -134,10 +134,13 @@ const sql=new DatabaseSync(":memory:");
 sql.exec("CREATE TABLE app_records (key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT NOT NULL); CREATE TABLE quiz_accounts (id TEXT PRIMARY KEY,display_name TEXT,created_at TEXT); CREATE TABLE quiz_sessions (token_hash TEXT,account_id TEXT,expires_at TEXT);");
 const db={prepare(query){const statement=sql.prepare(query);let args=[];return{bind(...a){args=a;return this;},async first(){return statement.get(...args)??null;},async run(){return{meta:{changes:Number(statement.run(...args).changes)}};}};}};
 const token="fixture-weather-chat-session";
-sql.prepare("INSERT INTO quiz_accounts (id, display_name) VALUES (?,?)").run("fixture-user","Fixture");
-sql.prepare("INSERT INTO quiz_sessions VALUES (?,?,?)").run(await hashQuizToken(token),"fixture-user","2026-12-01T00:00:00Z");
-sql.prepare("INSERT INTO app_records VALUES (?,?,?)").run("early-access-account:fixture-user",'{"allowed":true}',ISSUE);
+const tokenHash=await hashQuizToken(token);
 const originalFetch=globalThis.fetch, originalNow=Date.now;
+// Authentication uses the real clock while the forecast tests fix Date.now().
+const expiresAt=new Date(Math.max(originalNow(),NOW)+60*60*1000).toISOString();
+sql.prepare("INSERT INTO quiz_accounts (id, display_name) VALUES (?,?)").run("fixture-user","Fixture");
+sql.prepare("INSERT INTO quiz_sessions VALUES (?,?,?)").run(tokenHash,"fixture-user",expiresAt);
+sql.prepare("INSERT INTO app_records VALUES (?,?,?)").run("early-access-account:fixture-user",'{"allowed":true}',ISSUE);
 let calls=0;
 const env={NOTIFICATIONS_DB:db,WARNING_CHAT_ENABLED:"true",WARNING_CHAT_DAILY_LIMIT:"none",AI:{async run(_model,parameters){calls++;const evidence=JSON.parse(parameters.messages[1].content.split("\n").slice(1).join("\n"));assert.ok(evidence.forecast);return{response:JSON.stringify({answer:"The forecast is for Tokyo, not an observation at your exact location.",evidenceIds:["forecast"]})};}}};
 const request=body=>new Request("https://meteoscope.pages.dev/api/warning-chat",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({...input,...body})});
@@ -168,5 +171,8 @@ try {
   const changed=await onRequest({request:request({question:"What is tomorrow's weather?",language:"en"}),env});assert.equal(changed.status,409);assert.equal((await changed.json()).answer,undefined);
   globalThis.fetch=fetcher({fail:"forecast/data"});
   const failed=await onRequest({request:request({}),env});assert.equal(failed.status,503);assert.equal((await failed.json()).answer,undefined);
+  const expiredAt=new Date(Math.min(originalNow(),NOW)-1000).toISOString();
+  sql.prepare("UPDATE quiz_sessions SET expires_at = ? WHERE token_hash = ?").run(expiredAt,tokenHash);
+  const expired=await onRequest({request:request({}),env});assert.equal(expired.status,401);
 } finally {globalThis.fetch=originalFetch;Date.now=originalNow;sql.close();}
 console.log("Weather chat: forecast/early-warning regional scope, dates, missing fields, official answers, auth route, failure and revisions passed.");

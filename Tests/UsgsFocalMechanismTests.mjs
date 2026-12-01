@@ -10,6 +10,8 @@ const summary={...fixture,properties:{...fixture.properties,types:',moment-tenso
 test('USGS observed Noto product: nodal planes, tensor, centroid distinct from origin',()=>{
  const r=parseUsgsMechanism(fixture);
  assert.equal(r.mw,7.5); assert.deepEqual(r.planes[0],[49.23,41.32,102.5]);
+ assert.equal(r.magnitudeType,'Mww'); assert.equal(r.doubleCouple,0.7641);
+ assert.equal(r.review,'reviewed');
  assert.equal(r.time,Date.parse('2024-01-01T07:10:09.7Z'));
  assert.equal(r.centroidTime,Date.parse('2024-01-01T07:10:39.3Z'));
  assert.equal(r.tensor.length,6); assert.equal(Math.max(...r.tensor.map(Math.abs)),1);
@@ -32,6 +34,18 @@ test('exclude third-party/deleted products; no invented zero or invalid plane',(
  for(const key of Object.keys(p)) if(key.startsWith('tensor-')) p[key]=null;
  p['nodal-plane-1-dip']=100; p['nodal-plane-2-rake']='';
  assert.equal(parseUsgsMechanism(d),null);
+});
+test('CMT fields use the selected product and keep missing, zero, and automatic distinct',()=>{
+ const d=structuredClone(fixture), product=d.properties.products['moment-tensor'][0], p=product.properties;
+ delete p['derived-magnitude']; delete p['review-status'];
+ p.magnitude='7.6'; p['num-stations-used']='42'; p['percent-double-couple']='0';
+ let r=parseUsgsMechanism(d);
+ assert.equal(r.mw,null); assert.equal(r.doubleCouple,0); assert.equal(r.stationCount,42); assert.equal(r.review,'automatic');
+ p['percent-double-couple']='76';
+ assert.equal(parseUsgsMechanism(d).doubleCouple,null);
+ d.properties.products={'focal-mechanism':[product]};
+ r=parseUsgsMechanism(d);
+ assert.equal(r.mw,null); assert.equal(r.centroidTime,null); assert.equal(r.doubleCouple,null);
 });
 test('full tensor projection matches independent double-couple radiation in all quadrants',()=>{
  for(const plane of [[0,90,0],[90,45,90],[123,67,-42]]){

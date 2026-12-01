@@ -143,6 +143,7 @@
   height: 14px;
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 4px;
+  background: var(--legend-swatch-color, transparent);
 }
 
 .legend-swatch.legend-discharge-symbol {
@@ -204,9 +205,13 @@
 }
 
 .legend-selected-epicenter {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--legend-swatch-color);
   border-radius: 50%;
-  background: radial-gradient(circle, var(--accent) 32%, transparent 36%);
+  background: radial-gradient(circle closest-side, var(--legend-swatch-color) 60%, transparent 68%);
+}
+
+html[data-theme="light"] .legend-selected-epicenter {
+  border-color: #167997;
 }
 
 .legend-weather-chart-isobar {
@@ -1975,6 +1980,10 @@ html[data-theme="light"] .map-utility-label { color: #293f52; }
   box-sizing: border-box;
   height: var(--map-header-control-height);
 }
+#map-utility-menu-toggle {
+  width: var(--map-header-control-height);
+  min-width: 0;
+}
 @media (max-width: 800px) { :root { --map-header-control-height: 42px; } }
 @media (max-width: 420px), (orientation: landscape) and (max-width: 1024px) and (max-height: 600px) {
   :root { --map-header-control-height: 40px; }
@@ -2302,7 +2311,6 @@ html[data-theme="light"] .map-utility-label { color: #293f52; }
 }
 
 /* Floating icon controls share a circular shape; expanded panels keep theirs. */
-.map-utility-menu-toggle,
 .map-locate-button,
 .map-community-report-button,
 .map-world-typhoon-target-button,

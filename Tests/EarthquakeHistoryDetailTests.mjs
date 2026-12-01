@@ -7,7 +7,14 @@ import {
   normalizeEarthquakeHistoryEvent,
   normalizeEarthquakeHistoryEventId
 } from "../src/jma/earthquakeHistoryDetail.js";
-import { getEarthquakeIntensityColor, getEarthquakeIntensityRank } from "../src/earthquakeIntensity.js";
+import {
+  formatEarthquakeIntensityMarkerText,
+  getEarthquakeIntensityColor,
+  getEarthquakeIntensityLabel,
+  getEarthquakeIntensityMarkerTextColor,
+  getEarthquakeIntensityRank
+} from "../src/earthquakeIntensity.js";
+import { buildEarthquakeMapCard } from "../src/map/mapDetailCard.js";
 
 // Geometry bounds are reusable, but each report must get its own intensity.
 let coordinateReads = 0;
@@ -169,10 +176,15 @@ assert.match(vite, /localEarthquakeHistoryEventApi\(\)/u);
 assert.match(vite, /handleEarthquakeHistoryEventRequest/u);
 
 const mapContext = vm.createContext({
-  getEarthquakeMapView: () => "history", getEarthquakeIntensityColor,
-  createTideStationFeatures: () => [], createEarthquakeAreaIntensityMarkers: () => [], buildHistoricalEarthquakePopup: () => ""
+  getEarthquakeMapView: (data) => data.earthquakeMapView ?? "history",
+  getEarthquakeIntensityColor, getEarthquakeIntensityLabel, getEarthquakeIntensityRank,
+  formatEarthquakeIntensityMarkerText, getEarthquakeIntensityMarkerTextColor,
+  buildEarthquakeMapCard, localizeText: (text) => text,
+  createTideStationFeatures: () => [], createEarthquakeCoordinateRange: () => null,
+  buildEarthquakePopup: () => "", buildHistoricalEarthquakePopup: () => ""
 });
-vm.runInContext(map.slice(map.indexOf("function createEarthquakeFeatures("), map.indexOf("function createEarthquakeAreaIntensityMarkers(")), mapContext);
+vm.runInContext(map.slice(map.indexOf("function createEarthquakeFeatures("), map.indexOf("function getStationIntensityKey(")), mapContext);
+vm.runInContext(map.slice(map.indexOf("function buildEarthquakeAreaPopup("), map.indexOf("function createTyphoonFeatures(")), mapContext);
 const archiveEvent = { id: "first", longitude: 159, latitude: 53, magnitude: 6.8, maxIntensity: "1" };
 const history = {
   earthquakeArchiveItems: [archiveEvent, { ...archiveEvent, id: "other" }],
@@ -185,4 +197,23 @@ for (const property of ["radius", "strokeWidth", "opacity", "sortKey"]) {
 }
 const [opened] = mapContext.createEarthquakeFeatures({ ...history, historicalEarthquakeDetailVisible: true });
 assert.equal(opened.properties.markerType, "cross", "the detail view still marks the selected epicenter with a cross");
+
+const areaFeature = {
+  type: "Feature", geometry: sharedGeometry,
+  properties: { areaName: "福島県浜通り", prefecture: "福島県", intensity: "5-", popup: "<strong>旧カード</strong><br>震度5弱" }
+};
+const latestAreaCards = mapContext.createEarthquakeFeatures({
+  earthquakeMapView: "recent", selectedEarthquake: { intensityAreaFeatures: [areaFeature] }
+});
+const historicalAreaCards = mapContext.createEarthquakeFeatures({
+  historicalEarthquakeDetailVisible: true, selectedHistoricalEarthquakeId: "first",
+  selectedHistoricalEarthquakeDetail: { id: "first", status: "ok", event: { intensityAreaFeatures: [areaFeature] } }
+});
+assert.equal(latestAreaCards.length, 2);
+assert.equal(historicalAreaCards.length, 2);
+for (const { properties } of [...latestAreaCards, ...historicalAreaCards]) {
+  assert.match(properties.popup, /class="map-detail-card earthquake-map-popup"/u);
+  assert.match(properties.popup, /福島県浜通り<\/h3>[\s\S]*?>福島県<\/p>[\s\S]*?<dt>最大震度<\/dt><dd>5弱<\/dd>/u);
+  assert.doesNotMatch(properties.popup, /旧カード/u);
+}
 console.log("Earthquake history detail tests passed.");

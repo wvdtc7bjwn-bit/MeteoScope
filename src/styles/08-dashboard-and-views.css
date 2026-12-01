@@ -273,44 +273,11 @@
 
 .disaster-dashboard-overview {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--dashboard-line);
-  border-radius: 8px;
-  background: var(--dashboard-card);
-}
-
-.disaster-dashboard-overview.is-clear {
-  border-left: 4px solid #5ba777;
-}
-
-.disaster-dashboard-overview.is-attention {
-  border-left: 4px solid #d5ad42;
-}
-
-.disaster-dashboard-overview.is-critical {
-  border-left: 4px solid #d45555;
-}
-
-.disaster-dashboard-overview-mark {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--dashboard-card);
-  border-radius: 50%;
-  background: #5ba777;
-  box-shadow: 0 0 0 1px #5ba777;
-}
-
-.disaster-dashboard-overview.is-attention .disaster-dashboard-overview-mark {
-  background: #d5ad42;
-  box-shadow: 0 0 0 1px #d5ad42;
-}
-
-.disaster-dashboard-overview.is-critical .disaster-dashboard-overview-mark {
-  background: #d45555;
-  box-shadow: 0 0 0 1px #d45555;
+  gap: 16px;
+  padding-block: 10px 12px;
+  border-block: 1px solid var(--dashboard-line);
 }
 
 .disaster-dashboard-overview > div {
@@ -319,21 +286,26 @@
   min-width: 0;
 }
 
-.disaster-dashboard-overview > div span,
+.disaster-dashboard-overview h3,
 .disaster-dashboard-overview dt {
+  margin: 0;
   color: var(--dashboard-muted);
-  font-size: 10.5px;
-  font-weight: 750;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.disaster-dashboard-overview > div strong {
+.disaster-dashboard-overview p {
+  margin: 0;
   color: var(--dashboard-text);
   font-size: 14px;
-  line-height: 1.45;
+  line-height: 1.55;
 }
 
-.disaster-dashboard-overview dl,
-.disaster-dashboard-overview dl > div {
+.disaster-dashboard-overview:is(.is-attention, .is-critical) p {
+  font-weight: 700;
+}
+
+.disaster-dashboard-overview dl {
   display: grid;
   justify-items: end;
   gap: 1px;
@@ -343,8 +315,9 @@
 .disaster-dashboard-overview dd {
   margin: 0;
   color: var(--dashboard-text);
-  font-size: 20px;
-  font-weight: 850;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .disaster-dashboard-empty {
@@ -761,7 +734,7 @@ html[data-theme="light"] .disaster-dashboard-open-button::before {
   }
 
   .disaster-dashboard-overview {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .disaster-dashboard-overview dl {

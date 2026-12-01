@@ -1,5 +1,6 @@
 import { renderFocalMechanism } from "./focalMechanism.js";
 import { renderHistoricalLongPeriod } from "./longPeriodGroundMotion.js";
+import { prepareSidebarRowAnchor } from "./sidebarScroll.js";
 
 const longPeriodViews = new WeakMap();
 
@@ -9,11 +10,7 @@ export function updateHistorySelection(root, selectedId, items, detail) {
   const buttons = [...root.querySelectorAll("[data-earthquake-archive-id]")];
   const id = String(selectedId ?? "");
   const selected = buttons.find(button => button.dataset.earthquakeArchiveId === id);
-  const top = selected?.getBoundingClientRect().top;
-  const scrollers = [];
-  for (let node = root; node; node = node.parentElement) {
-    if (node.scrollHeight > node.clientHeight) scrollers.push(node);
-  }
+  const restoreRow = selected && prepareSidebarRowAnchor(root, selected);
   for (const button of buttons) {
     const active = button === selected;
     const card = button.closest(".earthquake-archive-item");
@@ -32,11 +29,5 @@ export function updateHistorySelection(root, selectedId, items, detail) {
       longPeriodViews.set(card, event);
     }
   }
-  if (selected && Number.isFinite(top)) {
-    for (const scroller of scrollers) {
-      const delta = selected.getBoundingClientRect().top - top;
-      if (Math.abs(delta) < 0.5) break;
-      scroller.scrollTop += delta;
-    }
-  }
+  restoreRow?.();
 }
