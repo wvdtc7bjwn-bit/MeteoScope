@@ -3927,6 +3927,13 @@ function buildMobileTsunamiSummaryMarkup(earthquake, tsunami, tsunamiStatus) {
   if (state.waiting) {
     return `<div class="mobile-dock-earthquake-empty-state mobile-dock-tsunami-loading is-loading">${buildMobileDockLoadingStatus(state.label)}</div>`;
   }
+  if (state.noBulletin) {
+    return `<div class="mobile-dock-tsunami-main is-no-bulletin">
+      <div class="mobile-dock-tsunami-text" role="status">
+        <strong>${escapeHtml(localizeText(state.label))}</strong>
+      </div>
+    </div>`;
+  }
   const report = state.tsunami;
   const areas = (report?.areas ?? [])
     .filter((area) => area?.level !== "none" && area?.name?.trim())
@@ -3939,7 +3946,7 @@ function buildMobileTsunamiSummaryMarkup(earthquake, tsunami, tsunamiStatus) {
   const latestObservation = report?.observations?.[0] ?? report?.offshoreObservations?.[0];
   const reportTime = formatMobileEarthquakeTime(report?.reportTime);
   const title = latestObservation?.stationName
-    || (state.noBulletin ? state.label : state.level === "none" ? "警報・注意報なし" : state.label || "発表状況を確認中");
+    || (state.level === "none" ? "警報・注意報なし" : state.label || "発表状況を確認中");
   const observationDetail = !areas.length && latestObservation
     ? [
       formatTsunamiHeight(latestObservation.maxHeightCondition || latestObservation.maxHeight),
@@ -3948,7 +3955,7 @@ function buildMobileTsunamiSummaryMarkup(earthquake, tsunami, tsunamiStatus) {
     : "";
   const statusText = reportTime !== "--"
     ? `発表 ${reportTime}`
-    : latestObservation ? "観測情報" : state.noBulletin ? "発表状況" : "受信状況";
+    : latestObservation ? "観測情報" : "受信状況";
   const areaMarkup = areas.map((area, index) => `
     <strong data-mobile-tsunami-area="${escapeHtml(area.code || area.name)}" data-level="${escapeHtml(area.level)}"${index === selectedIndex ? "" : " hidden"}>${escapeHtml(area.name)}</strong>
   `).join("");
