@@ -70,15 +70,43 @@ function newer(next,previous,{alert=false}={}) {
   const priority=source=>alert?(source==="p2p"?2:1):(source==="xml"?2:1);
   return priority(next.source)>priority(previous.source);
 }
-export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
+export function createTsunamiSourceStore({now=()=>Date.now(), onForecastExpiry, setTimer=setTimeout, clearTimer=clearTimeout}={}) {
   let alert=null,cycleStart=-Infinity,connection="stopped",xmlStatus="loading",revision=0,wolfxVerifiedUntil=0,wolfxState="";
   let xmlForecast = null;
+  let forecastExpiry = NaN;
+  let forecastTimer = null;
   const observationReports=new Map();
+
+  function scheduleForecastExpiry() {
+    clearTimer(forecastTimer);
+    forecastTimer = null;
+    if (!onForecastExpiry || !(forecastExpiry > now())) return;
+
+    const scheduledAlert = alert;
+    forecastTimer = setTimer(() => {
+      if (alert !== scheduledAlert) return;
+      forecastTimer = null;
+      if (forecastExpiry > now()) {
+        scheduleForecastExpiry();
+        return;
+      }
+      revision++;
+      onForecastExpiry();
+    }, Math.min(2_147_483_647, forecastExpiry - now()));
+  }
+
   function acceptAlert(next) {
     if(!next||!Number.isFinite(tsunamiTimestamp(next.reportTimeRaw))||tsunamiTimestamp(next.reportTimeRaw)>now()+120000||!newer(next,alert,{alert:true}))return false;
     const unrelated=next.eventIds?.length&&alert?.eventIds?.length&&!next.eventIds.some(id=>alert.eventIds.includes(id));
     if(!alert || alert.isCancellation && !next.isCancellation || unrelated)cycleStart=tsunamiTimestamp(next.reportTimeRaw);
-    alert=next; revision++; return true;
+    alert = next;
+    const forecastAreas = (next.areas ?? []).filter(area => area.level !== "none");
+    forecastExpiry = next.status !== "withdrawn" && !next.isCancellation
+      && forecastAreas.length > 0 && forecastAreas.every(area => area.level === "forecast")
+      ? tsunamiTimestamp(next.validDateTimeRaw) : NaN;
+    revision++;
+    scheduleForecastExpiry();
+    return true;
   }
   function acceptObservation(report) {
     if(!report||!["VTSE51","VTSE52"].includes(report.xmlCode)||!Number.isFinite(tsunamiTimestamp(report.reportTimeRaw))||tsunamiTimestamp(report.reportTimeRaw)>now()+120000)return false;
@@ -138,6 +166,12 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
     },
     setConnection(status){if(connection!==status){connection=status;revision++;}},
     snapshot() {
+      // Retain the report for publication ordering, but do not display it as
+      // current after the forecast's own deadline.
+      if (forecastExpiry <= now()) {
+        const status = xmlStatus === "unavailable" ? "unavailable" : "not-reported";
+        return { tsunami: null, tsunamiStatus: status, tsunamiRevision: revision };
+      }
       const forecast = alert?.source === "xml" ? alert
         : xmlForecast?.reportTimeRaw === alert?.reportTimeRaw ? xmlForecast : null;
       const alertEventIds = forecast?.eventIds ?? alert?.eventIds ?? [];
@@ -171,13 +205,12 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
       const withdrawn=alert?.status==="withdrawn";
       const areas=withdrawn?[]:(alert?.areas??[]);
       const level=withdrawn||!alert?"unknown":getHighestTsunamiLevel(areas);
-      const expired=level==="forecast"&&alert?.validDateTimeRaw&&tsunamiTimestamp(alert.validDateTimeRaw)<=now();
       const coastal=observations.filter(o=>!o.offshore),offshore=observations.filter(o=>o.offshore);
       return {tsunamiRevision:revision,tsunamiStatus:"available",tsunami:{...alert,id:alert?.id||"observations",eventId:alertEventIds[0]||"",title:alert?.title||"津波観測情報",
-        reportTime:tsunamiDisplayTime(alert?.reportTimeRaw),reportTimeRaw:alert?.reportTimeRaw||"",areas:expired?[]:areas,
-        earthquakes: withdrawn || expired || forecast?.status === "withdrawn" ? [] : originReport?.earthquakes ?? [],
-        highestLevel:expired?"unknown":level,isActive:!expired&&["major-warning","warning","advisory"].includes(level),isCancellation:!expired&&Boolean(alert?.isCancellation),
-        headline:withdrawn?"津波情報が取り消されています。最新の発表を確認してください。":expired?"津波予報の有効期限を過ぎています。解除を意味しません。":alert?.headline||"",
+        reportTime:tsunamiDisplayTime(alert?.reportTimeRaw),reportTimeRaw:alert?.reportTimeRaw||"",areas,
+        earthquakes: withdrawn || forecast?.status === "withdrawn" ? [] : originReport?.earthquakes ?? [],
+        highestLevel:level,isActive:["major-warning","warning","advisory"].includes(level),isCancellation:Boolean(alert?.isCancellation),
+        headline:withdrawn?"津波情報が取り消されています。最新の発表を確認してください。":alert?.headline||"",
         updateNotice:connection!=="connected"&&alert?.source==="p2p"?"リアルタイム受信を確認中です。最後に受信した発表を表示しています。":"",
         observations:coastal,offshoreObservations:offshore,mapFeatures:[]}};
     }
