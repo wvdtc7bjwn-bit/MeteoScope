@@ -5,6 +5,10 @@ import { doubleCoupleAmplitude } from "../earthquake/focalMechanismArchive.js";
 const cache = new Map();
 const openedEvents = new Set();
 const selectedSources = new Map();
+const timeFormatter = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "short", timeStyle: "medium" });
+const formatPercent = new Intl.NumberFormat("ja-JP", { style: "percent", maximumFractionDigits: 2 }).format;
+const formatMagnitude = new Intl.NumberFormat("ja-JP", { minimumFractionDigits: 1 }).format;
+const reviewLabels = new Map([["reviewed", "レビュー済み"], ["manual", "レビュー済み"], ["automatic", "自動解析"]]);
 let manifestPromise;
 async function archiveManifest() {
   if (!manifestPromise) manifestPromise = fetch(`${import.meta.env.BASE_URL}data/focal-mechanism/manifest.json`, { signal: AbortSignal.timeout(15000) })
@@ -12,23 +16,34 @@ async function archiveManifest() {
     .catch(error => { manifestPromise = null; throw error; });
   return manifestPromise;
 }
-async function catalogue(month, type) {
-  const key = `${type}:${month}`;
+function cachedJmaRequest(key, load) {
   const previous = cache.get(key);
   if (previous && Date.now() - previous.time < 900000) return previous.promise;
-  const origin = globalThis.location?.hostname?.endsWith("github.io") ? "https://meteoscope.pages.dev" : "";
-  const promise = archiveManifest().then(manifest => {
-    if (manifest.months.includes(month)) {
-      if (type === "initial") return { records: [], archiveOnly: true };
-      return fetch(`${import.meta.env.BASE_URL}data/focal-mechanism/${month}.json`, { signal: AbortSignal.timeout(15000) });
-    }
-    return fetch(`${origin}/api/jma-focal-mechanism?month=${month}&type=${type}`, { signal: AbortSignal.timeout(15000) });
-  })
-    .then(response => { if (response.records) return response; if (!response.ok) throw new Error("unavailable"); return response.json(); })
-    .catch(error => { cache.delete(key); throw error; });
+  const promise = load().catch(error => {
+    if (cache.get(key)?.promise === promise) cache.delete(key);
+    throw error;
+  });
   if (cache.size >= 24) cache.delete(cache.keys().next().value);
   cache.set(key, { time: Date.now(), promise });
   return promise;
+}
+
+async function fetchJmaMechanism(params) {
+  const origin = globalThis.location?.hostname?.endsWith("github.io") ? "https://meteoscope.pages.dev" : "";
+  const response = await fetch(`${origin}/api/jma-focal-mechanism?${new URLSearchParams(params)}`, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error("unavailable");
+  return response.json();
+}
+
+function catalogue(month, type) {
+  return cachedJmaRequest(`${type}:${month}`, async () => {
+    const manifest = await archiveManifest();
+    if (!manifest.months.includes(month)) return fetchJmaMechanism({ month, type });
+    if (type === "initial") return { records: [], archiveOnly: true };
+    const response = await fetch(`${import.meta.env.BASE_URL}data/focal-mechanism/${month}.json`, { signal: AbortSignal.timeout(15000) });
+    if (!response.ok) throw new Error("unavailable");
+    return response.json();
+  });
 }
 
 export function renderFocalMechanism(event) {
@@ -41,6 +56,57 @@ function textElement(tag, text) {
   const element = document.createElement(tag);
   element.textContent = text;
   return element;
+}
+
+function mechanismMetadata(record, type, missing = "掲載なし") {
+  const initial = type === "initial" || record.type === "focal-mechanism";
+  const review = record.usgs ? reviewLabels.get(record.review) : record.archive ? "地震月報掲載" : "精査後";
+  const magnitude = Number.isFinite(record.mw) ? `${record.magnitudeType ?? "Mw"} ${formatMagnitude(record.mw)}` : null;
+  const doubleCouple = record.usgs ? record.doubleCouple : record.nonDoubleCouple;
+  const rows = [];
+  if (!initial) {
+    const label = record.usgs ? "ダブルカップル成分（DC）" : "非ダブルカップル成分比";
+    const ratio = Number.isFinite(doubleCouple) ? (record.usgs ? formatPercent(doubleCouple) : String(doubleCouple)) : null;
+    rows.push(["セントロイド Mw", magnitude], [label, ratio]);
+  }
+  rows.push(["使用観測点数", Number.isFinite(record.stationCount) ? `${record.stationCount}点` : null]);
+  if (!record.usgs) {
+    const quality = initial ? record.score : record.varianceReduction;
+    rows.push([initial ? "スコア" : "波形の一致度（V.R.）", Number.isFinite(quality) ? `${quality}%` : null]);
+  }
+  rows.push(["レビュー状況", review ?? "記載なし"]);
+  if (Number.isFinite(record.centroidTime)) rows.push(["セントロイド時刻（JST）", timeFormatter.format(record.centroidTime)]);
+  if (Number.isFinite(record.centroidDepth)) rows.push(["セントロイド深さ", `${record.centroidDepth} km`]);
+  const table = document.createElement("table");
+  table.className = "focal-mechanism-metadata";
+  table.append(textElement("caption", "解析結果"));
+  const body = table.createTBody();
+  for (const [label, value] of rows) {
+    const heading = textElement("th", label);
+    heading.scope = "row";
+    const cell = textElement("td", value ?? missing);
+    if (value == null) cell.classList.add("is-unavailable");
+    body.insertRow().append(heading, cell);
+  }
+  return table;
+}
+
+function nodalPlanes(planes) {
+  const table = document.createElement("table");
+  table.append(textElement("caption", "節面の角度（°）"));
+  const header = table.createTHead().insertRow();
+  for (const label of ["節面", "走向", "傾斜", "すべり角"]) {
+    const heading = textElement("th", label);
+    heading.scope = "col";
+    header.append(heading);
+  }
+  const body = table.createTBody();
+  planes.forEach((plane, index) => {
+    const heading = textElement("th", String(index + 1));
+    heading.scope = "row";
+    body.insertRow().append(heading, ...plane.map(value => textElement("td", String(value))));
+  });
+  return table;
 }
 
 function archiveDiagram(record) {
@@ -94,12 +160,17 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
       details.append(body);
       this.append(details);
       let busy = false, loaded = false;
+      const pendingDetails = [];
+      const loadDetails = () => {
+        if (details.open) pendingDetails.splice(0).forEach(request => void request());
+      };
       const load = async () => {
         if (busy || loaded) return;
         if (!this.hasAttribute("data-time")) {
           return;
         }
         busy = true;
+        pendingDetails.length = 0;
         body.setAttribute("aria-busy", "true");
         body.replaceChildren(textElement("p", "解析結果を確認しています…"));
         const time = Number(this.dataset.time);
@@ -152,28 +223,30 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
             const record = result.record;
             const links = record.usgs ? { source: record.source } : record.archive ? { source: "https://www.data.jma.go.jp/eqev/data/bulletin/cmt.html" } : mechanismLinks(result.type, record.id);
             if (!links) continue;
+            const metadata = textElement("p", `${timeFormatter.format(record.time)}（日本時間） ${record.place}`);
+            metadata.className = "focal-mechanism-origin";
+            const fetchDetails = !record.archive;
+            const table = mechanismMetadata(record, result.type, fetchDetails ? "取得中…" : undefined);
+            section.append(metadata, table);
             if (record.archive) section.append(archiveDiagram(record));
             else {
-            const image = document.createElement("img");
-            image.src = links.image;
-            image.alt = `${record.place}の${result.definition.label}（気象庁作成）`;
-            image.loading = "lazy";
-            image.addEventListener("error", () => image.replaceWith(textElement("p", "図を読み込めません。気象庁の詳細ページをご確認ください。")), { once: true });
-            section.append(image);
+              const image = document.createElement("img");
+              image.src = links.image;
+              image.alt = `${record.place}の${result.definition.label}（気象庁作成）`;
+              image.loading = "lazy";
+              image.addEventListener("error", () => image.replaceWith(textElement("p", "図を読み込めません。気象庁の詳細ページをご確認ください。")), { once: true });
+              section.append(image);
             }
-            const origin = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "short", timeStyle: "medium" }).format(new Date(record.time));
-            section.append(textElement("p", `解析対象：${origin}（日本時間） ${record.place}${record.mw !== null ? ` / ${record.magnitudeType ?? "Mw"} ${record.mw.toFixed(1)}` : ""}`));
-            if (record.usgs) {
-              section.append(textElement("p", `出典：USGS。${record.review === "reviewed" || record.review === "manual" ? "確認済みの解析" : "確認状態未確定の解析"}。`));
-              if (record.centroidTime !== null) section.append(textElement("p", `セントロイド時刻：${new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "short", timeStyle: "medium" }).format(new Date(record.centroidTime))}（日本時間）${record.centroidDepth !== null ? ` ／ 深さ${record.centroidDepth}km` : ""}`));
-            }
-            const table = document.createElement("table");
-            table.append(textElement("caption", "節面の角度（°）"));
-            const head = document.createElement("tr");
-            for (const title of ["節面", "走向", "傾斜", "すべり角"]) { const th = textElement("th", title); th.scope = "col"; head.append(th); }
-            table.append(head);
-            record.planes.forEach((plane, index) => { const row = document.createElement("tr"); for (const value of [index + 1, ...plane]) row.append(textElement("td", String(value))); table.append(row); });
-            if (record.planes.length) section.append(table);
+            if (fetchDetails) pendingDetails.push(async () => {
+              try {
+                const { details: extra } = await cachedJmaRequest(record.id, () => fetchJmaMechanism({ id: record.id, type: result.type }));
+                if (!extra) throw new Error("unavailable");
+                table.replaceWith(mechanismMetadata({ ...record, ...extra }, result.type));
+              } catch {
+                table.replaceWith(mechanismMetadata(record, result.type, "取得できませんでした"));
+              }
+            });
+            if (record.planes.length) section.append(nodalPlanes(record.planes));
             const link = textElement("a", record.usgs ? "USGSの解析結果を開く ↗" : "気象庁の詳細・原図を開く ↗");
             link.href = links.source; link.target = "_blank"; link.rel = "noopener noreferrer";
             section.append(link);
@@ -191,12 +264,14 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
         loaded = !results.some(result => result.status === "error");
         if (!loaded) { const retry = textElement("button", "再読み込み"); retry.type = "button"; retry.addEventListener("click", load); body.append(retry); }
         details.open = openedEvents.has(eventKey);
+        loadDetails();
       };
       details.addEventListener("toggle", () => {
         if (!this.isConnected) return;
         if (details.open) {
           if (openedEvents.size >= 40) openedEvents.delete(openedEvents.values().next().value);
           openedEvents.add(eventKey);
+          loadDetails();
         } else openedEvents.delete(eventKey);
       });
       void load();

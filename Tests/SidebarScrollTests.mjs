@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { prepareSidebarScroll } from "../src/ui/sidebarScroll.js";
+import { prepareSidebarRowAnchor, prepareSidebarScroll } from "../src/ui/sidebarScroll.js";
 
 // Simulate how replacing a long panel with a short/loading panel clamps the
 // browser's scroll offset before the render completes.
@@ -43,4 +43,20 @@ assert.equal(top, 0);
 render("earthquake");
 assert.equal(top, 120, "earthquake and volcano details have independent reading positions");
 prepareSidebarScroll(null, "radar")();
+
+const scrollPanel = { scrollTop: 900, scrollHeight: 1600, clientHeight: 400, parentElement: null };
+const list = { scrollHeight: 1100, clientHeight: 1100, parentElement: scrollPanel };
+const ownerDocument = {};
+const selectedRow = { ownerDocument, getBoundingClientRect: () => ({ top: 1120 - scrollPanel.scrollTop }) };
+ownerDocument.activeElement = selectedRow;
+const restoreRow = prepareSidebarRowAnchor(list, selectedRow);
+scrollPanel.scrollTop = 640; // The browser clamps when the old details are removed.
+const replacement = {
+  getBoundingClientRect: () => ({ top: 770 - scrollPanel.scrollTop }),
+  focus(options) { assert.equal(options.preventScroll, true); ownerDocument.activeElement = replacement; }
+};
+restoreRow(replacement);
+assert.equal(replacement.getBoundingClientRect().top, 220, "new details keep the tapped row at its prior screen position");
+assert.equal(ownerDocument.activeElement, replacement, "replacing a focused earthquake row restores keyboard focus without scrolling");
+
 console.log("Sidebar scroll: tab isolation, reading position, loading and rapid navigation passed");

@@ -82,7 +82,7 @@ const context = vm.createContext({
 });
 vm.runInContext(panel.slice(panel.indexOf("function buildMobileDockLoadingStatus("),
   panel.indexOf("function getActiveTyphoonSelection(")), context);
-vm.runInContext(panel.slice(panel.indexOf("function buildMobileEarthquakeEventText("),
+vm.runInContext(panel.slice(panel.indexOf("function getEarthquakeDepthMetric("),
   panel.indexOf("function getTyphoonClassificationItems(")), context);
 vm.runInContext(panel.slice(panel.indexOf("function buildEarthquakeMobileViewSwitch("),
   panel.indexOf("function renderExpandedEarthquakeSummary(")), context);
