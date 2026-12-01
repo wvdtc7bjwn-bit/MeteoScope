@@ -635,16 +635,34 @@ focal-mechanism summary:focus-visible { outline: 2px solid #369bc6; outline-offs
 .earthquake-long-period th small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
 .earthquake-long-period :is(summary, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .focal-mechanism-body { font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
-.focal-mechanism-body section + section { border-top: 1px solid rgba(137, 170, 220, 0.28); margin-top: 16px; }
-.focal-mechanism-body h4 { margin: 10px 0 8px; font-size: 14px; }
+.focal-mechanism-body section + section { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
+.focal-mechanism-body h4 { margin: 10px 0 4px; font-size: 14px; }
 .focal-mechanism-body p { margin: 8px 0; font-size: 12px; }
+.focal-mechanism-body .focal-mechanism-origin { margin: 0 0 10px; color: var(--muted); }
 .focal-mechanism-body :is(img, canvas) { display: block; width: min(100%, 200px); aspect-ratio: 1; height: auto; object-fit: contain; margin: 12px auto; }
 .focal-mechanism-body img { background: white; border-radius: 2px; }
 .focal-mechanism-body figure { margin: 12px 0; }
 .focal-mechanism-body canvas { margin: auto; }
 .focal-mechanism-body figcaption { margin-top: 8px; font-size: 12px; }
-.focal-mechanism-body table { width: 100%; max-width: 420px; border-collapse: collapse; margin: 10px auto; font-size: 12px; font-variant-numeric: tabular-nums; }
-.focal-mechanism-body :is(th, td) { padding: 6px; text-align: center; border-bottom: 1px solid rgba(137, 170, 220, 0.28); }
+.focal-mechanism-body table {
+  width: 100%;
+  margin: 12px 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--panel);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+.focal-mechanism-body caption { padding-bottom: 6px; color: var(--text); text-align: left; font-weight: 700; }
+.focal-mechanism-body :is(th, td) { padding: 9px 10px; text-align: center; border-bottom: 1px solid var(--line); }
+.focal-mechanism-body tbody tr:last-child > * { border-bottom: 0; }
+.focal-mechanism-body th { color: var(--muted); font-weight: 500; }
+.focal-mechanism-body .focal-mechanism-metadata th { width: 55%; text-align: left; }
+.focal-mechanism-metadata td { color: var(--text); text-align: right; font-size: 14px; font-weight: 650; }
+.focal-mechanism-metadata td.is-unavailable { color: var(--muted); font-weight: 400; }
 .focal-mechanism-body a { color: #78c9fa; }
 html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 .focal-mechanism-body button { display: block; margin-top: 12px; padding: 8px 16px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 4px; }
@@ -1624,6 +1642,11 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
   text-align: center;
 }
 
+/* The earthquake selection handler restores the tapped row's position. */
+#sidebar:has([data-mobile-earthquake-detail="earthquake"]:not([hidden]) :is(.earthquake-history-item, .earthquake-archive-item)) {
+  overflow-anchor: none;
+}
+
 .earthquake-select-button {
   appearance: none;
   -webkit-appearance: none;
@@ -1742,8 +1765,8 @@ html[data-language="en"] .earthquake-detail-button .earthquake-card-intensity sm
   color: #000000;
 }
 
-.earthquake-detail-button .earthquake-card-intensity strong.is-under-investigation,
-.mobile-dock-earthquake-intensity.is-under-investigation {
+.earthquake-detail-button .earthquake-card-intensity strong:is(.is-under-investigation, .is-distant-earthquake),
+.mobile-dock-earthquake-intensity:is(.is-under-investigation, .is-distant-earthquake) {
   border: 1px solid var(--line);
   background: var(--panel-soft);
   color: var(--text);
@@ -1754,6 +1777,17 @@ html[data-language="en"] .earthquake-detail-button .earthquake-card-intensity sm
 .mobile-dock-earthquake-intensity.is-under-investigation > span {
   font-size: 11px;
   font-weight: 750;
+  white-space: nowrap;
+}
+
+.earthquake-detail-button .earthquake-card-intensity strong.is-distant-earthquake,
+.mobile-dock-earthquake-intensity.is-distant-earthquake {
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.earthquake-detail-button .earthquake-card-intensity strong.is-distant-earthquake > span,
+.mobile-dock-earthquake-intensity.is-distant-earthquake > span {
+  font-size: 14px;
   white-space: nowrap;
 }
 

@@ -14,6 +14,11 @@ export function isEarthquakeReportUnderInvestigation(earthquake) {
   return [10, 20].includes(getEarthquakeReportStage(earthquake));
 }
 
+export function isDistantEarthquakeReport(earthquake) {
+  return earthquake?.isDistant === true || earthquake?.issueType === "Foreign"
+    || [earthquake?.title, earthquake?.reportTitle].some(title => /^遠地地震(?:に関する)?情報$/u.test(String(title ?? "").trim()));
+}
+
 export function getEarthquakeUnknownText(earthquake, fallback = "調査中") {
   return isEarthquakeReportUnderInvestigation(earthquake) ? "調査中" : fallback;
 }

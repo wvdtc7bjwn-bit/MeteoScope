@@ -1,5 +1,5 @@
 import { parseJstDateTime } from "../utils/jstDateTime.js";
-import { getEarthquakeReportStage, isKnownEarthquakeHypocenter } from "../earthquakeFormat.js";
+import { getEarthquakeReportStage, isDistantEarthquakeReport, isKnownEarthquakeHypocenter } from "../earthquakeFormat.js";
 import { selectLatestLongPeriodReport } from "./longPeriodGroundMotion.js";
 
 const P2P_HISTORY_URL = "https://api.p2pquake.net/v2/history?codes=551&limit=20";
@@ -231,6 +231,7 @@ function mergeEarthquake(left, right) {
     eventKey: primary.eventKey || fallback.eventKey,
     xmlCode: primary.xmlCode ?? "",
     issueType: primary.issueType ?? "",
+    isDistant: isDistantEarthquakeReport(primary) || isDistantEarthquakeReport(fallback),
     hypocenterName: isKnownEarthquakeHypocenter(primary.hypocenterName) ? primary.hypocenterName : fallback.hypocenterName,
     coordinates: primary.coordinates ?? fallback.coordinates,
     coordinateDecimalPlaces: primary.coordinates ? primary.coordinateDecimalPlaces ?? null : fallback.coordinateDecimalPlaces ?? null,
