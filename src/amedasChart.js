@@ -60,7 +60,7 @@ export function findNearestAmedasObservation(points, minute) {
 
 export const AMEDAS_SUMMARY_CHART_LAYOUT = Object.freeze({
   ...AMEDAS_CHART_LAYOUT, height: 68,
-  inset: Object.freeze({ ...AMEDAS_CHART_LAYOUT.inset, top: 5, bottom: 20, left: 34, right: 12 })
+  inset: Object.freeze({ top: 5, bottom: 11, left: 30, right: 4 })
 });
 
 export function formatAmedasChartDate(date) {

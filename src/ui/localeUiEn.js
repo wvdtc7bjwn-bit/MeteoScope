@@ -554,6 +554,8 @@ JVDNの火山ページを開く|Open the JVDN volcano page
 主に高積雲・層積雲|Mainly altocumulus and stratocumulus
 主に積乱雲・強い対流雲|Mainly cumulonimbus and strong convective clouds
 現在、台風情報は発表されていません|No typhoon information is currently in effect.
+温帯低気圧に変わりました|Became extratropical
+熱帯低気圧に変わりました|Became a tropical depression
 市区町村|Municipality
 市区町村境界、地震区域、都道府県境界は、気象庁の|Municipal, earthquake forecast-area and prefectural boundaries use JMA's
 で公開されている、気象庁・地方公共団体・防災科研の観測点名称、表示用座標、所属区分を加工して利用しています。|Station names, display coordinates and affiliations published there by JMA, local authorities and NIED are processed for use in this app.
@@ -668,6 +670,11 @@ MeteoScopeは、公開データとオープンソースソフトウェア、な�
 地震・津波情報|Earthquake and tsunami information
 現在、津波情報は発表されていません|No tsunami information is currently issued
 津波情報を照合中|Cross-checking tsunami information
+照合中|Cross-checking
+Wolfx速報|Wolfx bulletin
+Wolfxの速報を表示しています。気象庁XMLで照合中です。|Showing the Wolfx bulletin while cross-checking JMA XML.
+新しい津波情報を気象庁XMLで照合中です。|Cross-checking a new tsunami bulletin with JMA XML.
+津波予報の有効期限切れ|Tsunami forecast expired
 津波情報を読み込み中|Loading tsunami information
 受信待ち|Waiting for a bulletin
 受信状況|Reception status

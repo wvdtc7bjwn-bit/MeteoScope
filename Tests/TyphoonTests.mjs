@@ -36,8 +36,10 @@ import {
   destinationPoint
 } from "../src/typhoonGeometry.js";
 
-assert.equal(formatTyphoonSummaryName("台風第15号 (チャンホン)"), "台風第15号");
-assert.equal(formatTyphoonSummaryName("台風第15号（チャンホン）"), "台風第15号");
+assert.equal(formatTyphoonSummaryName("台風第15号 (チャンホン)"), "台風15号");
+assert.equal(formatTyphoonSummaryName("台風第15号（チャンホン）"), "台風15号");
+assert.equal(formatTyphoonSummaryName("台風第99号"), "台風99号");
+assert.equal(formatTyphoonSummaryName("台風99号"), "台風99号");
 assert.equal(formatTyphoonSummaryName("熱帯低気圧b"), "熱帯低気圧b");
 
 const warningAreaSegments = buildStormWarningAreaLineSegments({
@@ -621,7 +623,7 @@ assert.match(panelSource, /function getTyphoonStatusPresentation\(transitionStat
 const mobileTyphoonSummaryStart = panelSource.indexOf("function buildTyphoonMobilePageMarkup");
 const mobileTyphoonSummaryEnd = panelSource.indexOf("\r\n\r\nfunction ", mobileTyphoonSummaryStart + 1);
 const mobileTyphoonSummarySource = panelSource.slice(mobileTyphoonSummaryStart, mobileTyphoonSummaryEnd);
-assert.match(mobileTyphoonSummarySource, /transitionStatus \?[^\n]*mobile-dock-typhoon-status/u);
+assert.match(mobileTyphoonSummarySource, /if \(transitionStatus\)\s*\{\s*return `[^\n]*mobile-dock-empty-message[^\n]*localizeText\(transitionStatus\)/u);
 assert.doesNotMatch(mobileTyphoonSummarySource, /systemType|種別/u,
   "要約バーには台風・熱帯低気圧の種別を表示しない");
 assert.match(mapSource, /function updateTyphoonLayers\(mode, data\)[\s\S]*?lastTyphoonForecastMode !== nextTyphoonForecastMode[\s\S]*?hideMapInfo\("typhoon"\)/,

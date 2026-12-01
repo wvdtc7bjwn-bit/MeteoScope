@@ -3,8 +3,8 @@ import { fetchJson, parseJmaTime } from "./jmaClient.js";
 
 export function formatTyphoonSummaryName(value) {
   const name = String(value ?? "").trim();
-  const numberedTyphoon = name.match(/^(台風第[0-9０-９]+号)\s*[（(][^）)]*[）)]$/u);
-  return numberedTyphoon?.[1] ?? name;
+  const numberedTyphoon = name.match(/^台風第?([0-9０-９]+)号(?:\s*[（(][^）)]*[）)])?$/u);
+  return numberedTyphoon ? `台風${numberedTyphoon[1]}号` : name;
 }
 
 export const NO_TYPHOON_MESSAGE = "現在、台風情報は発表されていません";

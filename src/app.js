@@ -85,7 +85,8 @@ import {
   attachTsunamiMapData,
   loadTsunamiAreaLookup,
   loadTsunamiStationLookup,
-  fetchEarthquakeXmlList
+  fetchEarthquakeXmlList,
+  fetchTsunamiXmlReports
 } from "./jma/earthquakeXml.js";
 import { fetchTideObservationSeries, fetchTideStationCatalog } from "./jma/tideLevel.js";
 import {
@@ -218,7 +219,7 @@ async function fetchEarthquakeTabData({
   if (import.meta.env.DEV && new URLSearchParams(globalThis.location?.search).has("tsunamiTest")) {
     const { applyLocalTsunamiTestScenario } = await import("./dev/tsunamiTestScenario.js");
     const testData = await applyLocalTsunamiTestScenario({ earthquakes: [], tideStations: [] });
-    if (testData.tsunami?.isTestScenario) return testData;
+    if (testData.tsunami?.isTestScenario) return { ...testData, earthquakeFeedStatus: "ok" };
   }
 
   const [earthquakeData, tideResult] = await Promise.all([
@@ -408,8 +409,11 @@ export function createWeatherApp() {
     updatedAt: null
   };
   let realtimeEarthquakeUpdateId = 0;
-  const tsunamiSourceStore = createTsunamiSourceStore({ onForecastExpiry: handleTsunamiSourceChange });
+  const tsunamiSourceStore = createTsunamiSourceStore();
   let wolfxTsunamiClient = null;
+  let tsunamiXmlRequest = null;
+  let tsunamiDeadlineTimer = null;
+  let tsunamiDeadline = null;
   const earthquakeSummaryOverride = createEarthquakeSummaryOverride({
     onExpire: () => {
       if (activeTab === "earthquake") refreshActivePanel();
@@ -494,6 +498,7 @@ export function createWeatherApp() {
     onChange: () => refreshSettingsModalView()
   });
   const loadRequestsByTab = new Map();
+  let earthquakeFeedLoadFailed = false;
   let warningDetailsRequest = null;
   let earlyWarningRequest = null;
   let warningKikikuruRequest = null;
@@ -524,7 +529,13 @@ export function createWeatherApp() {
     const tsunamiInundationVisible = tsunamiInundationAvailable && earthquakeTsunamiInundationVisible;
     weatherMap?.setTsunamiInundationVisible(tsunamiInundationVisible);
     updateLeftPanel(tab, tab.id === "earthquake"
-      ? { ...panelState, recentEarthquakeScope: earlyAccessEnabled ? recentEarthquakeScope : null, worldEarthquakeState, selectedWorldEarthquakeId }
+      ? {
+          ...panelState,
+          recentEarthquakeStatus: getRecentEarthquakeStatus(panelState),
+          recentEarthquakeScope: earlyAccessEnabled ? recentEarthquakeScope : null,
+          worldEarthquakeState,
+          selectedWorldEarthquakeId
+        }
       : panelState, {
       tsunamiInundationVisible,
       onRequestLocation: () => requestAndFocusCurrentPosition({ announceLoading: true, setBusy: true, flyTo: false })
@@ -683,21 +694,55 @@ export function createWeatherApp() {
   }
 
   function handleTsunamiSourceChange() {
-    if (latestDataByTab.earthquake?.tsunami?.isTestScenario) return;
-    const snapshot = tsunamiSourceStore.snapshot();
+    const snapshot = syncTsunamiSourceTiming();
+    if (latestDataByTab.earthquake?.tsunami?.isTestScenario) return snapshot;
     // Publish the text state immediately; geometry/observation lookups follow.
     latestDataByTab.earthquake = {...latestDataByTab.earthquake,...snapshot};
     if(activeTab === "earthquake") refreshActivePanel();
-    wolfxTsunamiClient?.setActive(snapshot.tsunami?.isActive);
     void handleRealtimeEarthquakeUpdate({...realtimeEarthquakeState,incoming:null});
+    return snapshot;
+  }
+
+  function syncTsunamiSourceTiming() {
+    const snapshot = tsunamiSourceStore.snapshot();
+    wolfxTsunamiClient?.setActive(snapshot.tsunami?.isActive || snapshot.tsunamiAwaitingXml);
+    const deadline = snapshot.tsunamiNextDeadline;
+    if (deadline !== tsunamiDeadline) {
+      clearTimeout(tsunamiDeadlineTimer);
+      tsunamiDeadline = deadline;
+      tsunamiDeadlineTimer = null;
+      if (deadline !== null) {
+        const timer = setTimeout(() => {
+          if (tsunamiDeadlineTimer !== timer) return;
+          tsunamiDeadline = null;
+          tsunamiDeadlineTimer = null;
+          tsunamiSourceStore.invalidateTime();
+          handleTsunamiSourceChange();
+        }, Math.min(2_147_483_647, Math.max(0, deadline - Date.now())));
+        tsunamiDeadlineTimer = timer;
+      }
+    }
+    return snapshot;
+  }
+
+  function handleWolfxTsunamiUpdate(payload) {
+    const changed = tsunamiSourceStore.acceptWolfx(payload);
+    const snapshot = changed ? handleTsunamiSourceChange() : tsunamiSourceStore.snapshot();
+    if (!snapshot.tsunamiAwaitingXml || tsunamiXmlRequest) return;
+    tsunamiXmlRequest = fetchTsunamiXmlReports().then(({ reports, status }) => {
+      const revision = tsunamiSourceStore.revision;
+      tsunamiSourceStore.acceptXml(reports, { status });
+      if (revision !== tsunamiSourceStore.revision) handleTsunamiSourceChange();
+    }).catch(() => {
+      recordDiagnostic("tsunami-xml-cross-check", { status: "unavailable" });
+    }).finally(() => { tsunamiXmlRequest = null; });
   }
 
   async function mergeTsunamiSourceData(data,{fromXml=false}={}) {
     if(data.tsunami?.isTestScenario)return {tsunami:data.tsunami,tsunamiStatus:data.tsunamiStatus};
     if(fromXml) tsunamiSourceStore.acceptXml(data.tsunamiSourceReports??[],{status:data.tsunamiStatus});
-    const snapshot=tsunamiSourceStore.snapshot();
+    const snapshot=syncTsunamiSourceTiming();
     const revision=tsunamiSourceStore.revision;
-    wolfxTsunamiClient?.setActive(snapshot.tsunami?.isActive);
     if(!snapshot.tsunami)return snapshot;
     try {
       const [areas,stations]=await Promise.all([loadTsunamiAreaLookup(),loadTsunamiStationLookup()]);
@@ -717,7 +762,8 @@ export function createWeatherApp() {
     const tsunamiData = await mergeTsunamiSourceData(data,{fromXml});
     // 地図データの非同期準備中に届いた続報・接続状態を取りこぼさない。
     if (revision !== realtimeEarthquakeUpdateId || previousData !== latestDataByTab.earthquake) {
-      return mergeEarthquakeRealtimeData(data, realtimeEarthquakeState.earthquakes, { fromXml });
+      const nextBase = fromXml ? data : latestDataByTab.earthquake ?? data;
+      return mergeEarthquakeRealtimeData(nextBase, realtimeEarthquakeState.earthquakes, { fromXml });
     }
     if (!simulationEewEvent && fromXml && realtimeEarthquakeState.connection.status !== "connected"
       && getDisplayedEewEvents().some((event) => !event.isCancel)) {
@@ -2960,8 +3006,7 @@ if (layerId === "river") {
         estimatedIntensityVisible: earthquakeEstimatedIntensityVisible,
         eewSummaryOverride: !simulationEewEvent && getDisplayedEewEvents().length ? earthquakeSummaryOverride.get() : null,
         eew: getSelectedEew(),
-        eewEvents: getDisplayedEewEvents(),
-        eewConnection: eewState.connection
+        eewEvents: getDisplayedEewEvents()
       };
     }
 
@@ -2987,7 +3032,6 @@ if (layerId === "river") {
       eewSummaryOverride: !simulationEewEvent && getDisplayedEewEvents().length ? earthquakeSummaryOverride.get() : null,
       eew: getSelectedEew(),
       eewEvents: getDisplayedEewEvents(),
-      eewConnection: eewState.connection,
       selectedEarthquake: selected,
       latestTime: selected.reportTime ?? data.latestTime,
       updatedAt: selected.reportTime ?? data.updatedAt
@@ -3729,13 +3773,29 @@ if (layerId === "river") {
     return Math.max(0, Math.min(frames.length - 1, Number(index) || 0));
   }
 
+  function getRecentEarthquakeStatus(panelState) {
+    if (loadRequestsByTab.has("earthquake")) return "loading";
+    if (earthquakeFeedLoadFailed || panelState.status === "error") return "error";
+    // Realtime and tsunami updates can populate the tab cache before the XML feed completes.
+    return panelState.data?.earthquakeFeedStatus ?? "loading";
+  }
+
   async function loadTabData(tabId) {
     if (!loaders[tabId]) return null;
     const inFlight = loadRequestsByTab.get(tabId);
     if (inFlight) return inFlight;
 
     const request = loaders[tabId]()
-      .then((data) => tabId === "earthquake" ? mergeEarthquakeRealtimeData(data, undefined, { fromXml: true }) : data)
+      .then(async (data) => {
+        if (tabId !== "earthquake") return data;
+        const merged = await mergeEarthquakeRealtimeData(data, undefined, { fromXml: true });
+        earthquakeFeedLoadFailed = false;
+        return merged;
+      })
+      .catch((error) => {
+        if (tabId === "earthquake") earthquakeFeedLoadFailed = true;
+        throw error;
+      })
       .finally(() => {
         loadRequestsByTab.delete(tabId);
       });
@@ -3956,6 +4016,10 @@ if (layerId === "river") {
     const selectedWasLatest = !selectedIdAtStart || !previousLatestId || selectedIdAtStart === previousLatestId;
     lastEarthquakeRefreshStartedAt = now;
 
+    const refreshEmptyRecentStatus = () => {
+      if (activeTab === "earthquake" && earthquakeContentMode === "earthquake"
+        && !latestDataByTab.earthquake?.earthquakes?.length) refreshActivePanel();
+    };
     earthquakeRefreshRequest = loadTabData("earthquake")
       .then((nextData) => {
         const earthquakes = nextData.earthquakes;
@@ -3983,12 +4047,14 @@ if (layerId === "river") {
       })
       .catch((error) => {
         console.warn("[MeteoScope] earthquake XML refresh failed", error);
+        refreshEmptyRecentStatus();
         return latestDataByTab.earthquake;
       })
       .finally(() => {
         earthquakeRefreshRequest = null;
       });
 
+    refreshEmptyRecentStatus();
     return earthquakeRefreshRequest;
   }
 
@@ -4834,7 +4900,7 @@ if (layerId === "river") {
       }
     });
     wolfxTsunamiClient = createWolfxTsunamiObservationClient({
-      onUpdate: payload => {if(tsunamiSourceStore.acceptWolfx(payload))handleTsunamiSourceChange();},
+      onUpdate: handleWolfxTsunamiUpdate,
       onStatus: status => recordDiagnostic("tsunami-observations",{status})
     });
     realtimeEarthquakeClient.start();
@@ -4844,12 +4910,17 @@ if (layerId === "river") {
       eewClient?.stop({ clear: false });
       realtimeEarthquakeClient?.stop({ clear: false });
       wolfxTsunamiClient?.stop();
+      clearTimeout(tsunamiDeadlineTimer);
+      tsunamiDeadlineTimer = null;
+      tsunamiDeadline = null;
       stopEewWaveAnimation();
       earthquakeSummaryOverride.clear();
     });
     window.addEventListener("pageshow", (event) => {
       if (!event.persisted) return;
       if (!userServicesStarted) realtimeEarthquakeClient?.start();
+      tsunamiSourceStore.invalidateTime();
+      handleTsunamiSourceChange();
       wolfxTsunamiClient?.start();
       if (earlyAccessEnabled) eewClient?.start();
       syncEewWaveAnimation();
