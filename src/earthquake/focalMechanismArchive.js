@@ -9,25 +9,38 @@ export function parseCmtArchive(text) {
     // F-format omits the decimal point, including fixed-depth trailing blanks.
     return raw.includes(".") || decimals === 0 ? Number(raw) : Number(raw.trimStart().replaceAll(" ", "0")) / 10 ** decimals;
   };
+  const timestamp = line => {
+    const seconds = numeric(line, 13, 17, 2);
+    const stamp = line.slice(1, 13);
+    if (!/^\d{12}$/.test(stamp) || seconds === null || seconds < 0 || seconds >= 60) return NaN;
+    const raw = `${stamp.slice(0,4)}-${stamp.slice(4,6)}-${stamp.slice(6,8)}T${stamp.slice(8,10)}:${stamp.slice(10,12)}:00+09:00`;
+    return Date.parse(raw) + seconds * 1000;
+  };
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("E")) { origin = null; continue; }
     if (/^[JUI]/.test(line)) {
       if (origin) continue; // first hypocentre is the adopted solution
-      const seconds = numeric(line, 13, 17, 2);
       const lat = numeric(line, 21, 24), latMin = numeric(line, 24, 28, 2);
       const lon = numeric(line, 32, 36), lonMin = numeric(line, 36, 40, 2);
-      const stamp = line.slice(1, 13);
-      if (!/^\d{12}$/.test(stamp) || [seconds, lat, latMin, lon, lonMin].some(value => value === null) || seconds >= 60 || latMin >= 60 || lonMin >= 60) continue;
-      const raw = `${stamp.slice(0,4)}-${stamp.slice(4,6)}-${stamp.slice(6,8)}T${stamp.slice(8,10)}:${stamp.slice(10,12)}:00+09:00`;
-      const time = Date.parse(raw) + seconds * 1000;
+      if ([lat, latMin, lon, lonMin].some(value => value === null) || latMin >= 60 || lonMin >= 60) continue;
+      const time = timestamp(line);
       if (!Number.isFinite(time)) continue;
       origin = { time, originTime: new Date(time).toISOString(), coordinates: [lon + lonMin / 60, lat + latMin / 60], magnitude: numeric(line, 52, 54, 1), place: line.slice(68, 92).trim(), mw: null };
     } else if (line.startsWith("T") && origin) {
       origin.mw = numeric(line, 52, 54, 1);
+      const time = timestamp(line);
+      origin.centroidTime = Number.isFinite(time) ? time : null;
+      origin.centroidDepth = numeric(line, 44, 49, 2);
     } else if (line.startsWith("MC") && origin) {
       const planes = [[40,44,47,52], [52,56,59,64]].map(([a,b,c,d]) => [numeric(line,a,b),numeric(line,b,c),numeric(line,c,d)]);
       if (planes.some(p => p.some(v => v === null) || p[0] < 0 || p[0] > 360 || p[1] < 0 || p[1] > 90 || Math.abs(p[2]) > 180)) continue;
-      records.push({ ...origin, id: `archive-${origin.time}`, type: "cmt", archive: true, planes });
+      const varianceReduction = numeric(line, 64, 67);
+      const stationCount = numeric(line, 67, 71);
+      const nonDoubleCouple = numeric(line, 71, 74, 2);
+      records.push({ ...origin, id: `archive-${origin.time}`, type: "cmt", archive: true, planes,
+        varianceReduction: varianceReduction <= 100 ? varianceReduction : null,
+        stationCount: stationCount >= 0 ? stationCount : null,
+        nonDoubleCouple: Math.abs(nonDoubleCouple) <= 1 ? nonDoubleCouple : null });
     }
   }
   return records;

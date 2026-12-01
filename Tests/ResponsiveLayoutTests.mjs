@@ -628,7 +628,7 @@ assert.match(
   /\.mobile-dock-earthquake-facts\s*\{[\s\S]*?flex:\s*0 0 auto;[\s\S]*?gap:\s*5px;/
 );
 const eventSummaryContext = vm.createContext({ escapeHtml: escapeHtmlString });
-vm.runInContext(panel.slice(panel.indexOf("function buildMobileEarthquakeEventText("), panel.indexOf("function getTyphoonClassificationItems(")), eventSummaryContext);
+vm.runInContext(panel.slice(panel.indexOf("function getEarthquakeDepthMetric("), panel.indexOf("function getTyphoonClassificationItems(")), eventSummaryContext);
 const renderEventSummary = (magnitude, depth) => eventSummaryContext.buildMobileEarthquakeEventText({ statusLabel:"最新",time:"11/20 10:46",place:"日向灘",magnitude,depth });
 assert.match(renderEventSummary("M2.6", "10km"), />M2\.6<[^]*?>深さ10km</);
 assert.match(renderEventSummary("--", "10km"), />詳細確認中<[^]*?>深さ10km</);
