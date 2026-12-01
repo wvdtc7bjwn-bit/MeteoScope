@@ -163,3 +163,56 @@ for(const status of ['loading','checking']){
 const notIssued=presentation.getCurrentTsunamiState(null,null,'not-reported');
 assert.equal(notIssued.label,'現在、津波情報は発表されていません');assert.equal(notIssued.level,'none');assert.equal(notIssued.noBulletin,true);assert.equal(notIssued.tsunami,null);
 console.log('Tsunami reception: loading, no bulletin, cross-check and transport error remain distinct');
+
+// The displayed November 30 forecast expires at 15:00 JST the next day.
+const deadline = Date.parse('2026-12-01T15:00:00+09:00');
+const forecast = { ...xml(1, 'forecast'), eventId: '20261130121430',
+  reportTimeRaw: '2026-11-30T13:00:00+09:00', validDateTimeRaw: '2026-12-01T15:00:00+09:00' };
+let forecastNow = deadline - 1000;
+const forecastTimers = new Map();
+const published = [];
+let timerSequence = 0;
+const forecasts = createTsunamiSourceStore({
+  now: () => forecastNow,
+  setTimer: (run, delay) => {
+    const id = ++timerSequence;
+    forecastTimers.set(id, { run: () => { forecastTimers.delete(id); run(); }, delay });
+    return id;
+  },
+  clearTimer: id => forecastTimers.delete(id),
+  onForecastExpiry: () => published.push(forecasts.snapshot())
+});
+forecasts.acceptXml([forecast]);
+assert.equal(forecasts.snapshot().tsunami.highestLevel, 'forecast');
+const beforeExpiry = forecasts.revision;
+const [expiryTimer] = forecastTimers.values();
+assert.equal(expiryTimer.delay, 1000);
+forecastNow = deadline;
+expiryTimer.run();
+assert.deepEqual(published, [{ tsunami: null, tsunamiStatus: 'not-reported', tsunamiRevision: beforeExpiry + 1 }]);
+const expiredState = presentation.getCurrentTsunamiState({ eventId: forecast.eventId, tsunamiReport: forecast },
+  published[0].tsunami, published[0].tsunamiStatus);
+assert.equal(expiredState.label, notIssued.label);
+assert.equal(expiredState.tsunami, null, 'the expired forecast must leave no current issuance time or mapped areas');
+assert.equal(forecasts.acceptXml([forecast]), false, 'the long feed must not reintroduce an expired bulletin');
+assert.equal(forecasts.snapshot().tsunamiStatus, 'not-reported');
+forecasts.acceptXml([], { status: 'unavailable' });
+assert.equal(forecasts.snapshot().tsunamiStatus, 'unavailable', 'a feed failure must retain its unavailable state');
+
+const openedAfterExpiry = createTsunamiSourceStore({ now: () => forecastNow });
+openedAfterExpiry.acceptXml([forecast]);
+assert.equal(openedAfterExpiry.snapshot().tsunamiStatus, 'not-reported');
+assert.equal(openedAfterExpiry.snapshot().tsunami, null);
+
+forecastNow = deadline - 1000;
+const newerForecast = { ...forecast, reportTimeRaw: '2026-12-01T14:59:30+09:00' };
+forecasts.acceptXml([newerForecast]);
+const [supersededTimer] = forecastTimers.values();
+forecasts.acceptXml([{ ...newerForecast, reportTimeRaw: '2026-12-01T14:59:40+09:00', areas: xml(1).areas }]);
+assert.equal(forecastTimers.size, 0, 'a replacement warning cancels the earlier forecast timer');
+forecastNow = deadline;
+supersededTimer.run();
+assert.equal(published.length, 1);
+assert.equal(forecasts.snapshot().tsunami.highestLevel, 'warning', 'forecast expiry cannot clear an active warning');
+assert.equal(forecasts.snapshot().tsunami.isActive, true);
+console.log('Tsunami forecast expiry: no bulletin in the current view, automatic update at deadline, recovery and active warning retention passed');
