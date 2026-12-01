@@ -34,7 +34,7 @@ import { fetchRecentEarthquakeDetail } from "./jma/earthquakeRecent.js";
 import { AMEDAS_METRICS, AUTO_REFRESH_INTERVAL_MS, AUTO_REFRESH_RESUME_THROTTLE_MS, EARTHQUAKE_REFRESH_INTERVAL_MS, KIKIKURU_LAYER_OPTIONS, MAP_DATA_ENDPOINTS, TABS, WORLD_TYPHOON_DATA_REFRESH_INTERVAL_MS } from "./config.js";
 import { createWeatherMap } from "./map/weatherMap.js";
 import { setupTabs } from "./ui/tabs.js";
-import { setupAmedasDailyChartToggle, setupAmedasSummaryControls, setupAmedasPrecipitationPeriods, setupAmedasRankingToggle, setupAmedasSubTabs, setupEarthquakeMapLayerToggles, setupEarthquakeSelector, setupKikikuruLayerToggles, setupMobileDockSegmentedControls, setupMobileEarthquakeSummarySwipe, showMobileEarthquakeSummaryPage, setupMobileWeatherTimelineControls, setupRadarControls, setupRadarOverlayToggle, setupTideObservationControls, setupTyphoonForecastModeControls, setupTyphoonSelector, setupWarningAreaSelection, setupWeatherChartControls, updateLeftPanel } from "./ui/leftPanel.js";
+import { setupAmedasDailyChartToggle, setupAmedasSummaryControls, setupAmedasPrecipitationPeriods, setupAmedasRankingToggle, setupAmedasSubTabs, setupEarthquakeSelector, setupKikikuruLayerToggles, setupMobileDockSegmentedControls, setupMobileEarthquakeSummarySwipe, showMobileEarthquakeSummaryPage, setupMobileWeatherTimelineControls, setupRadarControls, setupRadarOverlayToggle, setupTideObservationControls, setupTyphoonForecastModeControls, setupTyphoonSelector, setupWarningAreaSelection, setupWeatherChartControls, updateLeftPanel } from "./ui/leftPanel.js";
 import { applyAmedasPrecipitationPeriod, normalizeAmedasPrecipitationPeriod } from "./amedasPrecipitationPeriod.js";
 import { fetchWorldEarthquakes, WORLD_EARTHQUAKE_REFRESH_MS } from "./earthquake/worldEarthquakes.js";
 import { setupLegendToggle } from "./ui/legendToggle.js";
@@ -543,8 +543,13 @@ export function createWeatherApp() {
     syncEarthquakeLayerToggle({
       visible: tab?.id === "earthquake",
       tsunamiInundationAvailable,
+      estimatedIntensityAvailable: earthquakeContentMode === "earthquake"
+        && earthquakeSummaryPage === "earthquake"
+        && panelState.data?.earthquakeMapView === "recent"
+        && Boolean(panelState.data.selectedEarthquake?.estimatedIntensity?.images?.length),
       layers: {
         tsunamiInundation: tsunamiInundationVisible,
+        estimatedIntensity: earthquakeEstimatedIntensityVisible,
         activeFault: earthquakeActiveFaultVisible,
         plateBoundary: earthquakePlateBoundaryVisible,
         plateDepthContours: earthquakePlateDepthContoursVisible
@@ -2141,37 +2146,16 @@ if (layerId === "river") {
       areaPolygon: filters.areaPolygon ?? earthquakeDistributionFilters.areaPolygon,
       includeRecentXml: earthquakeDistributionRecentXmlVisible
     };
-    if (activeTab === "earthquake") {
-      const tab = TABS.find((item) => item.id === "earthquake");
-      updateCurrentView(tab, latestDataByTab.earthquake ?? {});
-    }
     void refreshEarthquakeDistribution();
   }
 
   function selectEarthquakeDistributionRangeMode(enabled) {
-    if (!enabled) {
-      if (earthquakeDistributionAreaDrawing) {
-        weatherMap?.cancelHypocenterAreaDrawing();
-      }
+    if (enabled === earthquakeDistributionFilters.rangeEnabled) return;
+    if (!enabled && earthquakeDistributionAreaDrawing) {
+      weatherMap?.cancelHypocenterAreaDrawing();
       earthquakeDistributionAreaDrawing = false;
-      updateEarthquakeDistributionFilters({
-        rangeEnabled: false
-      });
-      return;
     }
-    const availableDates = earthquakeDistributionState.data?.availableDates ?? [];
-    const endDate = earthquakeDistributionFilters.endDate || availableDates[0] || "";
-    const startDate = earthquakeDistributionFilters.startDate || availableDates[Math.min(6, availableDates.length - 1)] || endDate;
-    earthquakeDistributionFilters = {
-      ...earthquakeDistributionFilters,
-      rangeEnabled: true,
-      startDate,
-      endDate
-    };
-    if (activeTab === "earthquake") {
-      const tab = TABS.find((item) => item.id === "earthquake");
-      updateCurrentView(tab, latestDataByTab.earthquake ?? {});
-    }
+    updateEarthquakeDistributionFilters({ rangeEnabled: enabled });
   }
 
   function cancelEarthquakeArchiveAreaDrawing() {
@@ -2297,10 +2281,21 @@ if (layerId === "river") {
       updateCurrentView(tab, latestDataByTab.earthquake ?? {});
     }
     try {
-      const data = await fetchHypocenterDistribution(
-        earthquakeDistributionFilters,
-        { force }
-      );
+      let filters = earthquakeDistributionFilters;
+      if (filters.rangeEnabled && !normalizeHypocenterDistributionRange(filters.startDate, filters.endDate)) {
+        let availableDates = earthquakeDistributionState.data?.availableDates;
+        if (!availableDates?.length) {
+          const daily = await fetchHypocenterDistribution({ ...filters, rangeEnabled: false }, { force });
+          if (requestId !== earthquakeDistributionRequestId) return;
+          availableDates = daily.availableDates;
+        }
+        const endDate = availableDates?.[0];
+        if (!endDate) throw new Error("検索できる日付がありません。");
+        const startDate = availableDates[6] ?? availableDates.at(-1);
+        filters = { ...filters, startDate, endDate };
+        earthquakeDistributionFilters = filters;
+      }
+      const data = await fetchHypocenterDistribution(filters, { force });
       if (requestId !== earthquakeDistributionRequestId) return;
       earthquakeDistributionState = { status: "ok", data, error: "" };
     } catch (error) {
@@ -5015,7 +5010,6 @@ if (layerId === "river") {
       onArchiveSelect: selectHistoricalEarthquake,
       onArchiveDetailBack: closeHistoricalEarthquakeDetail,
       onArchiveRetry: () => refreshEarthquakeArchive(earthquakeArchiveFilters),
-      onDistributionPresentationChange: selectEarthquakeDistributionPresentation,
       onDistributionFilterChange: updateEarthquakeDistributionFilters,
       onDistributionRangeModeChange: selectEarthquakeDistributionRangeMode,
       onArchiveAreaSearch: startEarthquakeArchiveAreaSearch,
@@ -5033,7 +5027,6 @@ if (layerId === "river") {
       getDistributionDates: () => earthquakeDistributionState.data?.availableDates ?? []
     });
     setupCommonLayerToggle();
-    setupEarthquakeMapLayerToggles({ onChange: setEarthquakeMapLayerVisible });
     setupEarthquakeLayerToggle({
       onLayerChange: setEarthquakeMapLayerVisible,
       onPlateSourceChange: setEarthquakePlateDepthSource,

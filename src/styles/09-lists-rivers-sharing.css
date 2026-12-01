@@ -1037,6 +1037,54 @@ html[data-theme="light"] .onboarding-legend-preview::after { background: #243d58
   white-space: nowrap;
 }
 
+.warning-status-row,
+.warning-status-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.warning-status-row {
+  min-height: 42px;
+}
+
+.warning-status-row > strong {
+  min-width: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.warning-status-row > :last-child,
+.warning-status-meta > button {
+  margin-inline-start: auto;
+}
+
+.warning-status-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.warning-status-badge {
+  justify-content: center;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+  font-size: 12px;
+  font-weight: 850;
+  line-height: 1.2;
+  white-space: normal;
+}
+
 .current-location-kikikuru-badge {
   background: var(--current-kikikuru-color, #7f91a8);
   color: #fff;
@@ -1046,54 +1094,16 @@ html[data-theme="light"] .onboarding-legend-preview::after { background: #243d58
   color: #111827;
 }
 
-.current-location-kikikuru-badge.is-neutral {
-  border: 1px solid rgba(158, 183, 214, 0.42);
-  background: #405874;
-  color: #f5f9ff;
+.warning-status-badge.is-neutral {
+  border-color: var(--line);
+  background: var(--segmented-indicator-background);
+  color: var(--text);
 }
 
-.current-location-card .current-location-kikikuru-badge.is-neutral {
-  color: #f5f9ff;
-}
-
-html[data-theme="light"] .current-location-card .current-location-kikikuru-badge.is-neutral {
-  border-color: rgba(62, 91, 120, 0.3);
-  background: #688198;
-  color: #fff;
-}
-
-.river-flood-current-name {
-  display: inline-flex;
-  align-items: center;
-  min-height: 23px;
-  color: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.current-location-place-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
-.current-location-place-row strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.current-location-place-row small {
-  flex: 0 0 auto;
-  color: #9eb1cd;
-  font-size: 10px;
-  white-space: nowrap;
-}
-
-html[data-theme="light"] .current-location-place-row small {
-  color: #60758a;
+.warning-status-meta {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .river-flood-row:hover,
@@ -1110,52 +1120,6 @@ html[data-theme="light"] .current-location-place-row small {
 .river-flood-row small {
   color: #9eb1cd;
   font-size: 11px;
-}
-
-.river-flood-level {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: fit-content;
-  max-width: 100%;
-  min-height: 23px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  color: #fff;
-  font-size: 10px;
-  font-weight: 900;
-  line-height: 1.2;
-}
-
-.river-flood-level-0 {
-  border: 1px solid rgba(158, 183, 214, 0.42);
-  background: #405874;
-  color: #f5f9ff;
-}
-
-.river-flood-level-2,
-html[data-theme="light"] .river-flood-level-2 {
-  color: #151b23;
-}
-
-.river-flood-level-3,
-.river-flood-level-4,
-.river-flood-level-5,
-html[data-theme="light"] .river-flood-level-3,
-html[data-theme="light"] .river-flood-level-4,
-html[data-theme="light"] .river-flood-level-5 {
-  color: #fff;
-}
-
-.current-location-card .river-flood-level-0 {
-  color: #f5f9ff;
-}
-
-html[data-theme="light"] .current-location-card .river-flood-level-0,
-html[data-theme="light"] .river-flood-level-0 {
-  border-color: rgba(62, 91, 120, 0.3);
-  background: #688198;
-  color: #fff;
 }
 
 .river-flood-headline,
@@ -1265,22 +1229,6 @@ html[data-theme="light"] .river-affected-cities span {
   color: #23435d;
 }
 
-@media (max-width: 800px) and (orientation: portrait) {
-  .mobile-dock-river .mobile-dock-warning-text span {
-    max-width: 260px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .mobile-dock-river .river-flood-level {
-    justify-self: start;
-    max-width: 122px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
 
 /* Compact landscape layout for smartphones and small tablets. */
 @media (orientation: landscape) and (max-width: 1024px) and (max-height: 600px) {
