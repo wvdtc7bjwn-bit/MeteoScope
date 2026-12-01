@@ -5,9 +5,17 @@ import { normalizeHistoryCoordinates, parseHistoryDepth, parseHistoryNumber, can
 
 const EVENT_ENDPOINT = getEarthquakeHistoryApiUrl("earthquake-history-event");
 const AREA_BOUNDARY_SNAP_TOLERANCE_KM = 5;
+// The boundary dataset assigns these three island features to Nemuro's area
+// code. A report elsewhere in that area does not locate shaking on the islands.
+const NEMURO_OBSERVATION_ONLY_ISLAND_IDS = new Set([188, 189, 190]); // Shikotan, Kunashiri, Etorofu
 // Static area geometry is shared across reports; never rescan every vertex
 // for each earthquake in the recent-history list. Intensities remain per-call.
 const geometryBoundsCache = new WeakMap();
+
+export function requiresEarthquakeAreaObservation(feature) {
+  const { code, id } = feature?.properties ?? {};
+  return code === "167" && NEMURO_OBSERVATION_ONLY_ISLAND_IDS.has(id);
+}
 
 export async function fetchEarthquakeHistoryEvent(eventId, { signal } = {}) {
   const id = normalizeEarthquakeHistoryEventId(eventId);
@@ -45,24 +53,25 @@ export function buildHistoricalIntensityAreaFeatures(stations = [], geoJson = nu
     const areaCode = String(feature?.properties?.code ?? feature?.properties?.areaCode ?? "").trim();
     const bounds = getGeometryBounds(feature?.geometry);
     if (!areaCode || !bounds) return [];
-    let group = areaGroups.get(areaCode);
+    const groupKey = requiresEarthquakeAreaObservation(feature) ? feature : areaCode;
+    let group = areaGroups.get(groupKey);
     if (!group) {
       group = { areaCode, features: [], intensity: "" };
-      areaGroups.set(areaCode, group);
+      areaGroups.set(groupKey, group);
     }
     group.features.push({ feature, bounds });
-    return [{ feature, areaCode, bounds, group }];
+    return [{ feature, bounds, group }];
   });
   for (const station of stations) {
     const coordinate = station?.coordinates;
     if (!Array.isArray(coordinate) || !station.intensity) continue;
     const [longitude, latitude] = coordinate;
     let contained = false;
-    for (const { feature, areaCode, bounds } of areaFeatures) {
+    for (const { feature, bounds, group } of areaFeatures) {
       if (longitude < bounds[0] || longitude > bounds[2] || latitude < bounds[1] || latitude > bounds[3]) continue;
       if (!geometryContainsCoordinate(feature.geometry, coordinate)) continue;
       contained = true;
-      setAreaIntensity(areaGroups.get(areaCode), station.intensity);
+      setAreaIntensity(group, station.intensity);
     }
     // The JMA station coordinate catalogue and area polygons can differ by a
     // small amount at a boundary. Keep exact containment first; only snap an

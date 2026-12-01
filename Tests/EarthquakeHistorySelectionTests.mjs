@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { CUSTOMIZATION_DEFAULTS } from "../src/preferences/customization.js";
+import { buildEarthquakeFocusCoordinates } from "../src/app/focusCoordinates.js";
 
 const source = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const deferred = () => {
@@ -13,6 +14,7 @@ const requests = [], fits = [];
 let nextSearch = deferred();
 const context = vm.createContext({
   customization: CUSTOMIZATION_DEFAULTS,
+  buildEarthquakeFocusCoordinates,
   AbortController, earlyAccessEnabled: true, activeTab: "earthquake", earthquakeView: "history",
   earthquakeNearbySearchActive: false, TABS: [{ id: "earthquake" }], latestDataByTab: {},
   earthquakeArchiveRenderFrame: null, earthquakeArchiveAbortController: null, earthquakeArchiveRequestId: 0,
@@ -22,7 +24,7 @@ const context = vm.createContext({
   historicalEarthquakeDetailVisible: false, selectedHistoricalEarthquakeId: "",
   selectedHistoricalEarthquakeDetail: { status: "idle" },
   updateCurrentView: () => {}, cancelAnimationFrame: () => {}, requestAnimationFrame: () => 1,
-  weatherMap: { flyToLocation: () => {}, fitToCoordinates: coordinates => fits.push(coordinates) },
+  weatherMap: { flyToLocation: () => {}, fitToCoordinates: (coordinates, options) => fits.push({ coordinates, options }) },
   fetchEarthquakeHistoryEvent: (id, { signal }) => {
     const request = { id, signal, ...deferred() }; requests.push(request); return request.promise;
   },
@@ -56,6 +58,8 @@ requests[1].resolve(observations);
 await settle();
 assert.equal(context.selectedHistoricalEarthquakeDetail.id, "second");
 assert.equal(fits.length, 1, "rapid marker changes must fit only the currently selected earthquake");
+assert.deepEqual(fits[0].coordinates, [second.coordinates, observations.stations[0].coordinates]);
+assert.equal(fits[0].options.followViewport, true, "History focus follows the visible map space as panels move");
 
 context.selectHistoricalEarthquake("first");
 context.closeHistoricalEarthquakeDetail();

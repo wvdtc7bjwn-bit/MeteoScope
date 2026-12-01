@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { calculateFocusPadding, createViewportFocus } from "../src/map/focusViewport.js";
 import { buildEarthquakeFocusCoordinates } from "../src/app/focusCoordinates.js";
+import { buildHistoricalIntensityAreaFeatures } from "../src/jma/earthquakeHistoryDetail.js";
+import { attachEarthquakeMapData, buildEarthquakeAreaLookup } from "../src/jma/earthquakeXml.js";
+import { buildStationCoordinateLookup } from "../src/jma/earthquakeStationLookup.js";
 
 // Ogasawara includes Minamitorishima, far east of the stations reporting
 // shaking at Chichijima and Hahajima. It must not shift their camera.
@@ -24,6 +27,33 @@ assert.deepEqual(buildEarthquakeFocusCoordinates({ ...event, estimatedIntensity:
 const distantStation = [135, 34];
 assert.ok(buildEarthquakeFocusCoordinates({ ...event, intensityStations: [...event.intensityStations, { coordinates: distantStation }] })
   .includes(distantStation), "Actual distant observations must never be discarded");
+
+// The 2026-12-01 M4.3 report for area 167 contained one station at Ochiishi.
+const nemuro = areas.features.filter(({ properties }) => properties.code === "167");
+assert.deepEqual(nemuro.map(({ properties }) => properties.id), [37, 188, 189, 190]);
+const ochiishi = { code: "0122322", stationName: "根室市落石東", coordinates: [145.52, 43.19], intensity: "1" };
+const eastHokkaido = {
+  coordinates: [147.1, 43.3],
+  intensityStations: [ochiishi],
+  intensityAreas: [{ code: "167", areaName: "根室地方南部", intensity: "1", rank: 1 }]
+};
+const areaLookup = buildEarthquakeAreaLookup({ features: nemuro });
+const catalog = buildStationCoordinateLookup([{ ...ochiishi, name: ochiishi.stationName, longitude: 145.52, latitude: 43.19 }]);
+const detailed = attachEarthquakeMapData(eastHokkaido, areaLookup, catalog);
+const areaOnly = attachEarthquakeMapData({ ...eastHokkaido, intensityStations: [] }, areaLookup, catalog);
+const stationOnly = attachEarthquakeMapData({ ...eastHokkaido, intensityAreas: [] }, areaLookup, catalog);
+const historical = buildHistoricalIntensityAreaFeatures([ochiishi], { features: nemuro });
+for (const features of [detailed.intensityAreaFeatures, areaOnly.intensityAreaFeatures, stationOnly.intensityAreaFeatures, historical]) {
+  assert.deepEqual(features.map(({ properties }) => properties.id), [37], "Keep Nemuro and Habomai, excluding three unobserved islands");
+}
+const hokkaidoFocus = buildEarthquakeFocusCoordinates(detailed);
+assert.deepEqual(hokkaidoFocus.slice(0, 2), [eastHokkaido.coordinates, ochiishi.coordinates]);
+assert.ok(hokkaidoFocus.some(([longitude]) => longitude < 145.2), "Focus includes the western edge of the painted area");
+assert.ok(hokkaidoFocus.every(([longitude, latitude]) => longitude <= 147.1 && latitude <= 43.66), "Unobserved islands do not widen the frame");
+const islandObservation = { coordinates: [146.78, 43.80], intensity: "2" };
+const observedIsland = attachEarthquakeMapData({ ...eastHokkaido, intensityStations: [ochiishi, islandObservation] }, areaLookup, catalog);
+assert.deepEqual(observedIsland.intensityAreaFeatures.map(({ properties }) => [properties.id, properties.intensity]),
+  [[37, "1"], [188, "2"]], "A confirmed island observation is painted with its own intensity");
 
 const closed = { width: 430, height: 932, top: 60, bottom: 202 };
 const padding = calculateFocusPadding(closed);

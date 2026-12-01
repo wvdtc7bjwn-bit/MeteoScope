@@ -63,24 +63,37 @@ function buildWorldTyphoonFocusCoordinates(displayData = {}) {
   });
 }
 
+// Include nearby painted areas, with a limit on how far an area can expand
+// the viewport beyond the observations and epicenter.
+const EARTHQUAKE_AREA_FOCUS_MARGIN_KM = 50;
+
 function buildEarthquakeFocusCoordinates(earthquake) {
   if (!earthquake) return [];
-  const estimatedIntensityBounds = earthquake.estimatedIntensity?.bounds;
   const stations = (earthquake.intensityStations ?? []).map((station) => station.coordinates)
     .filter(isFocusCoordinate);
-  // Detailed observations locate the shaking more precisely than a whole
-  // administrative area, which may also include distant, unobserved islands.
-  // Keep area bounds for preliminary reports without usable station positions.
-  const coordinates = [
-    earthquake.coordinates,
-    ...stations,
-    ...(earthquake.estimatedIntensity || stations.length
-      ? []
-      : (earthquake.intensityAreaFeatures ?? []).flatMap(getFeatureBoundsCoordinates)),
-    ...(Array.isArray(estimatedIntensityBounds) ? estimatedIntensityBounds : [])
-  ];
+  const coordinates = [earthquake.coordinates, ...stations].filter(isFocusCoordinate);
+  if (earthquake.estimatedIntensity) {
+    const bounds = earthquake.estimatedIntensity.bounds;
+    return Array.isArray(bounds) ? coordinates.concat(bounds.filter(isFocusCoordinate)) : coordinates;
+  }
+  const areas = earthquake.intensityAreaFeatures ?? [];
+  if (!stations.length) return coordinates.concat(areas.flatMap(getFeatureBoundsCoordinates));
+  if (!areas.length) return coordinates;
 
-  return coordinates.filter(isFocusCoordinate);
+  const focusBounds = getGeometryBounds({ coordinates });
+  const middleLatitude = (focusBounds.minLat + focusBounds.maxLat) / 2;
+  const latitudeMargin = EARTHQUAKE_AREA_FOCUS_MARGIN_KM / 111.32;
+  const longitudeMargin = latitudeMargin / Math.max(0.1, Math.cos(middleLatitude * Math.PI / 180));
+  for (const feature of areas) {
+    const bounds = getFeatureBoundsCoordinates(feature);
+    if (!bounds.length) continue;
+    const [[west, south], [east, north]] = bounds;
+    if (west >= focusBounds.minLng - longitudeMargin && east <= focusBounds.maxLng + longitudeMargin
+      && south >= focusBounds.minLat - latitudeMargin && north <= focusBounds.maxLat + latitudeMargin) {
+      coordinates.push(...bounds);
+    }
+  }
+  return coordinates;
 }
 
 function buildTsunamiFocusCoordinates(tsunami) {
