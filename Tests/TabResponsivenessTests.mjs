@@ -213,19 +213,28 @@ console.log("Earthquake shape and point separation tests passed");
 let settleFocus;
 let refreshCalls = 0;
 const refreshErrors = [];
+let earthquakeResponse = async () => ({ earthquakes: [{id:'new'}], earthquakeFeedStatus: 'ok' });
+const renderedEarthquakeStatuses = [];
 const refreshCtx = vm.createContext({
   tabAutoFocusSettled: new Promise(resolve => { settleFocus = resolve; }),
-  activeTab: 'earthquake', document: { hidden: false },
+  activeTab: 'earthquake', earthquakeContentMode: 'earthquake', document: { hidden: false },
   earthquakeRefreshRequest: null, lastEarthquakeRefreshStartedAt: 0,
   EARTHQUAKE_REFRESH_INTERVAL_MS: 15000, latestDataByTab: { earthquake: { earthquakes: [] } },
   activeEarthquakeId: '', TABS: [{id:'earthquake'}], console: { warn: (...args) => refreshErrors.push(args) },
-  loadTabData: async () => { refreshCalls++; return { earthquakes: [{id:'new'}] }; },
-  updateCurrentView: noop, mergeRefreshedData
+  loadRequestsByTab: new Map(), earthquakeFeedLoadFailed: false,
+  loaders: { earthquake: () => { refreshCalls++; return earthquakeResponse(); } },
+  mergeEarthquakeRealtimeData: async data => data,
+  refreshActivePanel: () => refreshCtx.updateCurrentView(null, refreshCtx.latestDataByTab.earthquake),
+  updateCurrentView: (_tab, data) => renderedEarthquakeStatuses.push(refreshCtx.getRecentEarthquakeStatus({ status: 'ok', data })),
+  mergeRefreshedData
 });
 const refreshStart = source.indexOf('  async function refreshEarthquakeData(');
 const refreshEnd = source.indexOf('  async function locateCurrentPosition()', refreshStart);
 vm.runInContext(source.slice(source.indexOf('  function followLatestEarthquakeUpdate('), source.indexOf('  async function mergeEarthquakeRealtimeData(')), refreshCtx);
+vm.runInContext(source.slice(source.indexOf('  function getRecentEarthquakeStatus('), source.indexOf('  async function ensureDashboardTabData(')), refreshCtx);
 vm.runInContext(source.slice(refreshStart, refreshEnd), refreshCtx);
+assert.equal(refreshCtx.getRecentEarthquakeStatus({ status: 'ok', data: { earthquakes: [], tsunamiStatus: 'none' } }), 'loading',
+  'Realtime or tsunami data must not make a pending earthquake feed look empty');
 const refreshWaiting = refreshCtx.refreshEarthquakeData();
 assert.equal(refreshCalls, 0, 'expired XML refresh must wait until camera movement ends');
 settleFocus(); await refreshWaiting;
@@ -238,6 +247,17 @@ refreshCtx.activeTab = 'radar';
 await refreshCtx.refreshEarthquakeData();
 assert.equal(refreshCalls, 2, 'leaving during the wait cancels background reconciliation');
 assert.deepEqual(refreshErrors, [], 'refresh must not silently catch missing dependencies');
+
+refreshCtx.activeTab = 'earthquake';
+refreshCtx.latestDataByTab.earthquake = { earthquakes: [], tsunamiStatus: 'none' };
+earthquakeResponse = async () => { throw new Error('current feed unreachable'); };
+await refreshCtx.refreshEarthquakeData({force:true});
+assert.deepEqual(renderedEarthquakeStatuses.slice(-2), ['loading', 'error']);
+assert.equal(refreshCtx.getRecentEarthquakeStatus({ status: 'ok', data: { earthquakes: [], tsunamiStatus: 'available' } }), 'error',
+  'Subsequent unrelated updates must leave the last failure visible');
+earthquakeResponse = async () => ({ earthquakes: [], earthquakeFeedStatus: 'ok' });
+await refreshCtx.refreshEarthquakeData({force:true});
+assert.deepEqual(renderedEarthquakeStatuses.slice(-2), ['loading', 'ok'], 'A successful empty retry clears the failure');
 
 const focusPaints = [];
 const focused = [];

@@ -1,3 +1,5 @@
+import { parseJstDateTime } from "./utils/jstDateTime.js";
+
 export const TSUNAMI_OBSERVATION_COLOR = "#50c7ef";
 
 const TSUNAMI_LEVELS = {
@@ -28,6 +30,13 @@ export function getTsunamiLevelRank(level) {
 export function getHighestTsunamiLevel(areas = []) {
   const level = [...areas].sort((a,b) => getTsunamiLevelRank(b.level)-getTsunamiLevelRank(a.level))[0]?.level ?? "none";
   return getTsunamiLevelRank(level) > 0 ? level : areas.some(area => area.level === "unknown") ? "unknown" : level;
+}
+
+export function getTsunamiForecastDeadline(report) {
+  if (report?.isCancellation || ["withdrawn", "取消"].includes(report?.status)) return NaN;
+  const areas = (report?.areas ?? []).filter(area => area.level !== "none");
+  if (!areas.length || areas.some(area => area.level !== "forecast")) return NaN;
+  return Date.parse(parseJstDateTime(report.validDateTimeRaw) ?? "");
 }
 
 export function getTsunamiLevelLineWidth(level) {

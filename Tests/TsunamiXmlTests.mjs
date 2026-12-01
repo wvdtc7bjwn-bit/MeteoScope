@@ -35,6 +35,7 @@ assert.deepEqual(
 const {
   attachTsunamiMapData,
   buildTsunamiStationLookup,
+  fetchTsunamiXmlReports,
   mergeTsunamiReports,
   mergeTsunamiReportsByEventId,
   parseEarthquakeReport,
@@ -370,5 +371,36 @@ assert.throws(() => parseTsunamiReport("<Report><Body /></Report>", {
   title: "",
   url: ""
 }), /Tsunami body/);
+
+const { JMA_ENDPOINTS } = await import('../src/config.js');
+const { fetchText } = await import('../src/jma/jmaClient.js');
+const feedUrl = JMA_ENDPOINTS.earthquakeXmlFeed;
+const reportUrl = 'https://example.test/20260715_VTSE41.xml';
+const earthquakeUrl = 'https://example.test/20260715_VXSE53.xml';
+const requests = [];
+let feedBody = '<feed/>';
+const originalFetch = globalThis.fetch;
+try {
+  globalThis.fetch = async (url, options) => {
+    requests.push({ url, cache: options.cache });
+    if (url === feedUrl) return new Response(feedBody);
+    assert.equal(url, reportUrl, 'the immediate cross-check only fetches tsunami XML');
+    return new Response(`<Report><Control><DateTime>2026-07-15T01:05:00Z</DateTime></Control>
+      <Head><ReportDateTime>2026-07-15T10:05:00+09:00</ReportDateTime><EventID>20260715100000</EventID></Head>
+      <Body><Tsunami><Forecast><Item><Area><Name>青森県太平洋沿岸</Name><Code>201</Code></Area>
+      <Category><Kind><Name>津波注意報</Name><Code>62</Code></Kind></Category></Item></Forecast></Tsunami></Body></Report>`);
+  };
+  await fetchText(feedUrl);
+  feedBody = `<feed><entry><id>tsunami</id><link href="${reportUrl}"/></entry>
+    <entry><id>earthquake</id><link href="${earthquakeUrl}"/></entry></feed>`;
+  const result = await fetchTsunamiXmlReports();
+  assert.deepEqual(requests.map(({ url }) => url), [feedUrl, feedUrl, reportUrl]);
+  assert.equal(requests[1].cache, 'no-store');
+  assert.equal(result.status, 'available');
+  assert.equal(result.reports[0].eventId, '20260715100000');
+  assert.equal(result.reports[0].areas[0].level, 'advisory');
+} finally {
+  globalThis.fetch = originalFetch;
+}
 
 console.log("Tsunami XML tests passed");

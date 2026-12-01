@@ -1018,8 +1018,7 @@ html[data-theme="light"] .typhoon-transition-status span {
   color: #4c6b82;
 }
 
-html[data-theme="light"] .typhoon-transition-status strong,
-html[data-theme="light"] .mobile-dock-typhoon-status {
+html[data-theme="light"] .typhoon-transition-status strong {
   color: #253b50;
 }
 
@@ -1086,7 +1085,7 @@ html[data-theme="light"] .mobile-dock-earthquake-empty-state {
   color: #536b83;
 }
 
-html[data-theme="light"] :is(.mobile-dock-tsunami-heading, .mobile-dock-typhoon-page-heading > span, .mobile-tide-empty-heading) {
+html[data-theme="light"] :is(.mobile-dock-tsunami-heading, .mobile-dock-typhoon-page-heading > span, .mobile-tide-heading) {
   border-color: rgba(48, 91, 128, 0.22);
   color: #17324d;
   background: rgba(226, 238, 248, 0.68);
@@ -1097,22 +1096,14 @@ html[data-theme="light"] .mobile-tide-latest strong {
   color: #10283f;
 }
 
-html[data-theme="light"] .mobile-tide-station > span {
-  color: #007ba8;
-}
-
 html[data-theme="light"] :is(.mobile-tide-station small, .mobile-tide-latest span) {
   color: #536b83;
 }
 
-html[data-theme="light"] .mobile-tide-close {
+html[data-theme="light"] .mobile-dock-chart-close {
   border-color: rgba(48, 91, 128, 0.2);
+  color: #29465f;
   background: rgba(238, 246, 252, 0.62);
-}
-
-html[data-theme="light"] .mobile-tide-close::before,
-html[data-theme="light"] .mobile-tide-close::after {
-  background: #29465f;
 }
 
 html[data-theme="light"] .mobile-tide-period {
@@ -1135,14 +1126,6 @@ html[data-theme="light"] .mobile-dock-summary-dots button {
 
 html[data-theme="light"] .mobile-dock-summary-dots button.active {
   background: #087cae;
-}
-
-html[data-theme="light"] .mobile-tide-empty {
-  color: #60778d;
-}
-
-html[data-theme="light"] .mobile-tide-empty strong {
-  color: #17324d;
 }
 
 html[data-theme="light"] .mobile-dock-earthquake-intensity {
@@ -1195,7 +1178,7 @@ html[data-theme="light"] .mobile-dock-eew-switch button.active {
   background: #b93f2d;
 }
 
-html[data-theme="light"] :is(.mobile-dock-eew-supporting.is-notice, .mobile-dock-eew-supporting.is-connection, .mobile-dock-eew-connection-banner) {
+html[data-theme="light"] .mobile-dock-eew-supporting.is-notice {
   color: #9a3628;
 }
 

@@ -3,7 +3,14 @@ import { findLatestRadarObservationIndex } from "../jma/radar.js";
 function mergeRefreshedData(tabId, currentData, nextData) {
   if (tabId === "earthquake" && !nextData?.tsunami?.isTestScenario
     && (currentData?.tsunamiRevision ?? -1) > (nextData?.tsunamiRevision ?? -1)) {
-    return {...nextData,tsunami:currentData.tsunami,tsunamiStatus:currentData.tsunamiStatus,tsunamiRevision:currentData.tsunamiRevision};
+    return {
+      ...nextData,
+      tsunami: currentData.tsunami,
+      tsunamiStatus: currentData.tsunamiStatus,
+      tsunamiRevision: currentData.tsunamiRevision,
+      tsunamiAwaitingXml: currentData.tsunamiAwaitingXml,
+      tsunamiNextDeadline: currentData.tsunamiNextDeadline
+    };
   }
   if (tabId === "warnings") return mergeWarningTabData(currentData, nextData);
   if (tabId === "amedas") return mergeAmedasData(currentData, nextData);

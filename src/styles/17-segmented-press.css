@@ -5,7 +5,7 @@
 }
 
 :where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-press] {
-  --segmented-press-scale: 1.07;
+  --segmented-press-scale: var(--segmented-press-axes, 1.07);
 }
 
 @media (prefers-reduced-motion: reduce) {
