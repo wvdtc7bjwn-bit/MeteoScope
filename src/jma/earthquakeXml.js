@@ -8,7 +8,7 @@ import {
   STATIC_DATA_CACHE_TTL_MS
 } from "../config.js";
 import { fetchJson, fetchText, parseJmaTime } from "./jmaClient.js";
-import { buildHistoricalIntensityAreaFeatures } from "./earthquakeHistoryDetail.js";
+import { buildHistoricalIntensityAreaFeatures, requiresEarthquakeAreaObservation } from "./earthquakeHistoryDetail.js";
 import { yieldToMainThread } from "../scheduling.js";
 import { isDistantEarthquakeReport } from "../earthquakeFormat.js";
 import { attachLongPeriodReports, normalizeLongPeriodClass, selectLatestLongPeriodReport } from "../earthquake/longPeriodGroundMotion.js";
@@ -858,7 +858,9 @@ export function attachEarthquakeMapData(earthquake, areaLookup, stationLookup) {
     earthquakeAreaGeometryCache.set(areaLookup, geometries);
   }
   const observedFeatures = buildHistoricalIntensityAreaFeatures(intensityStations, { features: geometries });
-  const observedByCode = new Map(observedFeatures.map((feature) => [normalizeAreaCode(feature.properties.areaCode), feature]));
+  const observedByCode = new Map(observedFeatures
+    .filter((feature) => !requiresEarthquakeAreaObservation(feature))
+    .map((feature) => [normalizeAreaCode(feature.properties.areaCode), feature]));
   const reportedCodes = new Set();
   const intensityAreaFeatures = reportedFeatures.map((feature) => {
     const code = normalizeAreaCode(feature.properties.areaCode || feature.properties.code);
@@ -868,7 +870,9 @@ export function attachEarthquakeMapData(earthquake, areaLookup, stationLookup) {
       ? { ...feature, properties: { ...feature.properties, ...observed.properties } }
       : feature;
   });
-  intensityAreaFeatures.push(...observedFeatures.filter((feature) => !reportedCodes.has(normalizeAreaCode(feature.properties.areaCode))));
+  intensityAreaFeatures.push(...observedFeatures.filter((feature) => (
+    requiresEarthquakeAreaObservation(feature) || !reportedCodes.has(normalizeAreaCode(feature.properties.areaCode))
+  )));
   const data = {
     intensityStations,
     intensityAreaFeatures: areaLookup.size ? intensityAreaFeatures : (earthquake.intensityAreaFeatures ?? [])
@@ -892,7 +896,7 @@ export function buildIntensityAreaFeatures(areas, areaLookup) {
     const features = (code ? areaLookup.get(code) : null)
       ?? (nameKey ? areaLookup.get(`name:${nameKey}`) : null)
       ?? [];
-    return features.map((feature, index) => ({
+    return features.filter((feature) => !requiresEarthquakeAreaObservation(feature)).map((feature, index) => ({
       type: "Feature",
       geometry: feature.geometry,
       properties: {
