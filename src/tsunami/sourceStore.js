@@ -1,5 +1,5 @@
 import { parseJstDateTime } from "../utils/jstDateTime.js";
-import { getHighestTsunamiLevel } from "../tsunami.js";
+import { getHighestTsunamiLevel, getTsunamiForecastDeadline, getTsunamiLevelLabel } from "../tsunami.js";
 
 export const tsunamiTime = value => parseJstDateTime(value);
 export const tsunamiTimestamp = value => Date.parse(tsunamiTime(value) ?? "");
@@ -11,6 +11,8 @@ const text = value => typeof value === "string" || typeof value === "number" ? S
 const waveHeight = wave => text(wave?.text) || (wave?.height != null && Number.isFinite(Number(wave.height)) && Number(wave.height) >= 0 ? `${Number(wave.height)}m` : "");
 const eventIds = value => (Array.isArray(value) ? value : [value]).map(text).filter(Boolean);
 const levels = {MajorWarning:"major-warning",Warning:"warning",Watch:"advisory"};
+const wolfxLevels = { major_warning: "major-warning", warning: "warning", advisory: "advisory", forecast: "forecast" };
+const activeWolfxStatus = status => status === "active" || status === "forecast_only";
 export function isWolfxTsunamiPayload(payload) {
   return Array.isArray(payload?.observations)&&typeof payload.trusted==="boolean"
     && ["uninitialized","unknown","active","forecast_only","cleared","expired","none_reported"].includes(payload.status);
@@ -58,55 +60,68 @@ export function normalizeWolfxObservations(payload,{now=Date.now()}={}) {
   });
 }
 
+function normalizeWolfxForecast(payload, now) {
+  const report = payload.report;
+  const reportTimeRaw = tsunamiTime(report?.time);
+  if (report?.product !== "VTSE41" || !["issued", "corrected"].includes(report.status)
+    || !reportTimeRaw || Date.parse(reportTimeRaw) > now + 120000) return null;
+
+  const areas = (Array.isArray(payload.areas) ? payload.areas : []).flatMap(area => {
+    const level = Object.hasOwn(wolfxLevels, area?.level) ? wolfxLevels[area.level] : "";
+    const code = text(area?.code);
+    const name = text(area?.name);
+    if (!level || (!code && !name)) return [];
+    return [{ code, name, level, grade: getTsunamiLevelLabel(level), height: waveHeight(area.maxWave),
+      arrivalTime: tsunamiDisplayTime(area.firstWave?.time), arrivalCondition: text(area.firstWave?.text), heightCondition: "" }];
+  });
+  const level = getHighestTsunamiLevel(areas);
+  const consistent = payload.status === "forecast_only" ? level === "forecast"
+    : ["major-warning", "warning", "advisory"].includes(level);
+  return {
+    id: text(report.id), source: "wolfx", xmlCode: "VTSE41", reportTimeRaw, issuedAtRaw: tsunamiTime(report.issuedAt),
+    validDateTimeRaw: payload.status === "forecast_only" ? tsunamiTime(report.validUntil) : null,
+    eventIds: eventIds(report.eventIds),
+    corrected: report.status === "corrected", status: "issued", title: text(report.title),
+    areas: consistent ? areas : [], sourceUrls: ["https://wolfx.jp/docs/open-api/"],
+    headline: text(payload.comments?.warning)
+  };
+}
+
 // Compare official publication times, never arrival order, observed wave time,
-// severity, or the transport hash. On ties prefer a correction then XML detail.
+// severity, or the transport hash. At the same time, compare corrections and issue times.
+function comparePublication(next, previous) {
+  const delta=tsunamiTimestamp(next.reportTimeRaw)-tsunamiTimestamp(previous.reportTimeRaw);
+  if(delta)return delta;
+  const correction = Number(Boolean(next.corrected)) - Number(Boolean(previous.corrected));
+  if(correction)return correction;
+  const issued=tsunamiTimestamp(next.issuedAtRaw)-tsunamiTimestamp(previous.issuedAtRaw);
+  return Number.isFinite(issued) ? issued : 0;
+}
+
 function newer(next,previous,{alert=false}={}) {
   if(!previous)return true;
-  const delta=tsunamiTimestamp(next.reportTimeRaw)-tsunamiTimestamp(previous.reportTimeRaw);
+  const delta = comparePublication(next, previous);
   if(delta)return delta>0;
-  if(Boolean(next.corrected)!==Boolean(previous.corrected))return Boolean(next.corrected);
-  const issued=tsunamiTimestamp(next.issuedAtRaw)-tsunamiTimestamp(previous.issuedAtRaw);
-  if(Number.isFinite(issued)&&issued)return issued>0;
   const priority=source=>alert?(source==="p2p"?2:1):(source==="xml"?2:1);
   return priority(next.source)>priority(previous.source);
 }
-export function createTsunamiSourceStore({now=()=>Date.now(), onForecastExpiry, setTimer=setTimeout, clearTimer=clearTimeout}={}) {
+
+function matchesForecast(forecast, report) {
+  return Boolean(forecast && report && comparePublication(forecast, report) === 0
+    && (!forecast.eventIds.length || !report.eventIds.length || forecast.eventIds.some(id => report.eventIds.includes(id))));
+}
+
+export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
   let alert=null,cycleStart=-Infinity,connection="stopped",xmlStatus="loading",revision=0,wolfxVerifiedUntil=0,wolfxState="";
   let xmlForecast = null;
-  let forecastExpiry = NaN;
-  let forecastTimer = null;
+  let wolfxForecast = null;
+  let wolfxHasCurrentReport = false;
   const observationReports=new Map();
-
-  function scheduleForecastExpiry() {
-    clearTimer(forecastTimer);
-    forecastTimer = null;
-    if (!onForecastExpiry || !(forecastExpiry > now())) return;
-
-    const scheduledAlert = alert;
-    forecastTimer = setTimer(() => {
-      if (alert !== scheduledAlert) return;
-      forecastTimer = null;
-      if (forecastExpiry > now()) {
-        scheduleForecastExpiry();
-        return;
-      }
-      revision++;
-      onForecastExpiry();
-    }, Math.min(2_147_483_647, forecastExpiry - now()));
-  }
-
   function acceptAlert(next) {
     if(!next||!Number.isFinite(tsunamiTimestamp(next.reportTimeRaw))||tsunamiTimestamp(next.reportTimeRaw)>now()+120000||!newer(next,alert,{alert:true}))return false;
     const unrelated=next.eventIds?.length&&alert?.eventIds?.length&&!next.eventIds.some(id=>alert.eventIds.includes(id));
     if(!alert || alert.isCancellation && !next.isCancellation || unrelated)cycleStart=tsunamiTimestamp(next.reportTimeRaw);
-    alert = next;
-    const forecastAreas = (next.areas ?? []).filter(area => area.level !== "none");
-    forecastExpiry = next.status !== "withdrawn" && !next.isCancellation
-      && forecastAreas.length > 0 && forecastAreas.every(area => area.level === "forecast")
-      ? tsunamiTimestamp(next.validDateTimeRaw) : NaN;
-    revision++;
-    scheduleForecastExpiry();
-    return true;
+    alert=next; revision++; return true;
   }
   function acceptObservation(report) {
     if(!report||!["VTSE51","VTSE52"].includes(report.xmlCode)||!Number.isFinite(tsunamiTimestamp(report.reportTimeRaw))||tsunamiTimestamp(report.reportTimeRaw)>now()+120000)return false;
@@ -134,12 +149,17 @@ export function createTsunamiSourceStore({now=()=>Date.now(), onForecastExpiry, 
         const report=normalizeXmlTsunami(raw);if(!report)continue;
         if(report.xmlCode==="VTSE41"){
           if(!report.areas?.length&&report.status!=="withdrawn"&&!/解除/u.test(report.headline??""))continue;
-          const forecast = {...report,isCancellation:report.status!=="withdrawn" && ((report.areas??[]).length>0 && (report.areas??[]).every(a=>a.level==="none")||/解除/u.test(report.headline??""))};
+          const areas = report.areas ?? [];
+          const isCancellation = report.status !== "withdrawn"
+            && (areas.length ? areas.every(area => area.level === "none") : /解除/u.test(report.headline ?? ""));
+          const forecast = {...report, isCancellation};
           const accepted = acceptAlert(forecast);
           // P2P 552 omits the event ID and hypocenter. Only the XML for the
           // same publication can identify the earthquake behind that alert.
-          const matchesP2p = alert?.source === "p2p" && forecast.reportTimeRaw === alert.reportTimeRaw;
-          if (accepted || (matchesP2p && newer(forecast, xmlForecast, {alert:true}))) {
+          const confirmsWolfx = matchesForecast(forecast, wolfxForecast) && !matchesForecast(xmlForecast, wolfxForecast)
+            && (!alert || comparePublication(forecast, alert) >= 0);
+          if (tsunamiTimestamp(forecast.reportTimeRaw) <= now() + 120000 && (accepted || confirmsWolfx
+            || matchesForecast(forecast, alert) && newer(forecast, xmlForecast, {alert:true}))) {
             xmlForecast = forecast;
             if (!accepted) revision++;
             changed = true;
@@ -150,31 +170,81 @@ export function createTsunamiSourceStore({now=()=>Date.now(), onForecastExpiry, 
       return changed;
     },
     acceptWolfx(payload) {
-      const reports=normalizeWolfxObservations(payload,{now:now()});
+      const receivedAt = now();
+      if (!isWolfxTsunamiPayload(payload)) return false;
+      const report = normalizeWolfxForecast(payload, receivedAt);
+      if (report && wolfxForecast && comparePublication(report, wolfxForecast) < 0) return false;
+      const reports=normalizeWolfxObservations(payload,{now:receivedAt});
       if(!reports){
         // An explicit loss of trust revokes the old response immediately,
         // even if its previously supplied validity deadline is still ahead.
-        if(isWolfxTsunamiPayload(payload)&&wolfxVerifiedUntil!==0){
+        if(wolfxVerifiedUntil!==0){
           wolfxVerifiedUntil=0;wolfxState="";revision++;return true;
         }
         return false;
       }
-      let changed=wolfxVerifiedUntil<=now()||wolfxState!==payload.status;
+      const forecast = activeWolfxStatus(payload.status) ? report : null;
+      let changed=wolfxVerifiedUntil<=receivedAt||wolfxState!==payload.status||wolfxHasCurrentReport!==Boolean(forecast);
+      if (forecast && JSON.stringify(forecast) !== JSON.stringify(wolfxForecast)) {
+        wolfxForecast = forecast;
+        changed = true;
+      }
+      wolfxHasCurrentReport = Boolean(forecast);
+      if (changed) revision++;
       wolfxState=payload.status;
-      if(wolfxVerifiedUntil!==Date.parse(payload.validUntil)){wolfxVerifiedUntil=Date.parse(payload.validUntil);revision++;}
+      const validUntil = Date.parse(payload.validUntil);
+      if (wolfxVerifiedUntil !== validUntil) {
+        wolfxVerifiedUntil = validUntil;
+        revision++;
+      }
       for(const report of reports)changed=acceptObservation(report)||changed;return changed;
     },
     setConnection(status){if(connection!==status){connection=status;revision++;}},
+    invalidateTime() {revision++;},
     snapshot() {
-      // Retain the report for publication ordering, but do not display it as
-      // current after the forecast's own deadline.
-      if (forecastExpiry <= now()) {
-        const status = xmlStatus === "unavailable" ? "unavailable" : "not-reported";
-        return { tsunami: null, tsunamiStatus: status, tsunamiRevision: revision };
+      const timestamp = now();
+      const wolfxCurrent = wolfxVerifiedUntil > timestamp;
+      const matchingXml = matchesForecast(xmlForecast, wolfxForecast) ? xmlForecast : null;
+      const publicationOrder = wolfxForecast && alert ? comparePublication(wolfxForecast, alert) : 1;
+      const unresolved = Boolean(wolfxForecast && !matchingXml
+        && (publicationOrder > 0 || publicationOrder === 0 && !alert?.isCancellation && alert?.status !== "withdrawn"));
+      const confirmed = matchingXml && (publicationOrder > 0 || publicationOrder === 0 && alert?.source === "xml") ? matchingXml : alert;
+      const confirmedDeadline = getTsunamiForecastDeadline(confirmed);
+      const confirmedExpired = confirmedDeadline <= timestamp;
+      const confirmedAlertActive = confirmed && !["none", "unknown"].includes(getHighestTsunamiLevel(confirmed.areas))
+        && confirmed.status !== "withdrawn" && !confirmedExpired;
+      const wolfxHasSignal = wolfxCurrent && activeWolfxStatus(wolfxState);
+      const wolfxReportExpiresAt = tsunamiTimestamp(wolfxForecast?.validDateTimeRaw);
+      const wolfxReportExpired = wolfxReportExpiresAt <= timestamp;
+      const awaitingXml = wolfxHasSignal && (wolfxHasCurrentReport
+        ? unresolved && !wolfxReportExpired
+        : !alert?.isCancellation && !confirmedAlertActive);
+      const useWolfx = awaitingXml && wolfxHasCurrentReport && wolfxForecast.areas.length > 0;
+      const showExpiredWolfx = unresolved && wolfxReportExpired && wolfxForecast.areas.length > 0 && !confirmedAlertActive;
+      const currentAlert = useWolfx || showExpiredWolfx ? wolfxForecast : confirmed;
+      const deadlines = [
+        // Include cached official data while waiting on a newer report.
+        confirmedDeadline,
+        awaitingXml && wolfxHasCurrentReport ? wolfxReportExpiresAt : NaN,
+        awaitingXml ? wolfxVerifiedUntil : NaN
+      ].filter(deadline => deadline > timestamp);
+      const state = {tsunamiRevision:revision,tsunamiAwaitingXml:awaitingXml,tsunamiNextDeadline:deadlines.length ? Math.min(...deadlines) : null};
+      if (awaitingXml && !useWolfx && !confirmedAlertActive && (wolfxHasCurrentReport || alert)) {
+        return {...state,tsunami:null,tsunamiStatus:"checking"};
       }
-      const forecast = alert?.source === "xml" ? alert
-        : xmlForecast?.reportTimeRaw === alert?.reportTimeRaw ? xmlForecast : null;
-      const alertEventIds = forecast?.eventIds ?? alert?.eventIds ?? [];
+      if (unresolved && !awaitingXml && !showExpiredWolfx && !confirmedAlertActive) {
+        return {...state,tsunami:null,tsunamiStatus:"unavailable"};
+      }
+      // Keep the expired report for publication ordering. Assess newer Wolfx
+      // signals first so an older forecast cannot mask a pending bulletin.
+      if (currentAlert === confirmed && confirmedExpired) {
+        const status = ["available", "none"].includes(xmlStatus) ? "not-reported" : "unavailable";
+        return {...state,tsunami:null,tsunamiStatus:status};
+      }
+      const forecast = currentAlert?.source === "xml" ? currentAlert
+        : matchesForecast(xmlForecast, currentAlert) ? xmlForecast : null;
+      const alertEventIds = forecast?.eventIds ?? currentAlert?.eventIds ?? [];
+      const observationCycleStart = currentAlert?.source === "wolfx" ? tsunamiTimestamp(currentAlert.reportTimeRaw) : cycleStart;
       let originReport = forecast;
       const rows=new Map();
       for(const report of observationReports.values()){
@@ -183,8 +253,8 @@ export function createTsunamiSourceStore({now=()=>Date.now(), onForecastExpiry, 
           && (!(other.eventIds?.length&&report.eventIds?.length)||other.eventIds.some(id=>report.eventIds.includes(id))));
         if(superseded)continue;
         const known = alertEventIds.length && report.eventIds?.length;
-        if(known ? !report.eventIds.some(id=>alertEventIds.includes(id)) : tsunamiTimestamp(report.reportTimeRaw)<cycleStart)continue;
-        if (report.source === "xml" && (!alert || known) && report.earthquakes?.length
+        if(known ? !report.eventIds.some(id=>alertEventIds.includes(id)) : tsunamiTimestamp(report.reportTimeRaw)<observationCycleStart)continue;
+        if (report.source === "xml" && (!currentAlert || known) && report.earthquakes?.length
           && (!originReport?.earthquakes?.length || newer(report, originReport))) {
           originReport = report;
         }
@@ -195,23 +265,26 @@ export function createTsunamiSourceStore({now=()=>Date.now(), onForecastExpiry, 
         }
       }
       const observations=[...rows.values()].map(({row,report})=>({...row,reportTimeRaw:report.reportTimeRaw,reportTime:tsunamiDisplayTime(report.reportTimeRaw),source:report.source,
-        stale:report.source==="wolfx"&&(wolfxVerifiedUntil<=now()||Date.parse(report.validUntil)<=now()) || report.source==="xml"&&xmlStatus==="unavailable"}));
-      if(!alert && !observations.length){
-        const wolfxCurrent=wolfxVerifiedUntil>now();
-        const status=wolfxCurrent&&["active","forecast_only"].includes(wolfxState)?"checking"
-          :xmlStatus==="none"||wolfxCurrent&&["cleared","none_reported"].includes(wolfxState)?"not-reported":xmlStatus==="loading"?"loading":"unavailable";
-        return {tsunami:null,tsunamiStatus:status,tsunamiRevision:revision};
+        stale:report.source==="wolfx"&&(!wolfxCurrent||Date.parse(report.validUntil)<=timestamp) || report.source==="xml"&&xmlStatus==="unavailable"}));
+      if(!currentAlert && !observations.length){
+        const status=awaitingXml ? "checking"
+          : xmlStatus==="none"||wolfxCurrent&&["cleared","none_reported"].includes(wolfxState)?"not-reported":xmlStatus==="loading"?"loading":"unavailable";
+        return {...state,tsunami:null,tsunamiStatus:status};
       }
-      const withdrawn=alert?.status==="withdrawn";
-      const areas=withdrawn?[]:(alert?.areas??[]);
-      const level=withdrawn||!alert?"unknown":getHighestTsunamiLevel(areas);
+      const withdrawn=currentAlert?.status==="withdrawn";
+      const areas=withdrawn?[]:(currentAlert?.areas??[]);
+      const level=withdrawn||!currentAlert?"unknown":getHighestTsunamiLevel(areas);
+      const expired=showExpiredWolfx;
       const coastal=observations.filter(o=>!o.offshore),offshore=observations.filter(o=>o.offshore);
-      return {tsunamiRevision:revision,tsunamiStatus:"available",tsunami:{...alert,id:alert?.id||"observations",eventId:alertEventIds[0]||"",title:alert?.title||"津波観測情報",
-        reportTime:tsunamiDisplayTime(alert?.reportTimeRaw),reportTimeRaw:alert?.reportTimeRaw||"",areas,
-        earthquakes: withdrawn || forecast?.status === "withdrawn" ? [] : originReport?.earthquakes ?? [],
-        highestLevel:level,isActive:["major-warning","warning","advisory"].includes(level),isCancellation:Boolean(alert?.isCancellation),
-        headline:withdrawn?"津波情報が取り消されています。最新の発表を確認してください。":alert?.headline||"",
-        updateNotice:connection!=="connected"&&alert?.source==="p2p"?"リアルタイム受信を確認中です。最後に受信した発表を表示しています。":"",
+      const updateNotice = useWolfx ? "Wolfxの速報を表示しています。気象庁XMLで照合中です。"
+        : awaitingXml ? "新しい津波情報を気象庁XMLで照合中です。"
+        : connection!=="connected"&&currentAlert?.source==="p2p"?"リアルタイム受信を確認中です。最後に受信した発表を表示しています。":"";
+      return {...state,tsunamiStatus:"available",tsunami:{...currentAlert,id:currentAlert?.id||"observations",eventId:alertEventIds[0]||"",title:currentAlert?.title||"津波観測情報",
+        reportTime:tsunamiDisplayTime(currentAlert?.reportTimeRaw),reportTimeRaw:currentAlert?.reportTimeRaw||"",areas:expired?[]:areas,awaitingXml,
+        earthquakes: withdrawn || expired || forecast?.status === "withdrawn" ? [] : originReport?.earthquakes ?? [],
+        highestLevel:expired?"unknown":level,expired,isActive:!expired&&["major-warning","warning","advisory"].includes(level),isCancellation:!expired&&Boolean(currentAlert?.isCancellation),
+        headline:withdrawn?"津波情報が取り消されています。最新の発表を確認してください。":expired?"津波予報の有効期限を過ぎています。解除を意味しません。":currentAlert?.headline||"",
+        updateNotice,
         observations:coastal,offshoreObservations:offshore,mapFeatures:[]}};
     }
   };

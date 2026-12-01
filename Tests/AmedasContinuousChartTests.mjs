@@ -100,8 +100,9 @@ for (const layout of [AMEDAS_CHART_LAYOUT, AMEDAS_SUMMARY_CHART_LAYOUT]) {
 const compact = context.buildAmedasDailyChartSvg(merged.points, merged.min, merged.max, {id: "temperature"}, -1, "1h", null, AMEDAS_SUMMARY_CHART_LAYOUT, "inspection", merged);
 const compactAxis = getAmedasChartAxis(merged.min, merged.max, "temperature");
 assert.match(compact, new RegExp(`data-axis-min="${compactAxis.min}" data-axis-max="${compactAxis.max}"`), "Compact charts retain the observation range when reference lines are hidden");
-assert.match(compact, /<text x="34.0"[^>]+text-anchor="start">12\/31 00時/);
-assert.ok(AMEDAS_SUMMARY_CHART_LAYOUT.inset.bottom - 9 >= 10, "Separate the bottom value baseline and time labels by at least one font height");
+assert.match(compact, /<text x="30\.0" y="66" text-anchor="start">12\/31 00時/);
+assert.match(compact, /<text x="25" y="57\.0" text-anchor="end" dominant-baseline="central"/,
+  "Value labels sit in the left gutter, outside the plot and time labels");
 
 // Exercise actual retrieval at a year boundary, including field selection and
 // a missing previous day. Each request is public station data, mocked offline.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { escapeHtmlString } from "../src/utils/html.js";
 import { readFile } from "node:fs/promises";
-import { formatTsunamiHeight, getTsunamiLevelColor, getTsunamiLevelRank } from "../src/tsunami.js";
+import { formatTsunamiHeight, getTsunamiLevelColor, getTsunamiLevelLabel, getTsunamiLevelRank } from "../src/tsunami.js";
 
 const [styles, index, panel, app, weatherMap, panelToggle, tabs, time, mapUtilityMenu, legendToggle, remoteConfig, settingsModal] = await Promise.all([
   readStylesheet(new URL("../src/style.css", import.meta.url)),
@@ -535,7 +535,7 @@ assert.match(
 );
 assert.match(
   panel,
-  /buildMobileDockLoadingStatus\("地震情報を読み込み中"\)/
+  /function buildRecentEarthquakeStatusContent\(status\)[^]*?buildMobileDockLoadingStatus\(label\)/
 );
 assert.match(
   panel,
@@ -575,8 +575,9 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.mobile-dock-earthquake-summary-page\[data-mobile-earthquake-summary="tsunami"\]\s*\{[\s\S]*?grid-template-rows:\s*26px\s+66px;/
+  /\.mobile-dock-typhoon-page,\s*\.mobile-dock-earthquake-summary-page:is\(\[data-mobile-earthquake-summary="tsunami"\], \.mobile-dock-tide\)\s*\{[^}]*grid-template-rows:\s*var\(--mobile-dock-summary-heading-height\) minmax\(0, 1fr\);/
 );
+assert.match(styles, /\.mobile-context-dock\s*\{[^}]*--mobile-dock-summary-heading-height:\s*22px;/);
 assert.match(
   styles,
   /\.mobile-dock-earthquake-distribution-summary\s*\{[\s\S]*?height:\s*50px;[\s\S]*?align-content:\s*center;/
@@ -668,7 +669,32 @@ const lightMobileEarthquakeIntensityStyle = styles.match(
 )?.[1] ?? "";
 assert.match(lightMobileEarthquakeIntensityStyle, /box-shadow:\s*none/);
 assert.doesNotMatch(lightMobileEarthquakeIntensityStyle, /box-shadow:\s*inset/);
-assert.match(styles, /\.mobile-dock-tide\s*\{[\s\S]*?grid-template-rows:\s*26px 62px;/);
+const tideSummaryContext = vm.createContext({
+  escapeHtml: escapeHtmlString,
+  localizeText: (text) => text,
+  TIDE_RANGE_OPTIONS: [[1, "1時間"], [6, "6時間"], [12, "12時間"], [24, "1日"]],
+  formatTideObservationTime: () => "20:00",
+  formatTideAxisTime: String,
+  formatTideValue: String,
+  stationGraphLabel: (station) => station.name,
+  createTideGraphGeometry: (_data, _hours, layout) => ({
+    ...layout, points: [{ time: "14:00" }, { time: "20:00" }], references: []
+  })
+});
+vm.runInContext(panel.slice(panel.indexOf("function buildTideObservationMobileContextMarkup("), panel.indexOf("function createTideGraphGeometry(")), tideSummaryContext);
+const tideHeading = '<div class="mobile-tide-heading">潮位観測</div>';
+const unselectedTide = tideSummaryContext.buildTideObservationMobileContextMarkup();
+assert(unselectedTide.includes(tideHeading));
+assert.match(unselectedTide, /mobile-dock-empty-message">地図上の潮位観測点をタップしてください/);
+const selectedTide = tideSummaryContext.buildTideObservationMobileContextMarkup({
+  station: { name: "大洗", agency: "気象庁" }, rangeHours: 6, status: "ok", latest: { observed: 109, deviation: 7 }
+});
+assert(selectedTide.includes(tideHeading));
+assert.match(selectedTide, /data-tide-range-hours="12"/);
+assert.match(selectedTide, /class="mobile-dock-chart-close"[^>]*data-tide-observation-close/);
+assert.match(selectedTide, /大洗[\s\S]*?109cm[\s\S]*?偏差 \+7cm[\s\S]*?<svg[^>]+role="img"/);
+assert.match(selectedTide, /viewBox="0 0 320 72"/);
+assert.doesNotMatch(selectedTide, /--mobile-tide-plot-inset/);
 assert.doesNotMatch(styles, /\.mobile-context-dock\.is-tide-observation/);
 assert.match(panel, /data-mobile-earthquake-summary="tide"/);
 assert.match(panel, /data-mobile-earthquake-summary-target="\$\{page\}"/);
@@ -735,17 +761,32 @@ const tsunamiMobileSummaryStart = panel.indexOf("function buildMobileTsunamiSumm
 const tsunamiMobileSummaryEnd = panel.indexOf("\nfunction applyMobileEarthquakeSummaryPage", tsunamiMobileSummaryStart);
 const tsunamiMobileSummary = panel.slice(tsunamiMobileSummaryStart, tsunamiMobileSummaryEnd);
 const tsunamiContext = vm.createContext({
-  getCurrentTsunamiState: (_earthquake, tsunami) => ({ level: tsunami.highestLevel, tsunami }),
+  getEarthquakeTsunamiState: (_earthquake, tsunami) => ({ level: tsunami.highestLevel, tsunami }),
+  buildMobileDockLoadingStatus: escapeHtmlString,
   formatTsunamiHeight,
   getTsunamiLevelColor,
+  getTsunamiLevelLabel,
   getTsunamiLevelRank,
   escapeHtml: escapeHtmlString,
   localizeText: (text) => text,
   formatMobileEarthquakeTime: (time) => time ?? "--",
   mobileTsunamiAreaSelection: null
 });
+vm.runInContext(panel.slice(panel.indexOf("function getCurrentTsunamiState("), panel.indexOf("function buildTsunamiDedicatedDetailMarkup(")), tsunamiContext);
 vm.runInContext(tsunamiMobileSummary, tsunamiContext);
+const noBulletin = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, null, "not-reported");
+assert.match(noBulletin, /class="mobile-dock-empty-message is-no-bulletin" role="status">現在、津波情報は発表されていません<\/div>/);
+assert.doesNotMatch(noBulletin, /mobile-dock-tsunami-text|mobile-dock-tsunami-level|data-mobile-tsunami-area-step/);
+assert.match(panel, /class="mobile-dock-empty-message is-no-bulletin" role="status">\$\{escapeHtml\(localizeText\(NO_TYPHOON_MESSAGE\)\)\}/);
+assert.match(styles, /\.mobile-dock-empty-message\s*\{[^}]*text-align:\s*center/);
+assert.match(styles, /\.mobile-dock-empty-message\.is-no-bulletin\s*\{[^}]*white-space:\s*nowrap/);
+const checkingBulletin = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, null, "checking");
+assert.match(checkingBulletin, /津波情報を照合中/);
+assert.doesNotMatch(checkingBulletin, /is-no-bulletin|発表されていません/);
 const forecast = { highestLevel: "warning", reportTime: "11/30 13:00", areas: tsunamiForecastAreas };
+const wolfxBulletin = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, { ...forecast, source: "wolfx", awaitingXml: true }, "available");
+assert.match(wolfxBulletin, /Wolfx速報 11\/30 13:00/);
+assert.doesNotMatch(wolfxBulletin, /is-no-bulletin/);
 const forecastSummary = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, forecast);
 assert.deepEqual([...forecastSummary.matchAll(/data-mobile-tsunami-area="[^"]+" data-level="[^"]+"(?: hidden)?>([^<]+)/g)].map((match) => match[1]), [
   "宮城県",
@@ -861,10 +902,11 @@ for (const loadingLabel of [
 assert.match(panel, /const nearestMarkup = estimatedMarkup \|\| \(amedasLoadingLabel[\s\S]*?buildMobileDockLoadingStatus\(amedasLoadingLabel\)/);
 assert.match(panel, /buildWarningStatusRow\(title, buildMobileDockLoadingStatus\(loadingLabel\)\)/);
 assert.match(panel, /status === "loading"[\s\S]*?buildMobileDockLoadingStatus\("台風情報を読み込み中"\)/);
-assert.match(panel, /mobile-dock-earthquake-empty-state\$\{isLoading[\s\S]*?buildMobileDockLoadingStatus\("地震情報を読み込み中"\)/);
+assert.match(panel, /mobile-dock-earthquake-empty-state\$\{isLoading[\s\S]*?buildRecentEarthquakeStatusContent\(status\)/);
+assert.match(panel, /earthquake-empty">\$\{buildRecentEarthquakeStatusContent\(state.recentEarthquakeStatus\)\}/);
 assert.doesNotMatch(panel, /weatherChartLoading \? "取得中" : "天気図"/);
 assert.doesNotMatch(panel, /lightningLoading \? "取得中" : "雷"/);
-assert.doesNotMatch(panel, /mobile-dock-typhoon-empty">台風情報を取得中/);
+assert.doesNotMatch(panel, /mobile-dock-empty-message[^>]*>台風情報を取得中/);
 assert.match(panel, /function compactWeatherDateLabel/);
 assert.match(panel, /updateMobileWeatherDate\(slider/);
 assert.match(
@@ -952,7 +994,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.mobile-dock-tsunami-heading,\s*\.mobile-tide-empty-heading\s*\{[\s\S]*?width:\s*max-content;[\s\S]*?min-width:\s*88px;[\s\S]*?height:\s*26px;[\s\S]*?white-space:\s*nowrap;/
+  /\.mobile-dock-typhoon-page-heading > span,\s*\.mobile-dock-tsunami-heading,\s*\.mobile-tide-heading\s*\{[^}]*width:\s*max-content;[^}]*min-width:\s*88px;[^}]*height:\s*var\(--mobile-dock-summary-heading-height, 26px\);[^}]*white-space:\s*nowrap;/
 );
 assert.match(panel, /function applyMobileEarthquakeDetailPage\(page\)/);
 assert.match(
