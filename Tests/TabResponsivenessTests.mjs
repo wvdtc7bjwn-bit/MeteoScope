@@ -50,7 +50,7 @@ try {
 
 // Execute the actual navigation prelude, including its generation guard.
 const source = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
-const start = source.indexOf("  async function selectTab(tabId) {");
+const start = source.indexOf("  async function selectTab(");
 const end = source.indexOf("    const cachedData =", start);
 const pending = [];
 const modes = [];
