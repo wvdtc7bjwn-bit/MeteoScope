@@ -27,6 +27,7 @@ export default defineConfig({
   base: process.env.GITHUB_PAGES === "true" ? "/MeteoScope/" : "/",
   server: {
     fs: { deny: [".env", ".env.*", ".dev.vars", ".dev.vars.*", ".npmrc", "*.{crt,pem,key,p12,pfx}", "**/.git/**", "**/.cache/early-access/**", "**/.private-data/**"] },
+    watch: { ignored: ["**/.cache", "**/.cache/**"] },
     proxy: {
       "/api": {
         target: cloudflareApiTarget,
