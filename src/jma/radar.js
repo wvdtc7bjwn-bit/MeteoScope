@@ -105,10 +105,22 @@ export function findLatestRadarObservationIndex(frames = []) {
   );
 }
 
-export function findRadarObservationFrameIndexAtTime(frames = [], validtime) {
+export function findRadarObservationFrameIndexAtTime(frames = [], validtime, maxAgeMs = 0) {
   const target = String(validtime ?? "");
   if (!/^\d{14}$/.test(target)) return -1;
-  return frames.findIndex((frame) => !frame?.isForecast && frame?.validtime === target);
+  const exact = frames.findIndex(frame => !frame?.isForecast && frame?.validtime === target);
+  if (exact >= 0 || maxAgeMs <= 0) return exact;
+  const targetTime = jmaTimeToMs(target);
+  let closestIndex = -1;
+  let closestAge = maxAgeMs;
+  frames.forEach((frame, index) => {
+    if (frame?.isForecast || !/^\d{14}$/.test(frame?.validtime ?? "")) return;
+    const age = targetTime - jmaTimeToMs(frame.validtime);
+    if (age < 0 || age > closestAge || !Number.isFinite(age)) return;
+    closestIndex = index;
+    closestAge = age;
+  });
+  return closestIndex;
 }
 
 function supportsRadarTile(item) {
