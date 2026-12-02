@@ -146,6 +146,7 @@ import {
   isNewEarthquakeReport
 } from "./earthquake/realtimeEarthquake.js";
 import { createEarthquakeSummaryOverride } from "./earthquake/summaryOverride.js";
+import { isDistantEarthquakeReport } from "./earthquakeFormat.js";
 
 const loaders = {
   radar: fetchRadarTimes,
@@ -512,8 +513,8 @@ export function createWeatherApp() {
   let communityReports = [];
   let communityReportsRequest = null;
   let communityReportsVisible = loadOptionalLayerVisibility("community-reports");
-  let scheduledMapRenderFrame = 0;
   let skiResortsVisible = loadOptionalLayerVisibility("ski-resorts");
+  let scheduledMapRenderFrame = 0;
   let mapRenderGeneration = 0;
   let scheduledPanelRenderFrame = 0;
   let scheduledPanelRenderNextFrame = 0;
@@ -898,8 +899,8 @@ export function createWeatherApp() {
       warningDetailsRequest.controller.abort();
     }
     activeTab = tab.id;
-    if (customization.startup.tab === "previous") storeCustomizationValue(LAST_TAB_KEY, activeTab);
     syncSkiResortUi();
+    if (customization.startup.tab === "previous") storeCustomizationValue(LAST_TAB_KEY, activeTab);
     if (activeTab !== "amedas") jmaTemperatureController.update({ enabled: false });
     syncSimulationButton();
     syncTyphoonRadarOverlayButton();
@@ -1101,8 +1102,8 @@ export function createWeatherApp() {
   function applyEarlyAccessState(accessChanged) {
     if (!hasTemperatureEstimationAccess()) localTemperatureController.update({ enabled: false });
     document.documentElement.dataset.earlyAccess = earlyAccessEnabled ? "active" : "inactive";
-    document.dispatchEvent(new CustomEvent("meteoscope:early-access-change"));
     syncSkiResortUi();
+    document.dispatchEvent(new CustomEvent("meteoscope:early-access-change"));
     syncEewEarlyAccess();
     void applyActiveFaultDataSource();
     refreshWeatherChartAccessMode();
@@ -2456,6 +2457,7 @@ if (layerId === "river") {
     if (coordinates.length > 1) {
       weatherMap?.fitToCoordinates(coordinates, {
         maxZoom: customization.controls.earthquakeZoom,
+        allowWorldZoom: isDistantEarthquakeReport(selected),
         followViewport: true,
         duration: 850
       });
@@ -4695,8 +4697,6 @@ if (layerId === "river") {
     renderMapTerrainToggle();
   }
 
-  function setupCommunityReportLayerToggle() {
-    document.querySelectorAll("[data-community-report-layer]").forEach((toggle) => {
   function hasSkiResortAccess() {
     return earlyAccessEnabled && isSkiResortSeason();
   }
@@ -4718,6 +4718,8 @@ if (layerId === "river") {
     }
   }
 
+  function setupCommunityReportLayerToggle() {
+    document.querySelectorAll("[data-community-report-layer]").forEach((toggle) => {
       toggle.addEventListener("click", () => {
         communityReportsVisible = !communityReportsVisible;
         saveOptionalLayerVisibility("community-reports", communityReportsVisible);
@@ -4882,11 +4884,11 @@ if (layerId === "river") {
     weatherMap = createWeatherMap("map", {
       customization,
       initialView: launchOptions.initialView,
-      onUserCameraMove: () => {
-        tsunamiCoastFocusPending = false;
       onSkiResortSelect: (skiResort) => {
         if (activeTab === "amedas" && hasSkiResortAccess()) openSkiResortForecastModal(skiResort);
       },
+      onUserCameraMove: () => {
+        tsunamiCoastFocusPending = false;
         tabAutoFocusGeneration += 1;
       },
       onViewChange: view => {
@@ -4907,8 +4909,6 @@ if (layerId === "river") {
     weatherMap.setTheme(themeController.getResolvedTheme());
     weatherMap.setTerrainLayer(terrainLayerSettings);
     setupMapTerrainToggle();
-    setupCommunityReportLayerToggle();
-    weatherMap.setCurrentLocationVisible(currentLocationMarkerVisible);
     document.getElementById("map-ski-resort-toggle")?.addEventListener("click", () => {
       if (activeTab !== "amedas" || !hasSkiResortAccess()) return;
       skiResortsVisible = !skiResortsVisible;
@@ -4916,6 +4916,8 @@ if (layerId === "river") {
       syncSkiResortUi();
     });
     syncSkiResortUi();
+    setupCommunityReportLayerToggle();
+    weatherMap.setCurrentLocationVisible(currentLocationMarkerVisible);
     themeController.subscribe(({ resolvedTheme }) => weatherMap?.setTheme(resolvedTheme));
     localeController.subscribe(() => {
       void selectTab(activeTab);
@@ -5287,9 +5289,9 @@ if (layerId === "river") {
       getCurrentLocation: () => currentLocationInfo,
       requestCurrentLocation: () => requestAndFocusCurrentPosition({ announceLoading: true, setBusy: true })
     });
+    setupSkiResortForecastModal();
     setupWarningChatModal({
       isEarlyAccessEnabled: () => earlyAccessEnabled,
-    setupSkiResortForecastModal();
       getCurrentLocation: () => currentLocationInfo,
       onOpenAccount: openSettingsModal
     });

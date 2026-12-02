@@ -59,7 +59,8 @@ import {
 import {
   formatEarthquakeDepthText,
   formatEarthquakeHypocenterText,
-  getEarthquakeUnknownText
+  getEarthquakeUnknownText,
+  isDistantEarthquakeReport
 } from "../earthquakeFormat.js";
 import {
   planWarningFeatureStateChanges,
@@ -519,8 +520,8 @@ export function createWeatherMap(elementId, options = {}) {
   let lastRenderedData = null;
   let modeApplyPending = false;
   let activeMode = "radar";
-  let activeEews = [];
   let skiResortsVisible = false;
+  let activeEews = [];
   let eewMarkerKey = "", eewMarkerCollection = EMPTY_GEOJSON;
   let eewVisibilityKey = "", eewVisibilitySource = null;
   const simulationWaves = createSimulationWaveCanvas(() => map, {
@@ -696,8 +697,8 @@ export function createWeatherMap(elementId, options = {}) {
     const container = map?.getContainer();
     if (!container) return;
     hideMapInfo();
-    Object.values(MODE_CLASS).forEach((className) => container.classList.remove(className));
     syncSkiResortVisibility();
+    Object.values(MODE_CLASS).forEach((className) => container.classList.remove(className));
     container.classList.add(MODE_CLASS[mode] ?? MODE_CLASS.radar);
     if (!map.isStyleLoaded?.()) {
       if (!modeApplyPending) {
@@ -728,7 +729,6 @@ export function createWeatherMap(elementId, options = {}) {
     syncMapInformation();
   }
 
-  function setTerrainLayer({ visible, opacity, colorMode, coverage = terrainCoverage } = {}) {
   function syncSkiResortVisibility() {
     if (map?.getSource(SAMPLE_SOURCE_ID)) {
       syncSkiResortLayer(map, activeMode === "amedas" && skiResortsVisible, {
@@ -744,6 +744,7 @@ export function createWeatherMap(elementId, options = {}) {
     if (activeMode === "amedas") setRadarOverlayZoomLimit(map, activeMode, undefined, skiResortsVisible);
   }
 
+  function setTerrainLayer({ visible, opacity, colorMode, coverage = terrainCoverage } = {}) {
     terrainLayerVisible = Boolean(visible);
     if (!terrainLayerVisible) terrainTileLoader?.cancelPrefetch();
     terrainLayerOpacity = normalizeTerrainOpacity(opacity);
@@ -1278,6 +1279,11 @@ export function createWeatherMap(elementId, options = {}) {
       return;
     }
     const earthquakeMapView = getEarthquakeMapView(data);
+    const recentEarthquakeView = mode === "earthquake" && earthquakeMapView === "recent"
+      && data?.earthquakeContentMode !== "volcano";
+    const recentEarthquake = recentEarthquakeView ? data?.selectedEarthquake
+      ?? data?.earthquakes?.find((item) => String(item.id) === String(data.selectedEarthquakeId ?? ""))
+      ?? data?.earthquakes?.[0] : null;
     const worldEarthquakeView = mode === "earthquake" && earthquakeMapView === "world";
     const worldEarthquakeNow = worldEarthquakeView ? Date.now() : 0;
     const nextWorldEarthquakeColorChange = worldEarthquakeView
@@ -1296,7 +1302,7 @@ export function createWeatherMap(elementId, options = {}) {
     }
     lastRenderedMode = mode;
     lastRenderedData = data;
-    setWorldEarthquakeMapZoom(worldEarthquakeView);
+    setWorldEarthquakeMapZoom(worldEarthquakeView || isDistantEarthquakeReport(recentEarthquake));
     if (mode !== "earthquake" || !["recent", "world"].includes(earthquakeMapView)
       || data?.earthquakeContentMode === "volcano") viewportFocus.clear();
     if (mode === "earthquake" && data?.historicalEarthquakeDetailVisible === true) {
@@ -1323,9 +1329,7 @@ export function createWeatherMap(elementId, options = {}) {
     if (mode === "earthquake" || mode === "amedas") {
       if (mode === "earthquake" && ["recent", "world", "tsunami"].includes(earthquakeMapView)
         && data?.earthquakeContentMode !== "volcano") {
-        const earthquake = data.selectedEarthquake
-          ?? data.earthquakes?.find((item) => String(item.id) === String(data.selectedEarthquakeId ?? ""))
-          ?? data.earthquakes?.[0];
+        const earthquake = recentEarthquake;
         const inputs = worldEarthquakeView
           ? ["world", data.worldEarthquakes, data.selectedWorldEarthquakeId, nextWorldEarthquakeColorChange]
           : earthquakeMapView === "tsunami"
@@ -1491,6 +1495,12 @@ export function createWeatherMap(elementId, options = {}) {
     if (validCoordinates.length === 1) {
       flyToLocation(validCoordinates[0], options);
       return;
+    }
+
+    // Selection can move the camera before its queued map render runs.
+    if (options.allowWorldZoom && activeMode === "earthquake") {
+      setWorldEarthquakeMapZoom(true);
+      ensureWorldGeometryLoaded();
     }
 
     options = { ...options, focusCoordinates: validCoordinates };
@@ -2191,6 +2201,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       });
       map.on("click", layerId, (event) => {
         if (activeMode !== "amedas" || !isAmedasMarkerLayerActive(map, layerId)) return;
+        if (skiResortsVisible && getSkiResortFeatureAt(map, event.point)) return;
         const stationId = event.features?.[0]?.properties?.stationId;
         if (!stationId) return;
         window.dispatchEvent(new CustomEvent("amedas-station-select", {
@@ -2201,7 +2212,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
     addWeatherChartLayers(map);
     addCommunityReportLayers();
-        if (skiResortsVisible && getSkiResortFeatureAt(map, event.point)) return;
     try {
       map.addLayer(plateDepthSurface3D.layer);
       plateDepthSurface3DLayerAvailable = true;

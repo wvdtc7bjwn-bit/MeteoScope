@@ -149,6 +149,7 @@ const sampleSource = { setData() { transferred++; } };
 const shapeSource = { setData() { shapesTransferred++; } };
 const sourceCache = new WeakMap();
 const visibility = [];
+const worldZoom = [];
 const renderCtx = vm.createContext({
   setupTsunamiObservationBarImages,
   customization: CUSTOMIZATION_DEFAULTS, syncMapInformation: noop,
@@ -160,15 +161,17 @@ const renderCtx = vm.createContext({
   hypocenterAreaPolygon: [],
   setHypocenterAreaSelection: polygon => { renderCtx.hypocenterAreaPolygon = polygon; },
   activeEews: [], activeMode: 'earthquake', sampleDataMode: null, recentEarthquakeCollectionCache: null, tsunamiCoastAvailable: false,
-  lastRenderedMode: null, lastRenderedData: null, buildEarthquakePopup: event => event.id,
   skiResortsVisible: false,
+  lastRenderedMode: null, lastRenderedData: null, buildEarthquakePopup: event => event.id,
+  isDistantEarthquakeReport: event => event?.isDistant === true,
+  setWorldEarthquakeMapZoom: allowed => worldZoom.push(allowed),
   getEarthquakeMapView: data => data.earthquakeMapView ?? 'recent',
   createSampleFeatureCollection: () => { generated++; return { type: 'FeatureCollection', features: [] }; },
   setGeoJsonSourceData: (target, data) => { if (sourceCache.get(target) !== data) { target.setData(data); sourceCache.set(target, data); } },
   ...Object.fromEntries(['syncAmedasValueMarkerVisibility','setupAmedasValueMarkerImages','hideMapInfo','syncTsunamiCoastBlink','updateHypocenter3D','updateTyphoonLayers',
     'updateWarningAreaLookup','updateRadarLayer','updateWeatherDistributionLayer','updateLightningLayer',
     'updateLightningObservationLayer','updateWeatherChartSatelliteLayer','updateWeatherChartLayer',
-    'setWorldEarthquakeMapZoom','scheduleWorldEarthquakeColorChange','setRadarOverlayZoomLimit','updateKikikuruLayer','updateEstimatedIntensityLayer','updateRiverFloodLayer',
+    'scheduleWorldEarthquakeColorChange','setRadarOverlayZoomLimit','updateKikikuruLayer','updateEstimatedIntensityLayer','updateRiverFloodLayer',
     'updateWarningMunicipalityPaint'].map(key => [key, noop]))
 });
 const splitStart = mapSource.indexOf("const earthquakeCollectionPartsCache =");
@@ -197,6 +200,10 @@ assert.equal(shapesTransferred, 3);
 renderCtx.activeMode = 'amedas'; renderCtx.renderData('amedas', {});
 renderCtx.activeMode = 'earthquake'; renderCtx.renderData('earthquake', recent);
 assert.equal(shapesTransferred, 3, 'AMeDAS must not clear or resend earthquake polygons');
+renderCtx.renderData('earthquake', { selectedEarthquake: { id: 'distant', isDistant: true } });
+assert.equal(worldZoom.at(-1), true, 'Re-rendering a distant report keeps the lower zoom limit');
+renderCtx.renderData('earthquake', recent);
+assert.equal(worldZoom.at(-1), false, 'Selecting a domestic earthquake restores the usual limit');
 console.log('Earthquake source retention and invalidation tests passed');
 
 const partsCtx = vm.createContext({});
