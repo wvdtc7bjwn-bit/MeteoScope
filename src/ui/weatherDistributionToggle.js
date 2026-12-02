@@ -78,13 +78,15 @@ function setupLayerChoiceToggle({
       setCollapsed(!isCollapsed);
       return !isCollapsed;
     },
-    update: ({ visible = false, isSelected = () => false } = {}) => {
+    update: ({ visible = false, isSelected = () => false, isAvailable } = {}) => {
       root.hidden = !visible;
       if (!visible) setCollapsed(true);
       choiceButtons.forEach((choice) => {
+        if (isAvailable) choice.hidden = !isAvailable(choice);
         const selected = Boolean(isSelected(choice));
         choice.classList.toggle("active", selected);
-        choice.setAttribute("aria-pressed", String(selected));
+        const stateAttribute = choice.getAttribute("role") === "switch" ? "aria-checked" : "aria-pressed";
+        choice.setAttribute(stateAttribute, String(selected));
         syncChoice(choice, selected);
       });
       syncDockPickerState();
@@ -182,19 +184,26 @@ export function syncEarthquakeLayerToggle(options) {
   updateEarthquakeLayerToggle(options);
 }
 
-export function setupCommonLayerToggle() {
+export function setupCommonLayerToggle({ onSatelliteLayerChange }) {
   const controller = setupLayerChoiceToggle({
     key: "common-layer",
     rootId: "map-layer-toggle",
     toggleId: "map-layer-toggle-button",
     choicesId: "map-layer-toggle-choices",
-    choiceSelector: "[data-common-layer-choice]",
+    choiceSelector: "[data-satellite-layer]",
     closedLabel: "地図のレイヤーを選択",
-    openLabel: "地図のレイヤーを閉じる"
+    openLabel: "地図のレイヤーを閉じる",
+    onChoice: (choice) => onSatelliteLayerChange?.(choice.dataset.satelliteLayer)
   });
-  if (controller) updateCommonLayerToggle = (visible) => controller.update({ visible });
+  if (controller) updateCommonLayerToggle = ({ visible, satellite }) => controller.update({
+    visible,
+    isAvailable: () => satellite?.enabled,
+    isSelected: (choice) => choice.dataset.satelliteLayer === "radar"
+      ? satellite?.radarOverlayEnabled
+      : satellite?.weatherChartOverlayEnabled
+  });
 }
 
-export function syncCommonLayerToggle(visible) {
-  updateCommonLayerToggle(visible);
+export function syncCommonLayerToggle(options) {
+  updateCommonLayerToggle(options);
 }
