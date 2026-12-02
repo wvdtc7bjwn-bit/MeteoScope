@@ -118,7 +118,7 @@ const access = vm.createContext({
   selectedWorldEarthquakeId: "", simulationController: null, weatherMap: null,
   WORLD_EARTHQUAKE_REFRESH_MS: 60_000, TABS: [{ id: "earthquake" }], latestDataByTab: {},
   document: { hidden: false, documentElement: { dataset: {} }, dispatchEvent() {} },
-  hasTemperatureEstimationAccess: () => true, syncEewEarlyAccess() {}, applyActiveFaultDataSource() {},
+  hasTemperatureEstimationAccess: () => true, syncSkiResortUi() {}, syncEewEarlyAccess() {}, applyActiveFaultDataSource() {},
   refreshWeatherChartAccessMode() {}, syncSimulationButton() {}, refreshSettingsModalView() {},
   focusSelectedEarthquake() {}, updateCurrentView() {},
   fetchWorldEarthquakes({ signal }) {
