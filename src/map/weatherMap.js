@@ -525,6 +525,7 @@ export function createWeatherMap(elementId, options = {}) {
   let lastRenderedMode = null;
   let lastRenderedData = null;
   let satelliteGlobePreviousView = null;
+  let satelliteBasemapTransition = null;
   const satelliteSky = createHimawariSky(() => map);
   let modeApplyPending = false;
   let activeMode = "radar";
@@ -1495,6 +1496,28 @@ export function createWeatherMap(elementId, options = {}) {
     if (map.getMinZoom() !== minimum) map.setMinZoom(minimum);
   }
 
+  function waitForRestoredBasemap() {
+    // Changing projection clears MapLibre's offscreen tile cache. Cover the
+    // interim frame where globe tiles would be enlarged at the restored zoom.
+    const transition = new AbortController();
+    satelliteBasemapTransition = transition;
+    const container = map.getContainer();
+    const loading = document.createElement("div");
+    loading.className = "map-projection-loading";
+    loading.setAttribute("role", "status");
+    loading.textContent = localizeText("地図を読み込み中");
+    container.append(loading);
+    void waitForInitialMapGeometry(map, {
+      sourceIds: INITIAL_GEOMETRY_SOURCE_IDS,
+      layerIds: INITIAL_GEOMETRY_LAYER_IDS,
+      signal: transition.signal,
+      timeoutMs: 1800
+    }).then(() => {
+      loading.remove();
+      if (satelliteBasemapTransition === transition) satelliteBasemapTransition = null;
+    });
+  }
+
   function syncSatelliteGlobe(visible, allowWorldZoom = false) {
     const showGlobe = Boolean(visible) && typeof map?.setProjection === "function";
     if (showGlobe === Boolean(satelliteGlobePreviousView)) {
@@ -1504,6 +1527,7 @@ export function createWeatherMap(elementId, options = {}) {
 
     map.stop();
     if (showGlobe) {
+      satelliteBasemapTransition?.abort();
       satelliteGlobePreviousView = { ...getCameraView(), padding: map.getPadding() };
       setWorldEarthquakeMapZoom(true);
       map.setProjection({ type: "globe" });
@@ -1522,6 +1546,7 @@ export function createWeatherMap(elementId, options = {}) {
       map.setProjection({ type: "mercator" });
       setWorldEarthquakeMapZoom(allowWorldZoom);
       map.jumpTo(previousView);
+      waitForRestoredBasemap();
     }
   }
 
