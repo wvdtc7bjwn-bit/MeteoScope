@@ -2,7 +2,17 @@ import { fetchJson } from "./jmaClient.js";
 
 const HIMAWARI_TILE_BASE = "https://www.jma.go.jp/bosai/himawari/data/satimg";
 const HIMAWARI_TIMESTAMP_PATTERN = /^\d{14}$/;
-const JAPAN_HISTORY_MS = 3 * 60 * 60 * 1000;
+const HIMAWARI_TIME_OPTIONS = {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Tokyo"
+};
+const himawariMinuteFormatter = new Intl.DateTimeFormat("ja-JP", HIMAWARI_TIME_OPTIONS);
+const himawariSecondFormatter = new Intl.DateTimeFormat("ja-JP", { ...HIMAWARI_TIME_OPTIONS, second: "2-digit" });
 
 export const HIMAWARI_SUBSATELLITE_POINT = [140.7, 0];
 
@@ -34,9 +44,7 @@ export async function fetchHimawariSatelliteFrames(area = "fd") {
   });
   const frames = normalizeHimawariSatelliteFrames(payload, { showSeconds: area === "jp" });
   if (!frames.length) throw new Error("No valid Himawari observation times");
-  if (area === "fd") return frames;
-  const earliest = parseHimawariTimestamp(frames.at(-1).timestamp) - JAPAN_HISTORY_MS;
-  return frames.filter(frame => parseHimawariTimestamp(frame.timestamp) >= earliest);
+  return frames;
 }
 
 export function normalizeHimawariSatelliteFrames(payload, { showSeconds = false } = {}) {
@@ -63,6 +71,30 @@ export function buildHimawariTileUrl(frame, area, product) {
   return `${HIMAWARI_TILE_BASE}/${basetime}/${area}/${timestamp}/${HIMAWARI_PRODUCTS[product].path}/{z}/{x}/{y}.jpg`;
 }
 
+export async function findHimawariSwitchFrameIndex(frames, timestamp, area, product) {
+  const latestIndex = frames.length - 1;
+  const matchingIndex = frames.findIndex(frame => frame.timestamp === timestamp);
+  if (matchingIndex < 0) return latestIndex;
+
+  // This z3 tile covers part of Japan in both areas. The time lists are shared
+  // across image types, so check that the selected image type has this frame.
+  const tileUrl = buildHimawariTileUrl(frames[matchingIndex], area, product)
+    .replace("{z}/{x}/{y}", "3/7/3");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3000);
+  try {
+    const response = await fetch(tileUrl, { method: "HEAD", signal: controller.signal });
+    if (response.status === 404 || response.status === 410) {
+      return matchingIndex === latestIndex ? latestIndex - 1 : latestIndex;
+    }
+  } catch {
+    // A connection failure does not establish that a listed image is missing.
+  } finally {
+    clearTimeout(timeout);
+  }
+  return matchingIndex;
+}
+
 export function isHimawariTimestampEqualToJstTime(timestamp, jstTime) {
   const satelliteTime = parseHimawariTimestamp(timestamp);
   if (!Number.isFinite(satelliteTime) || !jstTime) return false;
@@ -85,14 +117,6 @@ function formatHimawariTimestamp(timestamp, showSeconds) {
   const value = String(timestamp ?? "");
   const time = parseHimawariTimestamp(value);
   if (!Number.isFinite(time)) return "--";
-  return new Intl.DateTimeFormat("ja-JP", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    ...(showSeconds || !value.endsWith("00") ? { second: "2-digit" } : {}),
-    hourCycle: "h23",
-    timeZone: "Asia/Tokyo"
-  }).format(new Date(time));
+  const formatter = showSeconds || !value.endsWith("00") ? himawariSecondFormatter : himawariMinuteFormatter;
+  return formatter.format(time);
 }

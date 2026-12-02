@@ -49,6 +49,8 @@ for(const count of [0,1,2]) {
  assert.equal((markup.match(/data-weather-satellite-action=/g)||[]).length,4);
  assert.match(markup,/data-weather-satellite-slider/);
  assert.match(markup,/JMA · NOAA\/NESDIS · CSU\/CIRA/);
+ assert.match(markup,/role="switch" aria-checked="true"\s+aria-label="雨雲" data-satellite-layer="radar"/);
+ assert.match(markup,/role="switch" aria-checked="false"\s+aria-label="天気図" data-satellite-layer="weather-chart"/);
  assert.match(markup,/雨雲 2026\/11\/20 23:55/);
  const playTag=markup.match(/<button[^>]*data-weather-satellite-action="play"[^>]*>/)[0];
  assert.equal(playTag.includes(" disabled"),count<2,"No playback without multiple real frames");

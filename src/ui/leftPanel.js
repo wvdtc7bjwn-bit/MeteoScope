@@ -757,7 +757,7 @@ function setupSegmentedControls(root) {
       // A tap on the selected item opens its picker. Sliding
       // back to it only restores the current mode, without opening the picker.
       const returnedToPicker = moved && targetButton === state.committedButton
-        && (targetButton.hasAttribute("data-weather-distribution-picker") || targetButton.hasAttribute("data-satellite-picker"));
+        && targetButton.hasAttribute("data-weather-distribution-picker");
       if (!targetButton.disabled && !returnedToPicker) targetButton.click();
       clearDragPresentation(segment, { resetOffset: false });
     } else {
@@ -1057,22 +1057,17 @@ export function setupMobileWeatherTimelineControls({ onStep, onTogglePlay, onGoL
   });
 }
 
-export function setupRadarOverlayToggle({ onChange, onWeatherDistributionPicker, onSatellitePicker, onSatelliteProductNext, onSatelliteAreaChange }) {
+export function setupRadarOverlayToggle({ onChange, onWeatherDistributionPicker, onSatelliteProductNext, onSatelliteAreaChange }) {
   const handleClick = (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest("[data-radar-overlay]");
     const weatherDistributionPicker = event.target.closest("[data-weather-distribution-picker]");
-    const satellitePicker = event.target.closest("[data-satellite-picker]");
     const nextSatelliteProduct = event.target.closest("[data-satellite-product-next]");
     const nextSatelliteArea = event.target.closest("[data-satellite-area-next]");
-    if (!button && !weatherDistributionPicker && !satellitePicker && !nextSatelliteProduct && !nextSatelliteArea) return;
+    if (!button && !weatherDistributionPicker && !nextSatelliteProduct && !nextSatelliteArea) return;
     event.stopPropagation();
     if (weatherDistributionPicker) {
       onWeatherDistributionPicker?.();
-      return;
-    }
-    if (satellitePicker) {
-      onSatellitePicker?.();
       return;
     }
     if (nextSatelliteProduct) {
@@ -1089,7 +1084,10 @@ export function setupRadarOverlayToggle({ onChange, onWeatherDistributionPicker,
   document.getElementById("radar-overlay-tabs")?.addEventListener("click", handleClick);
   document.getElementById("mobile-context-dock")?.addEventListener("click", handleClick);
 }
-export function setupWeatherChartControls({ onSeek, onPreview, onStep, onGoLatest, onTogglePlay, onSatelliteSeek, onSatellitePreview, onSatelliteStep, onSatelliteGoLatest, onSatelliteTogglePlay }) {
+export function setupWeatherChartControls({
+  onSeek, onPreview, onStep, onGoLatest, onTogglePlay,
+  onSatelliteSeek, onSatellitePreview, onSatelliteStep, onSatelliteGoLatest, onSatelliteTogglePlay, onSatelliteLayerChange
+}) {
   const root = document.getElementById("weather-chart-controls");
   if (!root) return;
 
@@ -1235,6 +1233,11 @@ export function setupWeatherChartControls({ onSeek, onPreview, onStep, onGoLates
 
   const handleClick = (event) => {
     if (!(event.target instanceof Element)) return;
+    const satelliteLayer = event.target.closest("[data-satellite-layer]");
+    if (satelliteLayer) {
+      onSatelliteLayerChange?.(satelliteLayer.dataset.satelliteLayer);
+      return;
+    }
     const button = event.target.closest("[data-weather-chart-action], [data-weather-satellite-action]");
     if (!button || button.disabled) return;
     const satellite = Boolean(button.dataset.weatherSatelliteAction);
@@ -2577,15 +2580,26 @@ function renderHimawariCredit(product) {
 function renderHimawariDetails(satellite) {
   const { product, radarOverlayEnabled, radarOverlayTime, weatherChartOverlayEnabled, weatherChartFrame } = satellite;
   const overlays = [
-    [radarOverlayEnabled, "雨雲", radarOverlayTime],
-    [weatherChartOverlayEnabled, "天気図", weatherChartFrame?.latestTime]
+    ["radar", radarOverlayEnabled, "雨雲", radarOverlayTime],
+    ["weather-chart", weatherChartOverlayEnabled, "天気図", weatherChartFrame?.latestTime]
   ];
   const description = product === "visible" || product === "true-color"
     ? "夜間の領域は暗く表示されます。"
     : product === "cloud-top" ? "暖色は雲頂の高い領域を示します。" : "";
-  return `<div class="himawari-source-details">${renderHimawariCredit(product)}
+  const overlayGroup = escapeHtml(localizeText("重ねる情報"));
+  return `<div class="himawari-overlay-controls" role="group" aria-label="${overlayGroup}">
+    <span>${overlayGroup}</span>
+    ${overlays.map(([id, enabled, label]) => {
+      const name = escapeHtml(localizeText(label));
+      return `<div class="settings-switch-row">
+        <span>${name}</span>
+        <button class="settings-switch${enabled ? " is-enabled" : ""}" type="button" role="switch" aria-checked="${Boolean(enabled)}"
+          aria-label="${name}" data-satellite-layer="${id}"><span class="settings-switch-thumb" aria-hidden="true"></span></button>
+      </div>`;
+    }).join("")}
+  </div><div class="himawari-source-details">${renderHimawariCredit(product)}
     ${description ? `<span>${escapeHtml(localizeText(description))}</span>` : ""}
-    ${overlays.filter(([enabled]) => enabled).map(([, label, time]) =>
+    ${overlays.filter(([, enabled]) => enabled).map(([, , label, time]) =>
       `<span>${escapeHtml(localizeText(label))} ${escapeHtml(time ? formatWarningTime(time) : localizeText("対応する時刻なし"))}</span>`).join("")}
   </div>`;
 }
@@ -2596,6 +2610,8 @@ function renderWeatherChartControls(tab, enabled = false, status = "idle", weath
   const isSatellite = Boolean(satellite?.enabled);
   root.hidden = tab.id !== "radar" || !(enabled || isSatellite);
   if (root.hidden) { root.innerHTML = ""; return; }
+  const activeControl = document.activeElement;
+  const focusedLayer = activeControl?.closest("#weather-chart-controls") === root ? activeControl.dataset.satelliteLayer : "";
   const frames = isSatellite ? (satellite.frames ?? []) : (Array.isArray(weatherChart?.frames) ? weatherChart.frames : weatherChart?.featureCount > 0 ? [weatherChart] : []);
   const activeIndex = clampIndex((isSatellite ? satellite.activeFrameIndex : weatherChart?.activeFrameIndex) ?? 0, frames.length);
   const activeFrame = frames[activeIndex] ?? null;
@@ -2630,6 +2646,7 @@ function renderWeatherChartControls(tab, enabled = false, status = "idle", weath
       + (isSatellite ? 'satellite' : 'chart') + '-action="' + action + '" aria-label="' + escapeHtml(localizeText(label)) + '" title="' + escapeHtml(localizeText(label))
       + '"' + (action === "play" ? ' aria-pressed="' + running + '"' : '') + (inactive ? ' disabled' : '') + '><span>' + escapeHtml(localizeText(label)) + '</span></button>').join("") + '</div>'
     + (isSatellite ? renderHimawariDetails(satellite) : "");
+  if (focusedLayer) root.querySelector(`[data-satellite-layer="${focusedLayer}"]`)?.focus({ preventScroll: true });
 }
 
 function renderTyphoonSelector(tab, state) {
@@ -4505,7 +4522,7 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
         <button type="button" class="mobile-dock-action${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="radar" aria-label="雨雲レーダー" aria-pressed="${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? "true" : "false"}"${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? " disabled" : ""}>雨雲</button>
         <button type="button" class="mobile-dock-action${weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control ${weatherDistributionEnabled ? "data-weather-distribution-picker aria-controls=\"weather-distribution-toggle-choices\" aria-expanded=\"false\"" : "data-radar-overlay=\"weather-distribution\""} aria-label="天気分布予報" aria-pressed="${weatherDistributionEnabled ? "true" : "false"}">天気分布</button>
         <button type="button" class="mobile-dock-action${weatherChartEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="weather-chart" aria-pressed="${weatherChartEnabled ? "true" : "false"}"${weatherChartEnabled ? " disabled" : ""}>天気図</button>
-        <button type="button" class="mobile-dock-action${isSatelliteMode ? " active" : ""}" data-mobile-dock-control ${isSatelliteMode ? 'data-satellite-picker aria-controls="satellite-layer-toggle-choices" aria-expanded="false"' : 'data-radar-overlay="satellite"'} aria-pressed="${isSatelliteMode ? "true" : "false"}">衛星</button>
+        <button type="button" class="mobile-dock-action${isSatelliteMode ? " active" : ""}" data-mobile-dock-control data-radar-overlay="satellite" aria-pressed="${isSatelliteMode ? "true" : "false"}"${isSatelliteMode ? " disabled" : ""}>衛星</button>
         <button type="button" class="mobile-dock-action${lightningEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="lightning" aria-pressed="${lightningEnabled ? "true" : "false"}"${lightningEnabled ? " disabled" : ""}>雷</button>
       </div>
       <div class="mobile-dock-weather-timeline mobile-weather-timeline-axis${loadingLabel ? " is-loading" : ""}" aria-busy="${loadingLabel ? "true" : "false"}">
