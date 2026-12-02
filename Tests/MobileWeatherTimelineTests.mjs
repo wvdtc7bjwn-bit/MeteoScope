@@ -44,7 +44,8 @@ const japanSatellite = context.buildRadarMobileContextMarkup(frames, 1, "ok", { 
 } });
 assert.match(japanSatellite, /data-satellite-product-next[^>]*><span id="mobile-satellite-product" data-mobile-weather-kind>カラー</);
 assert.match(japanSatellite, /data-satellite-area-next="fd"[^>]*><span>日本周辺</);
-assert.match(japanSatellite, /data-satellite-picker aria-controls="satellite-layer-toggle-choices"[^>]*>衛星</);
+assert.match(japanSatellite, /data-radar-overlay="satellite" aria-pressed="true" disabled>衛星</);
+assert.doesNotMatch(japanSatellite, /data-satellite-picker/);
 assert.match(japanSatellite, /data-mobile-weather-time[^>]*>23:57:30</);
 assert.match(japanSatellite, /23:55:00/);
 assert.doesNotMatch(japanSatellite, /himawari-source-credit/);

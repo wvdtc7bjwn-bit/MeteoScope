@@ -933,9 +933,6 @@ V 北向き|V northward
 等深線のデータ|Contour data
 気象研究所・弘瀬ほか|MRI · Hirose et al.
 気象研究所データ（平面表示）の出典|MRI data source (2D only)
-雲画像の設定|Satellite settings
-雲画像の設定を開く|Open satellite settings
-雲画像の設定を閉じる|Close satellite settings
 次の衛星画像に切り替え|Switch to the next satellite image type
 衛星画像の表示|Satellite image display
 全球|Full disk

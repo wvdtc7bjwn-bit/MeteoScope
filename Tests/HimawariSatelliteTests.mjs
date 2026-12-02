@@ -4,6 +4,7 @@ import vm from "node:vm";
 import {
   buildHimawariTileUrl,
   fetchHimawariSatelliteFrames,
+  findHimawariSwitchFrameIndex,
   HIMAWARI_AREAS,
   HIMAWARI_PRODUCTS,
   isHimawariTimestampEqualToJstTime,
@@ -52,11 +53,38 @@ const originalFetch = globalThis.fetch;
 try {
   globalThis.fetch = async (url) => {
     assert.match(url, /targetTimes_jp\.json$/);
-    return Response.json(["20260918170000", "20260918181230", "20260918211000", japanFrame.timestamp]);
+    return Response.json(["20260917170000", "20260918181230", "20260918211000", japanFrame.timestamp]);
   };
   const japanFrames = await fetchHimawariSatelliteFrames("jp");
-  assert.deepEqual(japanFrames.map(frame => frame.timestamp), ["20260918181230", "20260918211000", japanFrame.timestamp]);
-  assert.deepEqual(japanFrames.map(frame => frame.observedAt), ["2026/09/19 03:12:30", "2026/09/19 06:10:00", "2026/09/19 06:12:30"]);
+  assert.deepEqual(japanFrames.map(frame => frame.timestamp), ["20260917170000", "20260918181230", "20260918211000", japanFrame.timestamp]);
+  assert.deepEqual(japanFrames.map(frame => frame.observedAt), ["2026/09/18 02:00:00", "2026/09/19 03:12:30", "2026/09/19 06:10:00", "2026/09/19 06:12:30"]);
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
+const selectedTime = "20260918210000";
+try {
+  const checkedTiles = [];
+  globalThis.fetch = async (url, options) => {
+    checkedTiles.push([url, options.method]);
+    return new Response(null, { status: 200 });
+  };
+  assert.equal(await findHimawariSwitchFrameIndex(frames, selectedTime, "jp", "true-color"), 1);
+  assert.equal(await findHimawariSwitchFrameIndex(frames, selectedTime, "fd", "water-vapor"), 1);
+  assert.deepEqual(checkedTiles, [
+    ["https://www.jma.go.jp/bosai/himawari/data/satimg/20260918210000/jp/20260918210000/REP/ETC/3/7/3.jpg", "HEAD"],
+    ["https://www.jma.go.jp/bosai/himawari/data/satimg/20260918210000/fd/20260918210000/B08/TBB/3/7/3.jpg", "HEAD"]
+  ]);
+  globalThis.fetch = async () => new Response(null, { status: 404 });
+  assert.equal(await findHimawariSwitchFrameIndex(frames, selectedTime, "fd", "water-vapor"), 2);
+  assert.equal(await findHimawariSwitchFrameIndex(frames, frames[2].timestamp, "fd", "water-vapor"), 1);
+  assert.equal(await findHimawariSwitchFrameIndex(frames.slice(2), frames[2].timestamp, "fd", "water-vapor"), -1);
+  globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+  assert.equal(await findHimawariSwitchFrameIndex(frames, selectedTime, "jp", "true-color"), 1);
+  let checkedUnlistedTime = false;
+  globalThis.fetch = async () => { checkedUnlistedTime = true; };
+  assert.equal(await findHimawariSwitchFrameIndex(frames, "20260918210230", "fd", "true-color"), 2);
+  assert.equal(checkedUnlistedTime, false);
 } finally {
   globalThis.fetch = originalFetch;
 }

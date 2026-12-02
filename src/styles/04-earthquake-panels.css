@@ -2540,6 +2540,18 @@ html #sidebar:has(.current-panel.is-amedas) {
 .weather-chart-head .radar-time-reading strong { font-size: 28px; font-weight: 700; text-align: left; font-variant-numeric: tabular-nums; }
 .radar-timeline-range { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 12px; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; line-height: 1.4; }
 
+.himawari-overlay-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.himawari-overlay-controls > span { color: var(--muted); }
+.himawari-overlay-controls .settings-switch-row { gap: 6px; }
+
 .himawari-source-details {
   display: flex;
   flex-wrap: wrap;
@@ -2592,7 +2604,7 @@ html #sidebar:has(.current-panel.is-amedas) {
 .weather-time-labels span {
   position: absolute;
   left: calc(var(--weather-time-index) * var(--weather-time-step));
-  max-width: 62px;
+  max-width: var(--weather-time-label-max-width, 62px);
   overflow: hidden;
   transform: translateX(-50%);
   color: rgba(231, 239, 248, 0.68);
@@ -2605,6 +2617,7 @@ html #sidebar:has(.current-panel.is-amedas) {
 
 .weather-time-labels span.is-current {
   box-sizing: border-box;
+  max-width: none;
   padding: 2px 5px;
   border: 1px solid #68d5ff;
   border-radius: 999px;

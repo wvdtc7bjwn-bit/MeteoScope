@@ -1,11 +1,7 @@
-import { getHimawariCredit, HIMAWARI_PRODUCTS } from "../jma/himawariSatellite.js";
-
 const layerToggleControllers = new Map();
 
 let updateWeatherDistributionToggle = () => {};
 let toggleWeatherDistributionToggle = () => {};
-let updateSatelliteLayerToggle = () => {};
-let toggleSatelliteLayerToggle = () => {};
 let updateEarthquakeLayerToggle = () => {};
 let updateCommonLayerToggle = () => {};
 
@@ -127,63 +123,6 @@ export function syncWeatherDistributionToggle(options) {
 
 export function toggleWeatherDistributionPicker() {
   toggleWeatherDistributionToggle();
-}
-
-export function setupSatelliteLayerToggle({ onChange, onProductChange, onAreaChange }) {
-  const controller = setupLayerChoiceToggle({
-    key: "satellite-layer",
-    rootId: "satellite-layer-toggle",
-    toggleId: "satellite-layer-toggle-button",
-    choicesId: "satellite-layer-toggle-choices",
-    choiceSelector: "[data-satellite-layer]",
-    dockPickerSelector: "[data-satellite-picker]",
-    closedLabel: "雲画像の設定を開く",
-    openLabel: "雲画像の設定を閉じる",
-    onChoice: (choice) => onChange?.(choice.dataset.satelliteLayer)
-  });
-  if (!controller) return;
-  const productSelect = document.getElementById("satellite-image-product");
-  const areaSelect = document.getElementById("satellite-image-area");
-  const creditLink = document.getElementById("satellite-picker-credit");
-  if (productSelect) {
-    productSelect.replaceChildren(...Object.entries(HIMAWARI_PRODUCTS).map(([id, { label }]) => new Option(label, id)));
-    productSelect.addEventListener("change", () => onProductChange?.(productSelect.value));
-  }
-  areaSelect?.addEventListener("change", () => onAreaChange?.(areaSelect.value));
-  const closeButton = document.getElementById("satellite-layer-toggle-button");
-  const focusDockPicker = () => document.querySelector("[data-satellite-picker]")?.focus({ preventScroll: true });
-  closeButton?.addEventListener("click", focusDockPicker);
-  closeButton?.closest("section")?.addEventListener("keydown", event => {
-    if (event.key !== "Escape") return;
-    event.preventDefault();
-    event.stopPropagation();
-    controller.toggle();
-    focusDockPicker();
-  });
-  toggleSatelliteLayerToggle = () => {
-    if (controller.toggle()) productSelect?.focus({ preventScroll: true });
-  };
-  updateSatelliteLayerToggle = ({ visible = false, weatherChartEnabled = false, radarEnabled = false, product = "infrared", area = "fd" } = {}) => {
-    if (productSelect) productSelect.value = product;
-    if (areaSelect) areaSelect.value = area;
-    const credit = getHimawariCredit(product);
-    if (creditLink && creditLink.href !== credit.url) {
-      creditLink.href = credit.url;
-      creditLink.textContent = credit.label;
-    }
-    controller.update({
-      visible,
-      isSelected: (choice) => choice.dataset.satelliteLayer === "weather-chart" ? weatherChartEnabled : radarEnabled
-    });
-  };
-}
-
-export function syncSatelliteLayerToggle(options) {
-  updateSatelliteLayerToggle(options);
-}
-
-export function toggleSatellitePicker() {
-  toggleSatelliteLayerToggle();
 }
 
 export function setupEarthquakeLayerToggle({
