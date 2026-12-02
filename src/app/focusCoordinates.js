@@ -1,4 +1,5 @@
-
+import { isDistantEarthquakeReport } from "../earthquakeFormat.js";
+import { unwrapLongitudeNear } from "../map/geoLine.js";
 
 function buildTyphoonFocusCoordinates(typhoon) {
   if (!typhoon) return [];
@@ -66,12 +67,20 @@ function buildWorldTyphoonFocusCoordinates(displayData = {}) {
 // Include nearby painted areas, with a limit on how far an area can expand
 // the viewport beyond the observations and epicenter.
 const EARTHQUAKE_AREA_FOCUS_MARGIN_KM = 50;
+// Keep Hokkaido through the southwestern islands in view with the epicenter.
+const JAPAN_FOCUS_BOUNDS = [[122.8, 24], [146, 46]];
+const JAPAN_FOCUS_LONGITUDE = (JAPAN_FOCUS_BOUNDS[0][0] + JAPAN_FOCUS_BOUNDS[1][0]) / 2;
 
 function buildEarthquakeFocusCoordinates(earthquake) {
   if (!earthquake) return [];
   const stations = (earthquake.intensityStations ?? []).map((station) => station.coordinates)
     .filter(isFocusCoordinate);
   const coordinates = [earthquake.coordinates, ...stations].filter(isFocusCoordinate);
+  if (isDistantEarthquakeReport(earthquake) && isFocusCoordinate(earthquake.coordinates)) {
+    return [...JAPAN_FOCUS_BOUNDS, ...coordinates.map(([longitude, latitude]) => (
+      [unwrapLongitudeNear(longitude, JAPAN_FOCUS_LONGITUDE), latitude]
+    ))];
+  }
   if (earthquake.estimatedIntensity) {
     const bounds = earthquake.estimatedIntensity.bounds;
     return Array.isArray(bounds) ? coordinates.concat(bounds.filter(isFocusCoordinate)) : coordinates;
