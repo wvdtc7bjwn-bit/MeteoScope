@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { buildEarthquakeFocusCoordinates, buildTsunamiFocusCoordinates } from "../src/app/focusCoordinates.js";
+import { isDistantEarthquakeReport } from "../src/earthquakeFormat.js";
 import { CUSTOMIZATION_DEFAULTS, CUSTOMIZATION_KEY, LAST_TAB_KEY, LAST_VIEW_KEY, normalizeCustomization,
   normalizeMapView, loadCustomization, saveCustomization, resolveStartup, cameraDuration } from "../src/preferences/customization.js";
 import { scaleStyleValue, createMapInformationController } from "../src/map/mapInformation.js";
@@ -40,7 +41,7 @@ const appSource = readFileSync(new URL("../src/app.js", import.meta.url), "utf8"
 const focusCalls = [];
 const focus = vm.createContext({ customization: normalizeCustomization({ controls: { earthquakeFocus: false } }),
   latestDataByTab: { earthquake: { earthquakes: [{ id: "sample", coordinates: [140, 35], intensityStations: [{ coordinates: [141, 36] }] }] } },
-  activeEarthquakeId: "sample", buildEarthquakeFocusCoordinates,
+  activeEarthquakeId: "sample", buildEarthquakeFocusCoordinates, isDistantEarthquakeReport,
   weatherMap: { fitToCoordinates: (points, options) => focusCalls.push({ points, options }), flyToLocation: () => assert.fail("unexpected single-point focus") } });
 vm.runInContext(appSource.slice(appSource.indexOf("  function focusSelectedEarthquake()"), appSource.indexOf("  function scheduleTabAutoFocus(")), focus);
 focus.focusSelectedEarthquake();
@@ -49,6 +50,12 @@ focus.customization = normalizeCustomization({ controls: { earthquakeZoom: 9 } }
 focus.focusSelectedEarthquake();
 assert.equal(focusCalls[0].options.maxZoom, 9);
 assert.equal(focusCalls[0].points.length, 2, "zoom preferences still retain actual observations");
+assert.equal(focusCalls[0].options.allowWorldZoom, false);
+focus.latestDataByTab.earthquake.earthquakes[0] = { id: "sample", issueType: "Foreign", coordinates: [-172, 51] };
+focus.focusSelectedEarthquake();
+assert.equal(focusCalls[1].options.allowWorldZoom, true, "Distant reports can fit below the domestic zoom floor");
+assert.equal(focusCalls[1].options.followViewport, true, "The fit follows changes to the visible map space");
+assert.deepEqual(focusCalls[1].points.at(-1), [188, 51]);
 
 const coast = { areas: [{ level: "warning" }], mapFeatures: [
   { properties: { tsunamiLevel: "warning" }, geometry: { type: "LineString", coordinates: [[140, 36], [141, 37]] } },

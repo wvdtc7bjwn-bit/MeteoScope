@@ -28,6 +28,17 @@ const distantStation = [135, 34];
 assert.ok(buildEarthquakeFocusCoordinates({ ...event, intensityStations: [...event.intensityStations, { coordinates: distantStation }] })
   .includes(distantStation), "Actual distant observations must never be discarded");
 
+const aleutian = { title: "遠地地震に関する情報", coordinates: [-172.3, 51.1] };
+const aleutianFocus = buildEarthquakeFocusCoordinates(aleutian);
+assert.equal(aleutianFocus.length, 3);
+assert.deepEqual(aleutianFocus[2], [187.7, 51.1], "Use the copy of the epicenter across the Pacific from Japan");
+assert.ok(aleutianFocus[0][0] <= 123 && aleutianFocus[0][1] <= 24, "Keep southwestern Japan in the frame");
+assert.ok(aleutianFocus[1][0] >= 146 && aleutianFocus[1][1] >= 45.5, "Keep Hokkaido in the frame");
+const chileFocus = buildEarthquakeFocusCoordinates({ isDistant: true, coordinates: [-73, -39] });
+assert.deepEqual(chileFocus[2], [287, -39], "Use the shorter longitudinal span even for a far southern epicenter");
+assert.deepEqual(buildEarthquakeFocusCoordinates({ issueType: "Foreign", coordinates: null }), [],
+  "An unknown distant epicenter does not move the map");
+
 // The 2026-12-01 M4.3 report for area 167 contained one station at Ochiishi.
 const nemuro = areas.features.filter(({ properties }) => properties.code === "167");
 assert.deepEqual(nemuro.map(({ properties }) => properties.id), [37, 188, 189, 190]);
