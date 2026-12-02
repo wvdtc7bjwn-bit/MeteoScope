@@ -4,6 +4,7 @@ import { RAIN_RADAR_ZOOM_LEVELS } from "./radarRasterLevels.js";
 import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
 import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, createAmedasWindArrowImage, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
 import { getObservationColorScheme } from "../preferences/observationColors.js";
+import { getSkiResortFeatureAt, SKI_RESORT_MAX_ZOOM, syncSkiResortLayer } from "./skiResortLayer.js";
 import { calculateFocusPadding, createViewportFocus } from "./focusViewport.js";
 import { findMapPopupPosition } from "./mapPopupPosition.js";
 import { buildEarthquakeMapCard } from "./mapDetailCard.js";
@@ -519,6 +520,7 @@ export function createWeatherMap(elementId, options = {}) {
   let modeApplyPending = false;
   let activeMode = "radar";
   let activeEews = [];
+  let skiResortsVisible = false;
   let eewMarkerKey = "", eewMarkerCollection = EMPTY_GEOJSON;
   let eewVisibilityKey = "", eewVisibilitySource = null;
   const simulationWaves = createSimulationWaveCanvas(() => map, {
@@ -695,6 +697,7 @@ export function createWeatherMap(elementId, options = {}) {
     if (!container) return;
     hideMapInfo();
     Object.values(MODE_CLASS).forEach((className) => container.classList.remove(className));
+    syncSkiResortVisibility();
     container.classList.add(MODE_CLASS[mode] ?? MODE_CLASS.radar);
     if (!map.isStyleLoaded?.()) {
       if (!modeApplyPending) {
@@ -709,7 +712,7 @@ export function createWeatherMap(elementId, options = {}) {
     setRadarVisible(map, mode === "radar");
     if (mode !== "radar") {
       setWeatherChartVisible(map, false);
-      setRadarOverlayZoomLimit(map, mode);
+      setRadarOverlayZoomLimit(map, mode, undefined, skiResortsVisible);
     }
     if (mode !== "warnings") {
       setKikikuruVisible(map, false);
@@ -726,6 +729,21 @@ export function createWeatherMap(elementId, options = {}) {
   }
 
   function setTerrainLayer({ visible, opacity, colorMode, coverage = terrainCoverage } = {}) {
+  function syncSkiResortVisibility() {
+    if (map?.getSource(SAMPLE_SOURCE_ID)) {
+      syncSkiResortLayer(map, activeMode === "amedas" && skiResortsVisible, {
+        onSelect: options.onSkiResortSelect,
+        onClusterSelect: (coordinates) => fitToCoordinates(coordinates, { maxZoom: SKI_RESORT_MAX_ZOOM, duration: 500 })
+      });
+    }
+  }
+
+  function setSkiResortsVisible(visible) {
+    skiResortsVisible = Boolean(visible);
+    syncSkiResortVisibility();
+    if (activeMode === "amedas") setRadarOverlayZoomLimit(map, activeMode, undefined, skiResortsVisible);
+  }
+
     terrainLayerVisible = Boolean(visible);
     if (!terrainLayerVisible) terrainTileLoader?.cancelPrefetch();
     terrainLayerOpacity = normalizeTerrainOpacity(opacity);
@@ -1351,7 +1369,7 @@ export function createWeatherMap(elementId, options = {}) {
     updateLightningObservationLayer(map, mode, data);
     updateWeatherChartSatelliteLayer(map, mode, data);
     updateWeatherChartLayer(map, mode, data);
-    setRadarOverlayZoomLimit(map, mode, data);
+    setRadarOverlayZoomLimit(map, mode, data, skiResortsVisible);
     updateKikikuruLayer(map, mode, data);
     updateEstimatedIntensityLayer(map, mode, data);
     updateRiverFloodLayer(map, mode, data);
@@ -2183,6 +2201,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
     addWeatherChartLayers(map);
     addCommunityReportLayers();
+        if (skiResortsVisible && getSkiResortFeatureAt(map, event.point)) return;
     try {
       map.addLayer(plateDepthSurface3D.layer);
       plateDepthSurface3DLayerAvailable = true;
@@ -3535,7 +3554,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function pickSimulationEpicenter(onPick) { return simulationOverlay.pick(onPick); }
   function cancelSimulationEpicenterPick() { simulationOverlay.cancelPick(); }
 
-  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, updateWorldTyphoonForecastPositions, setEmergencyEarthquakeWarnings, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, updateWorldTyphoonForecastPositions, setEmergencyEarthquakeWarnings, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
 }
 
 function normalizeTerrainOpacity(value) {
@@ -5236,7 +5255,7 @@ function setWeatherChartVisible(map, isVisible) {
   });
 }
 
-function setRadarOverlayZoomLimit(map, mode, data = {}) {
+function setRadarOverlayZoomLimit(map, mode, data = {}, skiResortsVisible = false) {
   if (!map?.setMaxZoom) return;
 
   const weatherChartVisible = mode === "radar"
@@ -5262,7 +5281,9 @@ function setRadarOverlayZoomLimit(map, mode, data = {}) {
         ? 10
         : mode === "earthquake"
           ? EARTHQUAKE_MAX_ZOOM
-          : DEFAULT_VIEW.maxZoom;
+          : mode === "amedas" && skiResortsVisible
+            ? SKI_RESORT_MAX_ZOOM
+            : DEFAULT_VIEW.maxZoom;
   if (radarOverlayZoomLimitCache.get(map) === maxZoom) return;
 
   radarOverlayZoomLimitCache.set(map, maxZoom);
