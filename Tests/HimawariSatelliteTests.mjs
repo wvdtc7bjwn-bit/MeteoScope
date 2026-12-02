@@ -157,10 +157,12 @@ const previousView = { center: [135, 35], zoom: 5, bearing: 10, pitch: 0 };
 const previousPadding = { top: 20, right: 0, bottom: 0, left: 0 };
 const projectionContext = vm.createContext({
   satelliteGlobePreviousView: null,
+  satelliteBasemapTransition: null,
   satelliteSky: { setVisible: visible => skyVisibility.push(visible) },
   HIMAWARI_SUBSATELLITE_POINT: [140.7, 0],
   getCameraView: () => previousView,
   ensureWorldGeometryLoaded() {},
+  waitForRestoredBasemap: () => cameraCalls.push(["wait for basemap"]),
   setWorldEarthquakeMapZoom: value => cameraCalls.push(["overview zoom", value]),
   getFocusPadding: () => ({ top: 32, bottom: 180, left: 20, right: 20 }),
   clampNumber: (value, min, max) => Math.max(min, Math.min(value, max)),
@@ -179,7 +181,8 @@ assert.deepEqual(cameraCalls.filter(([action]) => action === "projection"), [["p
 assert.deepEqual(cameraCalls.find(([action]) => action === "camera")[1].center, [140.7, 0]);
 assert.equal(cameraCalls.filter(([action]) => action === "camera").length, 1);
 projectionContext.syncSatelliteGlobe(false);
-assert.deepEqual(cameraCalls.slice(-3).map(([action, value]) => [action, JSON.parse(JSON.stringify(value))]), [
+assert.equal(cameraCalls.at(-1)[0], "wait for basemap", "Wait for a paint of the restored camera, not of the globe");
+assert.deepEqual(cameraCalls.slice(-4, -1).map(([action, value]) => [action, JSON.parse(JSON.stringify(value))]), [
   ["projection", "mercator"], ["overview zoom", false], ["camera", { ...previousView, padding: previousPadding }]
 ]);
 
