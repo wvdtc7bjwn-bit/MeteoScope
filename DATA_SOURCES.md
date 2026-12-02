@@ -35,6 +35,14 @@
 
 ## 外部GISレイヤー
 
+### スキー場
+
+- OpenSkiData の Ski areas の2026年12月2日版から、日本の滑走施設のうち、データ上で稼働扱いかつ名称のある519施設を抽出した。代表点と名称を掲載し、日本語名が併記されている場合は優先する。[OpenSkiData の配布ページ](https://openskidata.org/#downloads)
+- 出典は OpenSkiData / OpenSkiMap.org、© OpenStreetMap contributors、Skimap.org、Who’s On First、© Mapterhorn。加工データは Open Database License 1.0 で配布する。[利用規約とクレジット](https://openskidata.org/#license) [スキー場 GeoJSON](public/data/ski-resorts-japan.geojson) [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+- Open-Meteo が配信する ECMWF IFS 0.25°、NOAA GFS、DWD ICON Global を使用する。選択した施設の代表点で最寄りの格子点を取得し、APIの標高補正を無効化する。提供元で1時間間隔にそろえられた時系列から72時間以内の6時間刻みの値を抽出し、時刻は日本時間、積雪深はcmで表示する。横軸のアイコンは、同じ格子点と時刻の天気コードと昼夜の区分に対応する。[Open-Meteo Forecast API](https://open-meteo.com/en/docs)
+- Open-Meteo のデータライセンスは CC BY 4.0。無料APIは非商用に限り、1日1万件未満、1時間5千件未満、1分600件未満。スキー場とモデルを選択したときだけ取得し、同じリクエストの結果を15分間再利用する。APIに送信する座標はスキー場の代表点。[データライセンス](https://open-meteo.com/en/license) [利用規約](https://open-meteo.com/en/terms)
+- 画面には配信元とモデル名、格子点の位置、誤差に関する説明を表示する。[気象庁の格子点値に関する案内](https://www.jma.go.jp/jma/kishou/minkan/q_a_m.html)
+
 ### 世界の陸地・国境
 
 - 原典はNatural Earth 1:10m Admin 0 Countries v5.1.1（[配布元](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/)、[パブリックドメインの利用条件](https://www.naturalearthdata.com/about/terms-of-use/)）。既存の`worldCountriesGeoJson.js`の座標・属性をそのまま使用する。
