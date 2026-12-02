@@ -548,7 +548,10 @@ export function createWeatherApp() {
       onRequestLocation: () => requestAndFocusCurrentPosition({ announceLoading: true, setBusy: true, flyTo: false })
     });
     renderCommunityReportLayerToggle();
-    syncCommonLayerToggle(tab?.id !== "earthquake" && !(tab?.id === "radar" && weatherDistributionMode));
+    syncCommonLayerToggle({
+      visible: tab.id !== "earthquake" && !(tab.id === "radar" && weatherDistributionMode),
+      satellite: tab.id === "radar" ? panelState.weatherChartSatellite : null
+    });
     syncWeatherDistributionToggle({
       visible: tab?.id === "radar" && Boolean(weatherDistributionMode),
       activeMode: tab?.id === "radar" ? weatherDistributionMode : null
@@ -5213,7 +5216,7 @@ if (layerId === "river") {
       onDistributionRetry: refreshEarthquakeDistribution,
       getDistributionDates: () => earthquakeDistributionState.data?.availableDates ?? []
     });
-    setupCommonLayerToggle();
+    setupCommonLayerToggle({ onSatelliteLayerChange: toggleWeatherChartSatelliteLayer });
     setupEarthquakeLayerToggle({
       onLayerChange: setEarthquakeMapLayerVisible,
       onPlateSourceChange: setEarthquakePlateDepthSource,
