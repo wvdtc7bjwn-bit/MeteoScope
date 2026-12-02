@@ -123,7 +123,7 @@ assert.match(
   mapSource,
   /lightningVisible[\s\S]*\? LIGHTNING_MAX_ZOOM[\s\S]*: DEFAULT_VIEW\.maxZoom/
 );
-assert.match(mapSource, /setRadarOverlayZoomLimit\(map, mode, data\)/);
+assert.match(mapSource, /setRadarOverlayZoomLimit\(map, mode, data, skiResortsVisible\)/);
 
 // Exercise the actual layer construction: zooming out must retain both kinds
 // of discharge, without changing the existing higher-zoom presentation.
