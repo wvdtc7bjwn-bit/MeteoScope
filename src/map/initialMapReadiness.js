@@ -7,9 +7,14 @@ export function waitForInitialMapGeometry(map, {
   setTimer = globalThis.setTimeout,
   clearTimer = globalThis.clearTimeout,
   visibilityTarget = globalThis.document,
+  signal,
   onState = () => {}
 }) {
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve(false);
+      return;
+    }
     const required = new Set(sourceIds);
     let settled = false;
     let sourcesReady = false;
@@ -21,6 +26,7 @@ export function waitForInitialMapGeometry(map, {
       clearTimer(timer);
       for (const [event, handler] of listeners) map.off(event, handler);
       visibilityTarget?.removeEventListener("visibilitychange", onVisibilityChange);
+      signal?.removeEventListener("abort", onAbort);
       onState(ready ? "paint-ready" : reason);
       resolve(ready);
     };
@@ -53,6 +59,7 @@ export function waitForInitialMapGeometry(map, {
       if (required.has(event.sourceId)) finish(false, "source-error");
     };
     const onRemove = () => finish(false, "removed");
+    const onAbort = () => finish(false, "aborted");
     const onContextLost = () => {
       contextLost = true;
       sourcesReady = false;
@@ -75,6 +82,7 @@ export function waitForInitialMapGeometry(map, {
     ];
     for (const [event, handler] of listeners) map.on(event, handler);
     visibilityTarget?.addEventListener("visibilitychange", onVisibilityChange);
+    signal?.addEventListener("abort", onAbort, { once: true });
     onState("waiting");
     onVisibilityChange();
   });

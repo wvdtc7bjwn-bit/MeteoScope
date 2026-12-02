@@ -521,6 +521,18 @@ html[data-theme="light"] .legend-typhoon-center::after {
   pointer-events: none;
 }
 
+.map-projection-loading {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: inherit;
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+}
+
 .maplibregl-canvas {
   outline: 0;
 }

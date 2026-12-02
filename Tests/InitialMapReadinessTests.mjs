@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { waitForInitialMapGeometry } from "../src/map/initialMapReadiness.js";
 
-function fixture({ sources = { municipalities: false, fixes: true }, layers = { fill: "visible" }, hidden = false } = {}) {
+function fixture({ sources = { municipalities: false, fixes: true }, layers = { fill: "visible" }, hidden = false, signal } = {}) {
   const handlers = new Map();
   const timers = new Map();
   const states = [];
@@ -26,7 +26,7 @@ function fixture({ sources = { municipalities: false, fixes: true }, layers = { 
   const promise = waitForInitialMapGeometry(map, {
     sourceIds: Object.keys(sources), layerIds: Object.keys(layers),
     setTimer(fn, delay) { assert.equal(delay, 8000); timers.set(++timerId, fn); return timerId; },
-    clearTimer(id) { timers.delete(id); }, visibilityTarget, onState: state => states.push(state)
+    clearTimer(id) { timers.delete(id); }, visibilityTarget, signal, onState: state => states.push(state)
   }).then(result => { outcome = result; return result; });
   return { map, sources, layers, states, promise, timers, get outcome() { return outcome; },
     setHidden(value) { visibilityTarget.hidden = value; onVisibilityChange?.(); },
@@ -73,6 +73,15 @@ assert.equal(timedOut.states.at(-1), "timeout"); timedOut.assertClean();
 
 const stopped = fixture(); stopped.map.emit("remove");
 assert.equal(await stopped.promise, false); stopped.assertClean();
+
+const projectionChange = new AbortController();
+const interrupted = fixture({ signal: projectionChange.signal });
+projectionChange.abort();
+interrupted.sources.municipalities = true;
+interrupted.map.emit("render");
+assert.equal(await interrupted.promise, false);
+assert.deepEqual(interrupted.states, ["waiting", "aborted"], "Returning to the globe cancels the pending flat map paint");
+interrupted.assertClean();
 
 const resumed = fixture({ hidden: true });
 assert.equal(resumed.timers.size, 0);
