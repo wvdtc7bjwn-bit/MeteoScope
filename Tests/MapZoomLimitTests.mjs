@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { DEFAULT_VIEW } from "../src/config.js";
+import { SKI_RESORT_MAX_ZOOM } from "../src/map/skiResortLayer.js";
 
 const source = await readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const limitFunction = source.slice(source.indexOf("function setRadarOverlayZoomLimit("), source.indexOf("function updateKikikuruLayer("));
 const constants = ["EARTHQUAKE_MAX_ZOOM", "LIGHTNING_MAX_ZOOM", "WEATHER_CHART_MAX_ZOOM"]
   .map(name => source.match(new RegExp(`const ${name} = [^;]+;`))[0]).join("\n");
-const context = vm.createContext({ DEFAULT_VIEW, radarOverlayZoomLimitCache: new WeakMap() });
+const context = vm.createContext({ DEFAULT_VIEW, SKI_RESORT_MAX_ZOOM, radarOverlayZoomLimitCache: new WeakMap() });
 vm.runInContext(`${constants}\n${limitFunction}`, context);
 const writes = [], moves = [];
 let zoom = 8;
@@ -16,7 +17,7 @@ const map = {
   getZoom: () => zoom,
   easeTo: options => { moves.push(options); zoom = options.zoom; }
 };
-const setLimit = (mode, data) => context.setRadarOverlayZoomLimit(map, mode, data);
+const setLimit = (mode, data, skiResortsVisible) => context.setRadarOverlayZoomLimit(map, mode, data, skiResortsVisible);
 
 setLimit("earthquake");
 assert.equal(writes.at(-1), 14, "earthquake allows closer manual inspection");
@@ -42,6 +43,17 @@ setLimit("radar", { weatherDistributionMode: "temperature", weatherDistributionT
 assert.equal(writes.at(-1), 10);
 setLimit("radar");
 assert.equal(writes.at(-1), DEFAULT_VIEW.maxZoom);
+setLimit("amedas", undefined, true);
+assert.equal(writes.at(-1), SKI_RESORT_MAX_ZOOM, "the ski resort map permits a closer zoom");
+assert.ok(SKI_RESORT_MAX_ZOOM > 11, "individual resort pins beyond cluster zoom must be reachable");
+zoom = 12;
+setLimit("amedas", {}, true);
+assert.equal(zoom, 12, "an AMeDAS refresh preserves the expanded resort view");
+setLimit("warnings", {}, true);
+assert.equal(writes.at(-1), DEFAULT_VIEW.maxZoom, "the resort limit is scoped to AMeDAS");
+setLimit("amedas", {}, true);
+setLimit("amedas", {}, false);
+assert.equal(writes.at(-1), DEFAULT_VIEW.maxZoom, "turning the ski layer off restores the AMeDAS limit");
 context.setRadarOverlayZoomLimit(null, "earthquake");
 
 const kikikuruLevels = vm.runInNewContext(source.match(/const KIKIKURU_ZOOM_LEVELS = (\[[\s\S]*?\]);/u)[1]);

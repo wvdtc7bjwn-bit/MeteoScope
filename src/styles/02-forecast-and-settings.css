@@ -741,6 +741,244 @@
   font-weight: 700;
 }
 
+.ski-resort-forecast-panel.warning-modal-panel {
+  width: min(480px, 100%);
+}
+
+.ski-resort-grid-details {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.ski-resort-grid-details > span,
+.ski-resort-grid-details p {
+  color: var(--weekly-panel-muted);
+  font-size: 12px;
+}
+
+.ski-resort-grid-details p {
+  margin: 2px 0 0;
+}
+
+.ski-resort-forecast-chart {
+  --ski-forecast-label-width: 32px;
+  --ski-forecast-plot-height: 54px;
+  display: grid;
+  gap: 9px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ski-resort-chart-reading {
+  padding: 8px 10px;
+  border: 1px solid var(--weekly-panel-line);
+  border-radius: 9px;
+}
+
+.ski-resort-chart-reading > strong {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.ski-resort-chart-reading > strong > span,
+.ski-resort-chart-reading dt,
+.ski-resort-chart-reading small {
+  color: var(--weekly-panel-muted);
+  font-weight: 600;
+}
+
+.ski-resort-chart-reading dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 5px 0 0;
+}
+
+.ski-resort-chart-reading dl > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1px 5px;
+}
+
+.ski-resort-chart-reading dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.ski-resort-chart-series,
+.ski-resort-chart-axis {
+  display: grid;
+  grid-template-columns: var(--ski-forecast-label-width) minmax(0, 1fr);
+}
+
+.ski-resort-chart-series h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--weekly-panel-text);
+  font-size: 12px;
+}
+
+.ski-resort-chart-series h3 span,
+.ski-resort-chart-axis,
+.ski-resort-chart-scale,
+.ski-resort-chart-unavailable {
+  color: var(--weekly-panel-muted);
+  font-size: 10px;
+}
+
+.ski-resort-chart-series[data-metric="temperature"] { --ski-line: #f3aa65; }
+.ski-resort-chart-series[data-metric="snow"] { --ski-line: #65c4f0; }
+.ski-resort-chart-series[data-metric="wind"] { --ski-line: #79d2a5; }
+html[data-theme="light"] .ski-resort-chart-series[data-metric="temperature"] { --ski-line: #a05410; }
+html[data-theme="light"] .ski-resort-chart-series[data-metric="snow"] { --ski-line: #2078a8; }
+html[data-theme="light"] .ski-resort-chart-series[data-metric="wind"] { --ski-line: #28724a; }
+
+.ski-resort-chart-scale,
+.ski-resort-chart-plot {
+  position: relative;
+  height: var(--ski-forecast-plot-height);
+}
+
+.ski-resort-chart-scale > span {
+  position: absolute;
+  right: 6px;
+  line-height: 1;
+  transform: translateY(-50%);
+}
+
+.ski-resort-chart-plot {
+  cursor: crosshair;
+}
+
+.ski-resort-chart-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ski-resort-chart-plot line {
+  stroke: var(--weekly-panel-line);
+}
+
+.ski-resort-chart-plot .ski-resort-chart-time-grid {
+  opacity: .65;
+  stroke-dasharray: 2 3;
+}
+
+.ski-resort-chart-plot path {
+  fill: none;
+  stroke: var(--ski-line);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.ski-resort-chart-plot circle {
+  fill: var(--ski-line);
+}
+
+.ski-resort-chart-plot::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--ski-forecast-selection);
+  width: 1px;
+  background: currentColor;
+  opacity: .35;
+  pointer-events: none;
+  content: "";
+}
+
+.ski-resort-chart-unavailable {
+  grid-column: 2;
+  margin: 5px 0;
+}
+
+.ski-resort-chart-axis abbr {
+  align-self: end;
+  padding-bottom: 3px;
+  text-decoration: none;
+}
+
+.ski-resort-chart-hours,
+.ski-resort-chart-days {
+  display: grid;
+  grid-template-columns: repeat(var(--ski-forecast-columns), minmax(0, 1fr));
+}
+
+.ski-resort-chart-hours button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 0;
+  border: 0;
+  border-radius: 5px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.ski-resort-chart-hours button[aria-pressed="true"] {
+  color: var(--weekly-panel-text);
+  background: var(--weekly-panel-card-strong);
+}
+
+.ski-resort-chart-weather {
+  display: grid;
+  width: 100%;
+  height: 15px;
+  place-items: center;
+}
+
+.ski-resort-chart-weather > :is(img, svg) {
+  width: min(20px, 100%);
+  height: 15px;
+  object-fit: contain;
+}
+
+.ski-resort-chart-days {
+  grid-column: 2;
+  text-align: center;
+}
+
+.ski-resort-chart-days span {
+  padding-top: 3px;
+  border-top: 1px solid var(--weekly-panel-line);
+  white-space: nowrap;
+}
+
+.ski-resort-chart-days span + span {
+  border-inline-start: 1px solid var(--weekly-panel-line);
+}
+
+@media (max-height: 680px) {
+  .ski-resort-forecast-chart {
+    --ski-forecast-plot-height: 44px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 420px) {
+  .ski-resort-chart-minute {
+    display: none;
+  }
+}
+
+.ski-resort-forecast-sources.weekly-weather-source {
+  flex-wrap: wrap;
+  justify-content: start;
+  gap: 5px 12px;
+}
+
+.ski-resort-forecast-sources a {
+  color: inherit;
+}
+
 .weekly-weather-state {
   min-height: 222px;
   display: grid;

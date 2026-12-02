@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { webcrypto } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 import { hashQuizToken } from "../functions/_shared/quizSecurity.js";
 import { setAccountEarlyAccess, getAccountEarlyAccess } from "../functions/_shared/accountEarlyAccess.js";
 import { onRequest } from "../functions/api/public/early-access.js";
 import { onRequest as upperAir } from "../functions/api/upper-air.js";
 import { onRequest as gfs } from "../functions/api/gfs-profile.js";
 import { onRequest as admin } from "../functions/api/admin/[[path]].js";
+import { isSkiResortSeason } from "../src/map/skiResortLayer.js";
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 const userA = "11111111-1111-4111-8111-111111111111";
 const userB = "22222222-2222-4222-8222-222222222222";
@@ -92,4 +95,49 @@ assert.equal((await onRequest({ request: request("session-a", { action: "active-
 assert.equal((await admin({ request: adminRequest(adminCookie, { allowed: false }), env })).status, 200);
 assert.equal((await admin({ request: adminRequest(adminCookie, { source: "gsj" }, userA, "active-fault-source"), env })).status, 409);
 assert.equal((await onRequest({ request: request("session-a"), env })).status, 403);
+
+const lastDayOfSeason = new Date("2026-05-31T14:59:59Z");
+const firstDayOfSummer = new Date("2026-05-31T15:00:00Z");
+assert.equal(isSkiResortSeason(lastDayOfSeason), true);
+assert.equal(isSkiResortSeason(firstDayOfSummer), false);
+assert.equal(isSkiResortSeason(new Date("2026-10-31T14:59:59Z")), false);
+assert.equal(isSkiResortSeason(new Date("2026-10-31T15:00:00Z")), true);
+assert.equal(isSkiResortSeason(new Date("2027-01-01T00:00:00Z")), true);
+
+const appSource = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
+const toggle = { hidden: true, classList: { toggle() {} }, setAttribute() {} };
+const credits = { hidden: true };
+const visibility = [];
+let closed = 0;
+let now = lastDayOfSeason;
+const app = vm.createContext({
+  earlyAccessEnabled: false, activeTab: "amedas", skiResortsVisible: true,
+  isSkiResortSeason: () => isSkiResortSeason(now),
+  weatherMap: { setSkiResortsVisible: (visible) => visibility.push(visible) },
+  closeSkiResortForecastModal: () => { closed += 1; },
+  document: { getElementById: (id) => id === "map-ski-resort-toggle" ? toggle : credits }
+});
+vm.runInContext(appSource.slice(
+  appSource.indexOf("  function hasSkiResortAccess()"),
+  appSource.indexOf("  function setupCommunityReportLayerToggle()")
+), app);
+app.syncSkiResortUi();
+assert.equal(toggle.hidden, true, "a stored preference cannot grant early access");
+assert.equal(visibility.at(-1), false);
+app.earlyAccessEnabled = true;
+app.syncSkiResortUi();
+assert.equal(toggle.hidden, false);
+assert.equal(credits.hidden, false);
+assert.equal(visibility.at(-1), true, "grant restores the stored preference in season");
+now = firstDayOfSummer;
+app.syncSkiResortUi();
+assert.equal(toggle.hidden, true);
+assert.equal(credits.hidden, true);
+assert.equal(visibility.at(-1), false);
+now = lastDayOfSeason;
+app.syncSkiResortUi();
+app.earlyAccessEnabled = false;
+app.syncSkiResortUi();
+assert.equal(visibility.at(-1), false);
+assert.equal(closed, 3, "loss of permission or the season closes the model modal");
 console.log("Account-based early access tests passed.");
