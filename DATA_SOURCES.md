@@ -6,7 +6,7 @@
 
 ## 確認済み
 
-気象庁の[気象衛星ひまわり](https://www.jma.go.jp/bosai/map.html#contents=himawari)の公開JPEGタイルと時刻一覧をブラウザーから直接取得します。対象は可視、赤外、水蒸気、トゥルーカラー再現、雲頂強調の5種類です。全球は10分間隔、最大配信ズーム5、日本域は2分30秒間隔で直近3時間、最大配信ズーム6を使います。MeteoScopeは地図上に透過して重ねます。[気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)に従って出典を表示し、トゥルーカラー再現画像には[JMA・NOAA/NESDIS・CSU/CIRA](https://www.data.jma.go.jp/sat_info/himawari/TCR.html)を表示します。
+気象庁の[気象衛星ひまわり](https://www.jma.go.jp/bosai/map.html#contents=himawari)の公開JPEGタイルと時刻一覧をブラウザーから直接取得します。対象は可視、赤外、水蒸気、トゥルーカラー再現、雲頂強調の5種類です。全球は10分間隔、最大配信ズーム5、日本域は2分30秒間隔、最大配信ズーム6を使います。どちらも気象庁の時刻一覧に含まれる最古の時刻までさかのぼれます。MeteoScopeは地図上に透過して重ねます。[気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)に従って出典を表示し、トゥルーカラー再現画像には[JMA・NOAA/NESDIS・CSU/CIRA](https://www.data.jma.go.jp/sat_info/himawari/TCR.html)を表示します。
 
 地震シミュレーションには [WE-Simulator](https://github.com/itachi-kun-itc/WE-Simulator) の利用許可取得済みの計算コード・想定震源域近似を移植しています。観測点位置は既存の気象庁カタログ、P波・S波の走時は既存のJMA2001表です。地盤補正ありでは、WE-SimulatorがJ-SHIS V4の250mメッシュを1kmへ集約したモデルを、移植元の固定リビジョンから利用者のブラウザーが直接取得します。原データの同梱・再配布・D1保存は行いません。模擬震度は実観測値ではありません。[移植範囲と加工内容](docs/earthquake-simulation.md)
 

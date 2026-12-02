@@ -39,7 +39,7 @@ import { applyAmedasPrecipitationPeriod, normalizeAmedasPrecipitationPeriod } fr
 import { fetchWorldEarthquakes, WORLD_EARTHQUAKE_REFRESH_MS } from "./earthquake/worldEarthquakes.js";
 import { setupLegendToggle } from "./ui/legendToggle.js";
 import { setupEarthquakeSimulation } from "./ui/earthquakeSimulation.js";
-import { setupCommonLayerToggle, setupEarthquakeLayerToggle, setupSatelliteLayerToggle, setupWeatherDistributionToggle, syncCommonLayerToggle, syncEarthquakeLayerToggle, syncSatelliteLayerToggle, syncWeatherDistributionToggle, toggleSatellitePicker, toggleWeatherDistributionPicker } from "./ui/weatherDistributionToggle.js";
+import { setupCommonLayerToggle, setupEarthquakeLayerToggle, setupWeatherDistributionToggle, syncCommonLayerToggle, syncEarthquakeLayerToggle, syncWeatherDistributionToggle, toggleWeatherDistributionPicker } from "./ui/weatherDistributionToggle.js";
 import { setupPanelToggle } from "./ui/panelToggle.js";
 import { setupFeedbackModal } from "./ui/feedbackModal.js";
 import { setupWeeklyWeatherModal } from "./ui/weeklyWeatherModal.js";
@@ -110,7 +110,7 @@ import {
 } from "./jma/earthquakeHistory.js";
 import { fetchEarthquakeHistoryEvent } from "./jma/earthquakeHistoryDetail.js";
 import { activateWeatherChartFrame, fetchWeatherChart, findLatestWeatherChartFrameIndex } from "./jma/weatherChart.js";
-import { buildHimawariTileUrl, fetchHimawariSatelliteFrames, HIMAWARI_AREAS, HIMAWARI_PRODUCTS, isHimawariTimestampEqualToJstTime } from "./jma/himawariSatellite.js";
+import { buildHimawariTileUrl, fetchHimawariSatelliteFrames, findHimawariSwitchFrameIndex, HIMAWARI_AREAS, HIMAWARI_PRODUCTS, isHimawariTimestampEqualToJstTime } from "./jma/himawariSatellite.js";
 import { normalizeLocationFix } from "./location/locationFix.js";
 import { buildCurrentLocationEarlyWarningFields, resolveCurrentLocationInfo, searchMunicipalities } from "./location/currentLocation.js";
 import { addMyArea, getMyAreaLimit, loadMyAreas, removeMyArea } from "./location/myAreas.js";
@@ -484,6 +484,7 @@ export function createWeatherApp() {
   let weatherChartSatelliteFrames = [];
   let weatherChartSatelliteLoadedAt = 0;
   let weatherChartSatelliteRequest = null;
+  let weatherChartSatelliteSelection = null;
   let activeWeatherChartSatelliteFrameIndex = 0;
   let lightningEnabled = false;
   let lightningStatus = "idle";
@@ -551,13 +552,6 @@ export function createWeatherApp() {
     syncWeatherDistributionToggle({
       visible: tab?.id === "radar" && Boolean(weatherDistributionMode),
       activeMode: tab?.id === "radar" ? weatherDistributionMode : null
-    });
-    syncSatelliteLayerToggle({
-      visible: tab?.id === "radar" && weatherChartSatelliteEnabled,
-      weatherChartEnabled: weatherChartSatelliteWeatherChartOverlayEnabled,
-      radarEnabled: weatherChartSatelliteRadarOverlayEnabled,
-      product: weatherChartSatelliteProduct,
-      area: weatherChartSatelliteArea
     });
     syncEarthquakeLayerToggle({
       visible: tab?.id === "earthquake",
@@ -3326,7 +3320,9 @@ if (layerId === "river") {
 
   function getWeatherChartSatelliteState() {
     const activeFrameIndex = clampRadarIndex(activeWeatherChartSatelliteFrameIndex, weatherChartSatelliteFrames);
-    const selected = weatherChartSatelliteFrames[activeFrameIndex];
+    const selected = !weatherChartSatelliteSelection && activeWeatherChartSatelliteFrameIndex >= 0
+      ? weatherChartSatelliteFrames[activeFrameIndex]
+      : null;
     const area = weatherChartSatelliteArea;
     const product = weatherChartSatelliteProduct;
     const frame = selected ? { ...selected, tileUrl: buildHimawariTileUrl(selected, area, product) } : null;
@@ -3354,27 +3350,44 @@ if (layerId === "river") {
     };
   }
 
-  function selectWeatherChartSatelliteProduct(product) {
-    if (!weatherChartSatelliteEnabled || !Object.hasOwn(HIMAWARI_PRODUCTS, product)) return;
-    weatherChartSatelliteProduct = product;
-    refreshRadarPanel();
-  }
-
-  async function selectWeatherChartSatelliteArea(area) {
-    if (!weatherChartSatelliteEnabled || area === weatherChartSatelliteArea || !Object.hasOwn(HIMAWARI_AREAS, area)) return;
+  async function selectWeatherChartSatelliteView(area, product) {
+    if (!weatherChartSatelliteEnabled || !Object.hasOwn(HIMAWARI_AREAS, area) || !Object.hasOwn(HIMAWARI_PRODUCTS, product)) return;
+    const areaChanged = area !== weatherChartSatelliteArea;
+    if (!areaChanged && product === weatherChartSatelliteProduct) return;
+    const timestamp = weatherChartSatelliteSelection
+      ? weatherChartSatelliteSelection.timestamp
+      : weatherChartSatelliteFrames[activeWeatherChartSatelliteFrameIndex]?.timestamp;
+    const selection = { timestamp };
+    weatherChartSatelliteSelection = selection;
     stopWeatherChartSatellitePlayback();
     weatherChartSatelliteArea = area;
-    weatherChartSatelliteFrames = [];
-    weatherChartSatelliteLoadedAt = 0;
-    activeWeatherChartSatelliteFrameIndex = 0;
+    weatherChartSatelliteProduct = product;
+    if (areaChanged) {
+      weatherChartSatelliteFrames = [];
+      weatherChartSatelliteLoadedAt = 0;
+      activeWeatherChartSatelliteFrameIndex = 0;
+    }
     weatherChartSatelliteStatus = "loading";
     refreshRadarPanel();
     try {
-      await refreshWeatherChartSatelliteFrames();
+      const frames = weatherChartSatelliteFrames.length ? weatherChartSatelliteFrames : await refreshWeatherChartSatelliteFrames();
+      if (weatherChartSatelliteSelection !== selection) return;
+      const index = await findHimawariSwitchFrameIndex(frames, timestamp, area, product);
+      if (weatherChartSatelliteSelection !== selection) return;
+      const selectedTime = frames[index]?.timestamp;
+      const currentIndex = weatherChartSatelliteFrames.findIndex(frame => frame.timestamp === selectedTime);
+      activeWeatherChartSatelliteFrameIndex = index < 0 || currentIndex >= 0 ? currentIndex : weatherChartSatelliteFrames.length - 1;
+      weatherChartSatelliteStatus = activeWeatherChartSatelliteFrameIndex >= 0 ? "ok" : "error";
     } catch (error) {
-      console.warn("[MeteoScope] Himawari satellite area load failed", error);
+      if (weatherChartSatelliteSelection !== selection) return;
+      weatherChartSatelliteStatus = "error";
+      console.warn("[MeteoScope] Himawari satellite view load failed", error);
+    } finally {
+      if (weatherChartSatelliteSelection === selection) {
+        weatherChartSatelliteSelection = null;
+        refreshRadarPanel();
+      }
     }
-    refreshRadarPanel();
   }
 
   function setWeatherChartSatelliteFrame(index, { refreshPanel = true } = {}) {
@@ -3431,11 +3444,11 @@ if (layerId === "river") {
         weatherChartSatelliteFrames = frames;
         weatherChartSatelliteLoadedAt = Date.now();
         activeWeatherChartSatelliteFrameIndex = followLatestFrame || matchingIndex < 0 ? frames.length - 1 : matchingIndex;
-        if (weatherChartSatelliteEnabled) weatherChartSatelliteStatus = "ok";
+        if (weatherChartSatelliteEnabled && !weatherChartSatelliteSelection) weatherChartSatelliteStatus = "ok";
         return frames;
       })
       .catch((error) => {
-        if (isCurrentRequest() && weatherChartSatelliteEnabled) weatherChartSatelliteStatus = "error";
+        if (isCurrentRequest() && weatherChartSatelliteEnabled && !weatherChartSatelliteSelection) weatherChartSatelliteStatus = "error";
         throw error;
       })
       .finally(() => {
@@ -3607,6 +3620,7 @@ if (layerId === "river") {
   async function selectRadarOverlay(overlayId) {
     if (!["radar", "weather-distribution", "temperature-distribution", "snowfall-distribution", "weather-chart", "satellite", "lightning"].includes(overlayId)) return;
     stopWeatherChartSatellitePlayback();
+    weatherChartSatelliteSelection = null;
     weatherChartEnabled = overlayId === "weather-chart";
     weatherChartSatelliteEnabled = overlayId === "satellite";
     weatherChartSatelliteStatus = weatherChartSatelliteEnabled ? "loading" : "idle";
@@ -3673,7 +3687,7 @@ if (layerId === "river") {
         if (results[1]?.status === "rejected") {
           console.warn("[MeteoScope] satellite weather chart overlay load failed", results[1].reason);
         }
-        if (weatherChartSatelliteEnabled && !weatherChartSatelliteRequest && weatherChartSatelliteStatus === "loading") {
+        if (weatherChartSatelliteEnabled && !weatherChartSatelliteSelection && !weatherChartSatelliteRequest && weatherChartSatelliteStatus === "loading") {
           weatherChartSatelliteStatus = "ok";
         }
       } catch (error) {
@@ -5216,21 +5230,15 @@ if (layerId === "river") {
     setupRadarOverlayToggle({
       onChange: selectRadarOverlay,
       onWeatherDistributionPicker: toggleWeatherDistributionPicker,
-      onSatellitePicker: toggleSatellitePicker,
-      onSatelliteAreaChange: selectWeatherChartSatelliteArea,
+      onSatelliteAreaChange: area => selectWeatherChartSatelliteView(area, weatherChartSatelliteProduct),
       onSatelliteProductNext: () => {
         const products = Object.keys(HIMAWARI_PRODUCTS);
         const nextIndex = (products.indexOf(weatherChartSatelliteProduct) + 1) % products.length;
-        selectWeatherChartSatelliteProduct(products[nextIndex]);
+        void selectWeatherChartSatelliteView(weatherChartSatelliteArea, products[nextIndex]);
       }
     });
     setupWeatherDistributionToggle({
       onChange: (mode) => selectRadarOverlay(mode === "weather" ? "weather-distribution" : `${mode}-distribution`)
-    });
-    setupSatelliteLayerToggle({
-      onChange: toggleWeatherChartSatelliteLayer,
-      onProductChange: selectWeatherChartSatelliteProduct,
-      onAreaChange: selectWeatherChartSatelliteArea
     });
     setupWeatherChartControls({
       onSeek: index => { stopWeatherChartPlayback(); selectWeatherChartFrame(index); },
@@ -5242,7 +5250,8 @@ if (layerId === "river") {
       onSatellitePreview: index => { stopWeatherChartSatellitePlayback(); previewWeatherChartSatelliteFrame(index); },
       onSatelliteStep: delta => { stopWeatherChartSatellitePlayback(); setWeatherChartSatelliteFrame(activeWeatherChartSatelliteFrameIndex + delta); },
       onSatelliteGoLatest: goLatestWeatherChartSatelliteFrame,
-      onSatelliteTogglePlay: toggleWeatherChartSatellitePlayback
+      onSatelliteTogglePlay: toggleWeatherChartSatellitePlayback,
+      onSatelliteLayerChange: toggleWeatherChartSatelliteLayer
     });
     setupMobileWeatherTimelineControls({
       onStep: stepActiveRadarTimeline,
