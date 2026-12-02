@@ -224,12 +224,22 @@
           <button type="button" role="switch" aria-checked="false" data-map-terrain-toggle>地形</button>
         </div>
       </section>
-      <section id="satellite-layer-toggle" class="map-weather-distribution-toggle map-satellite-layer-toggle collapsed" aria-label="雲画像に重ねるレイヤー" hidden>
-        <button id="satellite-layer-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="satellite-layer-toggle-choices" aria-label="雲画像に重ねるレイヤーを選択" title="雲画像に重ねるレイヤーを選択"><span>重ねる情報</span></button>
-        <div id="satellite-layer-toggle-choices" class="weather-distribution-toggle-choices" data-layer-picker-title="重ねる情報" aria-hidden="true" hidden>
+      <section id="satellite-layer-toggle" class="map-weather-distribution-toggle map-satellite-layer-toggle collapsed" aria-label="雲画像の設定" hidden>
+        <button id="satellite-layer-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="satellite-layer-toggle-choices" aria-label="雲画像の設定を開く" title="雲画像の設定を開く"><span>雲画像の設定</span></button>
+        <div id="satellite-layer-toggle-choices" class="weather-distribution-toggle-choices" data-layer-picker-title="雲画像の設定" aria-hidden="true" hidden>
+          <label class="satellite-picker-field">画像の種類
+            <select id="satellite-image-product"></select>
+          </label>
+          <label class="satellite-picker-field">表示範囲
+            <select id="satellite-image-area">
+              <option value="fd">全球（10分間隔）</option>
+              <option value="jp">日本域（2分30秒間隔）</option>
+            </select>
+          </label>
+          <span class="satellite-picker-overlay-label">重ねる情報</span>
           <button type="button" data-satellite-layer="weather-chart" aria-pressed="false">天気図</button>
           <button type="button" data-satellite-layer="radar" aria-pressed="false">雨雲</button>
-          <button type="button" role="switch" aria-checked="false" data-map-terrain-toggle>地形</button>
+          <a id="satellite-picker-credit" class="himawari-source-credit" target="_blank" rel="noopener noreferrer"></a>
         </div>
       </section>
       <section id="earthquake-layer-toggle" class="map-weather-distribution-toggle map-earthquake-layer-toggle collapsed" aria-label="地震地図のレイヤー" hidden>

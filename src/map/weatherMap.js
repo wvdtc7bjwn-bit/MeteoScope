@@ -5,6 +5,9 @@ import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
 import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, createAmedasWindArrowImage, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
 import { getObservationColorScheme } from "../preferences/observationColors.js";
 import { getSkiResortFeatureAt, SKI_RESORT_MAX_ZOOM, syncSkiResortLayer } from "./skiResortLayer.js";
+import { HIMAWARI_AREAS, HIMAWARI_SUBSATELLITE_POINT } from "../jma/himawariSatellite.js";
+import { getHimawariGlobeTileUrl, HIMAWARI_TILE_SIZE, registerHimawariGlobeTileProtocol } from "./himawariGlobeTiles.js";
+import { createHimawariSky } from "./himawariSky.js";
 import { calculateFocusPadding, createViewportFocus } from "./focusViewport.js";
 import { findMapPopupPosition } from "./mapPopupPosition.js";
 import { buildEarthquakeMapCard } from "./mapDetailCard.js";
@@ -328,6 +331,9 @@ const WEATHER_CHART_LAYERS = [
 const WEATHER_CHART_MAX_ZOOM = 6.4;
 const HIMAWARI_SATELLITE_SOURCE_ID = "jma-himawari-satellite";
 const HIMAWARI_SATELLITE_LAYER_ID = "jma-himawari-satellite-raster";
+const HIMAWARI_MIN_TILE_ZOOM = 3;
+const HIMAWARI_GLOBE_TILE_SIZE = 4;
+const HIMAWARI_GLOBE_TILE_ZOOM_OFFSET = Math.log2(HIMAWARI_TILE_SIZE / HIMAWARI_GLOBE_TILE_SIZE);
 const himawariSatelliteLayerStateByMap = new WeakMap();
 const GSI_RELIEF_SOURCE_ID = "gsi-relief";
 const GSI_RELIEF_OVERVIEW_SOURCE_ID = "gsi-relief-overview";
@@ -518,6 +524,8 @@ export function createWeatherMap(elementId, options = {}) {
   let pendingRender = null;
   let lastRenderedMode = null;
   let lastRenderedData = null;
+  let satelliteGlobePreviousView = null;
+  const satelliteSky = createHimawariSky(() => map);
   let modeApplyPending = false;
   let activeMode = "radar";
   let skiResortsVisible = false;
@@ -616,6 +624,7 @@ export function createWeatherMap(elementId, options = {}) {
     performance.mark("meteoscope:map:init");
     const baseMapTiles = registerBaseMapProtocol(maplibregl);
     registerWorldTileProtocol(maplibregl);
+    registerHimawariGlobeTileProtocol(maplibregl);
     terrainTileLoader = registerTerrainTileProtocol(maplibregl);
     const MapClass = options.MapClass ?? maplibregl.Map;
     map = new MapClass({
@@ -636,7 +645,11 @@ export function createWeatherMap(elementId, options = {}) {
       style: createBaseStyle(activeTheme)
     });
     map.getContainer().dataset.theme = activeTheme;
-    map.on("moveend", () => options.onViewChange?.(getCameraView()));
+    map.on("moveend", () => {
+      if (!satelliteGlobePreviousView) options.onViewChange?.(getCameraView());
+    });
+    map.on("move", satelliteSky.render);
+    map.on("resize", satelliteSky.render);
     map.touchZoomRotate.enableRotation();
     map.on("movestart", event => {
       baseMapTiles?.cancelPrefetch();
@@ -656,6 +669,7 @@ export function createWeatherMap(elementId, options = {}) {
     document.addEventListener("visibilitychange", syncTsunamiCoastBlink);
     tsunamiMotionPreference?.addEventListener?.("change", syncTsunamiCoastBlink);
     map.once("remove", () => {
+      satelliteSky.destroy();
       baseMapTiles?.cancelPrefetch();
       terrainTileLoader?.cancelPrefetch();
       document.removeEventListener("visibilitychange", cancelPrefetchWhenHidden);
@@ -692,7 +706,13 @@ export function createWeatherMap(elementId, options = {}) {
     if (mode !== "earthquake") simulationOverlay.clear();
     activeMode = mode;
     syncTsunamiCoastBlink();
-    if (mode !== "earthquake") setWorldEarthquakeMapZoom(false);
+    if (mode !== "radar" && satelliteGlobePreviousView) {
+      setRadarOverlayZoomLimit(map, mode, undefined, skiResortsVisible);
+      syncSatelliteGlobe(false);
+      updateWeatherChartSatelliteLayer(map, mode);
+    } else if (mode !== "earthquake" && !satelliteGlobePreviousView) {
+      setWorldEarthquakeMapZoom(false);
+    }
     updateTsunamiInundationLayer();
     const container = map?.getContainer();
     if (!container) return;
@@ -1302,7 +1322,12 @@ export function createWeatherMap(elementId, options = {}) {
     }
     lastRenderedMode = mode;
     lastRenderedData = data;
-    setWorldEarthquakeMapZoom(worldEarthquakeView || isDistantEarthquakeReport(recentEarthquake));
+    const satellite = data?.weatherChartSatellite;
+    setRadarOverlayZoomLimit(map, mode, data, skiResortsVisible);
+    syncSatelliteGlobe(
+      mode === "radar" && satellite?.enabled && (satellite.area ?? "fd") === "fd",
+      worldEarthquakeView || isDistantEarthquakeReport(recentEarthquake)
+    );
     if (mode !== "earthquake" || !["recent", "world"].includes(earthquakeMapView)
       || data?.earthquakeContentMode === "volcano") viewportFocus.clear();
     if (mode === "earthquake" && data?.historicalEarthquakeDetailVisible === true) {
@@ -1373,7 +1398,6 @@ export function createWeatherMap(elementId, options = {}) {
     updateLightningObservationLayer(map, mode, data);
     updateWeatherChartSatelliteLayer(map, mode, data);
     updateWeatherChartLayer(map, mode, data);
-    setRadarOverlayZoomLimit(map, mode, data, skiResortsVisible);
     updateKikikuruLayer(map, mode, data);
     updateEstimatedIntensityLayer(map, mode, data);
     updateRiverFloodLayer(map, mode, data);
@@ -1469,6 +1493,36 @@ export function createWeatherMap(elementId, options = {}) {
     if (!map) return;
     const minimum = visible ? 0 : DEFAULT_VIEW.minZoom;
     if (map.getMinZoom() !== minimum) map.setMinZoom(minimum);
+  }
+
+  function syncSatelliteGlobe(visible, allowWorldZoom = false) {
+    const showGlobe = Boolean(visible) && typeof map?.setProjection === "function";
+    if (showGlobe === Boolean(satelliteGlobePreviousView)) {
+      setWorldEarthquakeMapZoom(showGlobe || allowWorldZoom);
+      return;
+    }
+
+    map.stop();
+    if (showGlobe) {
+      satelliteGlobePreviousView = { ...getCameraView(), padding: map.getPadding() };
+      setWorldEarthquakeMapZoom(true);
+      map.setProjection({ type: "globe" });
+      ensureWorldGeometryLoaded();
+      const { clientWidth, clientHeight } = map.getContainer();
+      const padding = getFocusPadding({ followViewport: true });
+      const diameter = Math.min(clientWidth - padding.left - padding.right, clientHeight - padding.top - padding.bottom);
+      // At the equator a zoom-zero globe is approximately 512 / π CSS pixels across.
+      const zoom = clampNumber(Math.log2(Math.max(1, diameter * 0.94) * Math.PI / 512), 0, 2.5);
+      map.jumpTo({ center: HIMAWARI_SUBSATELLITE_POINT, zoom, bearing: 0, pitch: 0, padding });
+      satelliteSky.setVisible(true);
+    } else {
+      const previousView = satelliteGlobePreviousView;
+      satelliteGlobePreviousView = null;
+      satelliteSky.setVisible(false);
+      map.setProjection({ type: "mercator" });
+      setWorldEarthquakeMapZoom(allowWorldZoom);
+      map.jumpTo(previousView);
+    }
   }
 
   function showWorldEarthquakeOverview() {
@@ -5202,6 +5256,7 @@ function updateWeatherChartSatelliteLayer(map, mode, data = {}) {
     && Boolean(satellite?.enabled)
     && Boolean(frame?.tileUrl);
   const current = himawariSatelliteLayerStateByMap.get(map);
+  const source = map.getSource(HIMAWARI_SATELLITE_SOURCE_ID);
 
   if (!shouldShow) {
     if (map.getLayer(HIMAWARI_SATELLITE_LAYER_ID)) {
@@ -5210,15 +5265,26 @@ function updateWeatherChartSatelliteLayer(map, mode, data = {}) {
     return;
   }
 
-  if (!current || current.tileUrl !== frame.tileUrl || !map.getSource(HIMAWARI_SATELLITE_SOURCE_ID)) {
+  const area = satellite.area ?? "fd";
+  const isFullDisk = area === "fd";
+  const tileUrl = isFullDisk ? getHimawariGlobeTileUrl(frame.tileUrl) : frame.tileUrl;
+  if (!source || current?.area !== area || !map.getLayer(HIMAWARI_SATELLITE_LAYER_ID)) {
     removeMapLayerAndSource(map, HIMAWARI_SATELLITE_LAYER_ID, HIMAWARI_SATELLITE_SOURCE_ID);
     map.addSource(HIMAWARI_SATELLITE_SOURCE_ID, {
       type: "raster",
-      tiles: [frame.tileUrl],
-      tileSize: 256,
-      minzoom: 1,
-      maxzoom: 10
+      tiles: [tileUrl],
+      tileSize: isFullDisk ? HIMAWARI_GLOBE_TILE_SIZE : HIMAWARI_TILE_SIZE,
+      minzoom: HIMAWARI_MIN_TILE_ZOOM,
+      maxzoom: HIMAWARI_AREAS[area].maxZoom,
+      ...(isFullDisk ? {} : { bounds: [118, 21.92, 150, 48] })
     });
+    if (isFullDisk) {
+      // Globes preserve their size when panned toward a pole by lowering the
+      // internal zoom. The smaller display tile size keeps JMA's z3 tiles in
+      // range there. Correct that bias once MapLibre enables variable detail.
+      map.getSource(HIMAWARI_SATELLITE_SOURCE_ID).calculateTileZoom = (centerZoom) =>
+        Math.max(HIMAWARI_MIN_TILE_ZOOM, centerZoom - HIMAWARI_GLOBE_TILE_ZOOM_OFFSET);
+    }
     map.addLayer({
       id: HIMAWARI_SATELLITE_LAYER_ID,
       type: "raster",
@@ -5226,18 +5292,19 @@ function updateWeatherChartSatelliteLayer(map, mode, data = {}) {
       layout: { visibility: "visible" },
       paint: {
         "raster-opacity": 0.58,
-        "raster-saturation": -0.22,
-        "raster-contrast": 0.06,
         "raster-fade-duration": 0
       }
-    }, map.getLayer("weather-chart-isobar-line") ? "weather-chart-isobar-line" : undefined);
-    himawariSatelliteLayerStateByMap.set(map, { tileUrl: frame.tileUrl });
+    }, map.getLayersOrder().find(id => id.startsWith(RADAR_LAYER_PREFIX)
+      || id === MUNICIPALITY_LINE_LAYER_ID || id === "weather-chart-isobar-line"));
+    himawariSatelliteLayerStateByMap.set(map, { area, tileUrl });
     return;
   }
 
-  if (map.getLayer(HIMAWARI_SATELLITE_LAYER_ID)) {
-    map.setLayoutProperty(HIMAWARI_SATELLITE_LAYER_ID, "visibility", "visible");
+  if (current.tileUrl !== tileUrl) {
+    source.setTiles([tileUrl]);
+    current.tileUrl = tileUrl;
   }
+  map.setLayoutProperty(HIMAWARI_SATELLITE_LAYER_ID, "visibility", "visible");
 }
 
 function updateWeatherChartLayer(map, mode, data = {}) {

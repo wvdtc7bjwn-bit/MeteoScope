@@ -164,7 +164,7 @@ const renderCtx = vm.createContext({
   skiResortsVisible: false,
   lastRenderedMode: null, lastRenderedData: null, buildEarthquakePopup: event => event.id,
   isDistantEarthquakeReport: event => event?.isDistant === true,
-  setWorldEarthquakeMapZoom: allowed => worldZoom.push(allowed),
+  syncSatelliteGlobe: (visible, allowWorldZoom) => worldZoom.push(Boolean(visible || allowWorldZoom)),
   getEarthquakeMapView: data => data.earthquakeMapView ?? 'recent',
   createSampleFeatureCollection: () => { generated++; return { type: 'FeatureCollection', features: [] }; },
   setGeoJsonSourceData: (target, data) => { if (sourceCache.get(target) !== data) { target.setData(data); sourceCache.set(target, data); } },

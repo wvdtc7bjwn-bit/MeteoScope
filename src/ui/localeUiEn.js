@@ -165,7 +165,22 @@ AMeDASの配色|AMeDAS colors
 地図の震央を選ぶと詳細を表示|Select an epicenter on the map for details
 雲画像を取得中です。|Loading satellite imagery.
 雲画像を取得できませんでした。|Unable to load satellite imagery.
-気象庁ひまわりの赤外雲画像を時刻ごとに表示しています。|JMA Himawari infrared cloud imagery is displayed for the selected time.
+気象庁ひまわり|JMA Himawari
+画像の種類|Image type
+全球（10分間隔）|Full disk (10 min)
+日本域（2分30秒間隔）|Japan (2 min 30 sec)
+可視画像|Visible imagery
+赤外画像|Infrared imagery
+水蒸気画像|Water vapor imagery
+トゥルーカラー再現画像|True color imagery
+雲頂強調画像|Cloud-top enhancement
+可視|Visible
+赤外|Infrared
+水蒸気|Water vapor
+雲頂強調|Cloud tops
+夜間の領域は暗く表示されます。|Nighttime areas appear dark.
+暖色は雲頂の高い領域を示します。|Warm colors highlight higher cloud tops.
+対応する時刻なし|No matching time
 気象庁の過去観測データ|JMA historical observations
 最大階級|Max class
 長周期地震動|Long-period ground motion
@@ -825,6 +840,7 @@ V 北向き|V northward
 天気分布|Outlook
 天気分布予報|Weather distribution forecast
 雲画像|Satellite
+衛星|Satellite
 地形|Terrain
 地形表示|Terrain
 地形の色|Terrain color
@@ -917,9 +933,15 @@ V 北向き|V northward
 等深線のデータ|Contour data
 気象研究所・弘瀬ほか|MRI · Hirose et al.
 気象研究所データ（平面表示）の出典|MRI data source (2D only)
-雲画像に重ねるレイヤー|Satellite overlays
-雲画像に重ねるレイヤーを選択|Choose satellite overlays
-雲画像に重ねるレイヤーを閉じる|Close satellite overlays
+雲画像の設定|Satellite settings
+雲画像の設定を開く|Open satellite settings
+雲画像の設定を閉じる|Close satellite settings
+次の衛星画像に切り替え|Switch to the next satellite image type
+衛星画像の表示|Satellite image display
+全球|Full disk
+日本周辺|Japan area
+全球に切り替え|Switch to full disk
+日本周辺に切り替え|Switch to the Japan area
 天気分布予報の種類|Weather distribution layers
 天気分布予報の種類を選択|Choose weather distribution layer
 天気分布予報の種類を閉じる|Close weather distribution layers
@@ -1012,7 +1034,7 @@ localhost専用・実際の発表ではありません|Localhost only · Not a r
 今日の|Today’s
 昨日の|Yesterday’s
 各時刻から遡った24時間の合計です。古い雨が集計範囲から外れると値が下がります。|A rolling 24-hour total ending at each time. Values decrease when older rain falls outside the period.
-衛星雲画像を読み込み中|Loading satellite imagery
+読み込み中|Loading
 衛星観測|Satellite observation
 気象庁でこの地震を確認|View this earthquake at JMA
 時計表示モード|Clock mode
@@ -1217,7 +1239,7 @@ P2Pの最新情報を一部取得できませんでした。取得済み分を�
 export const UI_EN_TRANSLATIONS = new Map(UI_EN_ENTRIES);
 
 export const COMPACT_EN_TRANSLATIONS = new Map(Object.entries({
-  "雨雲": "Radar", "天気分布": "Outlook", "天気図": "Charts", "雲画像": "Clouds", "雷": "Lightning",
+  "雨雲": "Radar", "天気分布": "Outlook", "天気図": "Charts", "雲画像": "Clouds", "衛星": "Satellite", "雷": "Lightning",
   "最近の地震": "Recent", "震央分布": "Epicenters", "過去の地震": "History",
   "気象庁": "JMA", "海外モデル": "Global models", "発表": "Alerts", "早期": "Outlook", "キキクル": "Risk maps", "河川": "Rivers"
 }));

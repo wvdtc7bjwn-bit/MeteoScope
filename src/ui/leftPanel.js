@@ -1,6 +1,7 @@
 import { getEarthquakeHistoryStatus } from "./earthquakeHistoryStatus.js";
 import { buildLocalTemperatureButton, updateLocalTemperatureView } from "./localTemperatureView.js";
 import { renderMobileWeatherTimelineToolbar, getMobileWeatherFocusSelector } from "./mobileWeatherTimeline.js";
+import { getHimawariCredit, HIMAWARI_PRODUCTS } from "../jma/himawariSatellite.js";
 import { renderLightningLegendSymbol } from "./lightningLegend.js";
 import { buildRecentEarthquakeScopeToggle, buildWorldEarthquakesList, getWorldEarthquakeStatusText } from "./panels/worldEarthquakesPanel.js";
 import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
@@ -191,7 +192,7 @@ export function updateLeftPanel(tab, state = {}, { onRequestLocation, tsunamiInu
       : (tab.id === "radar" && state.weatherChartEnabled
         ? "天気図"
         : (tab.id === "radar" && state.weatherChartSatellite?.enabled
-          ? "雲画像"
+          ? "衛星"
           : (tab.id === "radar" && state.weatherDistributionMode
           ? getWeatherDistributionLabel(state.weatherDistributionMode)
           : (tab.id === "radar" && state.lightningEnabled
@@ -753,10 +754,10 @@ function setupSegmentedControls(root) {
       // Existing per-panel handlers own application state. The currently
       // active segment is disabled, so there is nothing to commit when the
       // gesture returns to it; still keep the compatibility-click guard above.
-      // A tap on the selected distribution item opens its picker. Sliding
+      // A tap on the selected item opens its picker. Sliding
       // back to it only restores the current mode, without opening the picker.
       const returnedToPicker = moved && targetButton === state.committedButton
-        && targetButton.hasAttribute("data-weather-distribution-picker");
+        && (targetButton.hasAttribute("data-weather-distribution-picker") || targetButton.hasAttribute("data-satellite-picker"));
       if (!targetButton.disabled && !returnedToPicker) targetButton.click();
       clearDragPresentation(segment, { resetOffset: false });
     } else {
@@ -1056,15 +1057,30 @@ export function setupMobileWeatherTimelineControls({ onStep, onTogglePlay, onGoL
   });
 }
 
-export function setupRadarOverlayToggle({ onChange, onWeatherDistributionPicker }) {
+export function setupRadarOverlayToggle({ onChange, onWeatherDistributionPicker, onSatellitePicker, onSatelliteProductNext, onSatelliteAreaChange }) {
   const handleClick = (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest("[data-radar-overlay]");
     const weatherDistributionPicker = event.target.closest("[data-weather-distribution-picker]");
-    if (!button && !weatherDistributionPicker) return;
+    const satellitePicker = event.target.closest("[data-satellite-picker]");
+    const nextSatelliteProduct = event.target.closest("[data-satellite-product-next]");
+    const nextSatelliteArea = event.target.closest("[data-satellite-area-next]");
+    if (!button && !weatherDistributionPicker && !satellitePicker && !nextSatelliteProduct && !nextSatelliteArea) return;
     event.stopPropagation();
     if (weatherDistributionPicker) {
       onWeatherDistributionPicker?.();
+      return;
+    }
+    if (satellitePicker) {
+      onSatellitePicker?.();
+      return;
+    }
+    if (nextSatelliteProduct) {
+      onSatelliteProductNext?.();
+      return;
+    }
+    if (nextSatelliteArea) {
+      onSatelliteAreaChange?.(nextSatelliteArea.dataset.satelliteAreaNext);
       return;
     }
     onChange?.(button.dataset.radarOverlay);
@@ -1097,7 +1113,7 @@ export function setupWeatherChartControls({ onSeek, onPreview, onStep, onGoLates
     const value = Number(slider.value);
     if (previewedSliderValue === value) return;
     previewedSliderValue = value;
-    if (slider.matches?.("[data-mobile-weather-chart-slider]") || isSatelliteSlider(slider)) updateMobileWeatherChartSliderPreview(slider);
+    if (slider.matches?.("[data-mobile-weather-chart-slider], [data-mobile-weather-satellite-slider]")) updateMobileWeatherChartSliderPreview(slider);
     else updateWeatherChartSliderPreview(slider);
     if (isSatelliteSlider(slider)) onSatellitePreview?.(value);
     else onPreview?.(value);
@@ -1896,7 +1912,7 @@ function buildDescription(tab, state) {
     const status = (state.weatherChartSatellite ?? state.data?.weatherChartSatellite)?.status;
     if (status === "loading") return localizeText("雲画像を取得中です。");
     if (status === "error") return localizeText("雲画像を取得できませんでした。");
-    return localizeText("気象庁ひまわりの赤外雲画像を時刻ごとに表示しています。");
+    return "";
   }
   if (tab.id === "radar" && state.weatherDistributionMode) {
     const label = getWeatherDistributionLabel(state.weatherDistributionMode);
@@ -2426,24 +2442,24 @@ function renderAmedasPrecipitationPeriods(tab, activeMetricId, activePeriodId) {
   window.requestAnimationFrame(() => syncMobileDockSegmentIndicator(root));
 }
 
-function getRadarTimeReadout(value, prefix, status = "ok") {
+function getRadarTimeReadout(value, prefix, status = "ok", preserveZeroSeconds = false) {
   const raw = String(value ?? "").trim();
   const available = raw && raw !== "--";
   const date = available ? compactWeatherDateLabel(raw) : "--";
   const suffix = !available && status === "loading" ? localizeText("取得中") : !available && status === "error" ? localizeText("取得失敗") : "";
   return {
-    time: available ? compactWeatherTimeLabel(raw) : "--:--",
+    time: available ? compactWeatherTimeLabel(raw, preserveZeroSeconds) : "--:--",
     caption: [localizeText(prefix), date !== "--" ? date : suffix].filter(Boolean).join(" · "),
     fullText: localizeText(prefix) + ": " + (available ? raw : suffix || "--")
   };
 }
 
-function buildRadarTimelineRange(frames, getLabel) {
+function buildRadarTimelineRange(frames, getLabel, preserveZeroSeconds = false) {
   if (!frames.length) return '<span>--</span><span>--</span>';
   const endpoint = frame => {
     const raw = getLabel(frame);
     const date = compactWeatherDateLabel(raw);
-    return (date === "--" ? "" : date + " ") + compactWeatherTimeLabel(raw);
+    return (date === "--" ? "" : date + " ") + compactWeatherTimeLabel(raw, preserveZeroSeconds);
   };
   return '<span>' + escapeHtml(endpoint(frames[0])) + '</span><span>'
     + escapeHtml(frames.length === 1 ? localizeText("1時刻のみ") : endpoint(frames.at(-1))) + '</span>';
@@ -2553,6 +2569,27 @@ function renderRadarControls(tab, state) {
   }
 }
 
+function renderHimawariCredit(product) {
+  const { label, url } = getHimawariCredit(product);
+  return `<a class="himawari-source-credit" href="${url}" target="_blank" rel="noopener noreferrer">${escapeHtml(localizeText(label))}</a>`;
+}
+
+function renderHimawariDetails(satellite) {
+  const { product, radarOverlayEnabled, radarOverlayTime, weatherChartOverlayEnabled, weatherChartFrame } = satellite;
+  const overlays = [
+    [radarOverlayEnabled, "雨雲", radarOverlayTime],
+    [weatherChartOverlayEnabled, "天気図", weatherChartFrame?.latestTime]
+  ];
+  const description = product === "visible" || product === "true-color"
+    ? "夜間の領域は暗く表示されます。"
+    : product === "cloud-top" ? "暖色は雲頂の高い領域を示します。" : "";
+  return `<div class="himawari-source-details">${renderHimawariCredit(product)}
+    ${description ? `<span>${escapeHtml(localizeText(description))}</span>` : ""}
+    ${overlays.filter(([enabled]) => enabled).map(([, label, time]) =>
+      `<span>${escapeHtml(localizeText(label))} ${escapeHtml(time ? formatWarningTime(time) : localizeText("対応する時刻なし"))}</span>`).join("")}
+  </div>`;
+}
+
 function renderWeatherChartControls(tab, enabled = false, status = "idle", weatherChart = null, playing = false, satellite = null) {
   const root = document.getElementById("weather-chart-controls");
   if (!root) return;
@@ -2568,15 +2605,16 @@ function renderWeatherChartControls(tab, enabled = false, status = "idle", weath
   const disabled = frames.length <= 1 || ["loading", "error"].includes(timelineStatus);
   const getTime = frame => isSatellite ? (frame?.observedAt ?? "--") : frame?.latestTime ? formatWarningTime(frame.latestTime) : "--";
   const prefix = activeFrame?.chartKind === "forecast" ? "予測時刻" : "表示時刻";
-  const readout = getRadarTimeReadout(getTime(activeFrame), prefix, timelineStatus);
-  const kindText = isSatellite ? "衛星観測" : getWeatherChartFrameKindLabel(activeFrame);
+  const readout = getRadarTimeReadout(getTime(activeFrame), prefix, timelineStatus, isSatellite);
+  const satelliteLabel = isSatellite ? (HIMAWARI_PRODUCTS[satellite.product]?.label ?? "衛星観測") : "";
+  const kindText = isSatellite ? satelliteLabel : getWeatherChartFrameKindLabel(activeFrame);
   const frameMeta = frames.map((frame, frameIndex) => ({
     timeText: getTime(frame),
-    kindText: isSatellite ? "衛星観測" : getWeatherChartFrameKindLabel(frame),
+    kindText: isSatellite ? satelliteLabel : getWeatherChartFrameKindLabel(frame),
     prefix: frame?.chartKind === "forecast" ? "予測時刻" : "表示時刻",
     isForecast: frame?.chartKind === "forecast",
     isCurrent: frameIndex === currentIndex,
-    timelineLabel: compactWeatherTimeLabel(getTime(frame))
+    timelineLabel: compactWeatherTimeLabel(getTime(frame), isSatellite)
   }));
   const timeline = buildWeatherTimeTimelineMarkup(frameMeta, activeIndex, frame => frame.timelineLabel,
     '<input id="weather-chart-time-slider" class="weather-time-range" type="range" min="0" max="' + Math.max(0, frames.length - 1)
@@ -2587,10 +2625,11 @@ function renderWeatherChartControls(tab, enabled = false, status = "idle", weath
   root.innerHTML = '<div class="weather-chart-head"><div class="radar-time-meta"><div class="radar-time-reading"><span class="radar-time-caption">'
     + escapeHtml(readout.caption) + '</span><strong title="' + escapeHtml(readout.fullText) + '">' + escapeHtml(readout.time)
     + '</strong></div><span class="weather-chart-kind' + (activeFrame?.chartKind === "forecast" ? ' forecast' : '') + '">' + escapeHtml(localizeText(kindText))
-    + '</span></div></div>' + timeline + '<div class="radar-timeline-range" aria-hidden="true">' + buildRadarTimelineRange(frames, getTime) + '</div><div class="weather-chart-actions">'
+    + '</span></div></div>' + timeline + '<div class="radar-timeline-range" aria-hidden="true">' + buildRadarTimelineRange(frames, getTime, isSatellite) + '</div><div class="weather-chart-actions">'
     + actions.map(([action, label, inactive]) => '<button class="radar-action-button' + (action === "play" && running ? ' playing' : '') + '" type="button" data-weather-'
       + (isSatellite ? 'satellite' : 'chart') + '-action="' + action + '" aria-label="' + escapeHtml(localizeText(label)) + '" title="' + escapeHtml(localizeText(label))
-      + '"' + (action === "play" ? ' aria-pressed="' + running + '"' : '') + (inactive ? ' disabled' : '') + '><span>' + escapeHtml(localizeText(label)) + '</span></button>').join("") + '</div>';
+      + '"' + (action === "play" ? ' aria-pressed="' + running + '"' : '') + (inactive ? ' disabled' : '') + '><span>' + escapeHtml(localizeText(label)) + '</span></button>').join("") + '</div>'
+    + (isSatellite ? renderHimawariDetails(satellite) : "");
 }
 
 function renderTyphoonSelector(tab, state) {
@@ -2918,7 +2957,7 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView, 
           ${isPrecipitation ? `
             <button
               type="button"
-              class="mobile-dock-amedas-period-cycle"
+              class="mobile-dock-amedas-period-cycle mobile-dock-cycle-button"
               data-mobile-dock-control
               data-amedas-precipitation-period="${escapeHtml(nextPrecipitationPeriod.id)}"
               aria-label="${escapeHtml(isEnglish
@@ -4365,7 +4404,7 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
   const radarLoading = !weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled && status === "loading";
   const loadingLabel = weatherChartLoading
     ? "天気図を読み込み中"
-    : (satelliteLoading ? "衛星雲画像を読み込み中" : (lightningLoading ? "雷情報を読み込み中" : (weatherDistributionLoading
+    : (satelliteLoading ? "読み込み中" : (lightningLoading ? "雷情報を読み込み中" : (weatherDistributionLoading
       ? `${getWeatherDistributionLabel(weatherDistributionMode)}を読み込み中`
       : (radarLoading ? "雨雲レーダーを読み込み中" : ""))));
   const weatherChart = state.weatherChart ?? state.data?.weatherChart;
@@ -4405,11 +4444,12 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
     meta: getWeatherChartFrameKindLabel(item),
     isCurrent: frameIndex === currentChartIndex
   }));
+  const satelliteKind = HIMAWARI_PRODUCTS[satellite.product]?.shortLabel ?? "衛星観測";
   const satelliteFrameMeta = satelliteFrames.map((item, frameIndex) => ({
     title: item?.observedAt ?? "--",
-    meta: "衛星観測",
+    meta: satelliteKind,
     isCurrent: frameIndex === satelliteFrames.length - 1,
-    timeLabel: compactWeatherTimeLabel(item?.observedAt)
+    timeLabel: compactWeatherTimeLabel(item?.observedAt, true)
   }));
 
   const isChartMode = weatherChartEnabled;
@@ -4436,8 +4476,8 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
   const playing = isChartMode ? Boolean(state.weatherChartPlaying) : isSatelliteMode ? Boolean(satellite.playing) : isLightningMode ? Boolean(state.lightningPlaying) : isDistributionMode ? Boolean(state.weatherDistributionPlaying) : Boolean(state.radarPlaying);
   const activeMeta = frameMeta[activeIndex];
   const timelineUnavailable = Boolean(loadingLabel) || (isChartMode ? state.weatherChartStatus : isSatelliteMode ? satellite.status : isLightningMode ? state.lightningStatus : isDistributionMode ? state.weatherDistributionStatus : status) === "error";
-  const toolbar = renderMobileWeatherTimelineToolbar({ date: activeDate, time: compactWeatherTimeLabel(activeMeta?.title || "--:--"), kind: activeMeta?.meta || "--", fullTime: activeMeta?.title || "--",
-    playing, disabled: length < 2 || timelineUnavailable, index: activeIndex, length, currentIndex,
+  const toolbar = renderMobileWeatherTimelineToolbar({ date: activeDate, time: compactWeatherTimeLabel(activeMeta?.title || "--:--", isSatelliteMode), kind: isSatelliteMode ? satelliteKind : (activeMeta?.meta || "--"), fullTime: activeMeta?.title || "--",
+    playing, disabled: length < 2 || timelineUnavailable, index: activeIndex, length, currentIndex, satelliteArea: satellite.area,
     mode: isChartMode ? "weather-chart" : isSatelliteMode ? "satellite" : isDistributionMode ? "weather-distribution" : "radar", loadingMarkup: loadingLabel ? buildMobileDockLoadingStatus(loadingLabel) : "" });
   const range = length > 1
     ? buildWeatherTimeTimelineMarkup(
@@ -4465,7 +4505,7 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
         <button type="button" class="mobile-dock-action${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="radar" aria-label="雨雲レーダー" aria-pressed="${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? "true" : "false"}"${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? " disabled" : ""}>雨雲</button>
         <button type="button" class="mobile-dock-action${weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control ${weatherDistributionEnabled ? "data-weather-distribution-picker aria-controls=\"weather-distribution-toggle-choices\" aria-expanded=\"false\"" : "data-radar-overlay=\"weather-distribution\""} aria-label="天気分布予報" aria-pressed="${weatherDistributionEnabled ? "true" : "false"}">天気分布</button>
         <button type="button" class="mobile-dock-action${weatherChartEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="weather-chart" aria-pressed="${weatherChartEnabled ? "true" : "false"}"${weatherChartEnabled ? " disabled" : ""}>天気図</button>
-        <button type="button" class="mobile-dock-action${isSatelliteMode ? " active" : ""}" data-mobile-dock-control data-radar-overlay="satellite" aria-pressed="${isSatelliteMode ? "true" : "false"}"${isSatelliteMode ? " disabled" : ""}>雲画像</button>
+        <button type="button" class="mobile-dock-action${isSatelliteMode ? " active" : ""}" data-mobile-dock-control ${isSatelliteMode ? 'data-satellite-picker aria-controls="satellite-layer-toggle-choices" aria-expanded="false"' : 'data-radar-overlay="satellite"'} aria-pressed="${isSatelliteMode ? "true" : "false"}">衛星</button>
         <button type="button" class="mobile-dock-action${lightningEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="lightning" aria-pressed="${lightningEnabled ? "true" : "false"}"${lightningEnabled ? " disabled" : ""}>雷</button>
       </div>
       <div class="mobile-dock-weather-timeline mobile-weather-timeline-axis${loadingLabel ? " is-loading" : ""}" aria-busy="${loadingLabel ? "true" : "false"}">
@@ -4496,7 +4536,7 @@ function updateMobileWeatherDate(slider, value = Number(slider?.value)) {
   const time = root.querySelector("[data-mobile-weather-time]");
   const kind = root.querySelector("[data-mobile-weather-kind]");
   if (date) date.textContent = compactWeatherDateLabel(frame?.title);
-  if (time) { time.textContent = compactWeatherTimeLabel(frame?.title || "--:--"); time.title = frame?.title || "--"; }
+  if (time) { time.textContent = compactWeatherTimeLabel(frame?.title || "--:--", slider.hasAttribute?.("data-mobile-weather-satellite-slider")); time.title = frame?.title || "--"; }
   if (kind) kind.textContent = localizeText(frame?.kind || "--");
   slider.setAttribute("aria-valuetext", [frame?.title, frame?.kind].filter(Boolean).join(" · ") || "--");
 }
@@ -4621,7 +4661,7 @@ function updateWeatherChartSliderPreview(slider) {
     kind.textContent = activeMeta.kindText || "天気図";
     kind.classList.toggle("forecast", Boolean(activeMeta.isForecast));
   }
-  const readout = getRadarTimeReadout(activeMeta.timeText, activeMeta.prefix || "表示時刻");
+  const readout = getRadarTimeReadout(activeMeta.timeText, activeMeta.prefix || "表示時刻", "ok", slider.hasAttribute("data-weather-satellite-slider"));
   if (time) { time.textContent = readout.time; time.title = readout.fullText; }
   const caption = root?.querySelector(".radar-time-caption");
   if (caption) caption.textContent = readout.caption;
@@ -4772,12 +4812,12 @@ function finishWeatherTimelineDrag(slider, value) {
   syncWeatherTimelineActiveTick(timeline, value);
 }
 
-function compactWeatherTimeLabel(value) {
+function compactWeatherTimeLabel(value, preserveZeroSeconds = false) {
   const text = String(value ?? "--").trim();
-  const dateTime = text.match(/(?:\d{4}\/)?(\d{1,2})\/(\d{1,2})\s+(\d{1,2}):(\d{2})/u);
-  if (dateTime) return `${dateTime[3].padStart(2, "0")}:${dateTime[4]}`;
-  const time = text.match(/(\d{1,2}):(\d{2})/u);
-  return time ? `${time[1].padStart(2, "0")}:${time[2]}` : text;
+  const time = text.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/u);
+  if (!time) return text;
+  const seconds = time[3] && (preserveZeroSeconds || time[3] !== "00") ? `:${time[3]}` : "";
+  return `${time[1].padStart(2, "0")}:${time[2]}${seconds}`;
 }
 
 function compactWeatherDateLabel(value) {
