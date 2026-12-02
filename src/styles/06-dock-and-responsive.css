@@ -1923,11 +1923,11 @@
   }
 
   .mobile-weather-timeline-axis .weather-time-labels {
+    --weather-time-label-max-width: 52px;
     height: 17px;
   }
 
   .mobile-weather-timeline-axis .weather-time-labels span {
-    max-width: 52px;
     font-size: 9px;
   }
 
