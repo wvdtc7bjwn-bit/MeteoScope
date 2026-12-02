@@ -37,7 +37,7 @@ assert.match(app, /function setupMapTerrainToggle\(\)/);
 assert.match(settingsModal, /function renderSettingsTerrain\(\)/);
 assert.match(index, /class="settings-group settings-terrain-group"/);
 assert.match(index, /id="map-layer-toggle-choices"[\s\S]*?id="map-terrain-toggle"/);
-assert.equal((index.match(/data-map-terrain-toggle/g) ?? []).length, 4);
+assert.equal((index.match(/data-map-terrain-toggle/g) ?? []).length, 3);
 assert.match(app, /querySelectorAll\("\[data-map-terrain-toggle\]"\)/);
 assert.doesNotMatch(index, /id="settings-terrain-toggle"/);
 assert.match(index, /data-settings-terrain-opacity="0\.32"/);

@@ -3,10 +3,11 @@ import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { escapeHtml } from "../src/utils/html.js";
 import { renderMobileWeatherTimelineToolbar, getMobileWeatherFocusSelector } from "../src/ui/mobileWeatherTimeline.js";
+import { HIMAWARI_PRODUCTS } from "../src/jma/himawariSatellite.js";
 
 const panel = await readFile(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8");
 const clampIndex = (index, length) => Math.max(0, Math.min(length - 1, Number(index) || 0));
-const context = vm.createContext({ escapeHtml, localizeText: text => text, renderMobileWeatherTimelineToolbar, clampIndex,
+const context = vm.createContext({ escapeHtml, localizeText: text => text, renderMobileWeatherTimelineToolbar, clampIndex, HIMAWARI_PRODUCTS,
   formatWarningTime: text => text, findLatestRadarObservationIndex: frames => frames.findLastIndex(frame => !frame.isForecast),
   findLatestWeatherChartAnalysisIndex: frames => frames.findLastIndex(frame => frame.chartKind !== "forecast"),
   getRadarFrameKindLabel: frame => frame?.isForecast ? "予測" : "観測", getWeatherChartFrameKindLabel: frame => frame?.chartKind === "forecast" ? "予想" : "実況",
@@ -37,6 +38,24 @@ for (const state of [{}, { weatherChartSatellite: { enabled: true, status: "load
   assert.equal((markup.match(/class="mobile-weather-control"[^>]* disabled/g) || []).length, 4);
 }
 assert.match(context.buildRadarMobileContextMarkup(frames, 1, "error"), /data-mobile-radar-slider[^>]*aria-valuetext/);
+const japanSatellite = context.buildRadarMobileContextMarkup(frames, 1, "ok", { weatherChartSatellite: {
+  enabled: true, status: "ok", product: "true-color", area: "jp", activeFrameIndex: 1,
+  frames: [{ observedAt: "2026/11/20 23:55:00" }, { observedAt: "2026/11/20 23:57:30" }]
+} });
+assert.match(japanSatellite, /data-satellite-product-next[^>]*><span id="mobile-satellite-product" data-mobile-weather-kind>カラー</);
+assert.match(japanSatellite, /data-satellite-area-next="fd"[^>]*><span>日本周辺</);
+assert.match(japanSatellite, /data-satellite-picker aria-controls="satellite-layer-toggle-choices"[^>]*>衛星</);
+assert.match(japanSatellite, /data-mobile-weather-time[^>]*>23:57:30</);
+assert.match(japanSatellite, /23:55:00/);
+assert.doesNotMatch(japanSatellite, /himawari-source-credit/);
+const loadingSatellite = context.buildRadarMobileContextMarkup([], 0, "loading", {
+  weatherChartSatellite: { enabled: true, status: "loading", product: "infrared", frames: [] }
+});
+assert.match(loadingSatellite, /data-satellite-product-next[^>]*><span id="mobile-satellite-product" data-mobile-weather-kind>赤外</);
+assert.match(loadingSatellite, /data-satellite-area-next="jp"[^>]*><span>全球</);
+for (const markup of [japanSatellite, loadingSatellite]) {
+  assert.match(markup, /class="mobile-weather-toolbar is-satellite"[^>]*>\s*<div class="mobile-weather-readout">[^]*?<\/div>\s*<div class="mobile-weather-satellite-options"/);
+}
 
 // Taps choose a visible tick, while drag motion retains the existing direction.
 vm.runInContext(panel.slice(panel.indexOf("function selectWeatherTimelineFrameAtPointer("), panel.indexOf("function getWeatherTimelineDragIndex(")), context);

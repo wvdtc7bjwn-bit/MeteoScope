@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 import {escapeHtmlString as escapeHtml} from "../src/utils/html.js";
+import {getHimawariCredit, HIMAWARI_PRODUCTS} from "../src/jma/himawariSatellite.js";
 
 const panel=await readFile(new URL("../src/ui/leftPanel.js",import.meta.url),"utf8");
 const app=await readFile(new URL("../src/app.js",import.meta.url),"utf8");
 const element=()=>({hidden:false,disabled:false,textContent:"",innerHTML:"",attrs:{},classes:new Set(),setAttribute(key,value){this.attrs[key]=value},querySelector(){return this.label??=(element())},classList:{toggle(){}}});
 const nodes=new Map(["radar-time-controls","radar-time-slider","radar-time-label","radar-time-caption","radar-time-kind","radar-time-range","radar-time-timeline","radar-prev","radar-next","radar-now","radar-play","weather-chart-controls"].map(id=>[id,element()]));
-const context=vm.createContext({document:{getElementById:id=>nodes.get(id)},localizeText:x=>x,escapeHtml,
+const context=vm.createContext({document:{getElementById:id=>nodes.get(id)},localizeText:x=>x,escapeHtml,getHimawariCredit,HIMAWARI_PRODUCTS,
  clampIndex:(i,n)=>Math.max(0,Math.min(n-1,Number(i)||0)),
  findLatestRadarObservationIndex:frames=>frames.findLastIndex(f=>!f.isForecast),
  findLatestWeatherChartAnalysisIndex:frames=>frames.findLastIndex(f=>f.chartKind!=="forecast"),
@@ -39,13 +40,16 @@ assert.match(markup,/data-weather-chart-action="play"[^>]*aria-pressed="true"[^>
 assert.match(markup,/予測時刻 · 11\/21/);
 assert.match(markup,/>00:00</);
 for(const count of [0,1,2]) {
- const satellite={enabled:true,status:count?"ok":"loading",frames:frames.slice(0,count).map(f=>({observedAt:f.label})),activeFrameIndex:Math.max(0,count-1),playing:false};
+ const satellite={enabled:true,status:count?"ok":"loading",frames:frames.slice(0,count).map(f=>({observedAt:f.label})),activeFrameIndex:Math.max(0,count-1),playing:false,
+   product:"true-color",radarOverlayEnabled:true,radarOverlayTime:"2026/11/20 23:55"};
  context.renderRadarControls({id:"radar"},{weatherChartSatellite:satellite});
  assert.equal(nodes.get("radar-time-controls").hidden,false,"Satellite detail container is visible");
  context.renderWeatherChartControls({id:"radar"},false,"idle",null,false,satellite);
  markup=nodes.get("weather-chart-controls").innerHTML;
  assert.equal((markup.match(/data-weather-satellite-action=/g)||[]).length,4);
  assert.match(markup,/data-weather-satellite-slider/);
+ assert.match(markup,/JMA · NOAA\/NESDIS · CSU\/CIRA/);
+ assert.match(markup,/雨雲 2026\/11\/20 23:55/);
  const playTag=markup.match(/<button[^>]*data-weather-satellite-action="play"[^>]*>/)[0];
  assert.equal(playTag.includes(" disabled"),count<2,"No playback without multiple real frames");
 }

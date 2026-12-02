@@ -653,7 +653,7 @@ assert.match(summaryWithLongPeriod, /mobile-dock-earthquake-depth[^]*?深さ16km
 assert(eventSummaryMarkup.indexOf("mobile-dock-earthquake-fact-values") < eventSummaryMarkup.indexOf("data-mobile-dock-control"));
 assert.match(index, /data-layer-picker-title="天気分布予報"/);
 assert.match(index, /data-layer-picker-kind="single"/);
-assert.match(index, /data-layer-picker-title="重ねる情報"/);
+assert.match(index, /id="satellite-layer-toggle-choices"[^>]*data-layer-picker-title="雲画像の設定"/);
 assert.match(index, /data-layer-picker-title="地震レイヤー"/);
 assert.match(styles, /\.weather-distribution-toggle-choices::before\s*\{[\s\S]*?content:\s*attr\(data-layer-picker-title\);/);
 assert.match(styles, /\.weather-distribution-toggle-choices button\.active::before\s*\{[\s\S]*?transform:\s*translate\(8px, -50%\);/);
