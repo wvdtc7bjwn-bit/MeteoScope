@@ -79,6 +79,42 @@ class Node {
     }
   }
 }
+
+const commonChoices = index.match(/<section id="map-layer-toggle"[\s\S]*?<\/section>/)?.[0];
+assert.match(commonChoices, /role="switch" aria-checked="false" data-satellite-layer="radar" hidden/);
+assert.match(commonChoices, /role="switch" aria-checked="false" data-satellite-layer="weather-chart" hidden/);
+const commonLayers = new Node("root");
+const commonToggle = new Node("button");
+const commonLayerChoices = new Node("choices");
+const satelliteChoices = ["radar", "weather-chart"].map(layer => {
+  const choice = new Node("button");
+  choice.dataset.satelliteLayer = layer;
+  choice.setAttribute("role", "switch");
+  return choice;
+});
+commonLayerChoices.buttons = satelliteChoices;
+const layerElements = {
+  "map-layer-toggle": commonLayers,
+  "map-layer-toggle-button": commonToggle,
+  "map-layer-toggle-choices": commonLayerChoices
+};
+const overlayChanges = [];
+const layersContext = vm.createContext({
+  document: { getElementById: id => layerElements[id] },
+  window: { setTimeout: () => 1, clearTimeout() {} }
+});
+vm.runInContext(toggle.replace(/^export /gm, ""), layersContext);
+layersContext.setupCommonLayerToggle({ onSatelliteLayerChange: id => overlayChanges.push(id) });
+layersContext.syncCommonLayerToggle({ visible: true, satellite: { enabled: true, radarOverlayEnabled: true } });
+assert.deepEqual(satelliteChoices.map(choice => choice.hidden), [false, false]);
+assert.deepEqual(satelliteChoices.map(choice => choice.getAttribute("aria-checked")), ["true", "false"]);
+assert.ok(satelliteChoices.every(choice => !choice.hasAttribute("aria-pressed")));
+satelliteChoices[1].emit("click", {});
+assert.deepEqual(overlayChanges, ["weather-chart"]);
+layersContext.syncCommonLayerToggle({ visible: true, satellite: { enabled: false, radarOverlayEnabled: true } });
+assert.deepEqual(satelliteChoices.map(choice => choice.hidden), [true, true]);
+assert.equal(commonLayers.hidden, false, "Other map layers remain accessible outside satellite mode");
+
 function sliderFixture() {
   const root = new Node("root"), segment = new Node("segment", root), doc = new Node("document"), win = new Node("window");
   const frames = new Map(); let sequence = 0, opened = 0;
