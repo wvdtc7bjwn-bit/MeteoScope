@@ -501,8 +501,8 @@ assert.match(styles, /\.radar-time-controls \.location-insight-radar\s*\{[\s\S]*
 assert.match(styles, /\.radar-time-controls \.location-insight-radar\s*\{[\s\S]*?background:\s*transparent !important;[\s\S]*?box-shadow:\s*none !important;/);
 assert.match(styles, /\.radar-time-controls \.location-insight-radar \.location-radar-timeline\s*\{[\s\S]*?translateX\(var\(--weather-time-shift\)\)/);
 assert.match(styles, /html\[data-theme="light"\] \.weather-chart-controls\s*\{[\s\S]*?background:\s*transparent;[\s\S]*?box-shadow:\s*none;/);
-assert.match(styles, /#sidebar:has\(#radar-time-controls:not\(\[hidden\]\):not\(\.weather-chart-active\)\)/);
-assert.match(styles, /height:\s*min\(var\(--mobile-sidebar-visible-height, 520px\), 520px\)/);
+assert.doesNotMatch(styles, /#sidebar:has\(#radar-time-controls[^{}]*\{[^}]*\b(?:max-|min-)?height\s*:/,
+  "Radar uses the same drawer height as the other tabs");
 assert.match(index, /id="community-report-map-open"\s+class="map-community-report-button"/);
 assert.match(index, /id="community-report-open"[^>]*aria-label="投稿"[^>]*><\/button>/);
 for (const [id, label] of [["radar-prev", "5分前"], ["radar-play", "再生"], ["radar-now", "現在"], ["radar-next", "5分後"]]) {
