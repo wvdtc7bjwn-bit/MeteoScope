@@ -1991,8 +1991,17 @@ html[data-theme="light"] .map-utility-label { color: #293f52; }
     left: 12px;
     width: min(660px, calc(100vw - 24px));
     max-height: calc(100dvh - max(12px, env(safe-area-inset-top)) - 66px);
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
+}
+
+@media (max-width: 420px), (orientation: landscape) and (max-height: 600px) {
+  .map-utility-actions {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    column-gap: 4px;
+    padding-inline: 6px;
+  }
+
+  .map-utility-label { font-size: 11px; }
 }
 
 :root { --map-header-control-height: 48px; }

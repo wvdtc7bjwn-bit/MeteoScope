@@ -2427,7 +2427,6 @@
   flex-direction: row;
   align-items: baseline;
   gap: 6px;
-  background: var(--glass-shell-static-background);
   line-height: 1.2;
   transform: translateY(-50%);
 }
