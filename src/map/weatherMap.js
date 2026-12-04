@@ -165,7 +165,7 @@ const HYPOCENTER_CROSS_TEXT_SIZE = [
 const HYPOCENTER_CROSS_PAINT = {
   "text-color": "#e3342f",
   "text-halo-color": "#b8860b",
-  "text-halo-width": 2.4,
+  "text-halo-width": 2.9,
   "text-halo-blur": 0.4
 };
 let jma2001WaveDistanceCalculator = null;
