@@ -1867,7 +1867,6 @@ html[data-theme="light"] .social-share-preview-shell {
     height: var(--shared-summary-height);
     min-height: var(--shared-summary-height);
     max-height: var(--shared-summary-height);
-    transform: translateY(var(--mobile-summary-retreat-y, 0px)) scale(var(--mobile-summary-absorb-scale, 1));
   }
 
   .mobile-context-dock[data-tab="earthquake"] {
