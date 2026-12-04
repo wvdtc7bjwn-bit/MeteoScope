@@ -130,6 +130,10 @@ export function createSettingsNavigator(modal, { onOpenGroup = () => {} } = {}) 
   return {
     reset() { state.reset(); filter.value = ""; render(); },
     search(query) { state.search(query); render(); },
+    openGroup(selector) {
+      const entry = entries.find(({ group }) => group.matches(selector));
+      if (entry) openEntry(entry, { direct: true, focusKey: `category:${entry.category.id}` });
+    },
     back() { if (!state.back()) return false; render({ restoreFocus: true, animate: true, backwards: true }); return true; },
     handleClick(event) {
       if (event.target.closest("[data-settings-navigation-back]")) { this.back(); return true; }
