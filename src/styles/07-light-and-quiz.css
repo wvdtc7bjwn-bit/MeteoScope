@@ -939,50 +939,36 @@ html[data-theme="light"] .disaster-map-page-shell.is-error::after {
   color: #a62929;
 }
 
-html[data-theme="light"] .disaster-map-zoom-controls {
-  border-color: rgba(55, 84, 114, 0.22);
-  background: rgba(244, 249, 254, 0.92);
-  box-shadow: none;
-}
-
-html[data-theme="light"] .disaster-map-zoom-controls button {
-  border-color: rgba(55, 84, 114, 0.2);
-  color: #18314d;
-  background: rgba(224, 235, 247, 0.94);
-}
-
-html[data-theme="light"] .disaster-map-annotation-toolbar,
 html[data-theme="light"] .disaster-map-annotation-panel {
   border-color: rgba(55, 84, 114, 0.2);
-  background: var(--modal-surface, #f5f8fb);
+  background: #f5f8fb;
   color: #18314d;
   box-shadow: none;
 }
 
-html[data-theme="light"] .disaster-map-annotation-toolbar button,
 html[data-theme="light"] .disaster-map-annotation-panel button {
   border-color: rgba(55, 84, 114, 0.18);
   background: rgba(224, 235, 247, 0.9);
   color: #18314d;
 }
 
-html[data-theme="light"] .disaster-map-annotation-toolbar button[aria-pressed="true"],
-html[data-theme="light"] .disaster-map-annotation-actions .primary {
+html[data-theme="light"] .disaster-map-annotation-toolbar button:is([aria-pressed="true"], [aria-expanded="true"]) {
   border-color: rgba(26, 128, 184, 0.42);
   background: rgba(76, 170, 220, 0.24);
   color: #075f8b;
 }
 
-html[data-theme="light"] .disaster-map-annotation-panel label > span,
+html[data-theme="light"] .disaster-map-annotation-actions .primary {
+  border-color: #176b97;
+  background: #176b97;
+  color: #fff;
+}
+
+html[data-theme="light"] #disaster-map-annotation-delete { color: #a62929; }
+
 html[data-theme="light"] .disaster-map-annotation-list-item small,
 html[data-theme="light"] .disaster-map-annotation-empty {
   color: #5b7188;
-}
-
-html[data-theme="light"] .disaster-map-annotation-panel :is(input, textarea) {
-  border-color: rgba(55, 84, 114, 0.2);
-  background: rgba(255, 255, 255, 0.9);
-  color: #18314d;
 }
 
 html[data-theme="light"] #map-attribution {

@@ -1,6 +1,7 @@
 import { readStylesheet } from "./helpers/readStylesheet.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 import {
   formatTyphoonSummaryName,
   formatTyphoonTransitionStatus,
@@ -587,6 +588,35 @@ const [
   readFile(new URL("../scripts/update-noaa-gefs-tropical-cyclones.py", import.meta.url), "utf8"),
   readFile(new URL("../DATA_SOURCES.md", import.meta.url), "utf8")
 ]);
+
+const genesisSystem = { ...timelineSystem, id: "70W", name: "70W", kind: "genesis" };
+const namedSystem = { ...timelineSystem, id: "17W", name: "CHAN-HOM", kind: "named" };
+const worldTrackContext = vm.createContext({
+  activeTyphoonForecastMode: "world",
+  activeTyphoonId: "",
+  activeWorldTyphoonForecastTime: "2026-07-25T06:00:00.000Z",
+  activeWorldTyphoonTargetKeys: [],
+  activeWorldTyphoonModels: { ecmwf: true },
+  worldTyphoonModelIds: ["ecmwf"],
+  worldTyphoonForecasts: { ecmwf: { status: "ok", data: { systems: [genesisSystem, namedSystem] } } },
+  buildTyphoonRadarOverlayState: () => ({ visible: false }),
+  buildWorldTyphoonTimeline,
+  formatWorldTyphoonSystemLabel,
+  getWorldTyphoonModel,
+  selectWorldTyphoonForecastPositions,
+  selectWorldTyphoonSystem
+});
+vm.runInContext(appSource.slice(
+  appSource.indexOf("  function buildTyphoonDisplayData("),
+  appSource.indexOf("  function buildEarthquakeDisplayData(")
+), worldTrackContext);
+const [worldTrackLayer] = worldTrackContext.buildTyphoonDisplayData().worldForecastLayers;
+assert.deepEqual(Array.from(worldTrackLayer.forecastPositions, ({ system, position }) => [system.id, position.coordinates]),
+  [["70W", [142, 22]], ["17W", [142, 22]]], "named storms and development candidates both get a marker at the selected forecast time");
+worldTrackContext.activeWorldTyphoonForecastTime = "2026-07-25T03:00:00.000Z";
+const [worldTrackGap] = worldTrackContext.buildTyphoonDisplayData({}, { interpolateWorldTime: true }).worldForecastLayers;
+assert.equal(worldTrackGap.forecastPositions.length, 0, "missing forecast times do not create markers");
+
 assert.match(appSource, /setupTyphoonForecastModeControls/);
 assert.match(panelSource, /\["jma", isEnglish \? "JMA" : "気象庁"\]/);
 assert.match(panelSource, /\["world", isEnglish \? "Global models" : "海外モデル"\]/);
@@ -740,6 +770,7 @@ assert.match(mapSource, /typhoon-world-forecast-member-position/);
 assert.match(mapSource, /typhoon-world-forecast-position-halo/);
 assert.match(mapSource, /typhoon-world-forecast-position/);
 assert.match(mapSource, /typhoon-world-forecast-position-anchor/);
+assert.doesNotMatch(mapSource, /typhoon-world-forecast-time-label/);
 assert.match(mapSource, /markerRadius:\s*style\.positionRadius/);
 assert.match(styleSource, /var\(--world-model-color/);
 assert.match(mapSource, /modelId:\s*layer\.modelInfo\?\.id/);
