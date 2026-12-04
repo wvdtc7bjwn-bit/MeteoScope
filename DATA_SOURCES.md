@@ -1,12 +1,12 @@
 # MeteoScope データソース台帳
 
-最終確認日: 2026-07-24
+最終更新日: 2026-12-04
 
 この台帳は、Web版が直接または同梱ファイル経由で利用するデータ、地図、ライブラリの出所と再利用条件を追跡するためのものです。
 
 ## 確認済み
 
-気象庁の[気象衛星ひまわり](https://www.jma.go.jp/bosai/map.html#contents=himawari)の公開JPEGタイルと時刻一覧をブラウザーから直接取得します。対象は可視、赤外、水蒸気、トゥルーカラー再現、雲頂強調の5種類です。全球は10分間隔、最大配信ズーム5、日本域は2分30秒間隔、最大配信ズーム6を使います。どちらも気象庁の時刻一覧に含まれる最古の時刻までさかのぼれます。MeteoScopeは地図上に透過して重ねます。[気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)に従って出典を表示し、トゥルーカラー再現画像には[JMA・NOAA/NESDIS・CSU/CIRA](https://www.data.jma.go.jp/sat_info/himawari/TCR.html)を表示します。
+気象庁の[気象衛星ひまわり](https://www.jma.go.jp/bosai/map.html#contents=himawari)の公開JPEGタイルと時刻一覧をブラウザーから直接取得します。対象は可視、赤外、水蒸気、トゥルーカラー再現、雲頂強調の5種類です。全球は10分間隔、最大配信ズーム5、日本域は2分30秒間隔、最大配信ズーム6を使います。履歴は気象庁の時刻一覧と画像の配信状況に従います。MeteoScopeは日本周辺では平面地図、全球では球体の地図に画像を重ねます。全球の衛星画像はひまわりから見える範囲です。[気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)に従って出典を表示し、トゥルーカラー再現画像には[JMA・NOAA/NESDIS・CSU/CIRA](https://www.data.jma.go.jp/sat_info/himawari/TCR.html)を表示します。
 
 地震シミュレーションには [WE-Simulator](https://github.com/itachi-kun-itc/WE-Simulator) の利用許可取得済みの計算コード・想定震源域近似を移植しています。観測点位置は既存の気象庁カタログ、P波・S波の走時は既存のJMA2001表です。地盤補正ありでは、WE-SimulatorがJ-SHIS V4の250mメッシュを1kmへ集約したモデルを、移植元の固定リビジョンから利用者のブラウザーが直接取得します。原データの同梱・再配布・D1保存は行いません。模擬震度は実観測値ではありません。[移植範囲と加工内容](docs/earthquake-simulation.md)
 
@@ -19,7 +19,7 @@
 | 対象 | 提供者・取得URL | 条件 | MeteoScopeでの加工 |
 | --- | --- | --- | --- |
 | 気象庁JSON・XML・CSV・タイル | 気象庁。`https://www.jma.go.jp/bosai/`、`https://www.data.jma.go.jp/developer/xml/`、`https://www.data.jma.go.jp/stats/` | [気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)。政府標準利用規約2.0相当の公共データ利用規約第1.0版。出典表示と、編集・加工した場合の明示が必要。国が作成したような態様での公表は禁止。第三者権利がある素材は別途確認が必要。 | 区域照合、XML/JSON解析、地図重ね合わせ、配色変換、ランキング、時系列整理、通知状態の差分比較。アプリ内と規約ページに非公式・加工内容・公式情報確認を表示する。 |
-| 日々の震源リスト・震央分布 | 気象庁。`https://www.data.jma.go.jp/eqev/data/daily_map/index.html`、日付別HTML | [気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)。震源要素は暫定値であり、後日変更される場合がある。 | Workerが日付別HTMLを解析し、1日分を1つのJSON行としてD1へ最大731日（うるう年を含む24か月相当）保存。通常の公開時差に合わせてJSTの2日前を期待最新日とし、Workers FreeのCPU上限を超えないよう、初回補完は1分ごとに1日だけ取得する。直近8日、保存期間内の欠損、古い未取得日の順に補完し、731日を超えた場合だけ最古日を削除する。Web版は保持した日付を切り替え、地図には選択した1日分だけを深さ別に配色して表示する。規模・深さで絞り込み可能。1日5,000件または1.5 MBを超える日は安全のため保存しない。最終確認日: 2026-07-22。 |
+| 日々の震源リスト・震央分布 | 気象庁。`https://www.data.jma.go.jp/eqev/data/daily_map/index.html`、日付別HTML | [気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)。震源要素は暫定値であり、後日変更される場合がある。 | Workerが日付別HTMLを解析し、1日分を1つのJSON行としてD1へ最大731日（うるう年を含む24か月相当）保存。通常の公開時差に合わせてJSTの2日前を期待最新日とし、Workers FreeのCPU上限を超えないよう、初回補完は1分ごとに1日だけ取得する。直近8日、保存期間内の欠損、古い未取得日の順に補完し、731日を超えた場合だけ最古日を削除する。Web版は1日または最大30日間の期間を選び、震央を深さ別に配色する。規模・深さ・地図上で指定した範囲で絞り込み可能。1日5,000件または1.5 MBを超える日は安全のため保存しない。最終確認日: 2026-07-22。 |
 | 気象庁防災情報XML（地震・津波） | [気象庁防災情報XML](https://xml.kishou.go.jp/) の地震火山フィード（`eqvol.xml`、`eqvol_l.xml`）とVXSE51/52/53・VTSE41/51/52電文。 | [気象庁ホームページについて](https://www.jma.go.jp/jma/kishou/info/coment.html)を確認。行政機関の公式アプリと誤認されない表示を行い、配信を保証しない。 | Web版がXMLフィードを取得し、履歴・震源・規模・深さ・最大震度・細分区域・観測点・津波警報等・沿岸／沖合観測をEventID単位で統合する。取得不能を「津波の心配なし」と判定せず、未確認として表示する。 |
 | 気象庁 潮位観測情報 | [潮位観測情報](https://www.jma.go.jp/bosai/tidelevel/) の観測点一覧、最新時刻、日別実測潮位、年別天文潮位JSON。 | [気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)。リアルタイム値は速報値で、機器障害や通信異常等による異常値を含む場合があるため、公式画面の注意事項を優先する。 | 地震タブに公式観測点を表示し、選択した地点の直近24時間を最大720点へ間引く。実測潮位と毎正時の天文潮位を時刻補間して要約バーのグラフに重ね、1・6・12・24時間を切り替える。津波情報の発表有無には依存しない。 |
 | 気象庁 火山情報 | [噴火警報・噴火速報](https://www.jma.go.jp/bosai/volcano/) の全国現況JSON・火山一覧JSONと、気象庁防災情報XMLのVFVO50/51/52/53/54/55/56電文及び受信準備中のVFVO70電文。 | [気象庁ホームページについて](https://www.jma.go.jp/jma/kishou/info/coment.html)を確認。公式アプリと誤認されない表示を行い、避難・規制は自治体等の公式発表も確認するよう案内する。 | 全国の火山一覧と現在の警戒状況をコードで照合し、同一火山を1件に統合して警戒度順に表示する。地図記号は塗りつぶし三角形。選択火山に有効な降灰予報がある場合だけ、降灰と小さな噴石の予測範囲を地図へ重ね、要約バーの時刻スライダーで予測時間を手動選択する。直近XMLは関連発表として併記し、取得不能を平常とみなさない。2026年11月18日の公式コード表・サンプルに基づき新旧の火山灰予報と全国火山灰警報の受信を準備し、新表示は運用開始日時が未設定の間は無効とする。詳細は `docs/volcanic-ash-rollout.md` を参照。 |
@@ -31,9 +31,8 @@
 | `earthquake-areas.geojson` | 気象庁「[予報区等GISデータの一覧](https://www.data.jma.go.jp/developer/gis.html)」が公式配布する地震情報／細分区域。提供元と適用される利用条件は確認済み。 | 気象庁ホームページ利用規約。元データはJGD2011で、気象庁ページ記載の国土地理院承認番号・出典も引き継いで表示する。 | ShapefileからGeoJSONへ変換し、地震区域コード・名称と表示用属性を付加。現ファイルを作った配布ZIPの版、取得日、原ZIPのハッシュ、変換コマンドは未記録のため、提供元・利用条件とは別の再現性課題として次回更新時に生成工程へ取り込む。 |
 | `japan-prefectures.geojson` | 気象庁「[予報区等GISデータの一覧](https://www.data.jma.go.jp/developer/gis.html)」の地震情報／都道府県等。取得元は`20190125_AreaInformationPrefectureEarthquake_GIS.zip`。2026-07-14取得時のSHA-256は`5f36a66e2a2bbdc2eb04d4c7be0dc9d710903040d4b721716a0b1368d80da235`。 | 気象庁ホームページ利用規約。元データはJGD2011で、気象庁ページ記載の国土地理院承認番号・出典も引き継いで表示する。 | `scripts/update-jma-static-data.mjs`がShapefileをMapshaperでトポロジーを保ちながら2%へ簡略化し、47都道府県のコード・名称を検証してGeoJSONへ変換する。 |
 | `jma-intensity-stations.json` | 気象庁「[震度観測点](https://www.data.jma.go.jp/eqev/data/intens-st/)」の[公開観測点JSON](https://www.data.jma.go.jp/eqev/data/intens-st/stations.json)と、[防災情報XML技術資料](https://xml.kishou.go.jp/tec_material.html)の2026-07-07版個別コード表（表24、4,360コード）を使用する。公開観測点JSONは4,368地点、SHA-256は`44a5add85563edbc87c3572bfe246a4837fb02c2803723ba8aabdcd89ebdbed6`。気象庁、地方公共団体、防災科研の観測点を含む。 | 気象庁ホームページ利用規約。観測点のコード、名称、表示用座標、都道府県コード、所属区分を利用する。 | `scripts/update-jma-static-data.mjs`が両資料を検証し、正規化した地点名が完全一致する4,326地点だけにコードを付与する。地点名が更新中などでコードと座標を安全に結合できない地点は、市町村内の別観測点へ推測置換せず未プロットにする。公式コード参照は`scripts/data/jma-intensity-station-codes-20260707.json`へ版固定し、Web版で使用する。 |
-| 地理院タイル（標準地図） | 国土地理院。`https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png` | [地理院タイル利用規約](https://maps.gsi.go.jp/help/termsofuse.html)および[地理院タイル一覧](https://maps.gsi.go.jp/development/ichiran.html)。出典「国土地理院」を表示し、該当する基本測量成果の利用条件を守る。 | `public/map-style.json`の背景地図として表示。データ自体の改変はせず、気象情報を上に重ねる。 |
+| 地理院タイル（地形・標高） | 国土地理院。色別標高図、陰影起伏図、全球版の陰影起伏図、標高タイル | [地理院タイル利用規約](https://maps.gsi.go.jp/help/termsofuse.html)・[地理院タイル一覧](https://maps.gsi.go.jp/development/ichiran.html) | 地形レイヤーや立体表示、地点の標高参照に使用する。地形タイルはブラウザ内で再利用する。[取得と再利用](docs/terrain-tile-loading.md) |
 | MapLibre GL JS | MapLibre。[GitHub](https://github.com/maplibre/maplibre-gl-js)、npm `maplibre-gl` | BSD 3-Clause。配布物に著作権表示・条件・免責を保持する。 | Web地図描画ライブラリとして利用。 |
-| `demotiles.maplibre.org` | MapLibre [demo tiles repository](https://github.com/maplibre/demotiles) | リポジトリはBSD 3-Clauseだが、READMEはデモ・hello world・CI向けのサービスと説明しており、本番SLAや恒久利用を保証していない。 | Webの文字グリフURLに残存するため、一般公開前の未解決事項。 |
 
 ## 外部GISレイヤー
 
@@ -90,7 +89,7 @@
 
 ## 地図配信の公開前条件
 
-- WebはMapLibreの文字グリフを`demotiles.maplibre.org`から取得している。一般公開前に、使用フォントの再配布ライセンスを確認したうえでグリフを自前配信するか、外部グリフを必要としないレイヤー構成へ変更する。
+- アプリの地図スタイルはMapLibreのデモグリフを参照しない。
 - APIキーや配信サービスの秘密情報は、ソース、地図スタイル、Git履歴へ保存しない。
 - 外部URLの可用性は保証されない。取得失敗時は古い情報を最新として扱わず、取得状態を表示する。
 
