@@ -462,6 +462,8 @@ function renderSettingsChangelog() {
   closeList();
   if (entryOpen) html.push("</section>");
 
+  container.lang = "ja";
+  container.setAttribute("data-i18n-ignore", "");
   container.innerHTML = html.join("");
   container.dataset.rendered = "true";
 }

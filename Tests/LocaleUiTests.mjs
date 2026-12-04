@@ -22,6 +22,15 @@ for (const entry of [...UI_EN_ENTRIES, ...SCIENCE_EN_ENTRIES, ...CALCULATION_EN_
 }
 
 const examples = new Map([
+  ["地図範囲を保存済み · 拡大率 5.2", "Map view saved · Zoom 5.2"],
+  ["Warnings and advisoriesを選択または入れ替え", "Select or swap Warnings and advisories"],
+  ["40°C以上", "40 °C or higher"],
+  ["-25°C以下", "-25 °C or lower"],
+  ["。2日前以前の震源要素は暫定値で、後日変更される場合があります。", ". Hypocenter parameters for two or more days ago are provisional and may be revised."],
+  ["2026/12/03〜2026/12/04：P2P地震情報で補完しています。気象庁の公開後に置き換えます。", "2026/12/03–2026/12/04: Supplemented with P2P Quake reports. Replaced with JMA data once published."],
+  ["ほか3種類", "3 more"],
+  ["有効期限の記載がない速報は、発表から3時間まで表示します。", "Bulletins without an expiry are shown for 3 hours after issue."],
+  ["全般気象解説情報(大雨)", "National weather commentary (heavy rain)"],
   ["気象庁 ↗", "JMA ↗"],
   ["気象庁 防災情報XML「府県天気予報・府県週間天気予報」", "JMA Disaster Information XML: local and weekly forecasts"],
   ["縦長 1080 × 1350px・100地点掲載", "Portrait 1080 × 1350px · 100 stations included"],
