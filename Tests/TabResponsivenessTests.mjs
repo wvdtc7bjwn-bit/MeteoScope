@@ -73,6 +73,7 @@ const context = vm.createContext({
   weatherMap: { setMode: (mode) => modes.push(mode), setCommunityReportsVisible: noop },
   tabControls: { setActiveButton: noop },
   isRainRadarActive: () => false,
+  syncEewWaveAnimation: noop, focusEewOnce: noop,
   ...Object.fromEntries(["syncTyphoonRadarOverlayButton", "renderCommunityReportLayerToggle",
     "syncSkiResortUi",
     "syncEarlyWarningRefreshTimer", "invalidateScheduledMapRender", "invalidateScheduledPanelRender",
@@ -287,7 +288,8 @@ const focusCtx = vm.createContext({
   earthquakeContentMode: 'earthquake', earthquakeView: 'recent', recentEarthquakeScope: 'japan',
   earthquakeNearbySearchActive: false, earthquakeSummaryPage: 'earthquake', console,
   yieldAfterPaint: () => new Promise(resolve => focusPaints.push(resolve)),
-  getDisplayedEewEvents: () => [],
+  getDisplayedEewEvents: () => [], continuedEewWaves: [],
+  focusEewOnce: () => focused.push('eew'),
   focusSelectedEarthquake: () => focused.push('earthquake'),
   focusSelectedTyphoon: () => focused.push('typhoon'),
   weatherMap: { whenCameraIdle: () => new Promise(resolve => { releaseCamera = resolve; }) }
@@ -341,6 +343,12 @@ focusCtx.scheduleTabAutoFocus('earthquake', 2);
 focusPaints.shift()(); await new Promise(setImmediate);
 focusPaints.shift()(); await focusCtx.tabAutoFocusSettled;
 assert.equal(focused.length, 1, 'returning to world earthquakes must preserve its camera');
+
+focusCtx.continuedEewWaves = [{ eventId: "wave-only", waveOnly: true }];
+focusCtx.scheduleTabAutoFocus('earthquake', 2);
+focusPaints.shift()(); await new Promise(setImmediate);
+focusPaints.shift()(); await focusCtx.tabAutoFocusSettled;
+assert.equal(focused.at(-1), 'eew', 'continuing waves take priority over the ordinary earthquake focus');
 
 const cameraListeners = new Map();
 const cameraCtx = vm.createContext({map: {

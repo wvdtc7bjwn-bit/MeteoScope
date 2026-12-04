@@ -70,4 +70,32 @@ language = "en";
 assert.equal(frame(one).features[0].properties.positionLabel, "Single-station detection / initial estimate");
 assert.equal(frame(plumOnly).features[0].properties.positionLabel, "Assumed position");
 assert.equal(frame(level).features[0].properties.positionLabel, "Hypocenter under investigation");
+
+const cameraMoves = [];
+const final = createLocalEewTestEvent("final", { now });
+let finishLoadingTravelTimes;
+Object.assign(context, {
+  activeMode: "earthquake",
+  eewMapEvents: [final],
+  document: { hidden: false },
+  userCameraRevision: 0,
+  jma2001WaveDistanceCalculator: () => {},
+  loadJma2001WaveDistanceCalculator: () => new Promise(resolve => { finishLoadingTravelTimes = resolve; }),
+  unwrapLongitudeNear: longitude => longitude,
+  fitToCoordinates: coordinates => cameraMoves.push({ type: "fit", coordinates }),
+  flyToLocation: coordinates => cameraMoves.push({ type: "fly", coordinates })
+});
+vm.runInContext(source.slice(source.indexOf("async function focusEmergencyEarthquakeWarning("), source.indexOf("function setEmergencyEarthquakeWarnings(")), context);
+await context.focusEmergencyEarthquakeWarning(final);
+assert.equal(cameraMoves.at(-1).type, "fit", "最終報から表示するときは描画する波面を含める");
+assert.equal(cameraMoves.at(-1).coordinates.length, 8, "P波とS波の両方を表示範囲に使う");
+await context.focusEmergencyEarthquakeWarning({ ...final, isFinal: false });
+assert.equal(cameraMoves.at(-1).type, "fly", "続報を待っているときは従来どおり震源へ移動する");
+
+context.jma2001WaveDistanceCalculator = null;
+const delayedFocus = context.focusEmergencyEarthquakeWarning(final);
+context.userCameraRevision += 1;
+finishLoadingTravelTimes();
+await delayedFocus;
+assert.equal(cameraMoves.length, 2, "走時表の読み込み中に手動で地図を動かしたら再フォーカスしない");
 console.log("EEW marker: evaluated dotted/yellow/label styles, one-to-multiple replacement, P/S gates, PLUM distinction, absent coordinates, cancellation and English labels passed");

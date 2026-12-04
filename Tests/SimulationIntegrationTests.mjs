@@ -68,6 +68,15 @@ assert.equal(wavesAt(448).features.filter(f => f.properties.waveType).length, 0)
 assert.equal(wavesAt(900).features.filter(f => f.properties.waveType).length, 0, "no frozen boundary circles at late times");
 assert.equal(JSON.stringify(wavesAt(249)), beforeLimit, "rewind restores both fronts after they left the range");
 assert.equal(mapCtx.createEewFeatureCollection([live], 600000).features.filter(f => f.properties.waveType).length, 0, "the shared live EEW renderer also omits unsupported distances");
+const continued = { ...live, waveOnly: true };
+let inRange = false;
+let continuedFrame = mapCtx.createEewFeatureCollection([continued], 400000, () => { inRange = true; });
+assert.deepEqual(Array.from(continuedFrame.features, f => f.properties.waveType), ["S"], "P wave ends first and no expired EEW marker remains");
+assert.equal(inRange, true);
+inRange = false;
+continuedFrame = mapCtx.createEewFeatureCollection([continued], 600000, () => { inRange = true; });
+assert.equal(continuedFrame.features.length, 0);
+assert.equal(inRange, false, "animation stops when both waves have reached the travel table limit");
 
 const sources = new Map(); const layers = new Map([["eew-wave-fill", {}]]); const listeners = new Map();
 const canvas = { style: { cursor: "" } };
