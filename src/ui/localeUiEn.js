@@ -91,6 +91,62 @@ Wolfxへ再接続中|Reconnecting to Wolfx
 よく見る地域を保存し、お知らせ通知の受信を設定します。|Save areas you check often and manage announcement notifications.
 ログイン状態や、MeteoScopeアカウントの登録情報を確認します。|Check your sign-in status and MeteoScope account details.
 使い方、情報の出典、利用条件や更新履歴を確認できます。|Find help, data sources, terms of use and update history.
+起動時の表示・メニュー・外観|Startup, feature menu and appearance
+起動時の表示、機能メニュー、外観や言語を設定します。|Choose what opens at startup, customize the feature menu, and change the appearance or language.
+起動時の表示|Startup view
+最初のタブと地図範囲|Initial tab and map view
+最初に開くタブ|Tab to open at startup
+前回のタブ|Last used tab
+最初に表示する地図|Map view at startup
+標準の日本周辺|Default view of Japan
+保存した地図範囲|Saved map view
+前回の地図範囲|Last used map view
+今の地図範囲を保存|Save current map view
+地図範囲はまだ保存されていません。|No map view has been saved yet.
+次回の起動から適用します。リンクで指定されたタブを優先します。地図範囲はこの端末内に保存します。|Applies the next time the app opens. A tab specified in a link takes priority. The map view is saved on this device.
+今の地図範囲を保存しました。|Current map view saved.
+地図の読み込み完了後にお試しください。|Try again after the map has loaded.
+標準に戻しました。|Defaults restored.
+機能メニューの編集|Customize feature menu
+表示する機能・お気に入り|Visible features and favorites
+お気に入りを先頭に表示します。並び順はメニューの長押しで変更できます。設定は常に表示します。|Favorites appear first. Press and hold an item in the menu to reorder it. Settings is always visible.
+表示|Show
+お気に入り|Favorite
+表示・お気に入りを標準に戻す|Reset visibility and favorites
+背景の透け具合|Background transparency
+半透明|Translucent
+不透明|Opaque
+要約パネル、下部ボタン、時計、地図上のボタン、メニュー、モーダルの背景にまとめて反映します。文字やアイコンの濃さは変わりません。|Applies to the backgrounds of summary panels, bottom tabs, the clock, map controls, menus and dialogs. Text and icons keep their opacity.
+半透明の濃さ|Background opacity
+ぼかしの強さ|Blur strength
+強い|Strong
+スライダーを動かすと、その場で見た目を確認できます。|Move the sliders to preview the changes.
+背景を標準に戻す|Reset background appearance
+情報量・操作・地形・配色|Map details, controls, terrain and colors
+地図の情報量や操作、配色と地形の見え方を設定します。|Adjust the information shown on the map, map controls, colors and terrain.
+地図の操作|Map controls
+自動フォーカス・地図移動の速さ|Automatic focus and map movement speed
+地震選択時に自動フォーカス|Focus the map when selecting an earthquake
+地震フォーカスの拡大率|Earthquake focus zoom
+広め|Wider view
+詳しく|Closer view
+震源と観測点が収まる範囲で拡大します。緊急地震速報の自動フォーカスは地震設定で管理します。|The map zooms to fit the epicenter and observation stations. Manage automatic focus for earthquake early warnings in Earthquake settings.
+津波情報を開くと発表沿岸に移動|Focus on affected coasts when opening tsunami information
+地図移動の速さ|Map movement speed
+ゆっくり|Slow
+速い|Fast
+アニメーションなし|No animation
+地図の情報量|Map details
+AMeDASの表示・行政界|AMeDAS display and administrative boundaries
+AMeDASの地点名を表示|Show AMeDAS station names
+AMeDASの数値を表示|Show AMeDAS readings
+AMeDASの表示サイズ|AMeDAS marker size
+小さい|Small
+大きい|Large
+数値を非表示にすると丸い観測点で表示します。地点名は従来と同じ拡大率から表示します。風向・風速の矢印表示は維持します。|When readings are hidden, stations appear as dots. Station names still appear at the same zoom level, and wind arrows remain visible.
+行政界を表示|Show administrative boundaries
+行政界の濃さ|Boundary opacity
+やや薄い|Medium
 地図・表示|Map & Display
 地域・通知|Areas & Notifications
 アカウント|Account
@@ -583,6 +639,17 @@ JVDNの火山ページを開く|Open the JVDN volcano page
 現在地の防災情報|Local disaster information
 更新時刻を取得中...|Checking update time…
 気象庁 震度データベース|JMA seismic intensity database
+1か月|1 month
+1年|1 year
+10年|10 years
+全期間|All time
+検索期間（終了日を基準）|Search period ending on the selected date
+マグニチュード（M以上）|Min. magnitude
+深さ（km以内）|Max. depth (km)
+深さの色分け|Depth color scale
+震源の深さ（km）|Hypocenter depth (km)
+浅い → 深い|Shallow → Deep
+P2P地震情報 ↗|P2P Quake ↗
 1919年〜2日前・震度1以上の地震を検索|Search earthquakes with intensity 1 or higher, from 1919 to two days ago
 気象庁の震度データベースを検索します。通信障害時は、保存データで代替した期間と更新日時を表示します。|Search the JMA seismic intensity database. If cached data is used during a connection failure, its coverage period and update time are shown.
 例：能登、宮城県沖|Example: Noto, off Miyagi
@@ -1130,7 +1197,7 @@ localhostでは先行機能を利用できます。|Early-access features are av
 このアカウントはアーリーアクセスを利用できます。|Early access is enabled for this account.
 更新履歴|What’s new
 更新履歴を読み込んでいます…|Loading update history…
-日付ごとの機能追加・改善・修正|Features, improvements and fixes by date
+日付ごとの機能追加・改善・修正|Release notes by date (in Japanese)
 同意画面に戻る|Return to consent screen
 技術基盤|Technology
 気象・防災データ|Weather and safety data
@@ -1237,6 +1304,95 @@ P2P地震情報で補完|Supplemented with P2P Quake reports
 P2P地震情報を取得中です。|Loading recent P2P Quake reports.
 P2P地震情報で補完しています。気象庁の公開後に置き換えます。|Supplemented with P2P Quake reports. Replaced with JMA data once published.
 P2Pの最新情報を一部取得できませんでした。取得済み分を表示しています。|Some recent P2P reports could not be retrieved. Showing available data.
+気象解説情報|Weather commentary
+気象防災速報|Flash weather bulletins
+府県|Prefecture
+再読込|Refresh
+すべての地域|All areas
+現在地の地域を確認中…|Finding your area…
+現在地の地域を特定できませんでした。|Could not determine your area.
+現在地を取得すると、対象の地方・府県を表示します。|Use your location to find reports for your region and prefecture.
+表示対象の速報はありません。|No bulletins to display.
+現在地に対応する最近の発表はありません。|No recent reports for your area.
+取得できる最近の発表はありません。|No recent reports are available.
+一部の情報を取得できませんでした。最新の発表は気象庁で確認できます。|Some information could not be loaded. Check JMA for the latest reports.
+発表を取得できませんでした。|Could not load reports.
+気象庁の発表一覧 ↗|JMA bulletin list ↗
+出典・気象庁 XML ↗|Source: JMA XML ↗
+有効期限|Valid until
+・訂正|· Correction
+気象概況|Weather overview
+補足事項|Additional information
+突風|Wind gusts
+降ひょう|Hail
+発表本文は気象庁の日本語原文です。|The bulletin text is the original Japanese from JMA.
+気象庁の英語版警報・注意報 ↗|JMA warnings and advisories in English ↗
+防災AIチャット（アーリーアクセス）|Disaster AI Chat (early access)
+防災AIチャット（先行機能）|Disaster AI Chat (early access)
+防災AIチャットは、天気予報、早期注意情報、警報・注意報、地震・津波、アメダス、台風、火山、潮位、指定河川洪水予報など、MeteoScopeが取得する資料を説明・翻訳する補助機能です。雨雲・雷・衛星画像・キキクルは配信時刻を確認できます。河川の情報は、取得した指定河川洪水予報の範囲で回答します。|Disaster AI Chat helps explain and translate information retrieved by MeteoScope, including forecasts, early warning information, warnings and advisories, earthquakes, tsunamis, AMeDAS, typhoons, volcanoes, tides and designated river flood forecasts. It can check the publication times of radar, lightning, satellite imagery and Kikikuru risk maps. River answers are limited to the designated river flood forecasts retrieved by the app.
+自治体の避難指示、避難所の開設状況、避難経路、天気図、高層観測、緊急地震速報は回答対象外です。警報の解除時刻、地震の発生、独自の津波到達時刻は予測しません。南海トラフ地震臨時情報などの公式ページには過去の発表も掲載されます。AIの回答には誤りが含まれる場合があるため、重要な判断では出典と発表時刻を確かめ、最新の公式情報をご利用ください。|The chat does not answer questions about municipal evacuation orders, shelter availability, evacuation routes, weather charts, upper-air observations or earthquake early warnings. It does not predict when warnings will be lifted, when earthquakes will occur or how long tsunamis will take to arrive. Official pages, including those for Nankai Trough Earthquake Extra Information, also show past bulletins. AI answers may contain errors. For important decisions, check the source and issue time and use the latest official information.
+利用にはアカウントへのログイン、アーリーアクセスの利用許可、送信前の確認が必要です。AIを使う回答は1アカウントにつき1日10回までで、日本時間9時にリセットします。AIを呼び出さない回答は回数に含まず、AIの利用上限に達した後も利用できます。AIの処理を開始した後に失敗した場合も回数に含みます。サービス全体のAI利用枠に達した場合はAI回答の受付を停止します。個人情報、秘密情報、第三者の権利を侵害する内容は入力しないでください。|You must sign in, have early access permission and confirm before sending. Each account can receive up to 10 AI answers per day, resetting at 09:00 JST. Answers that do not call AI do not count and remain available after you reach the limit. Failures after AI processing begins count toward the limit. If the service-wide allowance is exhausted, AI requests stop. Do not enter personal or confidential information or content that infringes third-party rights.\u0020
+本サービスは非公式の情報閲覧支援ツールです。通知は補助機能であり、到達時刻や到達そのものを保証しません。避難、安全、運行その他の重要な判断では、気象庁・自治体等の公式発表を確認してください。|This unofficial service helps users view information. Notifications are supplementary, and their delivery or timing is not guaranteed. For evacuation, safety, transport and other important decisions, check official announcements from JMA, local authorities and other official sources.
+情報の出典と加工|Data sources and processing
+出典：気象庁ホームページ・気象データ高度利用ポータルサイト。地震情報はP2P地震情報のリアルタイム配信と気象庁防災情報XMLを利用します。津波情報はP2P地震情報とWolfxを受信し、気象庁防災情報XMLで発表内容を照合・補完します。新着の内容を確認中の場合は、その旨を表示します。MeteoScopeは公開データをもとに区域照合、地図への重ね合わせ、配色変換、ランキング化を行います。表示はMeteoScopeによる加工結果であり、気象庁が作成・保証した画面ではありません。|Sources include the JMA website and its meteorological data portal. Earthquake information uses the P2P Quake live feed and JMA Disaster Information XML. Tsunami information is received from P2P Quake and Wolfx and cross-checked and supplemented with JMA XML. The app indicates when a new report is being checked. MeteoScope matches areas, overlays data on maps, applies colors and produces rankings using public data. These displays are produced by MeteoScope and are not created or guaranteed by JMA.
+台風タブの海外モデル資料にはECMWF IFS ENS、IFS HRES、AIFS ENS、AIFS SingleとNOAA/NCEP GEFSの熱帯低気圧進路データを使用し、MeteoScopeがJSONへ変換してモデル別に地図表示します。ECMWFデータは© European Centre for Medium-Range Weather Forecasts (ECMWF), Source: www.ecmwf.int、CC BY 4.0に基づく加工済みデータです。GEFSデータはNOAA/NCEPを出典とする加工済み公開データであり、NOAAによるMeteoScopeの推奨・提携を意味しません。海外モデル資料と発達候補の進路は数値予報の参考情報であり、台風発生の確定情報や気象庁の公式な台風進路予報ではありません。|The Typhoon tab uses tropical cyclone tracks from ECMWF IFS ENS, IFS HRES, AIFS ENS and AIFS Single, and from NOAA/NCEP GEFS. MeteoScope converts them to JSON and maps them by model. ECMWF data is adapted under CC BY 4.0. © European Centre for Medium-Range Weather Forecasts (ECMWF), Source: www.ecmwf.int. GEFS is adapted public data from NOAA/NCEP and does not imply NOAA endorsement or partnership. Model tracks, including possible developments, are available for reference as numerical forecasts. They do not confirm that a typhoon will form and are not official JMA track forecasts.
+衛星画像とスキー場の数値予報|Satellite imagery and ski resort model forecasts
+衛星表示は気象庁「ひまわり」の配信画像を使います。全球はひまわりから見える範囲です。トゥルーカラー再現画像の出典：|The satellite view uses JMA Himawari imagery. The full-disk view covers the area visible from Himawari. True-color imagery source: \u0020
+アメダスのスキー場レイヤーは、11月から5月まで利用できるアーリーアクセス機能です。施設の位置には|The AMeDAS ski resort layer is an early access feature available from November through May. Resort locations use adapted data from\u0020
+の加工データ（ODbL 1.0）を使用します。| (ODbL 1.0). MeteoScope uses\u0020
+を通じてECMWF、NOAA、DWDの格子点の数値予報を取得し、気温・積雪深・風速などを表示します。値はモデルの格子点を表すもので、現地の積雪・雪質・営業状況の確認には各施設の案内をご利用ください。| to retrieve ECMWF, NOAA and DWD grid-point forecasts for temperature, snow depth, wind speed and other variables. Values represent model grid points. Check the resort's own information for local snow depth, snow conditions and operating status.
+利用者による現在地の投稿|User reports of local conditions
+現在地の天気、桜・紅葉・積雪の状況、体感、気温、危険情報、短文は利用者の投稿であり、気象庁・自治体・MeteoScopeが観測または確認した情報ではありません。投稿者はログイン中に自分の投稿を削除できます。投稿は12時間後に表示対象外となり、その後順次削除されます。投稿は緊急通報や安全判断には使用せず、公式情報と現地の状況を確認してください。虚偽、なりすまし、危険をあおる投稿、個人情報、URL、第三者の権利を侵害する内容、差別・脅迫・違法な内容を禁止します。|Reports about local weather, blossoms, autumn foliage, snow cover, perceived conditions, temperature, hazards and short messages are submitted by users. JMA, local authorities and MeteoScope do not observe or verify them. Signed-in users can delete their own posts. Posts stop appearing after 12 hours and are then deleted in due course. Do not use posts to report emergencies or make safety decisions. Check official information and local conditions. False statements, impersonation, posts encouraging dangerous behavior, personal information, URLs, infringement, discrimination, threats and unlawful content are prohibited.
+サポート画面は、操作の相談、不具合報告、改善要望の受付を目的とし、緊急連絡や救助要請の窓口ではありません。緊急時は気象庁、自治体、警察・消防その他の適切な公式窓口へ連絡してください。|Support accepts questions about using the app, bug reports and suggestions. It does not handle emergency contacts or rescue requests. In an emergency, contact JMA, local authorities, police, fire services or another appropriate official channel.
+送信内容はサポート対応と改善の確認に使用します。秘密鍵、パスワード、正確な住所その他の個人情報を入力しないでください。回答を希望する場合のみ任意でメールアドレスを入力でき、管理者がサポート回答の連絡先として使用します。対応状況は送信した端末でも確認できますが、端末内の受付履歴は送信から30日後に削除されます。|Submissions are used to provide support and evaluate improvements. Do not enter private keys, passwords, exact addresses or other personal information. If you want a reply, you may give an email address for the administrator to contact you. You can check the status on the device you submitted from. The local ticket history is deleted 30 days after submission.
+利用上の注意|Important information
+公開元の変更、通信障害、端末設定等により情報が遅延・欠落する場合があります。|Information may be delayed or missing due to provider changes, connectivity problems, device settings or other factors.
+「最新性を確認できていません」と表示された情報は、公式サイトで最新発表を確認してください。|If the app cannot verify that information is current, check the official site for the latest announcement.
+防災マップの自治体資料は、リンク先で最新版をご確認ください。自分のPDF・画像を開く場合は、利用に必要な権限をご確認ください。目印・メモは利用者が端末内で管理します。|Check the linked municipal source for the latest hazard map. Make sure you have permission to use any PDF or image you open. You manage markers and notes on your device.
+アーリーアクセスは管理者が許可したMeteoScopeアカウントで利用できる開発中の機能です。予告なく内容の変更、提供の中断または終了を行う場合があります。|Early access features are in development and available to accounts approved by the administrator. They may change, be suspended or end without notice.
+利用にあたって|Conditions of use
+本サービスや情報提供元への過度な負荷、不正アクセス、機能の妨害、法令または第三者の権利を侵害する行為を禁止します。表示の正確性、完全性、即時性および継続性は保証されません。法令上認められる範囲で、利用または利用不能により生じた損害について開発者は責任を負いません。内容は必要に応じて変更する場合があります。|Excessive load on the service or its providers, unauthorized access, interference, unlawful conduct and infringement of third-party rights are prohibited. Accuracy, completeness, timeliness and continued availability are not guaranteed. To the extent permitted by law, the developer is not liable for damages caused by use of or inability to use the service. The content may change as needed.
+防災クイズとランキング|Disaster preparedness quiz and rankings
+クイズは学習用であり、資格認定や災害時の判断を代替しません。|The quiz is for learning and does not substitute for certification or decisions during a disaster.
+共有ランキングへの参加は任意です。正解1問を1点として、日本時間の当日中に獲得した難易度別の合計得点、表示名、達成日を他の利用者へ公開します。|Participation in the shared rankings is optional. Each correct answer earns one point. The day's total for each difficulty, display name and date achieved are visible to other users. Dates are in JST.
+ランキングは日本時間の日付ごとに更新され、前日以前のランキング記録は削除されます。|Rankings reset by date in JST. Records from prior days are deleted.
+なりすまし、攻撃的な表示名、自動回答、サービス妨害その他の不正利用は禁止します。不正と判断した記録やアカウントは非表示・削除する場合があります。|Impersonation, offensive display names, automated answers, service disruption and other abuse are prohibited. Records or accounts found to be abusive may be hidden or removed.
+通信障害や保守により記録されない場合があります。順位や記録の永続性を保証せず、賞品や金銭的価値はありません。|Scores may not be recorded during outages or maintenance. Rankings and records are not guaranteed to persist and have no prizes or monetary value.
+気象庁ホームページ利用規約|JMA website terms of use
+国土地理院・地理院タイル|Geospatial Information Authority of Japan (GSI Tiles)
+J-SHIS主要活断層帯（防災科学技術研究所）|J-SHIS Major Active Fault Zones (NIED)
+J-SHIS利用規約|J-SHIS terms of use
+アーリーアクセスの利用が許可されたMeteoScopeアカウントで、天気予報、警報・注意報、地震・津波、アメダス、台風、指定河川洪水予報などについて質問できます。 質問すると、選択した市区町村、情報の種類、対象地震・津波予報区、回答言語、質問と直近の会話をMeteoScopeのAPIへ送信します。気象庁の値や解説から直接回答できる一部の質問ではAIを呼び出しません。AIを呼び出さない照会は、1日10回のAI回答の上限に含まれません。|A MeteoScope account with early access can ask about weather forecasts, warnings and advisories, earthquakes and tsunamis, AMeDAS, typhoons, designated river flood forecasts and more. When you ask a question, the app sends the selected municipality, information type, earthquake or tsunami forecast area, response language, question and recent conversation to the MeteoScope API. Some questions can be answered directly from JMA data or explanations without AI. These do not count toward the limit of 10 AI answers per day.
+AIによる回答では、質問と直近の会話、選択内容に応じた公開資料をCloudflare Workers AI（Gemma 4）へ送信し、回答生成に使用します。端末の正確な位置、アカウントIDや認証情報は推論の入力に含めません。質問欄には住所、氏名、連絡先などの個人情報を入力しないでください。自動検査だけですべての個人情報を除去できるものではありません。|To generate AI answers, the question, recent conversation and relevant public sources are sent to Cloudflare Workers AI (Gemma 4). Exact device location, account IDs and credentials are excluded from inference inputs. Do not enter personal information such as addresses, names or contact details. Automated checks cannot remove all personal information.
+質問・会話・回答の本文はMeteoScopeのデータベースや診断ログへ保存しません。会話は表示中の画面のメモリで保持し、閉じると消去します。AI回答の利用上限を管理するため、日付とアカウントIDから算出した識別子、回数、AI使用量、ランダムな予約IDと処理状態、当日の受付停止状態、更新時刻をCloudflare D1へ保存します。保存期間の目安は7日間で、その後の日次の初回AI利用時に古い記録を削除します。Cloudflareでの取扱いには、以下の方針が適用されます。|MeteoScope does not store question, conversation or answer text in its database or diagnostic logs. The conversation is held in memory while the screen is open and cleared when it closes. To enforce usage limits, Cloudflare D1 stores an identifier derived from the date and account ID, counts, AI usage, a random reservation ID and processing status, the daily suspension state and the last update time. Records are normally retained for about seven days. Older records are removed on the first AI use of a subsequent day. Cloudflare handles the data under the following policy.\u0020
+Workers AIのデータ利用方針|Workers AI data usage policy
+送信内容の取扱い（プライバシーポリシー）|How submissions are handled (Privacy Policy)
+サポート|Support
+MeteoScopeは気象庁その他の行政機関が提供する公式アプリではありません。広告目的の追跡、第三者広告SDK、データ販売は行いません。|MeteoScope is not an official app from JMA or another government agency. It does not track users for advertising, use third-party ad SDKs or sell data.
+サーバーへ保存する情報|Information stored on servers
+お知らせ通知を有効にした場合、管理者からの案内を届けるため、ブラウザのPush購読情報、登録・更新時刻と配信設定をCloudflare D1へ保存します。通知の購読情報に現在地、通知対象区域や警報状態は含めません。気象警報・地震・緊急地震速報のWebプッシュは配信しません。|If you enable announcement notifications, the browser push subscription, registration and update times, and delivery preferences are stored in Cloudflare D1 so the administrator can send notices. The subscription does not contain your location, notification areas or warning status. The app does not send weather warnings, earthquakes or earthquake early warnings as web push notifications.
+MeteoScopeアカウントを作成すると、アカウントID、公開用表示名、ソルトと秘密のpepperを用いて処理したパスワードハッシュ、セッションのトークンをハッシュ化した値と有効期限、利用状況をCloudflare D1へ保存します。アーリーアクセス利用許可がある場合は、その許可状態も保存します。共有ランキングに参加した場合は、難易度、サーバー採点済み得点、当日合計得点、挑戦回数、達成時刻も保存します。平文パスワードは保存しません。ランキングでは表示名、難易度、当日の合計得点、達成日を公開し、内部のアカウントIDや日次アクティブ記録は公開しません。|When you create an account, Cloudflare D1 stores the account ID, public display name, a password hash processed with a salt and secret pepper, hashes of session tokens and their expiration times, and usage records. Early access permissions are also stored when applicable. If you join the shared rankings, the app stores difficulty, server-graded scores, the day's total scores, attempt counts and achievement times. Plaintext passwords are never stored. Rankings show the display name, difficulty, daily total score and achievement date. Internal account IDs and daily activity records are private.
+アカウント情報でアイコン画像を登録した場合、端末で中央を正方形に切り抜き、縮小した画像をCloudflare D1へ保存します。元画像や位置情報などの画像メタデータは送信しません。アイコン画像はログイン中の本人のアカウント情報に表示します。投稿時に公開を選択した場合は、その時点の登録画像を投稿の有効期間中に表示します。投稿を削除したり、登録画像を変更・削除したりすると、投稿での画像の配信も終了します。表示名は設定から変更でき、ランキングと投稿にも反映されます。|If you register an account picture, the device crops the center to a square and downsizes it before storage in Cloudflare D1. Neither the original image nor metadata such as location is sent. The picture appears in your account details while signed in. If you choose to publish it with a post, the picture registered at the time is displayed for the life of that post. Deleting the post or changing or removing your picture stops it from being served with the post. You can change your display name in Settings. The change is reflected in rankings and posts.
+ログイン済みのMeteoScopeアカウントで「現在地の様子」を投稿した場合、公開用表示名、選択した天気または桜・紅葉・積雪の状況、体感、任意の気温、選択式の危険情報、80文字以内の短文、地域名、約2km単位に丸めた位置、投稿・有効期限をCloudflare D1へ保存し、雨雲レーダー上で公開します。正確な位置は端末内で丸めてから送信し、写真は送信しません。短文にはURLや個人情報を入力しないよう案内し、URLを含む投稿は拒否します。アーリーアクセス認証の有無は投稿権限に影響しません。|If you post local conditions while signed in, Cloudflare D1 stores your public display name, selected weather or blossom, foliage or snow-cover condition, perceived conditions, optional temperature, selected hazard information, a message of up to 80 characters, area name, location rounded to roughly 2 km, and posting and expiration times. The post is public on the radar map. Exact location is rounded on your device before sending. Photos are not sent. The app asks you to omit URLs and personal information and rejects posts containing URLs. Early access status does not affect permission to post.
+登録・ログイン・結果送信の濫用防止のため、送信元IPアドレスを秘密鍵で一方向変換した短期識別子と回数をレート制限期間だけ保存します。元のIPアドレスや変換用秘密鍵をD1へ保存しません。|To prevent abuse of registration, sign-in and result submission, we store a short-lived identifier derived from the originating IP address using a keyed one-way transformation, along with a count, for the rate-limiting period only. The IP address and secret key are not stored in D1.
+サポート・ご意見を送信した場合、入力本文、分類、対象機能、任意の期待する結果、表示中のタブ、配色、表示言語、表示サイズ、送信時刻、受付番号および対応状況をCloudflare D1へ保存します。フォームは位置情報、氏名、住所、端末識別情報を自動で収集しません。回答を希望して任意入力されたメールアドレスは、管理者がサポート回答を行う連絡先としてのみ保存・使用します。メールアドレスや入力本文を、公開の受付状況APIから返すことはありません。|When you submit feedback or a support request, Cloudflare D1 stores your message, category, feature, optional expected result, active tab, theme, language, display size, submission time, ticket number and status. The form does not automatically collect location, name, address or device identifiers. If you optionally provide an email address for a reply, it is stored and used only so the administrator can respond. The public ticket-status API does not return the email address or submission text.
+位置情報と端末内の情報|Location and information stored on your device
+位置情報を許可すると、端末から取得した緯度経度を使って現在地の表示や市区町村の照合を行います。標高を参照する機能では、現在地に対応するタイル番号で国土地理院の標高タイルを取得します。「現在地の様子」を投稿するときは、位置を端末で約2km単位に丸めて送信します。|If you grant location access, latitude and longitude obtained from your device are used to show your location and identify the municipality. Features that use elevation request the corresponding GSI elevation tile by tile number. When posting local conditions, the device rounds your location to roughly 2 km before sending it.
+高層気象のGFS地点モデルを利用すると、地図で選んだ地点を0.25度格子に丸めた緯度経度をMeteoScopeのAPIへ送信します。スキー場の数値予報を開くと、選んだ施設の代表点の座標とモデル名をブラウザからOpen-Meteoへ送信します。Open-Meteoの無料APIでは、座標を含む場合がある通信ログを90日間保持すると案内しています。|When you use the upper-air GFS point model, the selected map location is rounded to a 0.25° grid and sent to the MeteoScope API. Opening a ski resort forecast sends the resort's representative coordinates and model name from the browser to Open-Meteo. Open-Meteo states that its free API retains communication logs, which may include coordinates, for 90 days.\u0020
+Open-Meteoの利用条件とプライバシー|Open-Meteo terms and privacy
+利用規約とプライバシーポリシーへの同意状態、配色や表示言語、マイエリアなどの設定はブラウザに保存します。ログインの維持にはCookieを使用し、GitHub Pages版では認証用トークンをタブのセッションストレージにも保存します。|The browser stores acceptance of the Terms of Use and Privacy Policy, theme, language, saved areas and other preferences. Cookies keep you signed in. The GitHub Pages version also stores the authentication token in the tab's session storage.
+防災マップで選んだPDF・画像とファイル情報、追加した目印・メモはブラウザの端末内ストレージに保存します。ファイルやメモをMeteoScopeのサーバーへ送信する処理はありません。現在の資料を「表示を解除」すると、そのファイルと目印を端末から削除します。|PDFs, images, file details, markers and notes added in Hazard Maps are stored in your browser on your device. Files and notes are not sent to MeteoScope servers. Clearing the current document removes the file and markers from the device.
+外部送信先|External recipients
+Cloudflareは、Web配信、API処理、アカウント・投稿などの保存と、AI回答の生成に使用します。|Cloudflare is used for web delivery, API processing, storage of accounts and posts, and AI answer generation.
+ブラウザ・OSのPush配信サービスは、お知らせ通知を届けるために使用します。|Browser and OS push services deliver announcement notifications.
+気象庁、国土地理院、P2P地震情報、Wolfx、USGS、Open-Meteoなどへ、表示に必要な公開データを取得するために接続します。ブラウザから直接接続する場合、IPアドレスやリクエスト内容が接続先に伝わります。|MeteoScope connects to JMA, GSI, P2P Quake, Wolfx, USGS, Open-Meteo and other providers to retrieve public data. When your browser connects directly, the provider receives your IP address and request details.
+防災マップの自治体資料や検索リンクなどを開くと、その外部サイトに移動します。検索リンクを選ぶと、選択した自治体・災害の種類を含む検索語が検索サービスに送信されます。リンク先での情報の取扱いは各サイトの方針をご確認ください。|Municipal hazard-map documents and search links open external sites. Selecting a search link sends search terms, including the municipality and hazard type, to the search service. Check each site's policy for how it handles information.
+保持期間と削除|Retention and deletion
+投稿者はログイン中に地図上の自分の投稿を削除できます。削除した投稿は公開表示とD1から取り除きます。|Signed-in users can delete their own posts from the map. Deleted posts are removed from public display and from D1.
+Web版のPush購読情報は通知を有効にしている間保持し、通知をOFFにした場合または配信サービスから無効と判定された場合に削除します。現在地の様子の投稿は12時間で表示対象外となり、定期処理でD1から順次削除します。投稿回数の日次カウンターは2日で削除します。サポート・ご意見は新しい250件を上限として保持し、上限を超えた最も古い内容から削除します。メールアドレスも同じ保持期間です。管理者が削除したサポート履歴は、入力本文・メールアドレスを含めてCloudflare D1から削除します。端末には受付番号、分類、対象機能、対応状況および管理者からの案内だけを最大8件、送信から30日間保存し、期限後の次回表示または状況更新時に削除します。ブラウザのサイトデータ削除でも直ちに消去できます。MeteoScopeアカウントは利用者がWebアプリ内の「アカウントと記録を削除」を実行するまで保持します。公開ランキング記録は日本時間の日付ごとに更新し、前日以前の行をD1から日次削除します。個々の非公開クイズ挑戦履歴は既定で15日、日次アクティブ記録は90日で自動削除します。アイコン画像はアカウント情報から削除できます。アカウント削除時にはアイコン画像、現在地の投稿、セッション、出題情報、挑戦履歴、当日ランキング、日次アクティブ記録を削除します。期限切れセッションと出題情報、期限切れレート制限識別子も削除対象です。|Web push subscriptions are retained while notifications are enabled and removed if disabled or deemed invalid by the provider. Local condition posts stop appearing after 12 hours and are periodically deleted from D1. Daily posting counters are deleted after two days. We retain up to the 250 newest support submissions, deleting the oldest entries above the limit. Email addresses follow the same retention rules. Support records deleted by the administrator, including messages and email addresses, are removed from Cloudflare D1. The device keeps only the ticket number, category, feature, status and administrator notices for up to eight tickets for 30 days after submission. Expired records are cleared the next time the view opens or the status is refreshed. Clearing browser site data removes them immediately. Accounts are retained until the user selects “Delete account and records” in the web app. Public rankings reset each day in JST and earlier rows are deleted daily from D1. Private quiz attempt records are automatically deleted after 15 days by default, and daily activity records after 90 days. You can remove your picture in account settings. Deleting your account removes your picture, local posts, sessions, quiz question records, attempts, current-day rankings and daily activity records. Expired sessions, quiz question records and rate-limiting identifiers are also subject to deletion.
+利用者の選択|Your choices
+通知、位置情報、MeteoScopeアカウント作成は任意です。許可・登録しなくても主要な気象情報とクイズを利用できます。MeteoScopeアカウントはWebアプリ内で削除できます。削除に関する問題は|Notifications, location access and creating a MeteoScope account are optional. Core weather information and the quiz are available without granting permissions or registering. You can delete an account in the web app. For help with deletion, contact\u0020
+から連絡してください。個人情報の取扱いや開示・訂正・削除等のご相談もサポートから受け付けます。秘密鍵、パスワードを公開フォームへ記載しないでください。|. Support also handles questions about personal information and requests for access, correction or deletion. Do not enter private keys or passwords in public forms.
 `.trim().split("\n").map((line) => line.split("|"));
 
 export const UI_EN_TRANSLATIONS = new Map(UI_EN_ENTRIES);
