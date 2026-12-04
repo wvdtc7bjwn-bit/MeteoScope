@@ -1,3 +1,6 @@
+import { formatJstDate } from "../utils/jstDateTime.js";
+import { getCurrentLanguage } from "./locale.js";
+
 const CLOCK_SEGMENTS = [
   "2,1 5,0 18,0 20,2 17,4 4,4",
   "19,3 21,5 21,16 19,18 17,16 17,5",
@@ -30,6 +33,45 @@ export function renderSevenSegmentClock(value) {
   return `<svg class="clock-seven-segment" viewBox="-1 0 ${offset + 2} 38" aria-hidden="true" focusable="false"><g transform="translate(6 0) skewX(-8)" fill="currentColor">${shapes}</g></svg><span class="clock-readable-time">${text}</span>`;
 }
 
+export function getNewYearCountdown(now = Date.now()) {
+  const [year, month, day] = formatJstDate(new Date(now).toISOString()).split("-").map(Number);
+  if (month === 1 && day === 1) return { year, days: 0, time: "00:00:00", isNewYearsDay: true };
+  if (month !== 12) return null;
+
+  const targetYear = year + 1;
+  const target = Date.parse(`${targetYear}-01-01T00:00:00+09:00`);
+  const seconds = Math.ceil((target - now) / 1000);
+  const time = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(value => String(value).padStart(2, "0"))
+    .join(":");
+  return { year: targetYear, days: Math.floor(seconds / 86400), time, isNewYearsDay: false };
+}
+
+function renderNewYearCountdown(now) {
+  const board = document.getElementById("new-year-countdown");
+  if (!board || document.hidden) return;
+
+  const countdown = getNewYearCountdown(now);
+  board.hidden = !countdown;
+  if (!countdown) return;
+
+  const isEnglish = getCurrentLanguage() === "en";
+  const title = document.getElementById("new-year-countdown-title");
+  const days = document.getElementById("new-year-countdown-days");
+  const time = document.getElementById("new-year-countdown-time");
+  const heading = countdown.isNewYearsDay
+    ? (isEnglish ? "Happy New Year" : "謹賀新年")
+    : (isEnglish ? `Until ${countdown.year}` : "年越しまで");
+  const dayLabel = countdown.days
+    ? `${countdown.days}${isEnglish ? "d" : "日"}`
+    : "";
+  const value = countdown.isNewYearsDay ? String(countdown.year) : countdown.time;
+  if (title.textContent !== heading) title.textContent = heading;
+  if (days.textContent !== dayLabel) days.textContent = dayLabel;
+  if (time.textContent !== value) time.textContent = value;
+  board.classList.toggle("is-new-year", countdown.isNewYearsDay);
+}
+
 export function startClock(elementId) {
   const element = document.getElementById(elementId);
   if (!element) return;
@@ -44,10 +86,12 @@ export function startClock(elementId) {
       second: "2-digit",
       hour12: false
     }).format(now);
-    face.innerHTML = renderSevenSegmentClock(value) || value;
+    const clockMarkup = renderSevenSegmentClock(value) || value;
+    face.innerHTML = clockMarkup;
     const displayTime = document.getElementById("clock-display-time");
-    if (displayTime) displayTime.innerHTML = renderSevenSegmentClock(value) || value;
-    const delay = Math.max(20, 1000 - (Date.now() % 1000) + 8);
+    if (displayTime) displayTime.innerHTML = clockMarkup;
+    renderNewYearCountdown(now.getTime());
+    const delay = Math.max(20, 1000 - (now.getTime() % 1000) + 8);
     timerId = window.setTimeout(update, delay);
   };
 

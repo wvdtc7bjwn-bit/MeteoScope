@@ -4492,10 +4492,11 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
   const currentIndex = isChartMode ? currentChartIndex : isSatelliteMode ? satelliteFrames.length - 1 : isLightningMode ? currentLightningIndex : isDistributionMode ? -1 : currentRadarIndex;
   const playing = isChartMode ? Boolean(state.weatherChartPlaying) : isSatelliteMode ? Boolean(satellite.playing) : isLightningMode ? Boolean(state.lightningPlaying) : isDistributionMode ? Boolean(state.weatherDistributionPlaying) : Boolean(state.radarPlaying);
   const activeMeta = frameMeta[activeIndex];
+  const loadingMarkup = loadingLabel ? buildMobileDockLoadingStatus(loadingLabel) : "";
   const timelineUnavailable = Boolean(loadingLabel) || (isChartMode ? state.weatherChartStatus : isSatelliteMode ? satellite.status : isLightningMode ? state.lightningStatus : isDistributionMode ? state.weatherDistributionStatus : status) === "error";
   const toolbar = renderMobileWeatherTimelineToolbar({ date: activeDate, time: compactWeatherTimeLabel(activeMeta?.title || "--:--", isSatelliteMode), kind: isSatelliteMode ? satelliteKind : (activeMeta?.meta || "--"), fullTime: activeMeta?.title || "--",
     playing, disabled: length < 2 || timelineUnavailable, index: activeIndex, length, currentIndex, satelliteArea: satellite.area,
-    mode: isChartMode ? "weather-chart" : isSatelliteMode ? "satellite" : isDistributionMode ? "weather-distribution" : "radar", loadingMarkup: loadingLabel ? buildMobileDockLoadingStatus(loadingLabel) : "" });
+    mode: isChartMode ? "weather-chart" : isSatelliteMode ? "satellite" : isDistributionMode ? "weather-distribution" : "radar", loadingMarkup: activeMeta ? "" : loadingMarkup });
   const range = length > 1
     ? buildWeatherTimeTimelineMarkup(
       frameMeta,
@@ -4528,6 +4529,7 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
       <div class="mobile-dock-weather-timeline mobile-weather-timeline-axis${loadingLabel ? " is-loading" : ""}" aria-busy="${loadingLabel ? "true" : "false"}">
         ${toolbar}
         ${range}
+        ${activeMeta ? loadingMarkup : ""}
       </div>
     </div>
   `;
