@@ -524,7 +524,7 @@ html[data-theme="light"] .cloud-atlas-term-card p { color: #475c6c; }
 html :is(#sidebar, #main-tabs, #mobile-context-dock, #map-legend, #map-utility-actions,
   .map-utility-menu-toggle, .map-locate-button, .map-community-report-button,
   .map-weather-distribution-toggle,
-  .map-world-typhoon-target-button, .map-settings-open-button, #clock, #map-attribution) {
+  .map-world-typhoon-target-button, #clock, #map-attribution) {
   background: var(--glass-shell-static-background) !important;
   box-shadow: none !important;
   filter: none !important;
@@ -563,7 +563,6 @@ html[data-theme="light"] :is(
   .map-weather-distribution-toggle,
 
   .map-world-typhoon-target-button,
-  .map-settings-open-button,
   #clock,
   #map-attribution
 ) {
@@ -1029,7 +1028,7 @@ focal-mechanism .focal-mechanism-source-panel[hidden] { display: none; }
   font-weight: 650;
   cursor: pointer;
 }
-.disaster-map-modes button[aria-selected="true"] { border-bottom-color: var(--modal-focus); color: var(--modal-foreground); }
+.disaster-map-modes button[aria-selected="true"] { border-bottom-color: currentColor; color: var(--modal-foreground); }
 .disaster-map-local, .hazard-directory { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; gap: 10px; }
 .disaster-map-local[hidden], .hazard-directory[hidden], .hazard-directory [hidden] { display: none !important; }
 .hazard-directory { color: var(--modal-foreground); }

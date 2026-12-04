@@ -145,6 +145,29 @@ assert.equal(worldRequests[0].aborted, true);
 resolveWorldRequest(events);
 await worldRequest;
 assert.equal(access.worldEarthquakeState, idleWorldEarthquakeState, "An earlier request cannot restore USGS after revocation");
+assert.equal(access.getDisplayedWorldEarthquakeId(), "");
+
+access.earlyAccessEnabled = true;
+access.selectRecentEarthquakeScope("world");
+const initialRequest = access.refreshWorldEarthquakes();
+resolveWorldRequest(events);
+await initialRequest;
+assert.equal(access.getDisplayedWorldEarthquakeId(), "us02", "the newest event is marked on first opening USGS");
+assert.equal(access.selectedWorldEarthquakeId, "", "the default marker does not pin the event");
+
+const newerEvent = { ...events[0], id: "newer", time: events[0].time + 1 };
+async function refreshUSGS(nextEvents) {
+  const request = access.refreshWorldEarthquakes({ force: true });
+  resolveWorldRequest(nextEvents);
+  await request;
+}
+await refreshUSGS([newerEvent, ...events]);
+assert.equal(access.getDisplayedWorldEarthquakeId(), "newer", "the default marker follows the newest event");
+access.selectedWorldEarthquakeId = "us01";
+await refreshUSGS([newerEvent, ...events]);
+assert.equal(access.getDisplayedWorldEarthquakeId(), "us01", "a manual choice stays selected while it is in the feed");
+await refreshUSGS([newerEvent, events[0]]);
+assert.equal(access.getDisplayedWorldEarthquakeId(), "newer", "an expired selection falls back to the newest event");
 
 const map = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const justExpired = { ...events[0], time: time - 3_600_001 };

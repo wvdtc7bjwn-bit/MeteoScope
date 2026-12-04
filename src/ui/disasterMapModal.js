@@ -1,7 +1,6 @@
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { setupMunicipalHazardMaps } from "./municipalHazardMaps.js";
 
-const PAGE_GAP_PX = 12;
 const MAX_RENDER_OUTPUT_SCALE = 2;
 const MAX_CANVAS_PIXELS = 7_000_000;
 const VISIBLE_PAGE_MARGIN_PX = 900;
@@ -9,7 +8,6 @@ const ZOOM_LEVELS = [0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7.5];
 const FIT_ZOOM = 1;
 const MIN_ZOOM = ZOOM_LEVELS[0];
 const MAX_ZOOM = ZOOM_LEVELS[ZOOM_LEVELS.length - 1];
-const PINCH_ZOOM_THRESHOLD = 0.025;
 const STORED_PDF_DB_NAME = "weather-viewer-disaster-map";
 const STORED_PDF_DB_VERSION = 1;
 const STORED_PDF_STORE_NAME = "files";
@@ -57,24 +55,27 @@ export function setupDisasterMapModal() {
   const modal = document.getElementById("disaster-map-modal");
   const fileInput = document.getElementById("disaster-map-file");
   const pages = document.getElementById("disaster-map-pages");
+  const pageContent = document.getElementById("disaster-map-page-content");
   const placeholder = document.getElementById("disaster-map-placeholder");
   const status = document.getElementById("disaster-map-status");
   const openLink = document.getElementById("disaster-map-open");
   const clearButton = document.getElementById("disaster-map-clear");
   const toolbar = document.getElementById("disaster-map-toolbar");
-  const fileName = document.getElementById("disaster-map-file-name");
   const fileType = document.getElementById("disaster-map-file-type");
-  const zoomControls = document.getElementById("disaster-map-zoom");
+  const viewerTools = document.getElementById("disaster-map-viewer-tools");
   const zoomOutButton = document.getElementById("disaster-map-zoom-out");
   const zoomFitButton = document.getElementById("disaster-map-zoom-fit");
   const zoomInButton = document.getElementById("disaster-map-zoom-in");
   const annotationToolbar = document.getElementById("disaster-map-annotation-toolbar");
   const markerAddButton = document.getElementById("disaster-map-marker-add");
   const markerListToggle = document.getElementById("disaster-map-marker-list-toggle");
+  const markerAddLabel = markerAddButton?.querySelector("span");
+  const markerListLabel = markerListToggle?.querySelector("span");
   const annotationPanel = document.getElementById("disaster-map-annotation-panel");
   const annotationPanelTitle = document.getElementById("disaster-map-annotation-panel-title");
   const annotationPanelClose = document.getElementById("disaster-map-annotation-panel-close");
   const annotationForm = document.getElementById("disaster-map-annotation-form");
+  const annotationFields = annotationForm?.querySelector(".disaster-map-annotation-fields");
   const annotationCategory = document.getElementById("disaster-map-annotation-category");
   const annotationTitle = document.getElementById("disaster-map-annotation-title");
   const annotationMemo = document.getElementById("disaster-map-annotation-memo");
@@ -87,16 +88,17 @@ export function setupDisasterMapModal() {
     !modal ||
     !fileInput ||
     !pages ||
+    !pageContent ||
     !placeholder ||
     !status ||
     !openLink ||
-    !zoomControls ||
+    !viewerTools ||
     !zoomOutButton ||
     !zoomFitButton ||
     !zoomInButton ||
     !annotationToolbar ||
-    !markerAddButton ||
-    !markerListToggle ||
+    !markerAddLabel ||
+    !markerListLabel ||
     !annotationPanel ||
     !annotationPanelTitle ||
     !annotationPanelClose ||
@@ -126,7 +128,6 @@ export function setupDisasterMapModal() {
   let pageStates = [];
   let currentZoom = FIT_ZOOM;
   let pinchState = null;
-  let activePinchZoom = FIT_ZOOM;
   let storedPdfRestored = false;
   let storedPdfRestorePromise = null;
   let activeFileKind = "";
@@ -154,7 +155,7 @@ export function setupDisasterMapModal() {
     else {
       if (!storedPdfRestored && !hasActiveDocument()) void restoreStoredPdf();
       window.requestAnimationFrame(() => {
-        if (!modal.hidden && mapMode === "local" && hasActiveDocument()) refreshPageShells({ preserveRendered: true });
+        if (!modal.hidden && mapMode === "local" && hasActiveDocument()) refreshPageShells();
       });
     }
   }
@@ -221,7 +222,7 @@ export function setupDisasterMapModal() {
   pages.addEventListener("touchstart", handleTouchStart, { passive: true });
   pages.addEventListener("touchmove", handleTouchMove, { passive: false });
   pages.addEventListener("touchend", handleTouchEnd, { passive: true });
-  pages.addEventListener("touchcancel", handleTouchEnd, { passive: true });
+  pages.addEventListener("touchcancel", clearPinchPreview, { passive: true });
 
   pages.addEventListener(
     "scroll",
@@ -240,9 +241,7 @@ export function setupDisasterMapModal() {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
       if (modal.hidden || mapMode !== "local") return;
-      const anchor = getDefaultZoomAnchor();
-      refreshPageShells({ preserveRendered: true });
-      restoreZoomAnchor(anchor);
+      refreshPageShells(getDefaultZoomAnchor());
     }, 180);
   });
 
@@ -256,7 +255,7 @@ export function setupDisasterMapModal() {
     window.requestAnimationFrame(() => {
       if (modal.hidden) return;
       if (mapMode === "municipal") mapModes[0]?.focus();
-      else if (!pages.childElementCount) placeholder.querySelector("[data-disaster-map-pick]")?.focus();
+      else if (!pageContent.childElementCount) placeholder.querySelector("[data-disaster-map-pick]")?.focus();
       else modal.querySelector("[data-disaster-map-close].warning-modal-close")?.focus();
     });
   }
@@ -274,10 +273,6 @@ export function setupDisasterMapModal() {
   function showFileDetails(file) {
     if (toolbar) toolbar.hidden = false;
     if (clearButton) clearButton.disabled = false;
-    if (fileName) {
-      fileName.textContent = file.name;
-      fileName.title = file.name;
-    }
     if (fileType) fileType.textContent = isPdfFile(file) ? "PDF" : "画像";
     if (!modal.hidden && placeholder.contains(document.activeElement)) {
       toolbar?.querySelector("[data-disaster-map-pick]")?.focus({ preventScroll: true });
@@ -354,7 +349,7 @@ export function setupDisasterMapModal() {
   async function loadPdfDocument(file) {
     const currentLoad = ++loadGeneration;
     renderGeneration += 1;
-    pages.replaceChildren();
+    pageContent.replaceChildren();
     pages.scrollTop = 0;
     pages.scrollLeft = 0;
     placeholder.hidden = true;
@@ -379,12 +374,13 @@ export function setupDisasterMapModal() {
       await loadAnnotationsForActiveFile();
       if (currentLoad !== loadGeneration) return;
       renderVisiblePages();
-      setStatus(`${pdf.numPages}ページのPDFを表示しています。`, "ok");
+      if (fileType) fileType.textContent = `PDF · ${pdf.numPages}ページ`;
+      setStatus(`${pdf.numPages}ページのPDFを表示しています。`, "ready");
     } catch (error) {
       if (currentLoad !== loadGeneration) return;
       console.error("[DisasterMap] PDF render failed", error);
       cleanupPdfDocument();
-      pages.replaceChildren();
+      pageContent.replaceChildren();
       placeholder.hidden = false;
       modal.classList.remove("disaster-map-modal--pdf-open");
       setStatus("PDFを表示できませんでした。", "error");
@@ -396,7 +392,7 @@ export function setupDisasterMapModal() {
   async function loadImageDocument(file) {
     const currentLoad = ++loadGeneration;
     renderGeneration += 1;
-    pages.replaceChildren();
+    pageContent.replaceChildren();
     pages.scrollTop = 0;
     pages.scrollLeft = 0;
     placeholder.hidden = true;
@@ -420,23 +416,22 @@ export function setupDisasterMapModal() {
         baseHeight: image.naturalHeight || image.height,
         renderTask: null,
         renderKey: "image",
-        rendered: true,
         image: true
       }];
       const layout = applyShellSize(pageStates[0]);
       preview.style.width = `${layout.cssWidth}px`;
       preview.style.height = `${layout.cssHeight}px`;
-      pages.appendChild(shell);
+      pageContent.appendChild(shell);
       updateZoomControls();
       await loadAnnotationsForActiveFile();
       if (currentLoad !== loadGeneration) return;
       renderMarkersForPage(pageStates[0]);
-      setStatus("画像を表示しています。", "ok");
+      setStatus("画像を表示しています。", "ready");
     } catch (error) {
       if (currentLoad !== loadGeneration) return;
       console.error("[DisasterMap] Image render failed", error);
       cleanupPdfDocument();
-      pages.replaceChildren();
+      pageContent.replaceChildren();
       placeholder.hidden = false;
       modal.classList.remove("disaster-map-modal--pdf-open");
       setStatus("画像を表示できませんでした。", "error");
@@ -468,15 +463,14 @@ export function setupDisasterMapModal() {
         baseWidth: baseViewport.width,
         baseHeight: baseViewport.height,
         renderTask: null,
-        renderKey: "",
-        rendered: false
+        renderKey: ""
       };
       applyShellSize(state);
       pageStates.push(state);
       fragment.appendChild(shell);
     }
 
-    pages.appendChild(fragment);
+    pageContent.appendChild(fragment);
   }
 
   function setupPageObserver() {
@@ -502,33 +496,23 @@ export function setupDisasterMapModal() {
     for (const state of pageStates) pageObserver.observe(state.shell);
   }
 
-  function refreshPageShells({ preserveRendered = false } = {}) {
+  function refreshPageShells(anchor = null) {
     if (!pdfDocument && activeFileKind !== "image") return;
     renderGeneration += 1;
+    const availableWidth = getAvailableWidth();
     for (const state of pageStates) {
-      if (state.image) {
-        const layout = applyShellSize(state);
-        const image = state.shell.querySelector(".disaster-map-image-page");
-        if (image) {
-          image.style.width = `${layout.cssWidth}px`;
-          image.style.height = `${layout.cssHeight}px`;
-        }
-        continue;
+      if (!state.image) {
+        cancelPageRender(state);
+        state.renderKey = "";
       }
-      cancelPageRender(state);
-      state.rendered = false;
-      state.renderKey = "";
-      const layout = applyShellSize(state);
-      const canvas = state.shell.querySelector(".disaster-map-page");
-      if (preserveRendered && canvas) {
-        canvas.style.width = `${layout.cssWidth}px`;
-        canvas.style.height = `${layout.cssHeight}px`;
-        state.shell.classList.remove("is-loading");
-      } else {
-        state.shell.replaceChildren();
-        state.shell.classList.add("is-loading");
+      const layout = applyShellSize(state, availableWidth);
+      const renderedPage = state.shell.querySelector(".disaster-map-page");
+      if (renderedPage) {
+        renderedPage.style.width = `${layout.cssWidth}px`;
+        renderedPage.style.height = `${layout.cssHeight}px`;
       }
     }
+    restoreZoomAnchor(anchor);
     updateZoomControls();
     renderVisiblePages();
   }
@@ -553,68 +537,65 @@ export function setupDisasterMapModal() {
     const generation = renderGeneration;
     const layout = getPageLayout(state);
     const renderKey = `${generation}:${layout.cssWidth}:${layout.cssHeight}:${currentZoom}`;
-    if (state.rendered && state.renderKey === renderKey) return;
+    if (state.renderKey === renderKey) return;
 
     cancelPageRender(state);
     state.renderKey = renderKey;
-    state.rendered = false;
+    state.shell.classList.remove("is-error");
     if (!state.shell.querySelector(".disaster-map-page")) {
       state.shell.classList.add("is-loading");
     }
 
-    const page = await pdfDocument.getPage(state.pageNumber);
-    if (generation !== renderGeneration) {
-      page.cleanup();
-      return;
-    }
-
-    const canvas = document.createElement("canvas");
-    canvas.className = "disaster-map-page";
-    canvas.dataset.page = String(state.pageNumber);
-    canvas.style.width = `${layout.cssWidth}px`;
-    canvas.style.height = `${layout.cssHeight}px`;
-
-    const outputScale = getOutputScale(layout.cssWidth, layout.cssHeight);
-    canvas.width = Math.max(1, Math.floor(layout.cssWidth * outputScale));
-    canvas.height = Math.max(1, Math.floor(layout.cssHeight * outputScale));
-
-    const context = canvas.getContext("2d", { alpha: false });
-    const viewport = page.getViewport({ scale: layout.cssScale });
-    const renderTask = page.render({
-      canvasContext: context,
-      viewport,
-      transform: outputScale === 1 ? null : [outputScale, 0, 0, outputScale, 0, 0]
-    });
-    state.renderTask = renderTask;
-
+    let page;
+    let renderTask;
     try {
+      page = await pdfDocument.getPage(state.pageNumber);
+      if (generation !== renderGeneration) return;
+
+      const canvas = document.createElement("canvas");
+      canvas.className = "disaster-map-page";
+      canvas.dataset.page = String(state.pageNumber);
+      canvas.style.width = `${layout.cssWidth}px`;
+      canvas.style.height = `${layout.cssHeight}px`;
+
+      const outputScale = getOutputScale(layout.cssWidth, layout.cssHeight);
+      canvas.width = Math.max(1, Math.floor(layout.cssWidth * outputScale));
+      canvas.height = Math.max(1, Math.floor(layout.cssHeight * outputScale));
+
+      const context = canvas.getContext("2d", { alpha: false });
+      const viewport = page.getViewport({ scale: layout.cssScale });
+      renderTask = page.render({
+        canvasContext: context,
+        viewport,
+        transform: outputScale === 1 ? null : [outputScale, 0, 0, outputScale, 0, 0]
+      });
+      state.renderTask = renderTask;
       await renderTask.promise;
       if (generation !== renderGeneration) return;
       state.shell.replaceChildren(canvas);
       state.shell.classList.remove("is-loading");
-      state.rendered = true;
       renderMarkersForPage(state);
     } catch (error) {
-      if (error?.name !== "RenderingCancelledException") {
+      if (generation === renderGeneration && error?.name !== "RenderingCancelledException") {
+        state.renderKey = "";
         console.error("[DisasterMap] PDF page render failed", error);
         state.shell.classList.remove("is-loading");
         state.shell.classList.add("is-error");
       }
     } finally {
       if (state.renderTask === renderTask) state.renderTask = null;
-      page.cleanup();
+      page?.cleanup();
     }
   }
 
-  function applyShellSize(state) {
-    const layout = getPageLayout(state);
+  function applyShellSize(state, availableWidth) {
+    const layout = getPageLayout(state, availableWidth);
     state.shell.style.width = `${layout.cssWidth}px`;
     state.shell.style.height = `${layout.cssHeight}px`;
     return layout;
   }
 
-  function getPageLayout(state) {
-    const availableWidth = getAvailableWidth();
+  function getPageLayout(state, availableWidth = getAvailableWidth()) {
     const fitScale = availableWidth / state.baseWidth;
     const cssScale = fitScale * currentZoom;
     return {
@@ -625,14 +606,15 @@ export function setupDisasterMapModal() {
   }
 
   function getAvailableWidth() {
-    return Math.max(260, pages.clientWidth - PAGE_GAP_PX * 2);
+    const { paddingLeft, paddingRight } = getComputedStyle(pages);
+    return Math.max(1, pages.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight));
   }
 
   function getOutputScale(cssWidth, cssHeight) {
     const deviceScale = Math.min(window.devicePixelRatio || 1, MAX_RENDER_OUTPUT_SCALE);
     const pixelCount = cssWidth * cssHeight * deviceScale * deviceScale;
     if (pixelCount <= MAX_CANVAS_PIXELS) return deviceScale;
-    return Math.max(0.7, Math.sqrt(MAX_CANVAS_PIXELS / Math.max(1, cssWidth * cssHeight)));
+    return Math.sqrt(MAX_CANVAS_PIXELS / (cssWidth * cssHeight));
   }
 
   function handleWheelZoom(event) {
@@ -649,40 +631,46 @@ export function setupDisasterMapModal() {
 
   function handleTouchStart(event) {
     if (!hasActiveDocument() || event.touches.length !== 2) return;
+    const startDistance = getTouchDistance(event.touches);
+    if (!startDistance) return;
     const midpoint = getTouchMidpoint(event.touches);
+    const contentRect = pageContent.getBoundingClientRect();
     pinchState = {
-      startDistance: getTouchDistance(event.touches),
+      startDistance,
       startZoom: currentZoom,
+      zoom: currentZoom,
+      midpoint,
+      dx: 0,
+      dy: 0,
       anchor: getZoomAnchor(midpoint.x, midpoint.y)
     };
-    activePinchZoom = currentZoom;
     pages.classList.add("is-pinch-zooming");
-    pages.style.setProperty("--disaster-map-preview-scale", "1");
+    pageContent.style.transformOrigin = `${midpoint.x - contentRect.left}px ${midpoint.y - contentRect.top}px`;
   }
 
   function handleTouchMove(event) {
     if (!hasActiveDocument() || !pinchState || event.touches.length !== 2) return;
     const distance = getTouchDistance(event.touches);
-    if (!distance || !pinchState.startDistance) return;
+    if (!distance) return;
 
     if (event.cancelable) event.preventDefault();
     const midpoint = getTouchMidpoint(event.touches);
-    const nextZoom = clampZoom(pinchState.startZoom * (distance / pinchState.startDistance));
-    pinchState.anchor = getZoomAnchor(midpoint.x, midpoint.y);
-    if (Math.abs(nextZoom - activePinchZoom) < PINCH_ZOOM_THRESHOLD / 2) return;
-    activePinchZoom = nextZoom;
-    const previewScale = activePinchZoom / Math.max(currentZoom, 0.01);
-    pages.style.setProperty("--disaster-map-preview-scale", previewScale.toFixed(3));
+    pinchState.zoom = clampZoom(pinchState.startZoom * (distance / pinchState.startDistance));
+    pinchState.dx = midpoint.x - pinchState.midpoint.x;
+    pinchState.dy = midpoint.y - pinchState.midpoint.y;
+    const previewScale = pinchState.zoom / pinchState.startZoom;
+    pageContent.style.transform = `translate(${pinchState.dx}px, ${pinchState.dy}px) scale(${previewScale})`;
   }
 
   function handleTouchEnd(event) {
     if (event.touches.length >= 2 || !pinchState) return;
-    const finalZoom = activePinchZoom;
-    const anchor = pinchState.anchor;
+    const { zoom, anchor, dx, dy } = pinchState;
     clearPinchPreview();
-    pinchState = null;
-    activePinchZoom = currentZoom;
-    setZoom(finalZoom, anchor);
+    setZoom(zoom, anchor && {
+      ...anchor,
+      viewportX: anchor.viewportX + dx,
+      viewportY: anchor.viewportY + dy
+    });
   }
 
   function getTouchDistance(touches) {
@@ -701,17 +689,21 @@ export function setupDisasterMapModal() {
   }
 
   function changeZoom(direction, anchor = getDefaultZoomAnchor()) {
-    const currentIndex = findNearestZoomIndex(currentZoom);
-    const nextIndex = Math.min(ZOOM_LEVELS.length - 1, Math.max(0, currentIndex + direction));
-    setZoom(ZOOM_LEVELS[nextIndex], anchor);
+    const nextZoom = direction > 0
+      ? ZOOM_LEVELS.find((level) => level > currentZoom)
+      : ZOOM_LEVELS.findLast((level) => level < currentZoom);
+    if (nextZoom != null) setZoom(nextZoom, anchor);
   }
 
   function setZoom(nextZoom, anchor = getDefaultZoomAnchor()) {
+    if (!hasActiveDocument()) return;
     const normalizedZoom = Number(clampZoom(nextZoom).toFixed(2));
-    if (!hasActiveDocument() || Math.abs(normalizedZoom - currentZoom) < 0.01) return;
+    if (normalizedZoom === currentZoom) {
+      restoreZoomAnchor(anchor);
+      return;
+    }
     currentZoom = normalizedZoom;
-    refreshPageShells({ preserveRendered: true });
-    restoreZoomAnchor(anchor);
+    refreshPageShells(anchor);
   }
 
   function clampZoom(zoom) {
@@ -724,47 +716,52 @@ export function setupDisasterMapModal() {
   }
 
   function getZoomAnchor(clientX, clientY) {
-    const rect = pages.getBoundingClientRect();
-    const scrollWidth = Math.max(1, pages.scrollWidth);
-    const scrollHeight = Math.max(1, pages.scrollHeight);
-    const viewportX = clientX - rect.left;
-    const viewportY = clientY - rect.top;
+    let anchorShell;
+    let anchorRect;
+    let closestDistance = Infinity;
+    for (const { shell } of pageStates) {
+      const rect = shell.getBoundingClientRect();
+      if (!rect.width || !rect.height) continue;
+      const distance = Math.max(rect.top - clientY, clientY - rect.bottom, 0);
+      if (distance < closestDistance) {
+        anchorShell = shell;
+        anchorRect = rect;
+        closestDistance = distance;
+      }
+      if (clientY <= rect.bottom) break;
+    }
+    if (!anchorShell) return null;
+
+    const viewport = pages.getBoundingClientRect();
+    const x = clientX - anchorRect.left;
+    const y = clientY - anchorRect.top;
+    const xRatio = clampRatio(x / anchorRect.width);
+    const yRatio = clampRatio(y / anchorRect.height);
     return {
-      viewportX,
-      viewportY,
-      xRatio: (pages.scrollLeft + viewportX) / scrollWidth,
-      yRatio: (pages.scrollTop + viewportY) / scrollHeight
+      shell: anchorShell,
+      viewportX: clientX - viewport.left,
+      viewportY: clientY - viewport.top,
+      xRatio,
+      yRatio,
+      offsetX: x - xRatio * anchorRect.width,
+      offsetY: y - yRatio * anchorRect.height
     };
   }
 
   function restoreZoomAnchor(anchor) {
-    if (!anchor) return;
-    window.requestAnimationFrame(() => {
-      pages.scrollLeft = Math.max(0, anchor.xRatio * pages.scrollWidth - anchor.viewportX);
-      pages.scrollTop = Math.max(0, anchor.yRatio * pages.scrollHeight - anchor.viewportY);
-      renderVisiblePages();
-    });
-  }
-
-  function findNearestZoomIndex(zoom) {
-    let nearestIndex = 0;
-    let nearestDistance = Number.POSITIVE_INFINITY;
-    ZOOM_LEVELS.forEach((level, index) => {
-      const distance = Math.abs(level - zoom);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearestIndex = index;
-      }
-    });
-    return nearestIndex;
+    if (!anchor?.shell.isConnected) return;
+    const viewport = pages.getBoundingClientRect();
+    const rect = anchor.shell.getBoundingClientRect();
+    pages.scrollLeft += rect.left - viewport.left + anchor.xRatio * rect.width + anchor.offsetX - anchor.viewportX;
+    pages.scrollTop += rect.top - viewport.top + anchor.yRatio * rect.height + anchor.offsetY - anchor.viewportY;
   }
 
   function updateZoomControls() {
-    const hasDocument = Boolean(pdfDocument || activeFileKind === "image" && pageStates.length);
-    zoomControls.hidden = !hasDocument;
-    zoomOutButton.disabled = !hasDocument || currentZoom <= MIN_ZOOM + 0.01;
-    zoomFitButton.disabled = !hasDocument || Math.abs(currentZoom - FIT_ZOOM) < 0.01;
-    zoomInButton.disabled = !hasDocument || currentZoom >= MAX_ZOOM - 0.01;
+    const hasDocument = hasActiveDocument();
+    viewerTools.hidden = !hasDocument;
+    zoomOutButton.disabled = !hasDocument || currentZoom === MIN_ZOOM;
+    zoomFitButton.disabled = !hasDocument || currentZoom === FIT_ZOOM;
+    zoomInButton.disabled = !hasDocument || currentZoom === MAX_ZOOM;
     zoomFitButton.textContent = `${Math.round(currentZoom * 100)}%`;
   }
 
@@ -823,7 +820,7 @@ export function setupDisasterMapModal() {
   function setAnnotationMode(enabled) {
     annotationMode = Boolean(enabled && hasActiveDocument());
     markerAddButton.setAttribute("aria-pressed", String(annotationMode));
-    markerAddButton.textContent = annotationMode ? "位置をタップ" : "目印追加";
+    markerAddLabel.textContent = annotationMode ? "位置をタップ" : "目印追加";
     pages.classList.toggle("is-annotation-mode", annotationMode);
     if (annotationMode) closeAnnotationPanel();
   }
@@ -841,7 +838,8 @@ export function setupDisasterMapModal() {
     annotationMemo.value = annotation.memo || "";
     annotationDelete.hidden = isNew;
     markerListToggle.setAttribute("aria-expanded", "false");
-    window.requestAnimationFrame(() => annotationTitle.focus());
+    if (annotationFields) annotationFields.scrollTop = 0;
+    annotationPanelTitle.focus({ preventScroll: true });
   }
 
   function closeAnnotationPanel() {
@@ -865,6 +863,7 @@ export function setupDisasterMapModal() {
     annotationPanelTitle.textContent = `目印一覧 ${annotations.length}件`;
     markerListToggle.setAttribute("aria-expanded", "true");
     renderAnnotationList();
+    annotationPanelTitle.focus({ preventScroll: true });
   }
 
   function saveEditingAnnotation(event) {
@@ -909,7 +908,7 @@ export function setupDisasterMapModal() {
   function updateAnnotationUi() {
     const hasDocument = hasActiveDocument();
     annotationToolbar.hidden = !hasDocument;
-    markerListToggle.textContent = annotations.length ? `一覧 ${annotations.length}` : "一覧";
+    markerListLabel.textContent = annotations.length ? `一覧 ${annotations.length}` : "一覧";
     markerAddButton.disabled = !hasDocument;
     markerListToggle.disabled = !hasDocument;
     if (!hasDocument) closeAnnotationPanel();
@@ -989,8 +988,6 @@ export function setupDisasterMapModal() {
     loadGeneration += 1;
     pages.removeAttribute("aria-busy");
     renderGeneration += 1;
-    pinchState = null;
-    activePinchZoom = FIT_ZOOM;
     clearPinchPreview();
     disconnectPageObserver();
     for (const state of pageStates) cancelPageRender(state);
@@ -1028,13 +1025,12 @@ export function setupDisasterMapModal() {
   function clearPdfViewer({ deleteStored = true } = {}) {
     cleanupPdfDocument();
     releaseLocalPdfUrl();
-    pages.replaceChildren();
+    pageContent.replaceChildren();
     openLink.removeAttribute("href");
     openLink.hidden = true;
     placeholder.hidden = false;
     if (toolbar) toolbar.hidden = true;
     if (clearButton) clearButton.disabled = true;
-    if (fileName) { fileName.textContent = ""; fileName.removeAttribute("title"); }
     if (fileType) fileType.textContent = "";
     modal.classList.remove("disaster-map-modal--pdf-open");
     currentZoom = FIT_ZOOM;
@@ -1055,8 +1051,10 @@ export function setupDisasterMapModal() {
   }
 
   function clearPinchPreview() {
+    pinchState = null;
     pages.classList.remove("is-pinch-zooming");
-    pages.style.removeProperty("--disaster-map-preview-scale");
+    pageContent.style.removeProperty("transform");
+    pageContent.style.removeProperty("transform-origin");
   }
 }
 

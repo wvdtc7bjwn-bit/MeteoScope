@@ -29,14 +29,8 @@ assert.match(panel, /timeLabelPrefix = isWeatherDistribution\s*\?\s*"対象時�
 assert.match(panel, /weatherDistributionMode === "weather"[\s\S]*?\["雨または雪", "", "#[0-9a-f]{6}"\]/);
 assert.match(panel, /renderWeatherTimeTimeline\([\s\S]*?\{ compact: true \}/);
 assert.doesNotMatch(panel, />気温分布<\/button>/);
-assert.match(toggle, /setCollapsed\(true\)/);
 assert.match(toggle, /data-weather-distribution-mode/);
 
-const choiceHandler = toggle.slice(
-  toggle.indexOf("choices.addEventListener"),
-  toggle.indexOf("updateWeatherDistributionToggle")
-);
-assert.doesNotMatch(choiceHandler, /setCollapsed\(true\)/);
 assert.match(toggle, /pointerdown/);
 assert.match(toggle, /toggleWeatherDistributionPicker/);
 assert.match(toggle, /if \(!root \|\| !toggle \|\| !choices\) return null;/);
@@ -105,15 +99,29 @@ const layersContext = vm.createContext({
 });
 vm.runInContext(toggle.replace(/^export /gm, ""), layersContext);
 layersContext.setupCommonLayerToggle({ onSatelliteLayerChange: id => overlayChanges.push(id) });
+assert.equal(commonLayerChoices.hidden, true);
 layersContext.syncCommonLayerToggle({ visible: true, satellite: { enabled: true, radarOverlayEnabled: true } });
 assert.deepEqual(satelliteChoices.map(choice => choice.hidden), [false, false]);
 assert.deepEqual(satelliteChoices.map(choice => choice.getAttribute("aria-checked")), ["true", "false"]);
 assert.ok(satelliteChoices.every(choice => !choice.hasAttribute("aria-pressed")));
+commonToggle.emit("click", {});
+assert.equal(commonToggle.getAttribute("aria-expanded"), "true");
+layersContext.closeMapLayerToggles();
+assert.equal(commonToggle.getAttribute("aria-expanded"), "false");
+assert.equal(commonLayerChoices.hidden, true, "switching tabs closes the menu without waiting for an animation");
+assert.equal(commonLayerChoices.inert, true);
+assert.equal(satelliteChoices[0].getAttribute("aria-checked"), "true", "closing the menu preserves enabled layers");
+commonToggle.emit("click", {});
+assert.equal(commonLayerChoices.hidden, false);
 satelliteChoices[1].emit("click", {});
 assert.deepEqual(overlayChanges, ["weather-chart"]);
+assert.equal(commonLayerChoices.hidden, false, "changing an overlay keeps the menu open");
 layersContext.syncCommonLayerToggle({ visible: true, satellite: { enabled: false, radarOverlayEnabled: true } });
 assert.deepEqual(satelliteChoices.map(choice => choice.hidden), [true, true]);
 assert.equal(commonLayers.hidden, false, "Other map layers remain accessible outside satellite mode");
+layersContext.syncCommonLayerToggle({ visible: false });
+assert.equal(commonLayers.hidden, true);
+assert.equal(commonLayerChoices.hidden, true);
 
 function sliderFixture() {
   const root = new Node("root"), segment = new Node("segment", root), doc = new Node("document"), win = new Node("window");
