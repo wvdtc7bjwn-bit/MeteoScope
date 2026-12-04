@@ -287,7 +287,7 @@ MeteoScopeがリンク先を独自に置換|Link destination independently repla
 公式ページの最新掲載欄です。掲載日と現在の発表状況は異なります。有効・解除の判定はしていません。|The latest publication block on the official page. Publication date differs from current status; validity or cancellation has not been determined.
 公式資料を取得できません。発表なしを意味しません。|The official source could not be retrieved. This does not mean no advisory exists.
 南海トラフ臨時情報と後発地震注意情報の違いは？|How do Nankai Extra Information and the subsequent-earthquake advisory differ?
-AIで説明する場合、質問と会話をCloudflare Workers AIへ送信します。個人情報は入力しないでください。|When AI is used, your question and conversation are sent to Cloudflare Workers AI. Do not enter personal information.
+質問と直近の会話はMeteoScopeのAPIへ送信します。AIで回答する場合はCloudflare Workers AIにも送信します。個人情報は入力しないでください。|Your question and recent messages are sent to MeteoScope’s API. For AI-generated answers, they are also sent to Cloudflare Workers AI. Do not enter personal information.
 大雨のとき、避難はどう判断する？|How do I decide about evacuation during heavy rain?
 地震のとき、どう身を守り避難する？|How do I protect myself and evacuate during an earthquake?
 津波から避難するときの行動は？|How do I evacuate from a tsunami?
@@ -693,8 +693,14 @@ Wolfxの速報を表示しています。気象庁XMLで照合中です。|Showi
 津波情報を読み込み中|Loading tsunami information
 受信待ち|Waiting for a bulletin
 受信状況|Reception status
-地震情報と津波警報・注意報は|Earthquake information and tsunami warnings/advisories are received through
-でリアルタイム受信します。津波観測はWolfxと気象庁防災情報XMLで補完し、地震の詳細・履歴にも気象庁XMLを併用します。発表時刻を照合し、古い情報で現在の発表を上書きしません。|in real time. Tsunami observations are supplemented by Wolfx and JMA disaster-information XML, which also provides earthquake details and history. Publication times are compared so older data cannot overwrite newer reports.
+地震情報は|Earthquake reports are received through
+衛星画像|Satellite imagery
+で受信します。津波情報はP2P地震情報と|. Tsunami reports are received through P2P Quake and
+から受信し、気象庁防災情報XMLで発表内容を照合・補完します。新着の詳細を取得中は照合中と表示します。地震の詳細・履歴にも気象庁XMLを使用します。|, then cross-checked and supplemented with JMA disaster-information XML. A status appears while we check a new bulletin. JMA XML is also used for earthquake details and history.
+の配信画像を地図に重ねます。全球ではひまわりから見える範囲を球体に表示します。トゥルーカラー再現画像の出典は|imagery is overlaid on the map. The globe view shows the area visible from Himawari. True Color Reproduction imagery is credited to
+から日本の施設を抽出しています。施設を選ぶと、|provides location data for ski resorts in Japan. Selecting a resort retrieves
+経由でECMWF・NOAA・DWDの数値予報を取得します。グラフはモデルの格子点の値です。|forecasts from ECMWF, NOAA and DWD. The charts show model grid-point values.
+から取得します。|.
 取得：Wolfx|Retrieved via Wolfx
 取得：気象庁XML|Retrieved via JMA XML
 発表時刻未確認|Publication time unavailable
@@ -1146,7 +1152,7 @@ P2P地震情報 JSON API v2|P2P Quake JSON API v2
 防災チャット|Safety chat
 防災チャット（先行機能）|Safety chat (early access)
 気象・地震・津波についてAIに質問する|Ask AI about weather, earthquakes and tsunami
-気象庁の気象・地震・津波情報について質問できるAIチャット|AI chat about JMA weather, earthquake and tsunami information
+気象・地震・津波などの公開資料を参照するAIチャット|AI chat based on public sources for weather, earthquakes, tsunamis and more
 AI · 先行機能|AI · Early access
 このチャットについて|About this chat
 チャットの使い方と利用条件|Chat help and limits

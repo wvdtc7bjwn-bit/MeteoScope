@@ -35,12 +35,13 @@ assert.match(settingsModule, /import \{ loadLegalDocumentMarkup \} from "\.\/leg
 assert.match(settingsModule, /await loadLegalDocumentMarkup\(kind\)/);
 assert.match(html, /data-settings-legal-document="terms"/);
 assert.match(html, /data-settings-legal-document="privacy"/);
-assert.match(terms, /最終更新日：2026年11月14日/);
-assert.match(privacy, /最終更新日：2026年11月29日/);
+assert.match(terms, /最終更新日：2026年12月4日/);
+assert.match(privacy, /最終更新日：2026年12月4日/);
 assert.match(privacy, /アイコン画像.*Cloudflare D1へ保存/u);
 assert.match(privacy, /投稿時に公開を選択した場合は、その時点の登録画像を投稿の有効期間中に表示/u);
 assert.match(privacy, /アカウント削除時にはアイコン画像/u);
-assert.match(terms, /AIを呼び出さない照会を含め、1人1日10回/);
+assert.match(terms, /AIを使う回答は1アカウントにつき1日10回まで/);
+assert.match(terms, /AIを呼び出さない回答は回数に含まず/);
 assert.match(privacy, /気象庁の値や解説から直接回答できる一部の質問ではAIを呼び出しません/);
 assert.doesNotMatch(terms, /GEFS平均/);
 assert.match(consentModule, /function openDocument\(kind, trigger\)/);
