@@ -364,6 +364,7 @@ const EXACT_TRANSLATIONS = new Map(Object.entries({
   "火山情報を読み込み中": "Loading volcano information",
   "火山情報を取得できませんでした。": "Could not load volcano information.",
   "地図を読み込み中": "Loading map",
+  "地図を再読み込み中": "Retrying map load",
   "地図を読み込めませんでした。": "Could not load the map.",
   "今すぐ再読み込み": "Reload now",
   "利用者意見": "Feedback",
