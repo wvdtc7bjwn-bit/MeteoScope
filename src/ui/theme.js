@@ -51,10 +51,9 @@ function applyTheme() {
   root.dataset.theme = resolvedTheme;
   root.dataset.themePreference = preference;
   applyWarningPalette(root, resolvedTheme);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute(
-    "content",
-    resolvedTheme === "light" ? "#eaf1f8" : "#050914"
-  );
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  const color = themeColor?.dataset[`${resolvedTheme}Color`];
+  if (color) themeColor.content = color;
 }
 
 function notifyThemeChange() {

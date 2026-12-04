@@ -39,21 +39,35 @@ assert.equal(tunedRoot.properties.get("--ui-custom-surface-filter"), "none");
 const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 assert.match(page, /<script src="\/theme-init\.js"><\/script>/u);
 const bootstrap = readFileSync(new URL("../public/theme-init.js", import.meta.url), "utf8");
+function runThemeBootstrap(root, getItem, systemLight = false) {
+  const metadata = { content: "#050914", dataset: { darkColor: "#050914", lightColor: "#eaf1f8" } };
+  vm.runInNewContext(bootstrap, {
+    document: { documentElement: root, querySelector: () => metadata },
+    matchMedia: () => ({ matches: systemLight }),
+    localStorage: { getItem }
+  });
+  return metadata;
+}
 for (const [raw, expected] of [[null, "default"], ['{"appearance":{"surfaces":"translucent"}}', "translucent"],
   ['{"appearance":{"surfaces":"opaque"}}', "opaque"], ['{"appearance":{"surfaces":"wrong"}}', "default"], ["invalid-json", "default"]]) {
   const root = createRoot();
-  vm.runInNewContext(bootstrap, { document: { documentElement: root }, matchMedia: () => ({ matches: false }),
-    localStorage: { getItem: key => key === CUSTOMIZATION_KEY ? raw : "light" } });
+  const metadata = runThemeBootstrap(root, key => key === CUSTOMIZATION_KEY ? raw : "light");
   assert.equal(root.dataset.surfaceAppearance, expected);
   assert.equal(root.dataset.theme, "light", "invalid material data must not discard a valid theme");
+  assert.equal(metadata.content, "#eaf1f8");
 }
 const blockedRoot = { dataset: {} };
-vm.runInNewContext(bootstrap, { document: { documentElement: blockedRoot }, localStorage: { getItem() { throw Error(); } } });
+const blockedMetadata = runThemeBootstrap(blockedRoot, () => { throw Error(); }, true);
+assert.equal(blockedRoot.dataset.theme, "light", "a blocked store still follows the system theme");
+assert.equal(blockedMetadata.content, "#eaf1f8");
 assert.equal(blockedRoot.dataset.surfaceAppearance, "default");
+const darkRoot = createRoot();
+const darkMetadata = runThemeBootstrap(darkRoot, key => key === CUSTOMIZATION_KEY ? null : "dark", true);
+assert.equal(darkRoot.dataset.theme, "dark", "the stored theme applies before the system theme");
+assert.equal(darkMetadata.content, "#050914");
 for (const appearance of [{ surfaces: "translucent", opacity: 65, blur: 20 }, { surfaces: "translucent", opacity: 0, blur: 99 }, { opacity: "60", blur: null }]) {
   const early = createRoot(), runtime = createRoot();
-  vm.runInNewContext(bootstrap, { document: { documentElement: early }, matchMedia: () => ({ matches: false }),
-    localStorage: { getItem: key => key === CUSTOMIZATION_KEY ? JSON.stringify({ appearance }) : "light" } });
+  runThemeBootstrap(early, key => key === CUSTOMIZATION_KEY ? JSON.stringify({ appearance }) : "light");
   applySurfaceAppearance(appearance, runtime);
   assert.deepEqual(early.properties, runtime.properties, "early paint and runtime must use identical validated settings");
 }
