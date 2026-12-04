@@ -80,14 +80,14 @@ const observationData = buildLocalTsunamiTestData(
   stationData,
   { now }
 );
-assert.equal(observationData.tsunami.observations.length, 2);
+assert.equal(observationData.tsunami.observations.length, 3);
 assert.equal(observationData.tsunami.offshoreObservations.length, 1);
 assert.deepEqual(observationData.tsunami.observations[0].coordinates, [140.56667, 36.3]);
 assert.equal(
   observationData.tsunami.mapFeatures.filter(
     (feature) => feature.properties.markerType === "tsunami-coastal"
   ).length,
-  2
+  3
 );
 assert.equal(
   observationData.tsunami.mapFeatures.filter(
@@ -95,6 +95,17 @@ assert.equal(
   ).length,
   1
 );
+const [weakMarker, moderateMarker, lowMarker, pendingMarker] = observationData.tsunami.mapFeatures
+  .filter((feature) => feature.properties.tsunamiPoint)
+  .map((feature) => feature.properties);
+assert.equal(weakMarker.label, "微弱");
+assert.equal(moderateMarker.label, "0.4m");
+assert.equal(lowMarker.label, "0.1m");
+assert.equal(pendingMarker.label, "観測中");
+assert.ok(lowMarker.tsunamiObservationBarHeight - weakMarker.tsunamiObservationBarHeight >= 6);
+assert.equal(moderateMarker.tsunamiObservationBarHeight, 4 * lowMarker.tsunamiObservationBarHeight);
+assert.equal(pendingMarker.tsunamiObservationBarHeight, 0);
+assert.equal(pendingMarker.tsunamiObservationPending, true);
 
 const noAlertData = buildLocalTsunamiTestData(
   baseData,

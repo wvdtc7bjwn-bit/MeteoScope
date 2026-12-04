@@ -58,6 +58,21 @@ assert.equal(selectWaves([], [otherEvent], [], issued + 10 * 60_000).length, 0, 
 const ambiguous = createEewWaveEventSelector();
 const nearbyEvent = { ...waveEvent, eventId: "eew-3", coordinates: [130.71, 32.8] };
 assert.equal(ambiguous([], [waveEvent, nearbyEvent], [detail], issued).length, 2, "識別できない近接地震の波面を誤って止めない");
+const roundedEvent = {
+  eventId: "20261205012544", originTime: "2026-12-05T01:25:35+09:00",
+  announcedTime: "2026-12-05T01:26:26+09:00", coordinates: [140.6, 36.5],
+  hypocenter: "茨城県北部", canRenderWaves: true, isFinal: true
+};
+const roundedReport = normalizeP2pEarthquake({
+  code: 551, id: "confirmed", issue: { type: "DetailScale", time: "2026/12/05 01:28:50" },
+  earthquake: { time: "2026/12/05 01:25:00", maxScale: 20,
+    hypocenter: { name: "茨城県北部", latitude: 36.5, longitude: 140.6, depth: 60, magnitude: 3.7 } }
+});
+const confirmedAt = Date.parse(roundedReport.reportTimeRaw);
+assert.equal(createEewWaveEventSelector()([], [roundedEvent], [roundedReport], confirmedAt).length, 0,
+  "分単位の確定震度で秒付きEEWの波面を終了");
+assert.equal(createEewWaveEventSelector()([], [roundedEvent], [{ ...roundedReport, coordinates: [140, 36.5], hypocenterName: "栃木県南部" }], confirmedAt).length, 1,
+  "同じ分でも震源が離れた別地震は終了させない");
 assert.equal(isNewEarthquakeReport(xmlPrompt, [destination]), false);
 assert.equal(isNewEarthquakeReport(destination, [destination]), false);
 assert.equal(isNewEarthquakeReport(updated, [destination]), true);
@@ -262,6 +277,38 @@ for (const event of [createLocalEewTestEvent("one-point"), createLocalEewTestEve
 
 // 実アプリの受信ハンドラーも、速報ではXMLを追加取得せず、EEW地図を維持する。
 const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+const waveAppSource = app.slice(app.indexOf("  function syncEewWaveAnimation("), app.indexOf("  async function handleRealtimeEarthquakeUpdate("));
+let waveInRange = true;
+let pendingWaveFrame;
+let wavePanelUpdates = 0;
+const waveCtx = vm.createContext({
+  eewWaveAnimationGeneration: 0, eewWaveTimer: 0, eewWavesInRange: false, continuedEewWaves: [],
+  stopEewWaveAnimation() {}, requestEewWaveFrame(frame) { pendingWaveFrame = frame; return 1; },
+  getDisplayedEewEvents: () => [], weatherMap: { setEmergencyEarthquakeWarnings(events, onWaveInRange) {
+    if (waveInRange) events.forEach(onWaveInRange);
+    return waveInRange && events.length > 0;
+  } },
+  eewXmlReports: [], realtimeEarthquakeState: { earthquakes: [] }, eewState: { recentEvents: [roundedEvent] },
+  selectEewWaveEvents: (...args) => waveSelector(...args, confirmedAt),
+  simulationEewEvent: null, localEewTestEvent: null,
+  activeTab: "earthquake", earthquakeContentMode: "earthquake", earthquakeView: "history", earthquakeSummaryPage: "tsunami",
+  TABS: [{ id: "earthquake" }], latestDataByTab: {}, document: {}, window: {},
+  showMobileEarthquakeSummaryPage() {}, updateCurrentView() { wavePanelUpdates++; }
+});
+const waveSelector = createEewWaveEventSelector();
+vm.runInContext(waveAppSource, waveCtx);
+waveCtx.syncEewWaveAnimation();
+assert.equal(waveCtx.getEewSummaryEvents()[0]?.eventId, roundedEvent.eventId, "最終報の表示期限後も描画中の波に対応する要約を表示");
+assert.equal(waveCtx.earthquakeSummaryPage, "earthquake");
+assert.equal(wavePanelUpdates, 1);
+waveInRange = false;
+pendingWaveFrame(100);
+assert.equal(waveCtx.getEewSummaryEvents().length, 0, "波が範囲外になれば要約も終了");
+assert.equal(wavePanelUpdates, 2);
+waveInRange = true;
+waveCtx.syncEewWaveAnimation(roundedReport);
+assert.equal(waveCtx.getEewSummaryEvents().length, 0, "確定震度で要約と波の継続を終了");
+
 const handler = app.slice(app.indexOf("  async function handleRealtimeEarthquakeUpdate("), app.indexOf("  function followLatestEarthquakeUpdate("));
 let xmlRequests = 0;
 let waveUpdates = 0;
