@@ -318,7 +318,7 @@ export function refreshSettingsModalView() {
   settingsChoiceLists?.render();
 }
 
-export function openSettingsModal() {
+export function openSettingsModal(groupSelector) {
   const modal = document.getElementById("settings-modal");
   const button = document.getElementById("settings-button");
   if (!modal) return;
@@ -341,6 +341,7 @@ export function openSettingsModal() {
   void renderSettingsAccount();
   void renderSettingsDisasterMapPdf();
   settingsChoiceLists?.render();
+  if (typeof groupSelector === "string") settingsNavigator.openGroup(groupSelector);
 }
 
 function closeSettingsModal() {
