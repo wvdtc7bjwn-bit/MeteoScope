@@ -22,7 +22,7 @@ export function addTsunamiObservationBarLayer(map, source) {
 export function setupTsunamiObservationBarImages(map, features) {
   for (const { properties } of features) {
     const height = properties?.[barHeightProperty];
-    if (!height) continue;
+    if (!Number.isFinite(height) || height <= 0) continue;
     const { color } = properties;
     const imageId = `${imagePrefix}${color}-${height}`;
     if (map.hasImage(imageId)) continue;
@@ -30,16 +30,20 @@ export function setupTsunamiObservationBarImages(map, features) {
     const canvas = document.createElement("canvas");
     const pixelRatio = 2;
     canvas.width = 14 * pixelRatio;
-    canvas.height = height * pixelRatio;
+    canvas.height = Math.ceil(height * pixelRatio);
     const context = canvas.getContext("2d");
     if (!context) continue;
-    context.scale(pixelRatio, pixelRatio);
     context.lineCap = "round";
-    context.beginPath();
-    context.moveTo(7, 6);
-    context.lineTo(7, height - 6);
+    const top = canvas.height - height * pixelRatio;
     for (const [lineWidth, stroke] of [[11, "#152338"], [8, "#e6f5ff"], [5, color]]) {
-      context.lineWidth = lineWidth;
+      const width = lineWidth * 1.15;
+      const capDiameter = Math.min(width, height / 2);
+      const endPadding = capDiameter / 2;
+      context.setTransform(pixelRatio * width / capDiameter, 0, 0, pixelRatio, canvas.width / 2, top);
+      context.beginPath();
+      context.moveTo(0, endPadding);
+      context.lineTo(0, height - endPadding);
+      context.lineWidth = capDiameter;
       context.strokeStyle = stroke;
       context.stroke();
     }

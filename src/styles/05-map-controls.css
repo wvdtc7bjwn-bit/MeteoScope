@@ -171,6 +171,10 @@
   transform: scaleX(0.5);
 }
 
+.legend-tsunami-observation-bar.is-weak {
+  transform: scale(0.4, 0.68);
+}
+
 .legend-estimated-intensity {
   border-color: rgba(255, 255, 255, 0.72);
   background:

@@ -1740,6 +1740,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         "text-field": ["case", ["==", ["get", "uncertain"], true], "◌", "×"],
         "text-font": ["Noto Sans JP"],
         "text-size": HYPOCENTER_CROSS_TEXT_SIZE,
+        "text-pitch-alignment": "map",
+        "text-rotation-alignment": "map",
         "text-allow-overlap": true,
         "text-ignore-placement": true
       },
@@ -1978,9 +1980,9 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       paint: {
         "circle-color": ["get", "color"],
         "circle-opacity": ["coalesce", ["get", "opacity"], 0.92],
-        "circle-radius": SAMPLE_CIRCLE_RADIUS_EXPRESSION,
+        "circle-radius": buildTsunamiPendingPointSizeExpression(SAMPLE_CIRCLE_BASE_RADIUS),
         "circle-stroke-color": "#050505",
-        "circle-stroke-width": SAMPLE_CIRCLE_STROKE_WIDTH_EXPRESSION
+        "circle-stroke-width": buildTsunamiPendingPointSizeExpression(["coalesce", ["get", "strokeWidth"], 2])
       }
     });
 
@@ -2175,8 +2177,10 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "markerType"], "cross"]],
       layout: {
         "text-field": "×",
-      "text-font": ["Noto Sans JP"],
+        "text-font": ["Noto Sans JP"],
         "text-size": HYPOCENTER_CROSS_TEXT_SIZE,
+        "text-pitch-alignment": "map",
+        "text-rotation-alignment": "map",
         "text-allow-overlap": true,
         "text-ignore-placement": true,
         "symbol-sort-key": ["coalesce", ["get", "sortKey"], 0]
@@ -3486,14 +3490,17 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     }
   }
 
-  function setEmergencyEarthquakeWarnings(events = []) {
+  function setEmergencyEarthquakeWarnings(events = [], onWaveInRange) {
     eewMapEvents = (Array.isArray(events) ? events : [events]).filter(eew => eew && !eew.isCancel);
     activeEews = eewMapEvents.filter(eew => !eew.waveOnly);
     if (activeEews.length) viewportFocus.clear();
     const source = map?.getSource(EEW_SOURCE_ID);
     let wavesInRange = false;
     if (source?.setData) {
-      const collection = createEewFeatureCollection(eewMapEvents, Date.now(), () => { wavesInRange = true; });
+      const collection = createEewFeatureCollection(eewMapEvents, Date.now(), (event) => {
+        wavesInRange = true;
+        onWaveInRange?.(event);
+      });
       const simulation = activeMode === "earthquake" && activeEews.length > 0 && activeEews.every(event => event.isSimulation);
       const direct = simulation && simulationWaves.setData(collection);
       if (direct) {
@@ -5614,7 +5621,7 @@ function createEewFeatureCollection(events, now = Date.now(), onWaveInRange) {
         if (arcs.length) features.push({ type: "Feature", geometry: { type: "MultiLineString", coordinates: arcs }, properties: { featureType: "wave-front", waveType, eventId: eew.eventId } });
       }
     }
-    if (outOfRangeWaves.size < 2) onWaveInRange?.();
+    if (outOfRangeWaves.size < 2) onWaveInRange?.(eew);
   });
 
   return { type: "FeatureCollection", features };
@@ -5727,6 +5734,14 @@ function createAmedasFeatures(data) {
 
 function getAmedasSortKey(metricId, value) {
   return metricId === "temperature" || metricId === "precipitation" || metricId === "wind" ? value : 0;
+}
+
+function buildTsunamiPendingPointSizeExpression(size) {
+  return [
+    "interpolate", ["linear"], ["zoom"],
+    4, ["case", ["==", ["get", "label"], "観測中"], ["*", size, 0.45], size],
+    8, size
+  ];
 }
 
 function buildCircleZoomExpression({
