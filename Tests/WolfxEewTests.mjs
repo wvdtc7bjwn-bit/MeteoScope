@@ -455,6 +455,38 @@ for (const [upper, lower, from, to] of [
   assert.equal(FakeWebSocket.instances.length, 2, "ページ復帰時に新しい世代の接続を開始する");
   client.stop();
   assert.equal(pageListeners.size, 0, "停止時にページライフサイクルの購読を解除する");
+
+  let currentTime = BASE_TIME;
+  let requests = 0;
+  const coldStart = createWolfxEewClient({
+    WebSocketImpl: FakeWebSocket,
+    now: () => currentTime,
+    fetchImpl: async () => {
+      requests += 1;
+      return {
+        ok: true,
+        json: async () => makeEew({
+          Serial: 5,
+          isFinal: true,
+          Accuracy: { Epicenter: "IPF 法（5 点以上）", Depth: "IPF 法（5 点以上）" }
+        })
+      };
+    }
+  });
+  try {
+    coldStart.start();
+    const pendingSocket = FakeWebSocket.instances.at(-1);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    assert.equal(pendingSocket.readyState, FakeWebSocket.CONNECTING);
+    assert.equal(coldStart.getLatest()?.phase, "final", "起動時は接続を待たず最終報を復元する");
+    assert.equal(coldStart.getLatest()?.canRenderWaves, true);
+    pendingSocket.open();
+    assert.equal(requests, 1, "接続完了後のWebSocket照会でHTTP取得を重複させない");
+    currentTime += 80_000;
+    assert.equal(coldStart.getLatest(), null, "最終報から90秒で速報の表示を終了する");
+  } finally {
+    coldStart.stop();
+  }
 }
 
 console.log("Wolfx EEW tests passed");

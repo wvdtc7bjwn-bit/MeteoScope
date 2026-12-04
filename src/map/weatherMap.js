@@ -531,11 +531,13 @@ export function createWeatherMap(elementId, options = {}) {
   let modeApplyPending = false;
   let activeMode = "radar";
   let skiResortsVisible = false;
+  let eewMapEvents = [];
   let activeEews = [];
+  let userCameraRevision = 0;
   let eewMarkerKey = "", eewMarkerCollection = EMPTY_GEOJSON;
   let eewVisibilityKey = "", eewVisibilitySource = null;
   const simulationWaves = createSimulationWaveCanvas(() => map, {
-    onCapabilityChange: () => setEmergencyEarthquakeWarnings(activeEews)
+    onCapabilityChange: () => setEmergencyEarthquakeWarnings(eewMapEvents)
   });
   let sampleDataMode = null;
   let recentEarthquakeCollectionCache = null;
@@ -657,6 +659,7 @@ export function createWeatherMap(elementId, options = {}) {
       baseMapTiles?.cancelPrefetch();
       terrainTileLoader?.cancelPrefetch();
       if (event.originalEvent) {
+        userCameraRevision += 1;
         viewportFocus.clear();
         simulationCameraInteractionHandler?.();
         options.onUserCameraMove?.();
@@ -3459,14 +3462,38 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     hypocenterAreaCleanup?.();
   }
 
+  async function focusEmergencyEarthquakeWarning(event) {
+    if ((!event.isFinal && !event.waveOnly) || !event.canRenderWaves) {
+      flyToLocation(event.coordinates, { zoom: 6 });
+      return;
+    }
+
+    const cameraRevision = userCameraRevision;
+    if (!jma2001WaveDistanceCalculator) await loadJma2001WaveDistanceCalculator();
+    if (activeMode !== "earthquake" || document.hidden || cameraRevision !== userCameraRevision) return;
+    const latest = eewMapEvents.find(item => item.eventId === event.eventId);
+    if (!latest?.coordinates) return;
+
+    const waveCoordinates = createEewFeatureCollection([latest]).features
+      .filter(feature => feature.properties.featureType === "wave")
+      .flatMap(feature => feature.geometry.coordinates[0].map(([longitude, latitude]) => (
+        [unwrapLongitudeNear(longitude, latest.coordinates[0]), latitude]
+      )));
+    if (waveCoordinates.length) {
+      fitToCoordinates(waveCoordinates, { maxZoom: 6 });
+    } else if (!latest.waveOnly) {
+      flyToLocation(latest.coordinates, { zoom: 6 });
+    }
+  }
+
   function setEmergencyEarthquakeWarnings(events = []) {
-    if ((Array.isArray(events) ? events : [events]).some(event => event && !event.isCancel)) viewportFocus.clear();
-    activeEews = (Array.isArray(events) ? events : [events]).filter((eew) => (
-      eew && !eew.isCancel
-    ));
+    eewMapEvents = (Array.isArray(events) ? events : [events]).filter(eew => eew && !eew.isCancel);
+    activeEews = eewMapEvents.filter(eew => !eew.waveOnly);
+    if (activeEews.length) viewportFocus.clear();
     const source = map?.getSource(EEW_SOURCE_ID);
+    let wavesInRange = false;
     if (source?.setData) {
-      const collection = createEewFeatureCollection(activeEews);
+      const collection = createEewFeatureCollection(eewMapEvents, Date.now(), () => { wavesInRange = true; });
       const simulation = activeMode === "earthquake" && activeEews.length > 0 && activeEews.every(event => event.isSimulation);
       const direct = simulation && simulationWaves.setData(collection);
       if (direct) {
@@ -3481,14 +3508,17 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         simulationWaves.clear();
         setGeoJsonSourceData(source, collection);
       }
+    } else {
+      wavesInRange = eewMapEvents.some(eew => eew.canRenderWaves);
     }
     syncEewForecastAreas();
-    const visibilityKey = `${activeMode}|${activeEews.length > 0}|${activeEews.some(event => event.isSimulation)}`;
+    const visibilityKey = `${activeMode}|${activeEews.length > 0}|${eewMapEvents.length > 0}|${activeEews.some(event => event.isSimulation)}`;
     if (eewVisibilityKey !== visibilityKey || eewVisibilitySource !== source) {
       eewVisibilityKey = visibilityKey;
       eewVisibilitySource = source;
       syncEewVisibility();
     }
+    return wavesInRange;
   }
 
   function syncEewForecastAreas({ force = false } = {}) {
@@ -3549,14 +3579,15 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
   function syncEewVisibility() {
     if (!map?.getSource(EEW_SOURCE_ID)) return;
-    const visible = activeMode === "earthquake" && activeEews.length > 0;
-    simulationWaves.setVisible(visible);
+    const visible = activeMode === "earthquake" && eewMapEvents.length > 0;
+    const bulletinsVisible = activeMode === "earthquake" && activeEews.length > 0;
+    simulationWaves.setVisible(bulletinsVisible);
     EEW_LAYER_IDS.forEach((layerId) => {
       if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
     });
-    syncEewHypocenterBlink(visible && !activeEews.some(event => event.isSimulation));
+    syncEewHypocenterBlink(bulletinsVisible && !activeEews.some(event => event.isSimulation));
     syncSampleVisibility();
-    const areaVisible = !visible
+    const areaVisible = !bulletinsVisible
       && activeMode === "earthquake"
       && lastRenderedMode === "earthquake"
       && ["distribution", "history"].includes(lastRenderedData?.earthquakeMapView);
@@ -3599,7 +3630,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     recentEarthquakeCollectionCache = null;
     if (!map?.getSource(SAMPLE_SOURCE_ID)) return;
     setupEarthquakeStationIntensityMarkerImage(map, true);
-    setEmergencyEarthquakeWarnings(activeEews);
+    setEmergencyEarthquakeWarnings(eewMapEvents);
   }
 
   function setTheme(theme) {
@@ -3636,7 +3667,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function pickSimulationEpicenter(onPick) { return simulationOverlay.pick(onPick); }
   function cancelSimulationEpicenterPick() { simulationOverlay.cancelPick(); }
 
-  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, updateWorldTyphoonForecastPositions, setEmergencyEarthquakeWarnings, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, updateWorldTyphoonForecastPositions, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
 }
 
 function normalizeTerrainOpacity(value) {
@@ -5522,7 +5553,7 @@ function createEmptyFeatureCollection() {
   };
 }
 
-function createEewFeatureCollection(events, now = Date.now()) {
+function createEewFeatureCollection(events, now = Date.now(), onWaveInRange) {
   const features = [];
   (Array.isArray(events) ? events : [events]).forEach((eew) => {
     if (!eew || eew.isCancel || !Array.isArray(eew.coordinates) || eew.coordinates.length !== 2) return;
@@ -5531,7 +5562,7 @@ function createEewFeatureCollection(events, now = Date.now()) {
     const originTimestamp = Date.parse(eew.originTime ?? "");
     const depthKm = Number(eew.isSimulation ? (eew.simulationWaveDepthKm ?? eew.depth) : eew.depth);
     if (![longitude, latitude].every(Number.isFinite)) return;
-    features.push({
+    if (!eew.waveOnly) features.push({
       type: "Feature",
       geometry: { type: "Point", coordinates: [longitude, latitude] },
       properties: {
@@ -5583,6 +5614,7 @@ function createEewFeatureCollection(events, now = Date.now()) {
         if (arcs.length) features.push({ type: "Feature", geometry: { type: "MultiLineString", coordinates: arcs }, properties: { featureType: "wave-front", waveType, eventId: eew.eventId } });
       }
     }
+    if (outOfRangeWaves.size < 2) onWaveInRange?.();
   });
 
   return { type: "FeatureCollection", features };
@@ -5593,20 +5625,21 @@ function getJma2001WaveDistances(depthKm, elapsedSeconds) {
     return jma2001WaveDistanceCalculator(depthKm, elapsedSeconds);
   }
 
-  if (!jma2001WaveDistanceLoadPromise) {
-    jma2001WaveDistanceLoadPromise = import("../eew/jma2001TravelTime.js")
-      .then((module) => {
-        jma2001WaveDistanceCalculator = module.getWaveDistancesByJma2001;
-        return jma2001WaveDistanceCalculator;
-      })
-      .catch((error) => {
-        console.warn("[MeteoScope] JMA2001 travel-time table load failed", error);
-        jma2001WaveDistanceLoadPromise = null;
-        return null;
-      });
-  }
-
+  void loadJma2001WaveDistanceCalculator();
   return null;
+}
+
+function loadJma2001WaveDistanceCalculator() {
+  return jma2001WaveDistanceLoadPromise ??= import("../eew/jma2001TravelTime.js")
+    .then((module) => {
+      jma2001WaveDistanceCalculator = module.getWaveDistancesByJma2001;
+      return jma2001WaveDistanceCalculator;
+    })
+    .catch((error) => {
+      console.warn("[MeteoScope] JMA2001 travel-time table load failed", error);
+      jma2001WaveDistanceLoadPromise = null;
+      return null;
+    });
 }
 
 function createGeodesicCircle(center, radiusKm, steps = 96) {

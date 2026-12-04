@@ -6,6 +6,7 @@ import { createRealtimeEarthquakeClient, normalizeP2pEarthquake, mergeRealtimeEa
 import * as format from "../src/earthquakeFormat.js";
 import { escapeHtml } from "../src/utils/html.js";
 import { createLocalEewTestEvent } from "../src/eew/localEewTest.js";
+import { createEewWaveEventSelector } from "../src/eew/waveEvents.js";
 import { prepareEarthquakeSimulation } from "../src/simulation/earthquakeSimulation.js";
 import { summarizeEewAreaNames } from "../src/eew/eewSummaryAreas.js";
 import { EEW_SUMMARY_AREA_GROUPS } from "../src/eew/eewSummaryAreaGroups.js";
@@ -35,6 +36,28 @@ assert.equal(isConfirmedEarthquakeReport(prompt), false);
 assert.equal(isConfirmedEarthquakeReport(destination), false);
 assert.equal(isConfirmedEarthquakeReport(detail), true);
 assert.equal(isConfirmedEarthquakeReport(xmlDetail), true);
+
+const waveEvent = {
+  eventId: "eew-1", coordinates: destination.coordinates, originTime: detail.eventTimeRaw,
+  announcedTime: new Date(issued - 110_000).toISOString(), canRenderWaves: true, isFinal: true
+};
+for (const report of [detail, { ...xmlDetail, eventId: waveEvent.eventId }]) {
+  const selectWaves = createEewWaveEventSelector();
+  assert.equal(selectWaves([], [waveEvent], [prompt, destination], issued)[0].waveOnly, true, "速報の表示期限後も波面を継続");
+  assert.deepEqual(selectWaves([], [waveEvent], [report], issued), [], "確定震度で同じ地震の波面を終了");
+  const revised = { ...waveEvent, serial: 7 };
+  assert.equal(selectWaves([revised], [revised], [], issued)[0].canRenderWaves, false, "後続のEEWで再開しない");
+}
+const selectWaves = createEewWaveEventSelector();
+const otherEvent = { ...waveEvent, eventId: "eew-2", coordinates: [141, 39] };
+const unaffected = selectWaves([], [waveEvent, otherEvent], [detail], issued);
+assert.deepEqual(unaffected.map(event => event.eventId), [otherEvent.eventId], "別地震の波面は継続");
+assert.equal(selectWaves([], [otherEvent], [{ ...detail, eventId: otherEvent.eventId, maxIntensity: "不明" }], issued).length, 1);
+assert.equal(selectWaves([], [{ ...otherEvent, isCancel: true }], [], issued).length, 0);
+assert.equal(selectWaves([], [otherEvent], [], issued + 10 * 60_000).length, 0, "起動時に古い速報を再描画しない");
+const ambiguous = createEewWaveEventSelector();
+const nearbyEvent = { ...waveEvent, eventId: "eew-3", coordinates: [130.71, 32.8] };
+assert.equal(ambiguous([], [waveEvent, nearbyEvent], [detail], issued).length, 2, "識別できない近接地震の波面を誤って止めない");
 assert.equal(isNewEarthquakeReport(xmlPrompt, [destination]), false);
 assert.equal(isNewEarthquakeReport(destination, [destination]), false);
 assert.equal(isNewEarthquakeReport(updated, [destination]), true);
@@ -272,6 +295,7 @@ const mergeCtx = vm.createContext({ latestDataByTab: { earthquake: { earthquakes
   simulationEewEvent: null,
   realtimeEarthquakeUpdateId: 1, realtimeEarthquakeState: { earthquakes: [prompt], connection: connected },
   mergeRealtimeEarthquakes, reconcileEarthquakeSources, isNewEarthquakeReport,
+  eewXmlReports: [], syncEewWaveAnimation() {},
   getDisplayedEewEvents: () => [],
   attachEarthquakeMapDataList: async (items) => { if (mapCalls++ === 0) await new Promise((resolve) => { releaseMap = resolve; }); return items; } });
 vm.runInContext(mergeSource, mergeCtx);
