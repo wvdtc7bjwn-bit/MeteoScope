@@ -913,7 +913,7 @@ html[data-theme="light"] .warning-modal .warning-modal-panel {
 .warning-modal-panel .warning-modal-close::before,
 .warning-modal-panel .warning-modal-close::after { background: currentColor; }
 /* Comfortable touch targets without changing switches, map controls or charts. */
-:where(.warning-modal:not(#settings-modal)) .warning-modal-panel :is(button, a[role="button"]):not(.warning-modal-close):not(.settings-switch):not(.maplibregl-ctrl button):not(.disaster-map-modes button) {
+:where(.warning-modal:not(#settings-modal)) .warning-modal-panel :is(button, a[role="button"]):not(.warning-modal-close):not(.settings-switch):not(.maplibregl-ctrl button):not(.disaster-map-modes button):not(:where(.upper-air-mode-switch > button)) {
   min-height: 44px;
   border-radius: var(--modal-control-radius);
   font-weight: 500;
@@ -965,13 +965,16 @@ html[data-theme="light"] .warning-modal .warning-modal-panel {
 }
 
 focal-mechanism .focal-mechanism-source-switch {
+  margin-bottom: 12px;
+}
+:is(focal-mechanism .focal-mechanism-source-switch, .upper-air-panel .upper-air-mode-switch) {
   display: flex;
   gap: 0;
-  margin-bottom: 12px;
   border-bottom: 1px solid var(--modal-control-border, #40556d);
 }
-focal-mechanism .focal-mechanism-source-switch button {
+:is(focal-mechanism .focal-mechanism-source-switch, .upper-air-panel .upper-air-mode-switch) > button {
   flex: 1;
+  min-width: 0;
   min-height: 44px;
   padding: 8px 12px;
   border: 0;
@@ -980,13 +983,15 @@ focal-mechanism .focal-mechanism-source-switch button {
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 14px;
+  line-height: 1.65;
   cursor: pointer;
 }
-focal-mechanism .focal-mechanism-source-switch button[aria-pressed="true"] {
+:is(focal-mechanism .focal-mechanism-source-switch, .upper-air-panel .upper-air-mode-switch) > button:is([aria-pressed="true"], [aria-selected="true"]) {
   border-bottom-color: currentColor;
   font-weight: 700;
 }
-focal-mechanism .focal-mechanism-source-switch button:focus-visible {
+:is(focal-mechanism .focal-mechanism-source-switch, .upper-air-panel .upper-air-mode-switch) > button:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -3px;
 }

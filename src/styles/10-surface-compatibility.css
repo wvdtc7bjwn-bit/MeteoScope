@@ -96,26 +96,20 @@ html[data-theme="light"] :is(
 }
 
 #ski-resort-attribution {
-  padding: 4px 5px;
-  font-size: 10px;
-}
-
-#ski-resort-attribution a {
-  color: inherit;
-}
-
-#ski-resort-osm-credit {
   position: absolute;
   z-index: 449;
   top: calc(max(12px, env(safe-area-inset-top)) + 54px);
   left: max(12px, env(safe-area-inset-left));
-  padding: 2px 4px;
+  max-width: min(360px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
+  padding: 3px 5px;
   border-radius: 3px;
   background: var(--glass-shell-static-background);
   color: var(--text, #d8e6f7);
-  font-size: 9px;
-  line-height: 1.2;
+  font-size: 11px;
+  line-height: 1.35;
 }
+
+#ski-resort-attribution a { color: inherit; }
 
 /* Apply the same stable composition to the map's fixed controls. Otherwise
    their individual backdrop layers leave grey halos in device emulation. */
