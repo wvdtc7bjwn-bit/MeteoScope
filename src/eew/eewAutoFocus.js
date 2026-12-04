@@ -26,7 +26,7 @@ export function createEewAutoFocus(storage) {
       const event = candidates.reduce((latest, item) =>
         Date.parse(item.announcedTime) > Date.parse(latest.announcedTime) ? item : latest);
       candidates.forEach((item) => focused.add(item.eventId));
-      move(event.coordinates);
+      move(event);
       return true;
     }
   };

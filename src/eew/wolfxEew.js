@@ -278,7 +278,14 @@ export function isWolfxEewActive(eew, now = Date.now()) {
   const referenceTime = getReportTimestamp(eew);
   if (!Number.isFinite(referenceTime) || referenceTime > now + FUTURE_TIME_TOLERANCE_MS) return false;
   const maxAge = eew.isFinal ? EEW_FINAL_DISPLAY_MS : EEW_ACTIVE_MAX_AGE_MS;
-  return now - referenceTime <= maxAge;
+  return now - referenceTime < maxAge;
+}
+
+export function canContinueWolfxEewWaves(eew, now) {
+  if (!eew.canRenderWaves || eew.isCancel || eew.isTraining) return false;
+  const origin = Date.parse(eew.originTime ?? "");
+  return now - origin < EEW_RECENT_HISTORY_MS && origin <= now + FUTURE_TIME_TOLERANCE_MS
+    && getReportTimestamp(eew) <= now + FUTURE_TIME_TOLERANCE_MS;
 }
 
 export function createWolfxEewEventStore({ now = () => Date.now() } = {}) {
@@ -506,13 +513,13 @@ export function createWolfxEewClient({
     }
     const generation = ++socketGeneration;
     setStatus("connecting");
+    void fetchSnapshot(generation);
     let nextSocket;
     try {
       nextSocket = new WebSocketImpl(WOLFX_EEW_WEBSOCKET_URL);
       socket = nextSocket;
     } catch (error) {
       onDiagnostic?.({ type: "connection-error", message: cleanText(error?.message, "接続失敗", 120) });
-      void fetchSnapshot(generation);
       scheduleReconnect();
       return;
     }
@@ -524,7 +531,7 @@ export function createWolfxEewClient({
       lastConnectedAt = new Date(now()).toISOString();
       lastMessageAt = lastConnectedAt;
       setStatus("connected");
-      requestLatest({ includeHttp: true });
+      requestLatest({ includeHttp: false });
       clearIntervalRef(heartbeatTimer);
       clearIntervalRef(healthTimer);
       heartbeatTimer = setIntervalRef(() => {
@@ -591,9 +598,7 @@ export function createWolfxEewClient({
   }
 
   function handlePageShow() {
-    if (stopped) return;
-    connect();
-    requestLatest({ includeHttp: true });
+    if (!stopped) refresh();
   }
 
   function start() {

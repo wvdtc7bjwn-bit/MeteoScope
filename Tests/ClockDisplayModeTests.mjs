@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { renderSevenSegmentClock } from "../src/ui/time.js";
+import { getNewYearCountdown, renderSevenSegmentClock } from "../src/ui/time.js";
 
 import {
   buildNationwideForecastRegions,
@@ -21,6 +21,26 @@ assert.match(segmentClock, /<span class="clock-readable-time">08:26:36<\/span>/)
 assert.equal((segmentClock.match(/<rect /g) ?? []).length, 4);
 assert.equal((segmentClock.match(/<polygon /g) ?? []).length, 35);
 assert.equal(renderSevenSegmentClock("<script>"), "");
+
+const countdownAt = time => getNewYearCountdown(Date.parse(time));
+assert.equal(countdownAt("2026-11-30T14:59:59.999Z"), null);
+assert.deepEqual(countdownAt("2026-11-30T15:00:00Z"), {
+  year: 2027, days: 31, time: "00:00:00", isNewYearsDay: false
+});
+assert.deepEqual(countdownAt("2026-12-05T00:30:12+09:00"), {
+  year: 2027, days: 26, time: "23:29:48", isNewYearsDay: false
+});
+assert.deepEqual(countdownAt("2026-12-31T14:59:59.999Z"), {
+  year: 2027, days: 0, time: "00:00:01", isNewYearsDay: false
+});
+assert.deepEqual(countdownAt("2026-12-31T15:00:00.000Z"), {
+  year: 2027, days: 0, time: "00:00:00", isNewYearsDay: true
+});
+assert.equal(countdownAt("2027-01-01T23:59:59+09:00").isNewYearsDay, true);
+assert.equal(countdownAt("2027-01-02T00:00:00+09:00"), null);
+assert.deepEqual(countdownAt("2027-12-01T00:00:00+09:00"), {
+  year: 2028, days: 31, time: "00:00:00", isNewYearsDay: false
+});
 
 assert.deepEqual(buildNationwideForecastRegions([{
   officeCode: "130000",
@@ -91,6 +111,7 @@ assert.match(html, /<button id="clock-display-button"[^>]*時計表示モード/
 assert.match(html, /<button id="current-location-weather"[^>]*aria-controls="weekly-weather-modal"/u);
 assert.match(moduleSource, /closest\("#clock-display-button"\)/u);
 assert.match(html, /id="clock-display-mode"[\s\S]*id="clock-display-marquee-line"[\s\S]*id="clock-display-time"/u);
+assert.match(html, /id="clock"[^\n]*id="new-year-countdown"[^\n]*id="clock-display-button"/u);
 assert.match(appSource, /setupClockDisplayMode\(\)/u);
 assert.match(moduleSource, /navigator\.wakeLock\.request\s*\(\s*"screen"\s*\)/u);
 assert.match(moduleSource, /Math\.min\(2, offices\.length\)/u);
