@@ -150,6 +150,40 @@ AMeDASの表示サイズ|AMeDAS marker size
 地図・表示|Map & Display
 地域・通知|Areas & Notifications
 アカウント|Account
+ガイドの目次|Guide topics
+撮影時の画面例|Screenshot example
+地図の基本|Map basics
+下部のタブで情報を切り替える|Switch views with the bottom tabs
+雨雲レーダーの要約パネルと下部のタブ|The radar summary panel and bottom tabs
+画面下のタブから、アメダス・警報・レーダー・台風・地震を開けます。|Use the tabs at the bottom to open AMeDAS, Warnings, Radar, Typhoon or Earthquakes.
+雨雲レーダーでは、要約パネルの時刻を選ぶと、その時刻の雨雲を確認できます。|In Radar, select a time in the summary panel to see the radar image for that time.
+詳細と地図の見方|Details and map tools
+要約パネルを上に引き出す|Pull up the summary panel
+開いた地震の詳細パネル。上にハンドルがあり、震源と各地の震度が表示されている|The expanded earthquake details panel, with a handle at the top and the epicenter and observed intensities below
+要約パネル上端のバーを上に引くと、詳しい情報が開きます。地震では、一覧から地震を選ぶと各地の震度を確認できます。|Drag the handle at the top of the summary panel upward to see more. In Earthquakes, select an event to view observed intensities by location.
+地図の色や記号は凡例で確認できます。現在地ボタンを使うと、位置情報の許可後に周辺へ移動できます。|Use the legend to read map colors and symbols. The location button moves the map to your area after you grant location access.
+アカウント作成|Create an account
+新規作成からアカウントを登録する|Register a MeteoScope account
+アカウントID、表示名、パスワードを入力する新規作成フォーム|The registration form with fields for an account ID, display name and password
+設定 → アカウント|Settings → Account
+「新規作成」を選び、アカウントID、表示名、パスワードを入力します。|Select Create account and enter an account ID, a display name and a password.
+プライバシーポリシーを確認し、同意のうえ「アカウントを作成」を押します。|Review the Privacy Policy, give your consent and press Create account.
+アカウントIDは非公開です。表示名はランキングや投稿に表示されます。|Your account ID is private. Your display name appears on leaderboards and posts.
+アカウント設定を開く|Open account settings
+お知らせ通知を有効にする|Enable announcement notifications
+お知らせ通知の設定。通知は無効で、有効にするボタンが表示されている|Notification settings showing that notifications are off and an Enable button
+設定 → 地域・通知 → お知らせ通知|Settings → Areas & Notifications → Notifications
+「有効にする」を押し、ブラウザーや端末に表示される通知の許可を選びます。|Press Enable, then allow notifications when your browser or device asks.
+iPhone・iPadでは、Safariの共有メニューで「ホーム画面に追加」を選びます。「Webアプリとして開く」が表示されたらオンにし、ホーム画面のアイコンから開きます。|On an iPhone or iPad, use Safari’s Share menu to add MeteoScope to the Home Screen. Turn on Open as Web App if shown, then launch MeteoScope from its icon.
+お知らせ通知はメンテナンスなどの運営からの案内です。気象警報や地震速報は、アプリの画面や公式情報で確認してください。|Notifications are for service announcements such as maintenance. Check the app or official sources for weather warnings and earthquake alerts.
+通知設定を開く|Open notification settings
+よく見る市区町村を登録する|Save the places you check often
+マイエリアの市区町村検索欄と現在地を追加するボタン|The My areas search field and the button to save your current location
+設定 → 地域・通知 → マイエリア|Settings → Areas & Notifications → My areas
+市区町村名を入力し、検索結果から登録する地域を選びます。|Enter a municipality and select the location you want to save from the results.
+位置情報を許可しているときは、「現在地をマイエリアに追加」を使えます。|If you have granted location access, you can choose Add current location to My areas.
+登録した地域は、警報・雨雲・台風の補助表示で確認できます。|Saved areas are available in the additional information for warnings, radar and typhoons.
+マイエリア設定を開く|Open My areas settings
 サポート・情報|Support & About
 外観・言語・表示切替|Appearance, language and tab order
 地形表示・防災マップ|Terrain and hazard maps
