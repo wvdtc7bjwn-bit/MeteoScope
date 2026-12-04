@@ -25,7 +25,8 @@ import {
   getHighestTsunamiLevel,
   getTsunamiForecastDeadline,
   getTsunamiObservationMarkerStyle,
-  getTsunamiObservationStyle
+  getTsunamiObservationStyle,
+  MAX_TSUNAMI_OBSERVATION_BAR_HEIGHT
 } from "../tsunami.js";
 import {
   attachEstimatedIntensityData,
@@ -1038,6 +1039,14 @@ export function attachTsunamiMapData(
   ));
   const observationFeatures = [...observations, ...offshoreObservations]
     .flatMap(buildTsunamiObservationMapFeature);
+  const largestBar = observationFeatures.reduce((largest, { properties }) =>
+    Math.max(largest, properties.tsunamiObservationBarHeight), MAX_TSUNAMI_OBSERVATION_BAR_HEIGHT);
+  if (largestBar > MAX_TSUNAMI_OBSERVATION_BAR_HEIGHT) {
+    const scale = MAX_TSUNAMI_OBSERVATION_BAR_HEIGHT / largestBar;
+    for (const { properties } of observationFeatures) {
+      properties.tsunamiObservationBarHeight *= scale;
+    }
+  }
   return {
     ...tsunami,
     areas,
@@ -1092,9 +1101,11 @@ function attachTsunamiObservationLocation(observation, lookup) {
 function buildTsunamiObservationMapFeature(observation) {
   if (!Array.isArray(observation?.coordinates) || observation.coordinates.length !== 2) return [];
   const style = getTsunamiObservationStyle(observation.offshore);
+  const reportedHeight = observation.maxHeightCondition === "微弱"
+    ? observation.maxHeightCondition : observation.maxHeight || observation.maxHeightCondition;
   const pendingStatus = [observation.maxHeightCondition, observation.maxHeight, observation.arrivalCondition]
     .find(isTsunamiObservationPending);
-  const height = pendingStatus || observation.maxHeight || observation.maxHeightCondition;
+  const height = reportedHeight === "微弱" ? reportedHeight : pendingStatus || reportedHeight;
   return [{
     type: "Feature",
     geometry: { type: "Point", coordinates: observation.coordinates },

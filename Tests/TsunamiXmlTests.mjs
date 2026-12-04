@@ -304,10 +304,21 @@ assert.equal(mapped.mapFeatures[1].properties.tsunamiObservationBarHeight, 0);
 assert.equal(mapped.mapFeatures[1].properties.tsunamiObservationPending, true);
 
 const qualitativeMap = attachTsunamiMapData({ ...observation, observations: [
-  { ...observation.observations[0], maxHeight: "", maxHeightCondition: "微弱" }
+  { ...observation.observations[0], maxHeight: "", maxHeightCondition: "微弱", arrivalCondition: "観測中" }
 ] }, new Map(), stationLookup);
 assert.equal(qualitativeMap.mapFeatures[0].properties.label, "微弱");
 assert.equal(qualitativeMap.mapFeatures[0].properties.tsunamiObservationPending, false);
+assert.equal(qualitativeMap.mapFeatures[0].properties.color, TSUNAMI_OBSERVATION_COLOR);
+assert.ok(qualitativeMap.mapFeatures[0].properties.tsunamiObservationBarHeight > 0);
+assert.ok(qualitativeMap.mapFeatures[0].properties.tsunamiObservationBarHeight
+  < getTsunamiObservationMarkerStyle("0.1m").barHeight);
+
+const mixedHeightMap = attachTsunamiMapData({ ...observation, observations: [
+  { ...observation.observations[0], maxHeight: "0.1m" },
+  { ...observation.observations[0], maxHeight: "0.4m" },
+  { ...observation.observations[0], maxHeight: "2m" }
+] }, new Map(), stationLookup);
+assert.deepEqual(mixedHeightMap.mapFeatures.map(({ properties }) => properties.tsunamiObservationBarHeight), [4, 16, 80]);
 
 const areaCoastline = [[141.1, 40.6], [141.4, 40.5], [141.5, 40.4]];
 const areaMap = attachTsunamiMapData(warning, new Map([
