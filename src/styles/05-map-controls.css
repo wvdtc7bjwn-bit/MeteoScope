@@ -2111,6 +2111,94 @@ html[data-theme="light"] .map-utility-label { color: #293f52; }
 .clock-face { display: block; flex: none; width: 134px; line-height: 1; }
 @media (max-width: 800px) { .clock-face { width: 120px; } }
 
+#clock:has(.new-year-countdown:not([hidden])) {
+  max-width: calc(100vw - var(--sidebar-width, 0px) - 92px);
+}
+
+#clock:has(.new-year-countdown:not([hidden])) #clock-display-button {
+  flex: none;
+}
+
+@media (max-width: 800px) {
+  #clock:has(.new-year-countdown:not([hidden])) {
+    max-width: calc(100vw - 78px);
+    gap: clamp(4px, 1.1vw, 8px);
+    padding-inline-end: 8px;
+  }
+}
+
+.new-year-countdown {
+  display: grid;
+  flex: none;
+  inline-size: clamp(80px, 20vw, 108px);
+  gap: 3px;
+  border-inline-end: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  padding-inline-end: clamp(5px, 1vw, 10px);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.new-year-countdown[hidden] { display: none; }
+
+.new-year-countdown-title {
+  font-size: 9px;
+  font-weight: 600;
+  opacity: .8;
+}
+
+.new-year-countdown-readout {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 2px;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(10px, 2.65vw, 14px);
+  font-weight: 700;
+}
+
+.new-year-countdown-days {
+  font-size: .85em;
+}
+
+.new-year-countdown-days:empty,
+.new-year-countdown-ornament {
+  display: none;
+}
+
+.new-year-countdown-time {
+  flex: 0 0 8ch;
+  text-align: right;
+}
+
+.new-year-countdown.is-new-year .new-year-countdown-readout {
+  justify-content: center;
+}
+
+.new-year-countdown.is-new-year .new-year-countdown-time {
+  flex-basis: auto;
+  text-align: center;
+}
+
+.new-year-countdown.is-new-year .new-year-countdown-ornament {
+  display: inline-block;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: 1.2em;
+  line-height: 1;
+}
+
+#clock:has(.new-year-countdown:not([hidden])) .current-location-weather-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 360px) {
+  #clock:has(.new-year-countdown:not([hidden])) .clock-face { width: 70px; }
+  #clock:has(.new-year-countdown:not([hidden])) :is(.current-location-weather-icon, .weekly-weather-image, .weekly-weather-glyph) {
+    max-width: 100%;
+  }
+}
+
 .clock-seven-segment {
   display: inline-block;
   width: 100%;

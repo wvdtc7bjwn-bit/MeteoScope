@@ -138,6 +138,7 @@ import { createWolfxEewClient } from "./eew/wolfxEew.js";
 import { createTsunamiSourceStore } from "./tsunami/sourceStore.js";
 import { createWolfxTsunamiObservationClient } from "./tsunami/wolfxObservations.js";
 import { createLocalEewTestEvent, isLocalEewTestEnvironment } from "./eew/localEewTest.js";
+import { createEewWaveEventSelector } from "./eew/waveEvents.js";
 import {
   createRealtimeEarthquakeClient,
   mergeRealtimeEarthquakes,
@@ -404,6 +405,9 @@ export function createWeatherApp() {
   let selectedEewEventId = "";
   let eewWaveTimer = 0;
   let eewWaveAnimationGeneration = 0;
+  let continuedEewWaves = [];
+  const selectEewWaveEvents = createEewWaveEventSelector();
+  let eewXmlReports = [];
   let eewClient = null;
   let realtimeEarthquakeClient = null;
   let realtimeEarthquakeState = {
@@ -603,15 +607,21 @@ export function createWeatherApp() {
     return window.setTimeout(() => callback(window.performance?.now?.() ?? Date.now()), 33);
   }
 
-  function syncEewWaveAnimation() {
+  function syncEewWaveAnimation(incomingReport) {
     stopEewWaveAnimation();
-    const drawableEvents = getDisplayedEewEvents().filter((eew) => !eew.isCancel);
-    weatherMap?.setEmergencyEarthquakeWarnings(drawableEvents);
+    const displayedEvents = getDisplayedEewEvents().filter(eew => !eew.isCancel);
+    const reports = [...eewXmlReports, ...realtimeEarthquakeState.earthquakes];
+    if (incomingReport) reports.push(incomingReport);
+    const drawableEvents = simulationEewEvent || localEewTestEvent
+      ? displayedEvents
+      : selectEewWaveEvents(displayedEvents, eewState.recentEvents, reports);
+    const wavesInRange = weatherMap?.setEmergencyEarthquakeWarnings(drawableEvents);
+    continuedEewWaves = wavesInRange ? drawableEvents.filter(event => event.waveOnly) : [];
     if (simulationEewEvent) return; // The simulation player owns its paused/seekable clock.
     if (
       activeTab !== "earthquake"
       || document.visibilityState === "hidden"
-      || !drawableEvents.some((eew) => eew.canRenderWaves)
+      || !wavesInRange
     ) return;
 
     const generation = eewWaveAnimationGeneration;
@@ -620,7 +630,11 @@ export function createWeatherApp() {
     const animate = (frameTime) => {
       if (generation !== eewWaveAnimationGeneration) return;
       if (!previousFrameTime || frameTime - previousFrameTime >= frameInterval) {
-        weatherMap?.setEmergencyEarthquakeWarnings(drawableEvents);
+        if (!weatherMap?.setEmergencyEarthquakeWarnings(drawableEvents)) {
+          continuedEewWaves = [];
+          eewWaveTimer = 0;
+          return;
+        }
         previousFrameTime = frameTime;
       }
       eewWaveTimer = requestEewWaveFrame(animate);
@@ -639,18 +653,19 @@ export function createWeatherApp() {
     const updateId = ++realtimeEarthquakeUpdateId;
     const wasConnected = realtimeEarthquakeState.connection.status === "connected";
     const normalizedItems = Array.isArray(snapshot?.earthquakes) ? snapshot.earthquakes : [];
+    const incoming = snapshot?.incoming;
     realtimeEarthquakeState = {
       earthquakes: normalizedItems,
       connection: snapshot?.connection ?? { status: "error", source: "" },
       updatedAt: snapshot?.updatedAt ?? null
     };
+    syncEewWaveAnimation(incoming);
     recordDiagnostic("earthquake-realtime-connection", realtimeEarthquakeState.connection);
     if (wasConnected && ["error", "disconnected"].includes(realtimeEarthquakeState.connection.status)) {
       void refreshEarthquakeTabData({ force: true, refreshOpenDistribution: false });
     }
 
     const current = latestDataByTab.earthquake ?? {};
-    const incoming = snapshot?.incoming;
     const isNewReport = incoming && isNewEarthquakeReport(incoming, current.earthquakes ?? []);
     if (!simulationEewEvent && isNewReport && getDisplayedEewEvents().some((event) => !event.isCancel)) {
       if (earthquakeSummaryOverride.accept(incoming, current.earthquakes ?? []) && activeTab === "earthquake") {
@@ -668,7 +683,6 @@ export function createWeatherApp() {
     latestDataByTab.earthquake = nextData;
     if (!activeEarthquakeId && earthquakes.length) activeEarthquakeId = String(earthquakes[0].id ?? "");
     followLatestEarthquakeUpdate(previousEarthquakes, earthquakes);
-    syncEewWaveAnimation();
     if (activeTab === "earthquake" && earthquakeContentMode === "earthquake") {
       const tab = TABS.find((item) => item.id === "earthquake");
       if (tab) updateCurrentView(tab, latestDataByTab.earthquake);
@@ -763,6 +777,10 @@ export function createWeatherApp() {
     const merged = fromXml
       ? reconcileEarthquakeSources(data.earthquakes, previousItems, realtimeItems, realtimeEarthquakeState.connection)
       : mergeRealtimeEarthquakes(previousItems, mergeRealtimeEarthquakes(data.earthquakes ?? [], realtimeItems));
+    if (fromXml) {
+      eewXmlReports = data.earthquakes ?? [];
+      syncEewWaveAnimation();
+    }
     const earthquakes = await attachEarthquakeMapDataList(merged);
     const tsunamiData = await mergeTsunamiSourceData(data,{fromXml});
     // 地図データの非同期準備中に届いた続報・接続状態を取りこぼさない。
@@ -928,6 +946,10 @@ export function createWeatherApp() {
         stopWeatherDistributionPlayback();
       }
       weatherMap?.setMode(tab.id);
+      if (tabChanged) {
+        syncEewWaveAnimation();
+        focusEewOnce();
+      }
       if (communityReportsVisible && isRainRadarActive()) void refreshCommunityReports();
     } catch (error) {
       console.warn("[MeteoScope] tab map update failed", error);
@@ -2450,11 +2472,11 @@ if (layerId === "river") {
     if (activeTab !== "earthquake" || earthquakeContentMode !== "earthquake"
       || (!earlyAccessEnabled && !localEewTestEvent) || !weatherMap
       || document.hidden) return;
-    eewAutoFocus.focus(getDisplayedEewEvents(), (coordinates) => {
-      weatherMap.flyToLocation(coordinates, {
-        zoom: 6, duration: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? 0 : 850
-      });
-    });
+    const displayedEvents = getDisplayedEewEvents();
+    eewAutoFocus.focus(
+      displayedEvents.some(event => !event.isCancel) ? displayedEvents : continuedEewWaves,
+      weatherMap.focusEmergencyEarthquakeWarning
+    );
   }
 
   function focusSelectedEarthquake() {
@@ -2513,7 +2535,7 @@ if (layerId === "river") {
         && earthquakeView === "recent"
         && !earthquakeNearbySearchActive
         && earthquakeSummaryPage === "earthquake") {
-        if (getDisplayedEewEvents().some((event) => !event.isCancel)) focusEewOnce();
+        if (getDisplayedEewEvents().some((event) => !event.isCancel) || continuedEewWaves.length) focusEewOnce();
         else if (recentEarthquakeScope !== "world") focusSelectedEarthquake();
       }
       await weatherMap?.whenCameraIdle();

@@ -36,6 +36,16 @@ for (const state of modes) {
 for (const state of [{}, { weatherChartSatellite: { enabled: true, status: "loading", frames: [] } }]) {
   const markup = context.buildRadarMobileContextMarkup([], 0, "loading", state);
   assert.equal((markup.match(/class="mobile-weather-control"[^>]* disabled/g) || []).length, 4);
+  assert.match(markup, /class="mobile-weather-readout"><span>読み込み中<\/span>/);
+}
+for (const state of [{}, { weatherChartSatellite: {
+  enabled: true, status: "loading", activeFrameIndex: 1,
+  frames: frames.map(frame => ({ observedAt: frame.label }))
+} }]) {
+  const markup = context.buildRadarMobileContextMarkup(frames, 1, "loading", state);
+  assert.match(markup, /class="mobile-weather-readout"><time data-mobile-weather-date>11\/21<\/time><strong data-mobile-weather-time[^>]*>00:00<\/strong>/);
+  assert.match(markup, /<\/div>\s*<span>読み込み中<\/span>\s*<\/div>\s*<\/div>\s*$/);
+  assert.equal((markup.match(/読み込み中/g) || []).length, 1);
 }
 assert.match(context.buildRadarMobileContextMarkup(frames, 1, "error"), /data-mobile-radar-slider[^>]*aria-valuetext/);
 const japanSatellite = context.buildRadarMobileContextMarkup(frames, 1, "ok", { weatherChartSatellite: {
