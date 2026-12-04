@@ -53,6 +53,7 @@
       inset: 0;
       z-index: 20000;
       display: grid;
+      grid-template-columns: minmax(0, 26rem);
       place-content: center;
       justify-items: center;
       gap: 12px;
@@ -79,9 +80,13 @@
     }
 
     .app-startup-message {
-      max-width: min(90vw, 400px);
+      margin-block-start: 3px;
+      font-size: clamp(1rem, 0.94rem + 0.45vw, 1.1875rem);
+      font-weight: 400;
+      line-height: 1.45;
+      letter-spacing: 0.03em;
       text-align: center;
-      line-height: 1.6;
+      text-wrap: balance;
     }
 
     .app-startup-retry {
@@ -1237,48 +1242,72 @@
           <section id="disaster-map-local" class="disaster-map-local" role="tabpanel" aria-labelledby="disaster-map-mode-local" hidden>
           <input id="disaster-map-file" class="disaster-map-file-input" type="file" tabindex="-1" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg" />
           <div id="disaster-map-toolbar" class="disaster-map-toolbar" hidden>
-            <div class="disaster-map-file-info">
-              <span class="disaster-map-file-type" id="disaster-map-file-type"></span>
-              <strong id="disaster-map-file-name" data-i18n-ignore></strong>
-            </div>
+            <span class="disaster-map-file-type" id="disaster-map-file-type"></span>
             <div class="disaster-map-file-row">
-              <button class="disaster-map-secondary" type="button" data-disaster-map-pick>ファイルを変更</button>
+              <button class="disaster-map-secondary" type="button" data-disaster-map-pick aria-label="ファイルを変更">変更</button>
               <a id="disaster-map-open" class="disaster-map-secondary" target="_blank" rel="noopener noreferrer" hidden>別タブで開く</a>
-              <button id="disaster-map-clear" class="disaster-map-secondary" type="button" disabled>クリア</button>
+              <button id="disaster-map-clear" class="disaster-map-secondary" type="button" aria-label="ファイルの表示を解除" disabled>表示を解除</button>
             </div>
           </div>
           <p id="disaster-map-status" class="disaster-map-status" role="status" aria-live="polite" hidden></p>
           <div class="disaster-map-viewer">
-            <div id="disaster-map-pages" class="disaster-map-pages" aria-label="防災マッププレビュー"></div>
-            <div id="disaster-map-annotation-toolbar" class="disaster-map-annotation-toolbar" hidden>
-              <button id="disaster-map-marker-add" type="button" aria-pressed="false">目印追加</button>
-              <button id="disaster-map-marker-list-toggle" type="button" aria-expanded="false">一覧</button>
+            <div id="disaster-map-viewer-tools" class="disaster-map-viewer-tools" hidden>
+              <div id="disaster-map-annotation-toolbar" class="disaster-map-annotation-toolbar" role="group" aria-label="防災メモ" hidden>
+                <button id="disaster-map-marker-add" type="button" aria-pressed="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+                  <span>目印追加</span>
+                </button>
+                <button id="disaster-map-marker-list-toggle" type="button" aria-controls="disaster-map-annotation-panel" aria-expanded="false">
+                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M5.5 4h7.5M5.5 8h7.5M5.5 12h7.5M2.8 4h.2M2.8 8h.2M2.8 12h.2"/></svg>
+                  <span>一覧</span>
+                </button>
+              </div>
+              <div id="disaster-map-zoom" class="disaster-map-zoom-controls" role="group" aria-label="表示倍率">
+                <button id="disaster-map-zoom-out" type="button" aria-label="縮小">−</button>
+                <button id="disaster-map-zoom-fit" type="button" aria-label="幅に合わせる">100%</button>
+                <button id="disaster-map-zoom-in" type="button" aria-label="拡大">＋</button>
+              </div>
             </div>
-            <aside id="disaster-map-annotation-panel" class="disaster-map-annotation-panel" aria-label="防災メモ" hidden>
+            <div class="disaster-map-preview">
+              <div id="disaster-map-pages" class="disaster-map-pages" aria-label="防災マッププレビュー">
+                <div id="disaster-map-page-content" class="disaster-map-page-content"></div>
+              </div>
+              <div id="disaster-map-placeholder" class="disaster-map-placeholder">
+                <svg class="disaster-map-empty-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 12 11-5 12 5 11-5v29l-11 5-12-5-11 5zM18 7v29M30 12v29"/><circle cx="24" cy="22" r="4"/><path d="M24 26v5"/></svg>
+                <h3>手元の防災マップを開く</h3>
+                <p>自治体のハザードマップなどをPDF・画像で表示できます。</p>
+                <button class="disaster-map-file-button" type="button" data-disaster-map-pick>PDF・画像を選択</button>
+                <span class="disaster-map-file-formats">PDF / PNG / JPEG</span>
+                <small>選んだファイルはこの端末に保存されます。</small>
+              </div>
+            </div>
+            <aside id="disaster-map-annotation-panel" class="disaster-map-annotation-panel" aria-labelledby="disaster-map-annotation-panel-title" hidden>
               <header>
-                <strong id="disaster-map-annotation-panel-title">防災メモ</strong>
+                <h3 id="disaster-map-annotation-panel-title" tabindex="-1">防災メモ</h3>
                 <button id="disaster-map-annotation-panel-close" type="button" aria-label="閉じる">×</button>
               </header>
               <form id="disaster-map-annotation-form" hidden>
-                <label>
-                  <span>種類</span>
-                  <select id="disaster-map-annotation-category">
-                    <option value="home">自宅</option>
-                    <option value="shelter">避難所</option>
-                    <option value="meeting">集合場所</option>
-                    <option value="danger">危険箇所</option>
-                    <option value="supplies">備蓄場所</option>
-                    <option value="note">その他</option>
-                  </select>
-                </label>
-                <label>
-                  <span>タイトル</span>
-                  <input id="disaster-map-annotation-title" type="text" maxlength="40" placeholder="例: 家族の集合場所" />
-                </label>
-                <label>
-                  <span>メモ</span>
-                  <textarea id="disaster-map-annotation-memo" maxlength="500" rows="5" placeholder="避難時の注意点や持ち物など"></textarea>
-                </label>
+                <div class="disaster-map-annotation-fields">
+                  <label>
+                    <span>種類</span>
+                    <select id="disaster-map-annotation-category">
+                      <option value="home">自宅</option>
+                      <option value="shelter">避難所</option>
+                      <option value="meeting">集合場所</option>
+                      <option value="danger">危険箇所</option>
+                      <option value="supplies">備蓄場所</option>
+                      <option value="note">その他</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>タイトル</span>
+                    <input id="disaster-map-annotation-title" type="text" maxlength="40" placeholder="例: 家族の集合場所" />
+                  </label>
+                  <label>
+                    <span>メモ</span>
+                    <textarea id="disaster-map-annotation-memo" maxlength="500" rows="3" placeholder="避難時の注意点や持ち物など"></textarea>
+                  </label>
+                </div>
                 <div class="disaster-map-annotation-actions">
                   <button id="disaster-map-annotation-delete" type="button" hidden>削除</button>
                   <button id="disaster-map-annotation-cancel" type="button">キャンセル</button>
@@ -1287,21 +1316,8 @@
               </form>
               <div id="disaster-map-annotation-list" class="disaster-map-annotation-list" hidden></div>
             </aside>
-            <div id="disaster-map-zoom" class="disaster-map-zoom-controls" hidden>
-              <button id="disaster-map-zoom-out" type="button" aria-label="縮小">−</button>
-              <button id="disaster-map-zoom-fit" type="button" aria-label="幅に合わせる">100%</button>
-              <button id="disaster-map-zoom-in" type="button" aria-label="拡大">＋</button>
-            </div>
-            <div id="disaster-map-placeholder" class="disaster-map-placeholder">
-              <svg class="disaster-map-empty-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 12 11-5 12 5 11-5v29l-11 5-12-5-11 5zM18 7v29M30 12v29"/><circle cx="24" cy="22" r="4"/><path d="M24 26v5"/></svg>
-              <h3>手元の防災マップを開く</h3>
-              <p>自治体のハザードマップなどをPDF・画像で表示できます。</p>
-              <button class="disaster-map-file-button" type="button" data-disaster-map-pick>PDF・画像を選択</button>
-              <span class="disaster-map-file-formats">PDF / PNG / JPEG</span>
-              <small>選んだファイルはこの端末に保存されます。</small>
-            </div>
-            </section>
-        </div>
+          </div>
+          </section>
         </div>
       </section>
     </div>
