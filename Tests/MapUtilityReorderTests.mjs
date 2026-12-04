@@ -155,9 +155,21 @@ test("mouse hold reorders after restoring a non-default order", () => {
   assert.deepEqual(f.ids().slice(0, 3), ["b", "a", "c"]);
   assert.equal(f.writes(), 1); assert.equal(f.buttons.c.hasPointerCapture(1), false);
 });
+test("mouse movement inside a pressed feature button still allows a click", () => {
+  const f = fixture();
+  f.buttons.a.emit("pointerdown");
+  f.doc.emit("pointermove", { clientX: 62 });
+  assert.equal(f.menu.classList.contains("is-reordering"), false);
+  f.doc.emit("pointerup", { clientX: 62 });
+  assert.equal(f.buttons.a.emit("click", { detail: 1, clientX: 62 }).defaultPrevented, undefined);
+  assert.equal(f.launches(), 1);
+  assert.equal(f.writes(), 0);
+});
 test("direct mouse dragging commits without waiting and clears the pending hold", () => {
   const f = fixture(); f.buttons.a.emit("pointerdown");
-  f.doc.emit("pointermove", { clientX: 250 }); f.hold();
+  f.doc.emit("pointermove", { clientX: 250 });
+  assert.equal(f.menu.classList.contains("is-reordering"), true);
+  f.hold();
   assert.equal(f.doc.body.children.length, 2, "only one drag preview exists");
   f.doc.emit("pointerup", { clientX: 250 });
   assert.deepEqual(f.ids().slice(0, 3), ["b", "c", "a"]);
