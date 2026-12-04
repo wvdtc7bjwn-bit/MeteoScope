@@ -4944,10 +4944,10 @@ function getWarningGroupSummary(group, warningView) {
     .map((item) => localizeWarningDisplayText(item.label))
     .filter(Boolean))];
   if (!labels.length) return localizeText("発表なし");
-  const suffix = labels.length > 2
-    ? localizeText(` ほか${labels.length - 2}種類`, getCurrentLanguage())
-    : "";
-  return `${labels.slice(0, 2).join("・")}${suffix}`;
+  const english = getCurrentLanguage() === "en";
+  const summary = labels.slice(0, 2).join(english ? " · " : "・");
+  if (labels.length <= 2) return summary;
+  return `${summary}${english ? " · " : " "}${localizeText(`ほか${labels.length - 2}種類`)}`;
 }
 
 function buildWarningAreaRowsMarkup(group, warningView) {

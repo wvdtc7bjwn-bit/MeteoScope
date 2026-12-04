@@ -34,6 +34,7 @@ html[lang="en"] .weather-distribution-toggle-choices button {
 html[lang="en"] .legend-weather-chart-high::before { content: "H"; }
 html[lang="en"] .legend-weather-chart-low::before { content: "L"; }
 html[lang="en"] .legend-weather-chart-typhoon::before { content: "T"; }
+html:not([lang="en"]) :is(.weather-bulletin-original-note, .weather-bulletin-english-link) { display: none; }
 html[lang="en"] .disaster-map-page-shell.is-loading::after { content: "Loading…"; }
 html[lang="en"] .disaster-map-page-shell.is-error::after { content: "Could not display"; }
 html[data-theme="light"] .earthquake-archive-search label > span,

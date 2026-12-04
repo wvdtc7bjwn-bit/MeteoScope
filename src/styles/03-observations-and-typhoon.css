@@ -1576,7 +1576,6 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  color: #f8fbff;
   font-size: 12px;
   line-height: 1.45;
   text-align: center;

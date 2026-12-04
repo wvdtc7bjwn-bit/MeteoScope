@@ -29,10 +29,21 @@ const mapSource = read('../src/map/weatherMap.js');
 const start = mapSource.indexOf('  function resize() {');
 const end = mapSource.indexOf('\n  }', start) + 4;
 const calls = [];
-const mapContext = vm.createContext({ document: { documentElement: { classList: { contains: () => false } } }, activeEews: [], viewportFocus: { refresh() {} }, map: { resize: () => calls.push('resize'), triggerRepaint: () => calls.push('paint') } });
+const mapContext = vm.createContext({
+  document: { documentElement: { classList: { contains: () => false } } },
+  activeEews: [],
+  satelliteGlobePreviousView: null,
+  fitSatelliteGlobeViewport: () => calls.push('fit globe'),
+  viewportFocus: { refresh: () => calls.push('refresh focus') },
+  map: { resize: () => calls.push('resize'), triggerRepaint: () => calls.push('paint') }
+});
 vm.runInContext(mapSource.slice(start, end), mapContext);
 mapContext.resize();
-assert.deepEqual(calls, ['resize', 'paint']);
+assert.deepEqual(calls, ['resize', 'refresh focus', 'paint']);
+calls.length = 0;
+mapContext.satelliteGlobePreviousView = { center: [135, 35], zoom: 5 };
+mapContext.resize();
+assert.deepEqual(calls, ['resize', 'fit globe', 'paint']);
 const html = read('../index.html');
 assert.ok(html.indexOf('html { background:') < html.indexOf('https://fonts.googleapis.com'));
 const app = read('../src/app.js');

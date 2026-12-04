@@ -328,6 +328,7 @@ const WEATHER_CHART_LAYERS = [
   "weather-chart-pressure-value-label"
 ];
 const WEATHER_CHART_MAX_ZOOM = 6.4;
+const WEATHER_CHART_CENTER_DETAIL_ZOOM = 3;
 const HIMAWARI_SATELLITE_SOURCE_ID = "jma-himawari-satellite";
 const HIMAWARI_SATELLITE_LAYER_ID = "jma-himawari-satellite-raster";
 const HIMAWARI_MIN_TILE_ZOOM = 3;
@@ -524,6 +525,7 @@ export function createWeatherMap(elementId, options = {}) {
   let lastRenderedMode = null;
   let lastRenderedData = null;
   let satelliteGlobePreviousView = null;
+  let satelliteGlobeFitZoom = null;
   let satelliteBasemapTransition = null;
   const satelliteSky = createHimawariSky(() => map);
   let modeApplyPending = false;
@@ -1517,6 +1519,27 @@ export function createWeatherMap(elementId, options = {}) {
     });
   }
 
+  function fitSatelliteGlobeViewport() {
+    const { clientWidth, clientHeight } = map.getContainer();
+    const padding = getFocusPadding({ followViewport: true });
+    const diameter = Math.min(clientWidth - padding.left - padding.right, clientHeight - padding.top - padding.bottom);
+    // At the equator a zoom-zero globe is approximately 512 / π CSS pixels across.
+    const fitZoom = clampNumber(Math.log2(Math.max(1, diameter * 0.94) * Math.PI / 512), 0, 2.5);
+    const initial = satelliteGlobeFitZoom === null;
+    const currentZoom = map.getZoom();
+    const followFit = initial || Math.abs(currentZoom - satelliteGlobeFitZoom) < 1e-6;
+    satelliteGlobeFitZoom = fitZoom;
+
+    if (initial) {
+      map.jumpTo({ center: HIMAWARI_SUBSATELLITE_POINT, zoom: fitZoom, bearing: 0, pitch: 0, padding });
+      return;
+    }
+    const currentPadding = map.getPadding();
+    const zoom = followFit ? fitZoom : currentZoom;
+    if (zoom === currentZoom && Object.keys(padding).every(side => padding[side] === currentPadding[side])) return;
+    map.jumpTo({ zoom, padding });
+  }
+
   function syncSatelliteGlobe(visible, allowWorldZoom = false) {
     const showGlobe = Boolean(visible) && typeof map?.setProjection === "function";
     if (showGlobe === Boolean(satelliteGlobePreviousView)) {
@@ -1531,16 +1554,12 @@ export function createWeatherMap(elementId, options = {}) {
       setWorldEarthquakeMapZoom(true);
       map.setProjection({ type: "globe" });
       ensureWorldGeometryLoaded();
-      const { clientWidth, clientHeight } = map.getContainer();
-      const padding = getFocusPadding({ followViewport: true });
-      const diameter = Math.min(clientWidth - padding.left - padding.right, clientHeight - padding.top - padding.bottom);
-      // At the equator a zoom-zero globe is approximately 512 / π CSS pixels across.
-      const zoom = clampNumber(Math.log2(Math.max(1, diameter * 0.94) * Math.PI / 512), 0, 2.5);
-      map.jumpTo({ center: HIMAWARI_SUBSATELLITE_POINT, zoom, bearing: 0, pitch: 0, padding });
+      fitSatelliteGlobeViewport();
       satelliteSky.setVisible(true);
     } else {
       const previousView = satelliteGlobePreviousView;
       satelliteGlobePreviousView = null;
+      satelliteGlobeFitZoom = null;
       satelliteSky.setVisible(false);
       map.setProjection({ type: "mercator" });
       setWorldEarthquakeMapZoom(allowWorldZoom);
@@ -3278,7 +3297,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function resize() {
     map?.resize();
     if (!document.documentElement.classList.contains("is-drawer-transitioning") && !activeEews.length) {
-      viewportFocus.refresh();
+      if (satelliteGlobePreviousView) fitSatelliteGlobeViewport();
+      else viewportFocus.refresh();
     }
     // Resume may leave the canvas compositor stale even at the same size.
     map?.triggerRepaint();
@@ -4618,12 +4638,18 @@ function addWeatherChartLayers(map) {
     id: "weather-chart-pressure-label",
     type: "symbol",
     source: WEATHER_CHART_POINT_SOURCE_ID,
-    minzoom: 3,
     layout: {
       visibility: "none",
-      "text-field": ["get", "label"],
-        "text-font": ["Noto Sans JP"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 3, 14, 7, 18, 10, 24],
+      "text-field": [
+        "step", ["zoom"],
+        ["match", ["get", "pressureCenterType"],
+          "extratropical-low", "温",
+          "tropical-depression", "熱",
+          ["get", "label"]],
+        WEATHER_CHART_CENTER_DETAIL_ZOOM, ["get", "label"]
+      ],
+      "text-font": ["Noto Sans JP"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 0, 12, WEATHER_CHART_CENTER_DETAIL_ZOOM, 14, 7, 18, 10, 24],
       "text-allow-overlap": true,
       "text-ignore-placement": true,
       "text-offset": [0, 0],
@@ -4641,7 +4667,7 @@ function addWeatherChartLayers(map) {
     id: "weather-chart-pressure-value-label",
     type: "symbol",
     source: WEATHER_CHART_POINT_SOURCE_ID,
-    minzoom: 3,
+    minzoom: WEATHER_CHART_CENTER_DETAIL_ZOOM,
     filter: ["all", ["has", "pressureLabel"], ["!=", ["get", "pressureLabel"], ""]],
     layout: {
       visibility: "none",

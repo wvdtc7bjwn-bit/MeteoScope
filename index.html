@@ -410,7 +410,7 @@
                   <div class="settings-account-card-holder"><strong id="settings-account-card-name" dir="auto" data-i18n-ignore></strong><time id="settings-account-card-created" data-i18n-ignore hidden></time></div>
                 </div>
                 <div class="settings-account-card-footer">
-                  <span class="settings-account-card-id-line"><span>ID</span><span id="settings-account-card-id" aria-label="アカウント固有ID" data-i18n-ignore></span></span>
+                  <span class="settings-account-card-id-line"><span>ID</span><span id="settings-account-card-id" aria-label="アカウント固有ID"></span></span>
                   <span id="settings-account-card-preview" hidden>プレビュー</span>
                 </div>
               </section>
@@ -735,7 +735,7 @@
               <div class="settings-policy-copy settings-source-copy">
                 <p><strong>主な情報出典</strong><br><a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁ホームページ</a>および<a href="https://www.data.jma.go.jp/developer/index.html" target="_blank" rel="noopener noreferrer">気象データ高度利用ポータルサイト</a></p>
                 <p><strong>地震・津波情報</strong><br>地震情報は<a href="https://www.p2pquake.net/develop/json_api_v2/" target="_blank" rel="noopener noreferrer">P2P地震情報 JSON API v2</a>で受信します。津波情報はP2P地震情報と<a href="https://wolfx.jp/docs/open-api/" target="_blank" rel="noopener noreferrer">Wolfx Open API</a>から受信し、気象庁防災情報XMLで発表内容を照合・補完します。新着の詳細を取得中は照合中と表示します。地震の詳細・履歴にも気象庁XMLを使用します。</p>
-                <p><strong>衛星画像</strong><br><a href="https://www.jma.go.jp/bosai/map.html#contents=himawari" target="_blank" rel="noopener noreferrer">気象庁ひまわり</a>の配信画像を地図に重ねます。全球ではひまわりから見える範囲を球体に表示します。トゥルーカラー再現画像の出典は<a href="https://www.data.jma.go.jp/sat_info/himawari/TCR.html" target="_blank" rel="noopener noreferrer">JMA・NOAA/NESDIS・CSU/CIRA</a>。</p>
+                <p><strong>衛星画像</strong><br><a href="https://www.jma.go.jp/bosai/map.html#contents=himawari" target="_blank" rel="noopener noreferrer">気象庁ひまわり</a>の配信画像を地図に重ねます。全球ではひまわりから見える範囲を球体に表示します。トゥルーカラー再現画像の出典は<a href="https://www.data.jma.go.jp/sat_info/himawari/TCR.html" target="_blank" rel="noopener noreferrer">JMA / NOAA/NESDIS / CSU/CIRA</a>。</p>
                 <p><strong>スキー場</strong><br><a href="https://openskidata.org/#license" target="_blank" rel="noopener noreferrer">OpenSkiData</a>から日本の施設を抽出しています。施設を選ぶと、<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">Open-Meteo</a>経由でECMWF・NOAA・DWDの数値予報を取得します。グラフはモデルの格子点の値です。</p>
                 <p><strong>雷情報</strong><br><a href="https://www.jma.go.jp/bosai/nowc/" target="_blank" rel="noopener noreferrer">気象庁の雷ナウキャスト</a>と<a href="https://www.jma.go.jp/jma/kishou/know/toppuu/thunder1-2.html" target="_blank" rel="noopener noreferrer">雷監視システム（LIDEN）</a>の公開データをもとに、MeteoScopeが雷活動度を地図へ重ね、対地放電（落雷）を「+」、雲放電を「○」に加工して表示しています。独自の雷予報・警報ではありません。LIDENには誤標定、位置誤差、未検知が生じる場合があります。</p>
                 <p><strong>地震・津波・火山情報の取得経路</strong><br>Web版が<a href="https://xml.kishou.go.jp/" target="_blank" rel="noopener noreferrer">気象庁防災情報XML</a>の地震火山フィードと各電文を取得し、推計震度分布は<a href="https://www.jma.go.jp/bosai/map.html#contents=estimated_intensity_map" target="_blank" rel="noopener noreferrer">気象庁の公開分布図</a>を対応する地震へ照合します。火山情報では<a href="https://www.jma.go.jp/bosai/volcano/" target="_blank" rel="noopener noreferrer">気象庁の全国現況・火山一覧</a>も照合して、MeteoScopeが正規化して表示しています。</p>

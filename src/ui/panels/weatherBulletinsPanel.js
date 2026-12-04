@@ -3,9 +3,10 @@ import {
   getWeatherBulletinOffice, getWeatherFlashDisplayUntil
 } from "../../jma/weatherBulletins.js";
 import { escapeHtmlString as escapeHtml } from "../../utils/html.js";
-import { getCurrentLanguage, localizeText } from "../locale.js";
+import { getCurrentLanguage } from "../locale.js";
 
 const OFFICIAL_PAGE = "https://www.jma.go.jp/bosai/information/";
+const ENGLISH_WARNINGS_PAGE = "https://www.jma.go.jp/bosai/map.html?lang=en#contents=warning";
 const REFRESH_MS = 60_000;
 const DATE_OPTIONS = { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Tokyo" };
 let panel;
@@ -24,14 +25,14 @@ function renderReport(report, openUrls) {
   const validUntil = Number.isFinite(Date.parse(report.validUntil)) ? dateLabel(report.validUntil) : "";
   const expiry = report.scope === "flash" ? ` data-expires-at="${getWeatherFlashDisplayUntil(report)}"` : "";
   const details = [
-    report.headline && `<p>${escapeHtml(report.headline)}</p>`,
+    report.headline && `<p lang="ja" data-i18n-ignore>${escapeHtml(report.headline)}</p>`,
     ...report.paragraphs.map(({ title, text }) => `
       ${title ? `<h4>${escapeHtml(title)}</h4>` : ""}
-      <p>${escapeHtml(text)}</p>`),
+      <p lang="ja" data-i18n-ignore>${escapeHtml(text)}</p>`),
     ...report.events.map(({ name, areaName, time }) => `
       <p>${escapeHtml([name, areaName].filter(Boolean).join(" · "))}
       ${Number.isFinite(Date.parse(time)) ? `<time datetime="${escapeHtml(time)}">${escapeHtml(dateLabel(time))}</time>` : ""}</p>`),
-    validUntil && `<p class="weather-bulletin-meta">${tr("有効期限", "Valid until")} <time datetime="${escapeHtml(report.validUntil)}">${escapeHtml(validUntil)}</time></p>`
+    validUntil && `<p class="weather-bulletin-meta">有効期限 <time datetime="${escapeHtml(report.validUntil)}">${escapeHtml(validUntil)}</time></p>`
   ].filter(Boolean).join("");
   return `<details class="weather-bulletin-report" data-report="${escapeHtml(report.url)}"${expiry}${openUrls.has(report.url) ? " open" : ""}>
     <summary>
@@ -39,24 +40,24 @@ function renderReport(report, openUrls) {
       <span class="weather-bulletin-meta">
         <time datetime="${escapeHtml(report.issuedAt)}">${escapeHtml(dateLabel(report.issuedAt))}</time>
         ${escapeHtml(report.publisher)}
-        ${report.infoType === "訂正" ? tr("・訂正", "· Correction") : ""}
+        ${report.infoType === "訂正" ? "<span>・訂正</span>" : ""}
       </span>
     </summary>
     <div class="weather-bulletin-report-body">
+      <p class="weather-bulletin-original-note weather-bulletin-meta">発表本文は気象庁の日本語原文です。</p>
       ${details}
-      ${sourceLink(report.url, tr("出典・気象庁 XML", "Source: JMA XML"))}
+      ${sourceLink(report.url, "出典・気象庁 XML")}
     </div>
   </details>`;
 }
 
 function createSection(root, reader, flash, areaState) {
-  const title = flash ? tr("気象防災速報", "Flash weather bulletins") : tr("気象解説情報", "Weather commentary");
+  const title = flash ? "気象防災速報" : "気象解説情報";
   const scopes = [
-    ["national", tr("全般", "Japan")], ["regional", tr("地方", "Region")],
-    ["prefectural", tr("府県", "Prefecture")], ["local", tr("現在地", "Near me")]
+    ["national", "全般"], ["regional", "地方"], ["prefectural", "府県"], ["local", "現在地"]
   ];
   const regionControl = `<label class="weather-bulletin-region" hidden>
-    <span>${tr("対象地域", "Area")}</span>
+    <span>対象地域</span>
     <select></select>
   </label>`;
   root.insertAdjacentHTML("beforeend", `
@@ -67,22 +68,22 @@ function createSection(root, reader, flash, areaState) {
           ${flash ? regionControl : `<div role="group" aria-label="${title}" class="weather-bulletin-scopes">
             ${scopes.map(([scope, label], index) => `<button type="button" data-scope="${scope}" aria-pressed="${index === 0}">${label}</button>`).join("")}
           </div>`}
-          <button class="weather-bulletin-refresh" type="button">${tr("更新", "Refresh")}</button>
+          <button class="weather-bulletin-refresh" type="button">再読込</button>
         </div>
         ${flash ? "" : regionControl}
         ${flash ? "" : `<div class="weather-bulletin-location" hidden>
           <p class="weather-bulletin-meta"></p>
-          <button type="button">${tr("現在地を取得", "Use current location")}</button>
+          <button type="button">現在地を取得</button>
         </div>`}
         <p class="weather-bulletin-status" role="status" hidden></p>
         <div class="weather-bulletin-list"></div>
         <p class="weather-bulletin-meta weather-bulletin-source">
-          ${tr("日本時間", "Japan time")} ·
-          ${sourceLink(OFFICIAL_PAGE, tr("気象庁の発表一覧", "JMA bulletin list"))}
+          <span>日本時間</span> ·
+          ${sourceLink(OFFICIAL_PAGE, "気象庁の発表一覧")}
         </p>
+        <p class="weather-bulletin-english-link weather-bulletin-meta">${sourceLink(ENGLISH_WARNINGS_PAGE, "気象庁の英語版警報・注意報")}</p>
         ${flash ? `<p class="weather-bulletin-meta weather-bulletin-source">
-          ${tr(`有効期限の記載がない速報は、発表から${FLASH_DISPLAY_HOURS_WITHOUT_EXPIRY}時間まで表示します。`,
-    `Bulletins without an expiry are shown for ${FLASH_DISPLAY_HOURS_WITHOUT_EXPIRY} hours after issue.`)}
+          有効期限の記載がない速報は、発表から${FLASH_DISPLAY_HOURS_WITHOUT_EXPIRY}時間まで表示します。
         </p>` : ""}
       </div>
     </details>`);
@@ -104,10 +105,10 @@ function createSection(root, reader, flash, areaState) {
 
   function emptyMessage() {
     return flash
-      ? tr("表示対象の速報はありません。", "No bulletins to display.")
+      ? "表示対象の速報はありません。"
       : scope === "local"
-        ? tr("現在地に対応する最近の発表はありません。", "No recent reports for your area.")
-        : tr("取得できる最近の発表はありません。", "No recent reports are available.");
+        ? "現在地に対応する最近の発表はありません。"
+        : "取得できる最近の発表はありません。";
   }
 
   function setStatus(message = "") {
@@ -150,7 +151,7 @@ function createSection(root, reader, flash, areaState) {
     if (!byCode) return;
     if (select.dataset.scope !== scope) {
       select.dataset.scope = scope;
-      select.replaceChildren(new Option(tr("すべての地域", "All areas"), ""));
+      select.replaceChildren(new Option("すべての地域", ""));
       for (const code of Object.keys(byCode).sort()) {
         const names = byCode[code];
         select.add(new Option(tr(names.name, names.enName || names.name), code));
@@ -189,12 +190,12 @@ function createSection(root, reader, flash, areaState) {
       return;
     }
     locationMessage.textContent = loading
-      ? tr("現在地の地域を確認中…", "Finding your area…")
+      ? "現在地の地域を確認中…"
       : locationStatus === "error" && message
-        ? localizeText(message)
+        ? message
         : locationStatus === "found"
-          ? areaCode && !area ? "" : tr("現在地の地域を特定できませんでした。", "Could not determine your area.")
-          : tr("現在地を取得すると、対象の地方・府県を表示します。", "Use your current location to find reports for your region and prefecture.");
+          ? areaCode && !area ? "" : "現在地の地域を特定できませんでした。"
+          : "現在地を取得すると、対象の地方・府県を表示します。";
     locationRow.hidden = !locationMessage.textContent;
   }
 
@@ -211,7 +212,7 @@ function createSection(root, reader, flash, areaState) {
     }
     if (activeScope !== "national" && !areaState.area) {
       const areas = areaState.load(force);
-      if (areas && !lastRequest) setStatus(tr("取得中…", "Loading…"));
+      if (areas && !lastRequest) setStatus("取得中…");
       await areas;
       if (scope !== activeScope || !section.open || root.hidden) return;
     }
@@ -224,7 +225,7 @@ function createSection(root, reader, flash, areaState) {
       if (!region) {
         clearRequest();
         clearResults();
-        setStatus(area ? "" : tr("地域一覧を取得できませんでした。", "Could not load the area list."));
+        setStatus(area ? "" : "地域一覧を取得できませんでした。");
         return;
       }
     }
@@ -235,7 +236,7 @@ function createSection(root, reader, flash, areaState) {
     lastRequest = request;
     refreshButton.disabled = true;
     list.setAttribute("aria-busy", "true");
-    setStatus(tr("取得中…", "Loading…"));
+    setStatus("取得中…");
     try {
       const { reports, partial } = await reader.loadReports({ scope, region, area }, { signal: request.controller.signal });
       if (lastRequest !== request) return;
@@ -248,11 +249,11 @@ function createSection(root, reader, flash, areaState) {
       shownKey = key;
       const areaError = scope !== "national" && !area;
       setStatus(partial || areaError
-        ? tr("一部の情報を取得できませんでした。最新の発表は気象庁で確認できます。", "Some information could not be loaded. Check JMA for the latest reports.")
+        ? "一部の情報を取得できませんでした。最新の発表は気象庁で確認できます。"
         : reports.length ? "" : emptyMessage());
       expireFlashReports();
     } catch {
-      if (lastRequest === request) setStatus(tr("発表を取得できませんでした。", "Could not load reports."));
+      if (lastRequest === request) setStatus("発表を取得できませんでした。");
     } finally {
       if (lastRequest === request) {
         request.pending = false;
@@ -283,7 +284,17 @@ function createSection(root, reader, flash, areaState) {
       void load();
     });
   });
-  return { section, load };
+  return {
+    section,
+    load,
+    refreshLanguage() {
+      delete select.dataset.scope;
+      const area = areaState.area;
+      const region = activeRegion(area);
+      updateRegions(area, region);
+      if (scope === "local") updateLocation(area, region);
+    }
+  };
 }
 
 function createPanel(root) {
@@ -315,6 +326,7 @@ function createPanel(root) {
     : null;
   sections.forEach(({ section }) => observer?.observe(section));
   document.addEventListener("visibilitychange", () => sections.forEach(({ load }) => void load()));
+  window.addEventListener("meteoscope-language-change", () => sections.forEach(({ refreshLanguage }) => refreshLanguage()));
   return {
     update(visible, location, onRequestLocation) {
       const previous = areaState.location;
