@@ -506,7 +506,7 @@
                 <strong>利用できる先行機能</strong>
                 <ul>
                   <li>緊急地震速報とP波・S波の概算表示</li>
-                  <li>気象庁の気象・地震・津波情報について質問できるAIチャット</li>
+                  <li>気象・地震・津波などの公開資料を参照するAIチャット</li>
                   <li>過去の地震と震源付近の地震の検索</li>
                   <li>USGSの世界の地震情報</li>
                   <li data-settings-temperature-access hidden>現在地の推定気温</li>
@@ -734,20 +734,22 @@
             <div class="settings-group-content" hidden>
               <div class="settings-policy-copy settings-source-copy">
                 <p><strong>主な情報出典</strong><br><a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁ホームページ</a>および<a href="https://www.data.jma.go.jp/developer/index.html" target="_blank" rel="noopener noreferrer">気象データ高度利用ポータルサイト</a></p>
-                <p><strong>地震・津波情報</strong><br>地震情報と津波警報・注意報は<a href="https://www.p2pquake.net/develop/json_api_v2/" target="_blank" rel="noopener noreferrer">P2P地震情報 JSON API v2</a>でリアルタイム受信します。津波観測はWolfxと気象庁防災情報XMLで補完し、地震の詳細・履歴にも気象庁XMLを併用します。発表時刻を照合し、古い情報で現在の発表を上書きしません。</p>
+                <p><strong>地震・津波情報</strong><br>地震情報は<a href="https://www.p2pquake.net/develop/json_api_v2/" target="_blank" rel="noopener noreferrer">P2P地震情報 JSON API v2</a>で受信します。津波情報はP2P地震情報と<a href="https://wolfx.jp/docs/open-api/" target="_blank" rel="noopener noreferrer">Wolfx Open API</a>から受信し、気象庁防災情報XMLで発表内容を照合・補完します。新着の詳細を取得中は照合中と表示します。地震の詳細・履歴にも気象庁XMLを使用します。</p>
+                <p><strong>衛星画像</strong><br><a href="https://www.jma.go.jp/bosai/map.html#contents=himawari" target="_blank" rel="noopener noreferrer">気象庁ひまわり</a>の配信画像を地図に重ねます。全球ではひまわりから見える範囲を球体に表示します。トゥルーカラー再現画像の出典は<a href="https://www.data.jma.go.jp/sat_info/himawari/TCR.html" target="_blank" rel="noopener noreferrer">JMA・NOAA/NESDIS・CSU/CIRA</a>。</p>
+                <p><strong>スキー場</strong><br><a href="https://openskidata.org/#license" target="_blank" rel="noopener noreferrer">OpenSkiData</a>から日本の施設を抽出しています。施設を選ぶと、<a href="https://open-meteo.com/en/terms" target="_blank" rel="noopener noreferrer">Open-Meteo</a>経由でECMWF・NOAA・DWDの数値予報を取得します。グラフはモデルの格子点の値です。</p>
                 <p><strong>雷情報</strong><br><a href="https://www.jma.go.jp/bosai/nowc/" target="_blank" rel="noopener noreferrer">気象庁の雷ナウキャスト</a>と<a href="https://www.jma.go.jp/jma/kishou/know/toppuu/thunder1-2.html" target="_blank" rel="noopener noreferrer">雷監視システム（LIDEN）</a>の公開データをもとに、MeteoScopeが雷活動度を地図へ重ね、対地放電（落雷）を「+」、雲放電を「○」に加工して表示しています。独自の雷予報・警報ではありません。LIDENには誤標定、位置誤差、未検知が生じる場合があります。</p>
                 <p><strong>地震・津波・火山情報の取得経路</strong><br>Web版が<a href="https://xml.kishou.go.jp/" target="_blank" rel="noopener noreferrer">気象庁防災情報XML</a>の地震火山フィードと各電文を取得し、推計震度分布は<a href="https://www.jma.go.jp/bosai/map.html#contents=estimated_intensity_map" target="_blank" rel="noopener noreferrer">気象庁の公開分布図</a>を対応する地震へ照合します。火山情報では<a href="https://www.jma.go.jp/bosai/volcano/" target="_blank" rel="noopener noreferrer">気象庁の全国現況・火山一覧</a>も照合して、MeteoScopeが正規化して表示しています。</p>
                 <p><strong>緊急地震速報</strong><br>気象庁の緊急地震速報を<a href="https://wolfx.jp/docs/open-api/" target="_blank" rel="noopener noreferrer">Wolfx Open API</a>経由で取得します。P波・S波の円は震源時刻・深さとJMA2001走時表から算出した概算表示で、気象庁が発表した到達予想ではありません。仮定震源要素やPLUM法など、震源情報が不確かな場合は円を表示しません。通信遅延や欠測があり得るため、重要な判断では気象庁などの公式情報を確認してください。</p>
                 <p><strong>区域の形状</strong><br>市区町村境界、地震区域、都道府県境界は、気象庁の<a href="https://www.data.jma.go.jp/developer/gis.html" target="_blank" rel="noopener noreferrer">予報区等GISデータ</a>をGeoJSONへ変換し、区域コード・名称・表示用属性を付加して利用しています。原データには国土地理院の測量成果が使用されています。</p>
                 <p><strong>震度観測点</strong><br>気象庁の<a href="https://www.data.jma.go.jp/eqev/data/intens-st/" target="_blank" rel="noopener noreferrer">震度観測点</a>で公開されている、気象庁・地方公共団体・防災科研の観測点名称、表示用座標、所属区分を加工して利用しています。</p>
                 <p><strong>湖と貯水池</strong><br><a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener noreferrer">国土数値情報（湖沼データ）・国土交通省</a>（2005年9月時点、商用可）をMeteoScopeが加工しています。全ての池や現在の湖岸を網羅せず、原典由来の時間的・空間的誤差があります。測量・航行・浸水範囲の判定には使用しないでください。<a href="https://nlftp.mlit.go.jp/ksj/other/agreement_02.html" target="_blank" rel="noopener noreferrer">データの利用条件</a>をご確認ください。</p>
-                <p><strong>背景地図</strong><br><a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">国土地理院の地理院タイル（標準地図）</a>を背景として利用し、その上に気象・防災情報を重ねています。</p>
+                <p><strong>背景地図と地形</strong><br>日本の区域には気象庁由来の形状、世界の陸地・国境にはNatural Earthのデータを使います。地形の画像は<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">国土地理院の地理院タイル</a>から取得します。</p>
                 <p><strong>活断層</strong><br>通常表示には防災科学技術研究所の<a href="https://www.j-shis.bosai.go.jp/api-vectortile-majorfault" target="_blank" rel="noopener noreferrer">J-SHIS主要活断層帯（2022年版・最大ケース）</a>を利用しています。管理者が個別に許可したアカウントでは、<a href="https://gbank.gsj.jp/activefault/" target="_blank" rel="noopener noreferrer">産業技術総合研究所 地質調査総合センター「活断層データベース」</a>の活動セグメントをMeteoScopeがGeoJSONへ変換・表示用に加工したデータを表示します。アカウントがない場合や許可されていない場合はJ-SHISを表示します。</p>
                 <p><strong>プレート境界</strong><br><a href="https://earthquake.usgs.gov/arcgis/rest/services/eq/map_plateboundaries/MapServer" target="_blank" rel="noopener noreferrer">U.S. Geological Survey（USGS）のTectonic Plate Boundaries</a>（境界モデル: Bird, 2003）から日本周辺を抽出し、収束境界・横ずれ境界・その他をMeteoScopeが配色して地震タブへ重ねています。境界線は科学モデルに基づく概略位置で、個別地点の危険度や断層位置を示すものではありません。</p>
                 <p><strong>プレート面・等深線</strong><br><a href="https://www.usgs.gov/data/slab2-a-comprehensive-subduction-zone-geometry-model" target="_blank" rel="noopener noreferrer">U.S. Geological Survey（USGS）のSlab2</a>から日本周辺の沈み込むプレート上面の深さを20km間隔で抽出し、浅い側を赤、深い側を青の連続色で地震タブへ重ねています。立体表示の面は、USGSの収束境界を0km側の端とし、隣接する等深線間をMeteoScopeが補間した概略表現です。距離が離れた箇所やデータの裏付けがない隙間には面を張りません。CC0の静的データを使用し、Web版で3D表示します。モデル値・補間表示であり、地下の境界位置や危険度を地点単位で確定するものではありません。</p>
                 <p><strong>指定河川の形状</strong><br><a href="https://www.arcgis.com/home/item.html?id=dd9f222b9b61428abd2d26414c10928f&amp;sublayer=0" target="_blank" rel="noopener noreferrer">ESRIジャパン「指定河川洪水予報河川および洪水予報河川」</a>を利用しています。原典は気象業務支援センターが公開する流路データと河川名対応表、気象庁の個別コード表です。MeteoScopeが気象庁XMLの発表情報と照合し、地図上の配色と表示を加工しています。</p>
-                <p><strong>加工について</strong><br>気象庁の公開データをもとに、MeteoScopeが地図への重ね合わせ、区域との照合、グラフ・ランキング化、表示用の配色・表記変換、通知状態の比較を行っています。表示内容は気象庁が作成した画面そのものではありません。</p>
-                <p><strong>警報・予報の扱い</strong><br>本アプリは独自の気象予報・警報を発表するものではなく、気象庁が発表した情報を加工・可視化する非公式アプリです。通知の「発表・継続・切替・解除」は、気象庁発表データの変化をMeteoScopeが比較した表示です。</p>
+                <p><strong>加工について</strong><br>気象庁の公開データをもとに、MeteoScopeが地図への重ね合わせ、区域との照合、グラフ・ランキング化、表示用の配色・表記変換を行っています。表示内容はMeteoScopeが加工したものです。</p>
+                <p><strong>警報・予報の扱い</strong><br>気象庁が発表した気象予報や警報を加工して表示する非公式アプリです。お知らせ通知はMeteoScopeの運営からの案内に使用します。</p>
                 <p><strong>利用時の注意</strong><br>重要な防災判断では、発表時刻を確認し、<a href="https://www.jma.go.jp/bosai/" target="_blank" rel="noopener noreferrer">気象庁防災情報</a>や自治体などの公式情報を併せて確認してください。データの停止、遅延、更新または仕様変更により、表示が最新でない場合があります。</p>
                 <p><strong>利用条件</strong><br>気象庁コンテンツは、原則として<a href="https://www.jma.go.jp/jma/kishou/info/coment.html" target="_blank" rel="noopener noreferrer">気象庁ホームページの利用規約</a>および<a href="https://www.digital.go.jp/resources/open_data/public_data_license_v1.0" target="_blank" rel="noopener noreferrer">公共データ利用規約（第1.0版）</a>に基づいて利用しています。</p>
               </div>
@@ -1060,7 +1062,7 @@
           <button id="warning-chat-latest" type="button" hidden>最新の回答へ ↓</button>
           <form id="warning-chat-form">
             <details id="warning-chat-consent-details" hidden><summary id="warning-chat-consent-summary">送信前に確認してください</summary>
-            <p class="warning-chat-meta">AIで説明する場合、質問と会話をCloudflare Workers AIへ送信します。個人情報は入力しないでください。</p>
+            <p class="warning-chat-meta">質問と直近の会話はMeteoScopeのAPIへ送信します。AIで回答する場合はCloudflare Workers AIにも送信します。個人情報は入力しないでください。</p>
             <label class="warning-chat-consent"><input id="warning-chat-consent" type="checkbox" required><span><a href="privacy.html" target="_blank" rel="noopener noreferrer">プライバシーポリシー</a>を確認しました。</span></label>
             </details>
             <div class="warning-chat-input-row"><label for="warning-chat-question"><span class="visually-hidden">質問</span><textarea id="warning-chat-question" maxlength="240" rows="1" enterkeyhint="send" required placeholder="メッセージを入力" aria-describedby="warning-chat-input-help"></textarea></label><button id="warning-chat-send" type="submit" aria-label="送信" title="送信" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></div>
