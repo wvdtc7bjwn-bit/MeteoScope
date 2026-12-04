@@ -5,6 +5,7 @@ import { canContinueWolfxEewWaves } from "./wolfxEew.js";
 
 const MATCH_TIME_MS = 10_000;
 const MATCH_DISTANCE_KM = 60;
+const MINUTE_MS = 60_000;
 
 function hasObservedIntensity(report) {
   if (!isConfirmedEarthquakeReport(report)) return false;
@@ -16,9 +17,16 @@ function hasObservedIntensity(report) {
 }
 
 function matchesOrigin(event, report) {
-  return Math.abs(Date.parse(event.originTime) - Date.parse(report.eventTimeRaw)) <= MATCH_TIME_MS
-    && Array.isArray(report.coordinates)
-    && getDistanceKm(event.coordinates, report.coordinates) <= MATCH_DISTANCE_KM;
+  const reportTime = Date.parse(report.eventTimeRaw);
+  const timeDifference = Date.parse(event.originTime) - reportTime;
+  if (!Number.isFinite(timeDifference) || !Array.isArray(report.coordinates)) return false;
+  const distance = getDistanceKm(event.coordinates, report.coordinates);
+  if (!Number.isFinite(distance) || distance > MATCH_DISTANCE_KM) return false;
+  if (Math.abs(timeDifference) <= MATCH_TIME_MS) return true;
+  // Some P2P bulletins retain only the minute of the origin time.
+  return report.source === "p2p" && reportTime % MINUTE_MS === 0
+    && timeDifference >= 0 && timeDifference < MINUTE_MS
+    && (distance <= 15 || (Boolean(event.hypocenter) && event.hypocenter === report.hypocenterName));
 }
 
 export function createEewWaveEventSelector() {
