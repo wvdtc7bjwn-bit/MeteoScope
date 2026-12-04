@@ -41,12 +41,12 @@ function setupLayerChoiceToggle({
     document.querySelector(dockPickerSelector)?.setAttribute("aria-expanded", String(!isCollapsed));
   };
 
-  const setCollapsed = (collapsed) => {
+  const setCollapsed = (collapsed, { animate = true } = {}) => {
     window.clearTimeout(collapseTimer);
     isCollapsed = Boolean(collapsed);
     root.classList.toggle("collapsed", isCollapsed);
     root.classList.toggle("is-open", !isCollapsed);
-    root.classList.toggle("is-collapsing", isCollapsed);
+    root.classList.toggle("is-collapsing", isCollapsed && animate);
     toggle.setAttribute("aria-expanded", String(!isCollapsed));
     toggle.setAttribute("aria-label", isCollapsed ? closedLabel : openLabel);
     toggle.title = isCollapsed ? closedLabel : openLabel;
@@ -55,7 +55,11 @@ function setupLayerChoiceToggle({
     syncDockPickerState();
 
     if (isCollapsed) {
-      collapseTimer = window.setTimeout(finishCollapse, collapseDurationMs);
+      if (animate) {
+        collapseTimer = window.setTimeout(finishCollapse, collapseDurationMs);
+      } else {
+        finishCollapse();
+      }
     } else {
       choices.hidden = false;
       void root.offsetWidth;
@@ -73,6 +77,7 @@ function setupLayerChoiceToggle({
   });
 
   const controller = {
+    close: () => setCollapsed(true, { animate: false }),
     toggle: () => {
       if (root.hidden) return false;
       setCollapsed(!isCollapsed);
@@ -80,7 +85,7 @@ function setupLayerChoiceToggle({
     },
     update: ({ visible = false, isSelected = () => false, isAvailable } = {}) => {
       root.hidden = !visible;
-      if (!visible) setCollapsed(true);
+      if (!visible && !choices.hidden) controller.close();
       choiceButtons.forEach((choice) => {
         if (isAvailable) choice.hidden = !isAvailable(choice);
         const selected = Boolean(isSelected(choice));
@@ -93,8 +98,12 @@ function setupLayerChoiceToggle({
     }
   };
   layerToggleControllers.set(key, controller);
-  setCollapsed(true);
+  controller.close();
   return controller;
+}
+
+export function closeMapLayerToggles() {
+  for (const controller of layerToggleControllers.values()) controller.close();
 }
 
 export function setupWeatherDistributionToggle({ onChange }) {

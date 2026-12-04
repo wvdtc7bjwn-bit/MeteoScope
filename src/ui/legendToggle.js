@@ -1,8 +1,7 @@
-let legendToggleInitialized = false;
+let closeLegend;
 
 export function setupLegendToggle() {
-  if (legendToggleInitialized) return;
-  legendToggleInitialized = true;
+  if (closeLegend) return;
 
   const legend = document.getElementById("map-legend");
   const toggle = document.getElementById("legend-toggle");
@@ -19,7 +18,7 @@ export function setupLegendToggle() {
     legend.classList.remove("is-collapsing");
   };
 
-  function setCollapsed(collapsed) {
+  function setCollapsed(collapsed, { animate = true } = {}) {
     window.clearTimeout(collapseTimer);
     isCollapsed = Boolean(collapsed);
     legend.classList.toggle("collapsed", isCollapsed);
@@ -31,8 +30,12 @@ export function setupLegendToggle() {
     list.inert = isCollapsed;
 
     if (isCollapsed) {
-      legend.classList.add("is-collapsing");
-      collapseTimer = window.setTimeout(finishCollapse, collapseDurationMs);
+      if (animate) {
+        legend.classList.add("is-collapsing");
+        collapseTimer = window.setTimeout(finishCollapse, collapseDurationMs);
+      } else {
+        finishCollapse();
+      }
     } else {
       list.hidden = false;
       legend.classList.remove("is-collapsing");
@@ -44,10 +47,10 @@ export function setupLegendToggle() {
     setCollapsed(!isCollapsed);
   });
 
-  toggle.setAttribute("aria-expanded", "false");
-  toggle.setAttribute("aria-label", "凡例を開く");
-  toggle.title = "凡例を開く";
-  list.setAttribute("aria-hidden", "true");
-  list.inert = true;
-  list.hidden = true;
+  closeLegend = () => setCollapsed(true, { animate: false });
+  closeLegend();
+}
+
+export function closeLegendToggle() {
+  closeLegend?.();
 }

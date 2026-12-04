@@ -54,12 +54,15 @@ const start = source.indexOf("  async function selectTab(");
 const end = source.indexOf("    const cachedData =", start);
 const pending = [];
 const modes = [];
+const closedMapControls = [];
 const temperatureStops = [];
 const noop = () => {};
 const context = vm.createContext({
   customization: CUSTOMIZATION_DEFAULTS,
   performance, console, TABS: [{ id: "radar" }, { id: "earthquake" }, { id: "amedas" }],
   activeTab: "radar", tabAutoFocusGeneration: 0, activeLoadRequestId: 0,
+  closeLegendToggle: () => closedMapControls.push([context.activeTab, "legend"]),
+  closeMapLayerToggles: () => closedMapControls.push([context.activeTab, "layers"]),
   tsunamiCoastFocusPending: false, shouldAutoFocusTsunamiCoast: () => false,
   warningDetailsRequest: null, communityReportsVisible: false,
   simulationController: null,
@@ -81,6 +84,9 @@ vm.runInContext(`${source.slice(start, end)} return requestId; }`, context);
 const first = context.selectTab("earthquake");
 assert.equal(context.earthquakeArchiveAreaDrawing, false, "tab changes cancel the active history drawing");
 const second = context.selectTab("amedas");
+assert.deepEqual(closedMapControls, [["radar", "legend"], ["radar", "layers"], ["earthquake", "legend"], ["earthquake", "layers"]],
+  "every tab change closes map controls before yielding for a paint");
+assert.equal(context.tabAutoFocusGeneration, 2);
 assert.deepEqual(temperatureStops, [false], "leaving AMeDAS stops pending official temperature work without delaying navigation");
 assert.deepEqual(modes, [], "map preparation must yield before running");
 pending.shift()();
@@ -89,6 +95,11 @@ assert.deepEqual(modes, [], "superseded navigation must not prepare its map");
 pending.shift()();
 await second;
 assert.deepEqual(modes, ["amedas"]);
+const sameTab = context.selectTab("amedas");
+assert.equal(closedMapControls.length, 4, "refreshing the current tab keeps its map controls open");
+assert.equal(context.tabAutoFocusGeneration, 2);
+pending.shift()();
+await sameTab;
 assert.match(source, /function updateCurrentView\(tab, data, options = \{\}\) \{[\s\S]*?if \(!tab \|\| tab.id !== activeTab\) return;/);
 console.log("Tab responsiveness tests passed");
 

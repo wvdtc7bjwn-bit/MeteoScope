@@ -37,9 +37,9 @@ import { setupTabs } from "./ui/tabs.js";
 import { setupAmedasDailyChartToggle, setupAmedasSummaryControls, setupAmedasPrecipitationPeriods, setupAmedasRankingToggle, setupAmedasSubTabs, setupEarthquakeSelector, setupKikikuruLayerToggles, setupMobileDockSegmentedControls, setupMobileEarthquakeSummarySwipe, showMobileEarthquakeSummaryPage, setupMobileWeatherTimelineControls, setupRadarControls, setupRadarOverlayToggle, setupTideObservationControls, setupTyphoonForecastModeControls, setupTyphoonSelector, setupWarningAreaSelection, setupWeatherChartControls, updateLeftPanel } from "./ui/leftPanel.js";
 import { applyAmedasPrecipitationPeriod, normalizeAmedasPrecipitationPeriod } from "./amedasPrecipitationPeriod.js";
 import { fetchWorldEarthquakes, WORLD_EARTHQUAKE_REFRESH_MS } from "./earthquake/worldEarthquakes.js";
-import { setupLegendToggle } from "./ui/legendToggle.js";
+import { closeLegendToggle, setupLegendToggle } from "./ui/legendToggle.js";
 import { setupEarthquakeSimulation } from "./ui/earthquakeSimulation.js";
-import { setupCommonLayerToggle, setupEarthquakeLayerToggle, setupWeatherDistributionToggle, syncCommonLayerToggle, syncEarthquakeLayerToggle, syncWeatherDistributionToggle, toggleWeatherDistributionPicker } from "./ui/weatherDistributionToggle.js";
+import { closeMapLayerToggles, setupCommonLayerToggle, setupEarthquakeLayerToggle, setupWeatherDistributionToggle, syncCommonLayerToggle, syncEarthquakeLayerToggle, syncWeatherDistributionToggle, toggleWeatherDistributionPicker } from "./ui/weatherDistributionToggle.js";
 import { setupPanelToggle } from "./ui/panelToggle.js";
 import { setupFeedbackModal } from "./ui/feedbackModal.js";
 import { setupWeeklyWeatherModal } from "./ui/weeklyWeatherModal.js";
@@ -541,7 +541,7 @@ export function createWeatherApp() {
           recentEarthquakeStatus: getRecentEarthquakeStatus(panelState),
           recentEarthquakeScope: earlyAccessEnabled ? recentEarthquakeScope : null,
           worldEarthquakeState,
-          selectedWorldEarthquakeId
+          selectedWorldEarthquakeId: getDisplayedWorldEarthquakeId()
         }
       : panelState, {
       tsunamiInundationVisible,
@@ -891,10 +891,14 @@ export function createWeatherApp() {
     const tab = TABS.find((item) => item.id === tabId) ?? TABS[0];
     const tabChanged = activeTab !== tab.id;
     const shouldFocus = tabChanged || focusInitialEarthquake;
-    if (tabChanged) simulationController?.stop();
-    if (tabChanged && earthquakeArchiveAreaDrawing) cancelEarthquakeArchiveAreaDrawing();
-    if (tabChanged) tabAutoFocusGeneration += 1;
-    if (tabChanged) tsunamiCoastFocusPending = shouldAutoFocusTsunamiCoast(tab.id);
+    if (tabChanged) {
+      closeLegendToggle();
+      closeMapLayerToggles();
+      simulationController?.stop();
+      if (earthquakeArchiveAreaDrawing) cancelEarthquakeArchiveAreaDrawing();
+      tabAutoFocusGeneration += 1;
+      tsunamiCoastFocusPending = shouldAutoFocusTsunamiCoast(tab.id);
+    }
     const autoFocusGeneration = tabAutoFocusGeneration;
     if (activeTab === "warnings" && tab.id !== "warnings" && warningDetailsRequest?.abortOnTabChange) {
       warningDetailsRequest.controller.abort();
@@ -1916,6 +1920,10 @@ if (layerId === "river") {
       && earthquakeView === "recent" && earthquakeSummaryPage === "earthquake" && recentEarthquakeScope === "world";
   }
 
+  function getDisplayedWorldEarthquakeId() {
+    return selectedWorldEarthquakeId || worldEarthquakeState.events[0]?.id || "";
+  }
+
   function selectRecentEarthquakeScope(scope) {
     if (scope === "world" && !earlyAccessEnabled) return;
     if (activeTab !== "earthquake" || earthquakeContentMode !== "earthquake" || earthquakeView !== "recent"
@@ -2916,10 +2924,10 @@ if (layerId === "river") {
     }
     const worldForecastLayers = enabledWorldForecastLayers.map((layer) => ({
       ...layer,
-      forecastPositions: (layer.timelineSystems ?? []).flatMap((system) => {
-        return (system.kind === "genesis" ? [] : selectWorldTyphoonForecastPositions(system, worldForecastTime))
-          .map((forecastPosition) => ({ system, ...forecastPosition }));
-      })
+      forecastPositions: layer.timelineSystems.flatMap((system) =>
+        selectWorldTyphoonForecastPositions(system, worldForecastTime)
+          .map((forecastPosition) => ({ system, ...forecastPosition }))
+      )
     }));
     const readyLayers = worldForecastLayers.filter((layer) => layer.status === "ok");
     const firstLayer = worldForecastLayers[0] ?? null;
@@ -2973,7 +2981,10 @@ if (layerId === "river") {
     const distributionData = {
       earthquakeView,
       earthquakeMapView: showWorld ? "world" : earthquakeMapView,
-      ...(showWorld ? { worldEarthquakes: worldEarthquakeState.events, selectedWorldEarthquakeId } : {}),
+      ...(showWorld ? {
+        worldEarthquakes: worldEarthquakeState.events,
+        selectedWorldEarthquakeId: getDisplayedWorldEarthquakeId()
+      } : {}),
       distribution3DEnabled: earthquakeDistribution3DEnabled,
       distributionFilters: earthquakeDistributionFilters,
       distributionStatus: earthquakeDistributionState.status,
