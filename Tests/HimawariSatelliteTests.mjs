@@ -155,8 +155,15 @@ const cameraCalls = [];
 const skyVisibility = [];
 const previousView = { center: [135, 35], zoom: 5, bearing: 10, pitch: 0 };
 const previousPadding = { top: 20, right: 0, bottom: 0, left: 0 };
+const portraitPadding = { top: 32, bottom: 180, left: 20, right: 20 };
+const landscapePadding = { top: 48, bottom: 120, left: 310, right: 20 };
+let viewport = { clientWidth: 430, clientHeight: 932 };
+let viewportPadding = portraitPadding;
+let cameraZoom = previousView.zoom;
+let cameraPadding = previousPadding;
 const projectionContext = vm.createContext({
   satelliteGlobePreviousView: null,
+  satelliteGlobeFitZoom: null,
   satelliteBasemapTransition: null,
   satelliteSky: { setVisible: visible => skyVisibility.push(visible) },
   HIMAWARI_SUBSATELLITE_POINT: [140.7, 0],
@@ -164,22 +171,50 @@ const projectionContext = vm.createContext({
   ensureWorldGeometryLoaded() {},
   waitForRestoredBasemap: () => cameraCalls.push(["wait for basemap"]),
   setWorldEarthquakeMapZoom: value => cameraCalls.push(["overview zoom", value]),
-  getFocusPadding: () => ({ top: 32, bottom: 180, left: 20, right: 20 }),
+  getFocusPadding: () => viewportPadding,
   clampNumber: (value, min, max) => Math.max(min, Math.min(value, max)),
   map: {
     stop() {},
-    getPadding: () => previousPadding,
-    getContainer: () => ({ clientWidth: 430, clientHeight: 932 }),
+    getPadding: () => cameraPadding,
+    getZoom: () => cameraZoom,
+    getContainer: () => viewport,
     setProjection: ({ type }) => cameraCalls.push(["projection", type]),
-    jumpTo: view => cameraCalls.push(["camera", view])
+    jumpTo(view) {
+      ({ zoom: cameraZoom, padding: cameraPadding } = view);
+      cameraCalls.push(["camera", view]);
+    }
   }
 });
-vm.runInContext(mapSource.slice(mapSource.indexOf("  function syncSatelliteGlobe("), mapSource.indexOf("  function showWorldEarthquakeOverview(")), projectionContext);
+vm.runInContext(mapSource.slice(mapSource.indexOf("  function fitSatelliteGlobeViewport("), mapSource.indexOf("  function showWorldEarthquakeOverview(")), projectionContext);
 projectionContext.syncSatelliteGlobe(true);
 projectionContext.syncSatelliteGlobe(true);
 assert.deepEqual(cameraCalls.filter(([action]) => action === "projection"), [["projection", "globe"]]);
 assert.deepEqual(cameraCalls.find(([action]) => action === "camera")[1].center, [140.7, 0]);
 assert.equal(cameraCalls.filter(([action]) => action === "camera").length, 1);
+const portraitZoom = cameraZoom;
+
+viewport = { clientWidth: 932, clientHeight: 430 };
+viewportPadding = landscapePadding;
+projectionContext.fitSatelliteGlobeViewport();
+assert.equal(cameraPadding, landscapePadding);
+assert.ok(cameraZoom < portraitZoom, "Fit the globe into the shorter landscape viewport");
+assert.equal(cameraCalls.at(-1)[1].center, undefined, "Rotation retains the viewed coordinates");
+assert.equal(cameraCalls.at(-1)[1].bearing, undefined);
+const afterLandscape = cameraCalls.length;
+projectionContext.fitSatelliteGlobeViewport();
+assert.equal(cameraCalls.length, afterLandscape, "Repeated layout events do not move the map");
+
+viewport = { clientWidth: 430, clientHeight: 932 };
+viewportPadding = portraitPadding;
+projectionContext.fitSatelliteGlobeViewport();
+assert.equal(cameraZoom, portraitZoom);
+cameraZoom = 2.3;
+viewport = { clientWidth: 932, clientHeight: 430 };
+viewportPadding = landscapePadding;
+projectionContext.fitSatelliteGlobeViewport();
+assert.equal(cameraZoom, 2.3, "A manual zoom survives rotation");
+assert.equal(cameraPadding, landscapePadding);
+
 projectionContext.syncSatelliteGlobe(false);
 assert.equal(cameraCalls.at(-1)[0], "wait for basemap", "Wait for a paint of the restored camera, not of the globe");
 assert.deepEqual(cameraCalls.slice(-4, -1).map(([action, value]) => [action, JSON.parse(JSON.stringify(value))]), [

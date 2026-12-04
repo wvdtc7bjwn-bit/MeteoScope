@@ -2,6 +2,21 @@
 // be translated by replacing isolated words inside arbitrary prose.
 export function translateDynamicUiEn(text, translate) {
   let match;
+  if ((match = text.match(/^最終更新日[：:]\s*(\d{4})年(\d{1,2})月(\d{1,2})日$/u))) return `Last updated: ${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}`;
+  if ((match = text.match(/^地図範囲を保存済み · 拡大率 (\d+(?:\.\d+)?)$/u))) return `Map view saved · Zoom ${match[1]}`;
+  if ((match = text.match(/^(.+)を選択または入れ替え$/u))) return `Select or swap ${translate(match[1])}`;
+  if ((match = text.match(/^(.+)を選択中。入れ替えたいボタンをタップしてください。$/u))) return `${translate(match[1])} is selected. Tap the tab to swap it with.`;
+  if ((match = text.match(/^([+−-]?\d+(?:\.\d+)?)\s*(℃|°C)(以上|以下)$/u))) return `${match[1]} °C or ${match[3] === "以上" ? "higher" : "lower"}`;
+  if ((match = text.match(/^。(当日・前日は防災情報XMLで発表された有感地震のみを表示しています。.*|2日前以前の震源要素は暫定値で、後日変更される場合があります。)$/u))) return `. ${translate(match[1])}`;
+  if ((match = text.match(/^(\d{4}\/\d{2}\/\d{2})[〜～](\d{4}\/\d{2}\/\d{2})[：:](P2P地震情報を取得中です。|P2P地震情報で補完しています。気象庁の公開後に置き換えます。|P2Pの最新情報を一部取得できませんでした。取得済み分を表示しています。)$/u))) return `${match[1]}–${match[2]}: ${translate(match[3])}`;
+  if ((match = text.match(/^ほか(\d+)種類$/u))) return `${match[1]} more`;
+  if ((match = text.match(/^有効期限の記載がない速報は、発表から(\d+)時間まで表示します。$/u))) return `Bulletins without an expiry are shown for ${match[1]} hours after issue.`;
+  if ((match = text.match(/^(全般|地方|府県)気象解説情報(?:[（(]([^）)]+)[）)])?$/u))) {
+    const scope = { 全般: "National", 地方: "Regional", 府県: "Prefectural" }[match[1]];
+    const topics = match[2]?.split(/[・･]/u).map(topic => translate(topic).toLowerCase()).join(", ");
+    if (!topics) return `${scope} weather commentary`;
+    return /[\u3040-\u30ff\u3400-\u9fff]/u.test(topics) ? text : `${scope} weather commentary (${topics})`;
+  }
   if ((match = text.match(/^公開済みの最新日 ([\d/]+) までの1週間を表示$/u))) return `Showing the week through the latest published date, ${match[1]}`;
   if ((match = text.match(/^気象庁のデータは ([\d/]+) まで公開されています$/u))) return `JMA data is published through ${match[1]}`;
   if ((match = text.match(/^気象庁データは([\d/]+)まで$/u))) return `JMA data through ${match[1]}`;
