@@ -69,7 +69,6 @@ html[data-theme="light"] :is(.warning-modal-panel, .hypocenter-date-wheel-sheet)
   .map-weather-distribution-toggle,
 
   .map-world-typhoon-target-button,
-  .map-settings-open-button,
   .disaster-map-open-button,
   .warning-modal-close,
   #clock,
@@ -82,7 +81,6 @@ html[data-theme="light"] :is(
   .map-weather-distribution-toggle,
 
   .map-world-typhoon-target-button,
-  .map-settings-open-button,
   .disaster-map-open-button,
   .warning-modal-close,
   #clock,
@@ -125,7 +123,6 @@ html[data-theme="light"] :is(
     .map-weather-distribution-toggle,
 
     .map-world-typhoon-target-button,
-    .map-settings-open-button,
     .disaster-map-open-button,
     #clock,
     #map-attribution
@@ -139,7 +136,6 @@ html[data-theme="light"] :is(
     .map-weather-distribution-toggle,
 
     .map-world-typhoon-target-button,
-    .map-settings-open-button,
     .disaster-map-open-button,
     #clock,
     #map-attribution
@@ -275,8 +271,7 @@ html[data-theme="light"] :is(
   .volcano-history-item,
   .social-share-preview-shell,
   .disaster-dashboard-list,
-  .disaster-dashboard-risk-list,
-  .disaster-map-annotation-panel
+  .disaster-dashboard-risk-list
 ),
 html[data-theme="light"] :is(
   .radar-time-controls,
@@ -299,8 +294,7 @@ html[data-theme="light"] :is(
   .volcano-history-item,
   .social-share-preview-shell,
   .disaster-dashboard-list,
-  .disaster-dashboard-risk-list,
-  .disaster-map-annotation-panel
+  .disaster-dashboard-risk-list
 ) {
   border-color: var(--glass-border-soft);
   background: var(--glass-card-background);

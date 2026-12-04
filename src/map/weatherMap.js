@@ -219,8 +219,7 @@ const WORLD_TYPHOON_POSITION_LAYERS = [
   "typhoon-world-forecast-member-position",
   "typhoon-world-forecast-position-halo",
   "typhoon-world-forecast-position",
-  "typhoon-world-forecast-position-anchor",
-  "typhoon-world-forecast-time-label"
+  "typhoon-world-forecast-position-anchor"
 ];
 const WORLD_TYPHOON_MODEL_STYLES = {
   ecmwf: {
@@ -2613,32 +2612,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         "circle-color": "#f8fbff",
         "circle-stroke-color": "#050505",
         "circle-stroke-width": 1.5
-      }
-    });
-
-    map.addLayer({
-      id: "typhoon-world-forecast-time-label",
-      type: "symbol",
-      source: WORLD_TYPHOON_POSITION_SOURCE_ID,
-      minzoom: 3,
-      filter: [
-        "all",
-        ["==", ["get", "typhoonShape"], "worldForecastPosition"],
-        ["!=", ["get", "positionRole"], "member"]
-      ],
-      layout: {
-        "text-field": ["get", "timeLabel"],
-        "text-font": ["Noto Sans JP"],
-        "text-size": ["interpolate", ["linear"], ["zoom"], 3, 9, 7, 12],
-        "text-offset": [0, -2],
-        "text-anchor": "bottom",
-        "text-allow-overlap": false,
-        "text-padding": 4
-      },
-      paint: {
-        "text-color": "#f8fbff",
-        "text-halo-color": "rgba(5, 9, 20, 0.94)",
-        "text-halo-width": 1.8
       }
     });
 
@@ -6485,7 +6458,6 @@ function createWorldTyphoonPositionFeatures(data = {}) {
           modelLabel: layer.modelInfo?.shortLabel ?? layer.modelInfo?.label ?? "",
           markerRadius: style.positionRadius,
           typhoonShape: "worldForecastPosition",
-          timeLabel: formatWorldForecastMapTime(position.validTime),
           forecastPopup: buildWorldTyphoonPositionPopup(
             system,
             position,
@@ -6529,8 +6501,10 @@ function buildWorldTyphoonPositionPopup(
 ) {
   const [longitude, latitude] = position.coordinates ?? [];
   const modelLabel = modelInfo.label ?? source.model ?? "各国予想";
+  const systemName = system?.name ?? modelLabel;
+  const title = system?.kind === "genesis" ? `熱帯擾乱の発達候補 ${systemName}` : systemName;
   return `<section class="typhoon-track-popup">
-    <h3 class="typhoon-track-popup-title">${escapePopup(system?.name ?? modelLabel)}</h3>
+    <h3 class="typhoon-track-popup-title">${escapePopup(title)}</h3>
     ${trackLabel ? `<span>${escapePopup(trackLabel)}</span>` : ""}
     <span class="map-detail-time">${escapePopup(formatWorldForecastMapTime(position.validTime, true))}</span>
     <span class="map-detail-keep-together">${escapePopup(formatWorldForecastCoordinates(latitude, longitude))}</span>
