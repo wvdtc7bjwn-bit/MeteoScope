@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createMapStartupRecovery } from "../src/mapStartupRecovery.js";
 
@@ -18,6 +19,14 @@ assert.match(html, /<html lang="ja" class="app-initializing">/);
 assert.match(html, /html\.app-initializing #app\s*{\s*visibility: hidden;/);
 assert.match(html, /id="app-startup-loader" data-state="loading"/);
 assert.match(html, /class="app-startup-message" role="status"/);
+assert.match(html, /<meta name="color-scheme" content="dark light"/);
+assert.ok(html.indexOf("--startup-background") < html.indexOf('rel="preload"'));
+assert.ok(html.indexOf('name="theme-color"') < html.indexOf('src="/theme-init.js"'));
+const themeBootstrap = (await readFile(new URL("../public/theme-init.js", import.meta.url), "utf8"))
+  .replace(/\r\n?/gu, "\n").trim();
+const themeHash = createHash("sha256").update(themeBootstrap).digest("base64");
+const scriptPolicy = headers.match(/(?:^|;\s*)script-src ([^;\n]+)/mu)?.[1] ?? "";
+assert.equal(scriptPolicy, `'self' 'sha256-${themeHash}'`);
 
 // Fetch hints must use exactly the same paths as the initial map sources.
 const config = await readFile(new URL("../src/config.js", import.meta.url), "utf8");
@@ -36,10 +45,11 @@ assert.ok(html.indexOf('rel="preload"') < html.indexOf('<script'));
 const appleTouchIcon = html.match(/<link rel="apple-touch-icon"[^>]*>/)?.[0] ?? "";
 assert.match(appleTouchIcon, /href="%BASE_URL%icons\/icon-180\.png\?v=20260808-4"/);
 assert.doesNotMatch(appleTouchIcon, /data-(?:system-theme|light|dark)-/);
-assert.match(html, /href="%BASE_URL%site\.webmanifest\?v=20260808-4"/);
+assert.match(html, /href="%BASE_URL%site\.webmanifest\?v=20261204-1"/);
 assert.doesNotMatch(html, /site-dark\.webmanifest/);
 assert.doesNotMatch(html, /icon-dark-/);
-assert.equal(manifest.theme_color, "#eaf1f8");
+assert.equal(manifest.background_color, "#071225");
+assert.equal(manifest.theme_color, "#050914");
 assert.deepEqual(manifest.icons.map(({ src }) => src), [
   "icons/icon-192.png",
   "icons/icon-512.png",
