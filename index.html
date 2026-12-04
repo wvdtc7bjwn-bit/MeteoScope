@@ -841,12 +841,15 @@
           <h2 id="onboarding-title">使い方ガイド</h2>
           <button class="warning-modal-close settings-modal-close" type="button" aria-label="閉じる" data-onboarding-close>×</button>
         </header>
-        <div class="onboarding-viewport" id="onboarding-viewport" tabindex="0">
-          <div class="onboarding-track" id="onboarding-track"></div>
+        <div class="onboarding-navigation">
+          <label for="onboarding-topics">ガイドの目次</label>
+          <select id="onboarding-topics"></select>
+        </div>
+        <div class="onboarding-viewport" id="onboarding-viewport">
+          <article class="onboarding-page" id="onboarding-topic" aria-labelledby="onboarding-topic-title"></article>
         </div>
         <footer class="onboarding-footer">
-          <button class="onboarding-skip" type="button" data-onboarding-skip>スキップ</button>
-          <div class="onboarding-dots" id="onboarding-dots" aria-label="ページ"></div>
+          <span class="onboarding-progress" id="onboarding-progress" aria-live="polite"></span>
           <div class="onboarding-actions">
             <button type="button" data-onboarding-prev>戻る</button>
             <button class="onboarding-next" type="button" data-onboarding-next>次へ</button>
