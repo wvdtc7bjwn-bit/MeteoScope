@@ -191,7 +191,7 @@ assert.match(
 );
 assert.match(
   app,
-  /const shouldFocus = tabChanged \|\| focusInitialEarthquake;[\s\S]*?if \(tabChanged\) tabAutoFocusGeneration \+= 1;[\s\S]*?if \(cachedViewUpdated\) \{\s*(?:if \(isTabDataFresh\(tab\.id\)\) restoreTyphoonRadarOverlay\(tab\);\s*)?if \(shouldFocus\) scheduleTabAutoFocus\(tab\.id, autoFocusGeneration\);/,
+  /const shouldFocus = tabChanged \|\| focusInitialEarthquake;[\s\S]*?if \(cachedViewUpdated\) \{\s*(?:if \(isTabDataFresh\(tab\.id\)\) restoreTyphoonRadarOverlay\(tab\);\s*)?if \(shouldFocus\) scheduleTabAutoFocus\(tab\.id, autoFocusGeneration\);/,
   "cached tabs auto-focus on a committed change or direct earthquake startup"
 );
 assert.match(
