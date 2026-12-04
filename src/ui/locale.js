@@ -1615,6 +1615,7 @@ const DYNAMIC_UI_TRANSLATIONS = new Map(Object.entries({
   "沖合津波観測": "Offshore tsunami observations",
   "到達中と推測・観測中": "Likely arrived or being observed",
   "到達中と推測": "Likely arrived",
+  "微弱": "Trace",
   "観測値 0.2m未満": "Observed wave under 0.2 m",
   "観測値 0.2〜1.0m": "Observed wave from 0.2 to 1.0 m",
   "観測値 1.0m超〜3.0m": "Observed wave over 1.0 m, up to 3.0 m",

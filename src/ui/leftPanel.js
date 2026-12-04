@@ -2268,11 +2268,13 @@ if (tabId === "warnings" && warningView === "early") {
       .map(({ properties }) => properties)
       .filter((properties) => properties?.tsunamiPoint === true);
     const observationColors = new Set(tsunamiPoints
-      .filter((properties) => properties.tsunamiObservationBarHeight > 0)
+      .filter((properties) => properties.tsunamiObservationBarHeight > 0 && properties.label !== "微弱")
       .map((properties) => properties.color));
     const tsunamiObservationLegend = data?.tideStationsVisible === true ? [] : [
       ...(tsunamiPoints.some((properties) => properties.tsunamiObservationPending)
         ? [["到達中と推測・観測中", "legend-tsunami-point", TSUNAMI_OBSERVATION_COLOR]] : []),
+      ...(tsunamiPoints.some((properties) => properties.label === "微弱")
+        ? [["微弱", "legend-tsunami-observation-bar is-weak", TSUNAMI_OBSERVATION_COLOR]] : []),
       ...[
         ["観測値 0.2m未満", TSUNAMI_OBSERVATION_COLOR],
         ["観測値 0.2〜1.0m", getTsunamiLevelColor("advisory")],
@@ -3002,10 +3004,10 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView, 
     if (state.earthquakeContentMode === "volcano" || state.data?.earthquakeContentMode === "volcano") {
       return buildVolcanoMobileContextMarkup(state);
     }
-    if (state.data?.earthquakeView === "distribution") {
+    if (!state.data?.eew && state.data?.earthquakeView === "distribution") {
       return buildEarthquakeDistributionMobileContextMarkup(state.data);
     }
-    if (state.data?.earthquakeView === "history") {
+    if (!state.data?.eew && state.data?.earthquakeView === "history") {
       return buildEarthquakeArchiveMobileContextMarkup(state.data);
     }
     const earthquakes = state.data?.earthquakes ?? [];
