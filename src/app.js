@@ -405,6 +405,7 @@ export function createWeatherApp() {
   let selectedEewEventId = "";
   let eewWaveTimer = 0;
   let eewWaveAnimationGeneration = 0;
+  let eewWavesInRange = false;
   let continuedEewWaves = [];
   const selectEewWaveEvents = createEewWaveEventSelector();
   let eewXmlReports = [];
@@ -615,8 +616,28 @@ export function createWeatherApp() {
     const drawableEvents = simulationEewEvent || localEewTestEvent
       ? displayedEvents
       : selectEewWaveEvents(displayedEvents, eewState.recentEvents, reports);
-    const wavesInRange = weatherMap?.setEmergencyEarthquakeWarnings(drawableEvents);
-    continuedEewWaves = wavesInRange ? drawableEvents.filter(event => event.waveOnly) : [];
+    const renderWaves = () => {
+      const continuing = [];
+      const inRange = Boolean(weatherMap?.setEmergencyEarthquakeWarnings(drawableEvents, (event) => {
+        if (event.waveOnly) continuing.push(event);
+      }));
+      const waveSummaryStarted = inRange && !eewWavesInRange;
+      const summaryChanged = inRange !== eewWavesInRange || continuing.length !== continuedEewWaves.length
+        || continuing.some((event, index) => event.eventId !== continuedEewWaves[index].eventId);
+      eewWavesInRange = inRange;
+      continuedEewWaves = continuing;
+      if (summaryChanged && !simulationEewEvent && activeTab === "earthquake" && earthquakeContentMode === "earthquake") {
+        if (waveSummaryStarted) {
+          earthquakeView = "recent";
+          earthquakeSummaryPage = "earthquake";
+          showMobileEarthquakeSummaryPage("earthquake");
+        }
+        const tab = TABS.find((item) => item.id === "earthquake");
+        if (tab) updateCurrentView(tab, latestDataByTab.earthquake ?? {}, { skipMap: !waveSummaryStarted });
+      }
+      return inRange;
+    };
+    const wavesInRange = renderWaves();
     if (simulationEewEvent) return; // The simulation player owns its paused/seekable clock.
     if (
       activeTab !== "earthquake"
@@ -630,8 +651,7 @@ export function createWeatherApp() {
     const animate = (frameTime) => {
       if (generation !== eewWaveAnimationGeneration) return;
       if (!previousFrameTime || frameTime - previousFrameTime >= frameInterval) {
-        if (!weatherMap?.setEmergencyEarthquakeWarnings(drawableEvents)) {
-          continuedEewWaves = [];
+        if (!renderWaves()) {
           eewWaveTimer = 0;
           return;
         }
@@ -642,11 +662,8 @@ export function createWeatherApp() {
     eewWaveTimer = requestEewWaveFrame(animate);
   }
 
-  function getSelectedEew() {
-    const displayedEvents = getDisplayedEewEvents();
-    return displayedEvents.find((eew) => eew.eventId === selectedEewEventId)
-      ?? displayedEvents[0]
-      ?? null;
+  function getEewSummaryEvents() {
+    return [...getDisplayedEewEvents(), ...continuedEewWaves];
   }
 
   async function handleRealtimeEarthquakeUpdate(snapshot) {
@@ -877,7 +894,7 @@ export function createWeatherApp() {
   }
 
   function selectEewEvent(eventId) {
-    if (!getDisplayedEewEvents().some((eew) => eew.eventId === eventId)) return;
+    if (!getEewSummaryEvents().some((eew) => eew.eventId === eventId)) return;
     selectedEewEventId = eventId;
     const tab = TABS.find((item) => item.id === "earthquake");
     if (tab && activeTab === "earthquake") updateCurrentView(tab, latestDataByTab.earthquake ?? {});
@@ -2997,9 +3014,15 @@ if (layerId === "river") {
 
   function buildEarthquakeDisplayData(data = {}) {
     const distribution = earthquakeDistributionState.data;
+    const eewEvents = getEewSummaryEvents();
+    const eewData = {
+      eewEvents,
+      eew: eewEvents.find((event) => event.eventId === selectedEewEventId) ?? eewEvents[0] ?? null,
+      eewSummaryOverride: !simulationEewEvent && !eewWavesInRange && eewEvents.length ? earthquakeSummaryOverride.get() : null
+    };
     const earthquakeMapView = isTsunamiSummaryActive("earthquake") ? "tsunami"
       : earthquakeSummaryPage === "earthquake" ? earthquakeView : "recent";
-    const showWorld = isWorldEarthquakeView() && !getDisplayedEewEvents().length;
+    const showWorld = isWorldEarthquakeView() && !eewEvents.length;
     const distributionData = {
       earthquakeView,
       earthquakeMapView: showWorld ? "world" : earthquakeMapView,
@@ -3053,9 +3076,7 @@ if (layerId === "river") {
         plateBoundaryVisible: earthquakePlateBoundaryVisible,
         plateDepthContoursVisible: earthquakePlateDepthContoursVisible,
         estimatedIntensityVisible: earthquakeEstimatedIntensityVisible,
-        eewSummaryOverride: !simulationEewEvent && getDisplayedEewEvents().length ? earthquakeSummaryOverride.get() : null,
-        eew: getSelectedEew(),
-        eewEvents: getDisplayedEewEvents()
+        ...eewData
       };
     }
 
@@ -3078,9 +3099,7 @@ if (layerId === "river") {
       earthquakeHistoryVisibleCount,
       earthquakeHistoryLoadingMore,
       earthquakeHistoryLoadMoreError,
-      eewSummaryOverride: !simulationEewEvent && getDisplayedEewEvents().length ? earthquakeSummaryOverride.get() : null,
-      eew: getSelectedEew(),
-      eewEvents: getDisplayedEewEvents(),
+      ...eewData,
       selectedEarthquake: selected,
       latestTime: selected.reportTime ?? data.latestTime,
       updatedAt: selected.reportTime ?? data.updatedAt

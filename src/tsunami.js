@@ -1,6 +1,9 @@
 import { parseJstDateTime } from "./utils/jstDateTime.js";
 
 export const TSUNAMI_OBSERVATION_COLOR = "#50c7ef";
+export const MAX_TSUNAMI_OBSERVATION_BAR_HEIGHT = 80;
+const TSUNAMI_OBSERVATION_PIXELS_PER_METRE = 160;
+const WEAK_TSUNAMI_OBSERVATION_BAR_HEIGHT = 10;
 
 const TSUNAMI_LEVELS = {
   "major-warning": { label: "大津波警報", color: "#b400ff", rank: 4, lineWidth: 8.5 },
@@ -49,15 +52,17 @@ export function formatTsunamiHeight(value) {
 }
 
 export function getTsunamiObservationMarkerStyle(value) {
-  const metres = Number(formatTsunamiHeight(value).match(/^(\d+(?:\.\d+)?)\s*(?:m|メートル)?\s*(?:以上)?$/u)?.[1]);
+  const height = formatTsunamiHeight(value);
+  if (height === "微弱") {
+    return { barHeight: WEAK_TSUNAMI_OBSERVATION_BAR_HEIGHT, color: TSUNAMI_OBSERVATION_COLOR };
+  }
+  const metres = Number(height.match(/^(\d+(?:\.\d+)?)\s*(?:m|メートル)?\s*(?:以上)?$/u)?.[1]);
   if (!Number.isFinite(metres) || metres <= 0) return { barHeight: 0, color: TSUNAMI_OBSERVATION_COLOR };
   const level = metres > 3 ? "major-warning"
     : metres > 1 ? "warning"
     : metres >= 0.2 ? "advisory" : null;
-  // Emphasize differences below one metre while keeping larger readings within the map.
-  const pixels = 40 * Math.min(metres, 1) + 12 * Math.max(0, metres - 1);
   return {
-    barHeight: Math.round(Math.min(100, Math.max(14, pixels))),
+    barHeight: metres * TSUNAMI_OBSERVATION_PIXELS_PER_METRE,
     color: level ? getTsunamiLevelColor(level) : TSUNAMI_OBSERVATION_COLOR
   };
 }
