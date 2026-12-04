@@ -321,7 +321,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.mobile-context-dock\s*\{[\s\S]*?opacity:\s*var\(--mobile-summary-absorb-opacity, 1\);[\s\S]*?translateX\(-50%\) translateY\(var\(--mobile-summary-retreat-y, 0px\)\) scale\(var\(--mobile-summary-absorb-scale, 1\)\)[\s\S]*?transform-origin:\s*50% 100%;[\s\S]*?transition:\s*opacity 180ms cubic-bezier\(0\.16, 1, 0\.3, 1\), transform 210ms cubic-bezier\(0\.16, 1, 0\.3, 1\);[\s\S]*?\.mobile-drawer-open \.mobile-context-dock:not\(\.is-vertical-dragging\):not\(\.is-drawer-grab-active\)\s*\{[\s\S]*?pointer-events:\s*none;[\s\S]*?\.mobile-context-dock\.is-drawer-grab-active\s*\{[\s\S]*?pointer-events:\s*auto;[\s\S]*?\.mobile-context-dock\.is-vertical-dragging\s*\{[\s\S]*?transition:\s*none;/
+  /\.mobile-context-dock\s*\{[^}]*right:\s*0;[^}]*left:\s*0;[^}]*margin-inline:\s*auto;[^}]*opacity:\s*var\(--mobile-summary-absorb-opacity, 1\);[^}]*transform:\s*translateY\(var\(--mobile-summary-retreat-y, 0px\)\) scale\(var\(--mobile-summary-absorb-scale, 1\)\);[^}]*transform-origin:\s*50% 100%;[^}]*transition:\s*opacity 180ms cubic-bezier\(0\.16, 1, 0\.3, 1\), transform 210ms cubic-bezier\(0\.16, 1, 0\.3, 1\);[\s\S]*?\.mobile-drawer-open \.mobile-context-dock:not\(\.is-vertical-dragging\):not\(\.is-drawer-grab-active\)\s*\{[\s\S]*?pointer-events:\s*none;[\s\S]*?\.mobile-context-dock\.is-drawer-grab-active\s*\{[\s\S]*?pointer-events:\s*auto;[\s\S]*?\.mobile-context-dock\.is-vertical-dragging\s*\{[\s\S]*?transition:\s*none;/
 );
 assert.match(
   styles,
