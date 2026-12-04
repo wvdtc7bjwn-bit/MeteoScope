@@ -44,8 +44,8 @@ export function setupMapUtilityReorder(actions) {
     const button = target?.closest?.("button[id]");
     return button && byId.get(button.id) === button && !button.disabled ? button : null;
   };
-  const inside = (x, y) => {
-    const rect = actions.getBoundingClientRect();
+  const inside = (x, y, element = actions) => {
+    const rect = element.getBoundingClientRect();
     return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
   };
   const announceSaved = () => {
@@ -169,10 +169,10 @@ export function setupMapUtilityReorder(actions) {
       if (event.cancelable) event.preventDefault();
       moveToPointer();
     } else if (Math.hypot(x - gesture.startX, y - gesture.startY) > 10) {
-      // Mouse users can also drag directly; touch keeps native scrolling until
-      // the hold completes.
-      if (gesture.kind === "pointer") activate();
-      else finish();
+      // A pointer move within the pressed button can still be a click.
+      // Leaving it starts a direct drag. Touch keeps native scrolling.
+      if (gesture.kind !== "pointer") finish();
+      else if (!inside(x, y, gesture.button)) activate();
     }
   };
 
