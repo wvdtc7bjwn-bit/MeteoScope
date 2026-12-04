@@ -23,7 +23,7 @@ function isLoopbackRequest(request) {
 }
 
 export default defineConfig({
-  plugins: [githubPagesContentSecurityPolicy(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi()],
+  plugins: [inlineStartupTheme(), githubPagesContentSecurityPolicy(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi()],
   base: process.env.GITHUB_PAGES === "true" ? "/MeteoScope/" : "/",
   server: {
     fs: { deny: [".env", ".env.*", ".dev.vars", ".dev.vars.*", ".npmrc", "*.{crt,pem,key,p12,pfx}", "**/.git/**", "**/.cache/early-access/**", "**/.private-data/**"] },
@@ -63,6 +63,22 @@ export default defineConfig({
     }
   }
 });
+
+function inlineStartupTheme() {
+  const themeTag = '<script src="/theme-init.js"></script>';
+  return {
+    name: "meteoscope-startup-theme",
+    transformIndexHtml: {
+      order: "pre",
+      async handler(html) {
+        if (!html.includes(themeTag)) return html;
+        const script = await readFile(new URL("./public/theme-init.js", import.meta.url), "utf8");
+        // Match the CSP hash on both LF and CRLF checkouts.
+        return html.replace(themeTag, () => `<script>${script.replace(/\r\n?/gu, "\n").trim()}</script>`);
+      }
+    }
+  };
+}
 
 function githubPagesContentSecurityPolicy() {
   return {
