@@ -115,7 +115,7 @@ const app = vm.createContext({
   isSkiResortSeason: () => isSkiResortSeason(now),
   weatherMap: { setSkiResortsVisible: (visible) => visibility.push(visible) },
   closeSkiResortForecastModal: () => { closed += 1; },
-  document: { getElementById: (id) => id === "map-ski-resort-toggle" ? toggle : credits }
+  document: { getElementById: (id) => ({ "map-ski-resort-toggle": toggle, "ski-resort-attribution": credits })[id] }
 });
 vm.runInContext(appSource.slice(
   appSource.indexOf("  function hasSkiResortAccess()"),
@@ -140,4 +140,14 @@ app.earlyAccessEnabled = false;
 app.syncSkiResortUi();
 assert.equal(visibility.at(-1), false);
 assert.equal(closed, 3, "loss of permission or the season closes the model modal");
+app.earlyAccessEnabled = true;
+app.skiResortsVisible = false;
+app.syncSkiResortUi();
+assert.equal(toggle.hidden, false);
+assert.equal(credits.hidden, true, "the credits are hidden with the layer off");
+assert.equal(visibility.at(-1), false);
+app.skiResortsVisible = true;
+app.activeTab = "radar";
+app.syncSkiResortUi();
+assert.equal(credits.hidden, true, "the credits are hidden outside the AMeDAS tab");
 console.log("Account-based early access tests passed.");

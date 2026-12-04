@@ -16,7 +16,8 @@ const manifest = JSON.parse(manifestSource);
 
 assert.match(html, /<html lang="ja" class="app-initializing">/);
 assert.match(html, /html\.app-initializing #app\s*{\s*visibility: hidden;/);
-assert.match(html, /id="app-startup-loader"[^>]*role="status"/);
+assert.match(html, /id="app-startup-loader" data-state="loading"/);
+assert.match(html, /class="app-startup-message" role="status"/);
 
 // Fetch hints must use exactly the same paths as the initial map sources.
 const config = await readFile(new URL("../src/config.js", import.meta.url), "utf8");
@@ -98,7 +99,7 @@ assert.match(app, /monitorInitialMapLoad\(Promise\.resolve\(\)\.then\(\(\) => we
 assert.match(app, /completeMapStartup = \(\) => \{\s*if \(!legalConsent\.showIfRequired\(\)\) startUserServices\(\);/);
 assert.match(app, /classList\.remove\("app-initializing"\)/);
 assert.match(app, /loader\.hidden = true/);
-assert.match(app, /function showInitialMapLoadingError\(\)/);
+assert.match(app, /function showInitialMapLoadingError\(reset = false\)/);
 assert.match(app, /function startLocationWatchOnLaunch\(\)/);
 assert.match(app, /void startLocationWatchOnLaunch\(\)/);
 

@@ -44,22 +44,32 @@
     }
 
     #app-startup-loader {
+      --startup-accent: #78cdf2;
+      --startup-track: #2b4057;
+      --startup-sweep: rgba(120, 205, 242, 0.30);
+      --startup-error: #ffb39d;
+      --startup-control: #142942;
       position: fixed;
       inset: 0;
       z-index: 20000;
       display: grid;
       place-content: center;
       justify-items: center;
-      gap: 16px;
+      gap: 12px;
+      padding: 16px;
       background: #071225;
       color: #f4f8ff;
       font-family: "Noto Sans JP", system-ui, sans-serif;
-      font-size: 15px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      font-size: 14px;
+      font-weight: 600;
     }
 
     html[data-theme="light"] #app-startup-loader {
+      --startup-accent: #116d9d;
+      --startup-track: #bacddd;
+      --startup-sweep: rgba(17, 109, 157, 0.22);
+      --startup-error: #a13e2f;
+      --startup-control: #f8fbff;
       background: #edf4fa;
       color: #142338;
     }
@@ -75,35 +85,70 @@
     }
 
     .app-startup-retry {
-      padding: 10px 18px;
-      border: 1px solid currentColor;
-      border-radius: 8px;
-      background: transparent;
+      min-height: 44px;
+      padding: 8px 18px;
+      border: 1px solid var(--startup-track);
+      border-radius: 12px;
+      background: var(--startup-control);
       color: inherit;
       font: inherit;
       cursor: pointer;
     }
 
     .app-startup-retry[hidden] { display: none; }
-    .app-startup-retry:focus-visible { outline: 3px solid #32a9e0; outline-offset: 3px; }
+    .app-startup-retry:focus-visible { outline: 2px solid var(--startup-accent); outline-offset: 3px; }
 
-    .app-startup-spinner {
-      width: 36px;
-      height: 36px;
+    .app-startup-indicator {
+      position: relative;
+      width: 58px;
+      height: 58px;
       box-sizing: border-box;
-      border: 3px solid currentColor;
-      border-right-color: transparent;
+      border: 1px solid var(--startup-track);
       border-radius: 50%;
-      animation: app-startup-spin 0.8s linear infinite;
+      overflow: hidden;
+      background: repeating-radial-gradient(circle, transparent 0 8px, var(--startup-track) 8px 9px);
+    }
+    .app-startup-indicator::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: conic-gradient(from -52deg, transparent, var(--startup-sweep) 50deg, var(--startup-accent) 52deg, transparent 53deg);
+      animation: app-startup-sweep 2.5s linear infinite;
+    }
+    .app-startup-indicator::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: 4px;
+      height: 4px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: var(--startup-accent);
     }
 
-    @keyframes app-startup-spin {
+    #app-startup-loader[data-state="error"] .app-startup-indicator {
+      border-color: var(--startup-error);
+      color: var(--startup-error);
+      background: none;
+    }
+    #app-startup-loader[data-state="error"] .app-startup-indicator::before {
+      content: "!";
+      display: grid;
+      place-items: center;
+      background: none;
+      font-size: 22px;
+      animation: none;
+    }
+    #app-startup-loader[data-state="error"] .app-startup-indicator::after { content: none; }
+
+    @keyframes app-startup-sweep {
       to { transform: rotate(360deg); }
     }
 
     @media (prefers-reduced-motion: reduce) {
-      .app-startup-spinner {
-        animation-duration: 1.6s;
+      .app-startup-indicator::before {
+        animation: none;
       }
     }
   </style>
@@ -111,9 +156,9 @@
 </head>
 <body>
   <div id="connection-status" class="connection-status" role="status" aria-live="polite" hidden></div>
-  <div id="app-startup-loader" role="status" aria-live="polite" aria-label="地図を読み込み中">
-    <span class="app-startup-spinner" aria-hidden="true"></span>
-    <span class="app-startup-message">地図を読み込み中</span>
+  <div id="app-startup-loader" data-state="loading">
+    <span class="app-startup-indicator" aria-hidden="true"></span>
+    <span class="app-startup-message" role="status">地図を読み込み中</span>
     <button class="app-startup-retry" type="button" hidden>再試行</button>
   </div>
   <div id="app">
@@ -273,7 +318,6 @@
           <button type="button" role="switch" aria-checked="false" data-satellite-layer="radar" hidden>雨雲</button>
           <button type="button" role="switch" aria-checked="false" data-satellite-layer="weather-chart" hidden>天気図</button>
           <button id="map-ski-resort-toggle" type="button" role="switch" aria-checked="false" hidden>スキー場</button>
-          <span id="ski-resort-attribution" hidden><a href="https://openskidata.org/#license" target="_blank" rel="noopener noreferrer">OpenSkiData / OpenSkiMap.org · © OpenStreetMap contributors (ODbL) · Skimap.org · Who’s On First · © Mapterhorn</a></span>
           <button type="button" role="switch" aria-checked="false" data-community-report-layer hidden>投稿</button>
           <button id="typhoon-radar-overlay-button" type="button" aria-label="台風情報の発表時刻の雨雲レーダを重ねる" title="台風情報の発表時刻の雨雲レーダを重ねる" aria-pressed="false" hidden>雨雲レーダー</button>
         </div>
@@ -289,7 +333,11 @@
       </section>
       <button id="earthquake-simulation-button" class="map-simulation-button" type="button" aria-label="地震シミュレーションを開く" title="地震シミュレーション" aria-haspopup="dialog" aria-controls="earthquake-simulation-modal" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 12 4-1 3 7 4-13 3 8 4-1" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
-      <a id="ski-resort-osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" hidden>© OpenStreetMap</a>
+      <span id="ski-resort-attribution" hidden>
+        <a href="https://openskidata.org/#license" target="_blank" rel="noopener noreferrer">OpenSkiData / OpenSkiMap.org</a> ·
+        <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL)</a> ·
+        Skimap.org · Who’s On First · © Mapterhorn
+      </span>
       <div id="map-attribution"><a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>の公開データをMeteoScopeが加工・可視化 / <a href="https://www.p2pquake.net/develop/json_api_v2/" target="_blank" rel="noopener noreferrer">地震情報取得: P2P地震情報</a> / <a href="https://xml.kishou.go.jp/" target="_blank" rel="noopener noreferrer">地震・津波: 気象庁防災情報XML</a> / <a href="https://wolfx.jp/docs/open-api/" target="_blank" rel="noopener noreferrer">緊急地震速報取得: Wolfx</a> / <a href="https://www.jma.go.jp/bosai/map.html#contents=estimated_intensity_map" target="_blank" rel="noopener noreferrer">推計震度分布: 気象庁</a> / <a href="https://www.jma.go.jp/bosai/volcano/" target="_blank" rel="noopener noreferrer">火山: 気象庁 火山情報</a> / <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">背景地図: 国土地理院</a> / <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener noreferrer">湖沼: 国土数値情報（2005年・MeteoScope加工）</a> / <a href="https://www.arcgis.com/home/item.html?id=dd9f222b9b61428abd2d26414c10928f&amp;sublayer=0" target="_blank" rel="noopener noreferrer">河川形状: ESRIジャパン株式会社・気象庁</a> / <a href="https://www.j-shis.bosai.go.jp/" target="_blank" rel="noopener noreferrer">主要活断層帯: J-SHIS（防災科研）</a> / <a href="https://gbank.gsj.jp/activefault/" target="_blank" rel="noopener noreferrer">活動セグメント: 産総研地質調査総合センター 活断層データベース（MeteoScope加工）</a> / <a href="https://earthquake.usgs.gov/arcgis/rest/services/eq/map_plateboundaries/MapServer" target="_blank" rel="noopener noreferrer">プレート境界: USGS</a> / <a href="https://www.usgs.gov/data/slab2-a-comprehensive-subduction-zone-geometry-model" target="_blank" rel="noopener noreferrer">プレート面・等深線: USGS Slab2</a> / MapLibre GL JS</div>
     </main>
 

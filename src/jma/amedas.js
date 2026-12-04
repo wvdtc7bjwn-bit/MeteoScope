@@ -8,17 +8,8 @@ import { fetchArrayBuffer, fetchJson, fetchText, parseJmaTime } from "./jmaClien
 const AMEDAS_POINT_DATA_TTL_MS = 5 * 60 * 1000;
 const AMEDAS_DAILY_RANKING_TTL_MS = AUTO_REFRESH_INTERVAL_MS;
 const AMEDAS_CHUNK_HOURS = [0, 3, 6, 9, 12, 15, 18, 21];
-export async function fetchAmedasLatestTime() {
-  const latestTimeText = await fetchText(JMA_ENDPOINTS.amedasTimeList);
-  const latestTime = latestTimeText.trim();
-  const mapTime = formatAmedasMapTime(latestTime);
-  const snowMapTime = getAmedasSnowMapTime(mapTime);
-  const snowObservationsRequest = snowMapTime !== mapTime
-    ? fetchJson(`${JMA_ENDPOINTS.amedasMapBase}/${snowMapTime}.json`, { timeoutMs: 5000, retryCount: 0 }).catch((error) => {
-      console.warn("[MeteoScope] AMeDAS snow observations unavailable", error);
-      return null;
-    })
-    : Promise.resolve(null);
+export async function fetchAmedasLatestTime({ onObservations } = {}) {
+  const observationDataRequest = fetchAmedasObservations();
   const temperatureRankingsRequest = fetchAmedasTemperatureRankings()
     .catch((error) => {
       console.warn("[MeteoScope] AMeDAS temperature rankings unavailable", error);
@@ -35,16 +26,47 @@ export async function fetchAmedasLatestTime() {
     console.warn("[MeteoScope] AMeDAS pressure rankings unavailable", error);
     return null;
   });
-  const [observations, stations, temperatureRankings, windRankings, pressureDailyHtml, hourlySnowObservations] = await Promise.all([
-    fetchJson(`${JMA_ENDPOINTS.amedasMapBase}/${mapTime}.json`),
-    fetchJson(JMA_ENDPOINTS.amedasStationTable, { ttlMs: AMEDAS_STATION_TABLE_CACHE_TTL_MS, cache: "force-cache" }),
+  let rankingsReady = false;
+  const rankingsRequest = Promise.all([
     temperatureRankingsRequest,
     windRankingsRequest,
-    pressureDailyHtmlRequest,
-    snowObservationsRequest
-  ]);
+    pressureDailyHtmlRequest
+  ]).then((rankings) => {
+    rankingsReady = true;
+    return rankings;
+  });
+  const observationData = await observationDataRequest;
+  if (!rankingsReady) onObservations?.(observationData);
+  const [temperatureRankings, windRankings, pressureDailyHtml] = await rankingsRequest;
+  return {
+    ...observationData,
+    temperatureRankings,
+    windRankings,
+    pressureRankings: buildAmedasPressureRankings(pressureDailyHtml, observationData.points)
+  };
+}
+
+async function fetchAmedasObservations() {
+  const stationRequest = fetchJson(JMA_ENDPOINTS.amedasStationTable, {
+    ttlMs: AMEDAS_STATION_TABLE_CACHE_TTL_MS, cache: "force-cache"
+  });
+  const mapRequest = fetchText(JMA_ENDPOINTS.amedasTimeList).then(async (latestTimeText) => {
+    const latestTime = latestTimeText.trim();
+    const mapTime = formatAmedasMapTime(latestTime);
+    const snowMapTime = getAmedasSnowMapTime(mapTime);
+    const [observations, hourlySnowObservations] = await Promise.all([
+      fetchJson(`${JMA_ENDPOINTS.amedasMapBase}/${mapTime}.json`),
+      snowMapTime !== mapTime
+        ? fetchJson(`${JMA_ENDPOINTS.amedasMapBase}/${snowMapTime}.json`, { timeoutMs: 5000, retryCount: 0 }).catch((error) => {
+          console.warn("[MeteoScope] AMeDAS snow observations unavailable", error);
+          return null;
+        })
+        : null
+    ]);
+    return { latestTime, mapTime, snowMapTime, observations, hourlySnowObservations };
+  });
+  const [stations, { latestTime, mapTime, snowMapTime, observations, hourlySnowObservations }] = await Promise.all([stationRequest, mapRequest]);
   const snowObservations = snowMapTime === mapTime ? observations : hourlySnowObservations;
-  const points = buildAmedasPoints(observations, stations, snowObservations, mapTime);
 
   return {
     latestRawTime: latestTime,
@@ -53,10 +75,7 @@ export async function fetchAmedasLatestTime() {
       ? `${snowMapTime.slice(0, 4)}/${snowMapTime.slice(4, 6)}/${snowMapTime.slice(6, 8)} ${snowMapTime.slice(8, 10)}:00`
       : null,
     mapTime,
-    points,
-    temperatureRankings,
-    windRankings,
-    pressureRankings: buildAmedasPressureRankings(pressureDailyHtml, points)
+    points: buildAmedasPoints(observations, stations, snowObservations, mapTime)
   };
 }
 

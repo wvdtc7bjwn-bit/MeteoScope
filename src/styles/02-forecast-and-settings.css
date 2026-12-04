@@ -2642,38 +2642,6 @@ html[data-theme="light"] .upper-air-panel {
   min-width: 0;
 }
 
-.upper-air-mode-switch {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid rgba(126, 160, 194, 0.28);
-  border-radius: 0;
-  background: transparent;
-}
-
-.upper-air-mode-switch button {
-  min-height: 44px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-  color: #aabed0;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: color 160ms ease, background 160ms ease, box-shadow 160ms ease;
-}
-
-.upper-air-mode-switch button.is-active {
-  color: #f0f7ff;
-  background: transparent;
-  border-bottom-color: #72c9ed;
-  box-shadow: none;
-}
-
 .upper-air-mode-content,
 .upper-air-results { display: grid; gap: 14px; min-width: 0; }
 
@@ -2929,9 +2897,6 @@ html[data-theme="light"] .upper-air-note,
 html[data-theme="light"] .upper-air-insights-heading p { color: #5f7891; }
 html[data-theme="light"] .upper-air-refresh,
 html[data-theme="light"] .upper-air-state button { border-color: rgba(67, 110, 148, 0.34); color: #153754; background: #f8fbfe; }
-html[data-theme="light"] .upper-air-mode-switch { border-color: rgba(67, 110, 148, 0.26); background: transparent; }
-html[data-theme="light"] .upper-air-mode-switch button { color: #5c7690; }
-html[data-theme="light"] .upper-air-mode-switch button.is-active { color: #173b59; background: transparent; border-bottom-color: #1478a7; box-shadow: none; }
 html[data-theme="light"] .upper-air-model-coordinate { color: #55728c; }
 html[data-theme="light"] .upper-air-model-map { border-color: rgba(67, 110, 148, 0.24); background: #eaf3f9; }
 html[data-theme="light"] .upper-air-model-map > p { color: #5f7891; }

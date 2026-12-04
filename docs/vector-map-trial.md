@@ -5,7 +5,7 @@
 
 ## 比較と戻し方
 
-通常の`npm run dev`は従来のGeoJSON、本番用の`npm run build`はタイル版を使います。
+通常の`npm run dev`と本番用の`npm run build`は、どちらもタイル版を使います。
 ビルド環境変数`VITE_MAP_GEOMETRY`で方式を選べます（`vector` / `geojson`）。
 元の方式へ戻す場合は、`VITE_MAP_GEOMETRY=geojson`を指定して再ビルド・再公開します。
 元のGeoJSON、区域検索、地震・EEWの区域データは残しています。

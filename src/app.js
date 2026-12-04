@@ -3871,7 +3871,7 @@ if (layerId === "river") {
     const inFlight = loadRequestsByTab.get(tabId);
     if (inFlight) return inFlight;
 
-    const request = loaders[tabId]()
+    const request = loaders[tabId](tabId === "amedas" ? { onObservations: showAmedasObservations } : undefined)
       .then(async (data) => {
         if (tabId !== "earthquake") return data;
         const merged = await mergeEarthquakeRealtimeData(data, undefined, { fromXml: true });
@@ -3887,6 +3887,16 @@ if (layerId === "river") {
       });
     loadRequestsByTab.set(tabId, request);
     return request;
+  }
+
+  function showAmedasObservations(data) {
+    latestDataByTab.amedas = mergeRefreshedData("amedas", latestDataByTab.amedas, {
+      ...data,
+      dailyRankingsPending: true
+    });
+    if (activeTab !== "amedas" || document.documentElement.classList.contains("app-initializing")) return;
+    const tab = TABS.find((item) => item.id === "amedas");
+    updateCurrentView(tab, latestDataByTab.amedas, { deferPanel: true });
   }
 
   async function ensureDashboardTabData(tabId, { force = false } = {}) {
@@ -4782,10 +4792,8 @@ if (layerId === "river") {
       toggle.classList.toggle("active", skiResortsVisible);
       toggle.setAttribute("aria-checked", String(skiResortsVisible));
     }
-    for (const id of ["ski-resort-attribution", "ski-resort-osm-credit"]) {
-      const attribution = document.getElementById(id);
-      if (attribution) attribution.hidden = !(available && skiResortsVisible);
-    }
+    const attribution = document.getElementById("ski-resort-attribution");
+    if (attribution) attribution.hidden = !(available && skiResortsVisible);
   }
 
   function setupCommunityReportLayerToggle() {
@@ -4874,7 +4882,7 @@ if (layerId === "river") {
   });
   function resumeInitialMapLoad() {
     if (document.getElementById("app-startup-loader")?.dataset.failed === "true") {
-      if (!mapStartupRecovery.schedule({ reset: true })) showInitialMapLoadingError();
+      showInitialMapLoadingError(true);
     }
   }
   document.addEventListener("visibilitychange", () => {
@@ -4895,11 +4903,7 @@ if (layerId === "river") {
     const loader = document.getElementById("app-startup-loader");
     if (loader) {
       delete loader.dataset.failed;
-      loader.setAttribute("aria-label", localizeText("地図を読み込み中"));
-      loader.querySelector(".app-startup-spinner")?.removeAttribute("hidden");
-      const message = loader.querySelector(".app-startup-message");
-      if (message) message.textContent = localizeText("地図を読み込み中");
-      loader.querySelector(".app-startup-retry")?.setAttribute("hidden", "");
+      renderMapStartupState(loader, "retrying");
     }
     monitorInitialMapLoad(Promise.resolve().then(() => weatherMap.retryInitialLoad()));
   }
@@ -4915,21 +4919,27 @@ if (layerId === "river") {
     requestAnimationFrame(() => weatherMap?.resize());
   }
 
-  function showInitialMapLoadingError() {
+  function renderMapStartupState(loader, state) {
+    const failed = state === "error";
+    loader.dataset.state = state;
+    const message = loader.querySelector(".app-startup-message");
+    if (message) message.textContent = localizeText(failed ? "地図を読み込めませんでした。" : "地図を再読み込み中");
+    const button = loader.querySelector(".app-startup-retry");
+    if (button) {
+      button.hidden = !failed;
+      if (failed) {
+        button.textContent = localizeText("今すぐ再読み込み");
+        button.onclick = () => window.location.reload();
+      }
+    }
+  }
+
+  function showInitialMapLoadingError(reset = false) {
     const loader = document.getElementById("app-startup-loader");
     if (loader) {
       loader.dataset.failed = "true";
-      if (completeMapStartup && (document.hidden || mapStartupRecovery.schedule())) return;
-      loader.setAttribute("aria-label", localizeText("地図の読み込みに失敗しました"));
-      loader.querySelector(".app-startup-spinner")?.setAttribute("hidden", "");
-      const message = loader.querySelector(".app-startup-message");
-      if (message) message.textContent = localizeText("地図を読み込めませんでした。");
-      const button = loader.querySelector(".app-startup-retry");
-      if (button) {
-        button.textContent = localizeText(completeMapStartup ? "再試行" : "今すぐ再読み込み");
-        button.hidden = false;
-        button.onclick = mapStartupRecovery.retry;
-      }
+      if (completeMapStartup && document.hidden) return;
+      renderMapStartupState(loader, mapStartupRecovery.schedule({ reset }) ? "retrying" : "error");
     }
   }
 
@@ -5433,6 +5443,11 @@ if (layerId === "river") {
       if (!legalConsent.showIfRequired()) startUserServices();
       weatherMap?.setTerrainLayer(terrainLayerSettings);
     };
+    // Repeat visits can fetch the selected information while the base map paints.
+    if (legalConsent.hasAcceptedLegalConsent()
+      && !(activeTab === "earthquake" && earthquakeContentMode === "volcano")) {
+      void prefetchTabData(activeTab);
+    }
     monitorInitialMapLoad(weatherMap.whenReady());
   }
 
