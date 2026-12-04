@@ -5603,9 +5603,10 @@ function renderAmedasRanking(tab, state, metric) {
   const items = assignAmedasCompetitionRanks(
     buildAmedasRankingItems(state.data, metric, order, rankingView, windKind, precipitationPeriod.id)
   ).slice(0, AMEDAS_RANKING_LIMIT);
+  const rankingPending = rankingView !== "current" && state.data?.dailyRankingsPending && items.length === 0;
   const orderLabel = getAmedasRankingLabel(metric.id, rankingView, windKind, order);
   const rankingUpdatedAt = getAmedasRankingUpdatedAt(state.data, metric.id, rankingView, windKind);
-  setSocialSharePayload("amedas", {
+  setSocialSharePayload("amedas", rankingPending ? null : {
     type: "amedas",
     metricLabel: metricDisplayLabel,
     orderLabel,
@@ -5658,11 +5659,11 @@ function renderAmedasRanking(tab, state, metric) {
   root.innerHTML = `
     <div class="amedas-ranking-head">
       <span data-amedas-ranking-title="${escapeHtml(metric.id)}" data-amedas-precipitation-period="${escapeHtml(precipitationPeriod.id)}">${getCurrentLanguage() === "en" ? `${escapeHtml(metricDisplayLabel)} ranking · Japan` : `全国の${escapeHtml(metricDisplayLabel)}ランキング`}</span>
-      <button type="button" class="social-share-trigger amedas-ranking-share" data-social-share="amedas" aria-label="ランキングを画像で共有" title="ランキングを画像で共有">
+      <button type="button" class="social-share-trigger amedas-ranking-share" data-social-share="amedas" aria-label="ランキングを画像で共有" title="ランキングを画像で共有"${rankingPending ? " disabled" : ""}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0-11 4 4m-4-4L8 7M5 12v7h14v-7"/></svg>
       </button>
       <div class="amedas-ranking-meta">
-        <small>${orderLabel} ${items.length}地点</small>
+        ${rankingPending ? "" : `<small>${orderLabel} ${items.length}地点</small>`}
         ${rankingUpdatedAt ? `<time>更新 ${escapeHtml(formatAmedasRankingClock(rankingUpdatedAt))}</time>` : ""}
       </div>
     </div>
@@ -5681,7 +5682,7 @@ function renderAmedasRanking(tab, state, metric) {
           </span>
         </button>
       `).join("")}
-    </div>` : `<div class="amedas-ranking-empty">${getAmedasRankingEmptyMessage(metric.id, rankingView)}</div>`}
+    </div>` : `<div class="amedas-ranking-empty">${rankingPending ? localizeText("ランキング取得中...") : getAmedasRankingEmptyMessage(metric.id, rankingView)}</div>`}
   `;
 }
 
