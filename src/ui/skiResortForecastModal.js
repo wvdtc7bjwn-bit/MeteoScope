@@ -79,8 +79,13 @@ async function renderSkiResortForecast() {
     const forecast = await fetchGridForecast(activeResort.coordinates, modelId);
     if (sequence !== renderSequence) return;
     renderGridForecast(body, forecast, MODELS[modelId]);
-    const credit = document.querySelector("#ski-resort-attribution a");
-    if (credit) body.querySelector(".ski-resort-forecast-sources").append(credit.cloneNode(true));
+    const credit = document.getElementById("ski-resort-attribution");
+    if (credit) {
+      const copy = credit.cloneNode(true);
+      copy.removeAttribute("id");
+      copy.hidden = false;
+      body.querySelector(".ski-resort-forecast-sources").append(copy);
+    }
   } catch (error) {
     if (sequence !== renderSequence) return;
     console.warn("[MeteoScope] ski resort model data unavailable", error);
