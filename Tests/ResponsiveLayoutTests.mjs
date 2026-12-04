@@ -597,7 +597,7 @@ assert.match(panel, /return formatWarningTime\(text, includeYear\);/);
 assert.match(panel, /function formatWarningTime\(value, includeYear = false\)[\s\S]*?timeZone:\s*"Asia\/Tokyo"/);
 assert.match(
   app,
-  /function syncEewWaveAnimation\(\)[\s\S]*?frameInterval[\s\S]*?100[\s\S]*?requestEewWaveFrame\(animate\)/
+  /function syncEewWaveAnimation\(incomingReport\)[\s\S]*?frameInterval[\s\S]*?100[\s\S]*?requestEewWaveFrame\(animate\)/
 );
 assert.match(app, /activeTab !== "earthquake"[\s\S]*?document\.visibilityState === "hidden"/);
 assert.doesNotMatch(app, /scheduleEarthquakeInfoOverride|earthquakeInfoOverrideUntil/);
@@ -921,6 +921,7 @@ assert.match(
   styles,
   /\.mobile-weather-readout\s*\{[^}]*white-space:\s*nowrap;/
 );
+assert.match(styles, /\.mobile-dock-radar\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/);
 assert.match(styles, /\.mobile-dock-weather-timeline\s*\{[\s\S]*?height:\s*52px;/);
 assert.match(styles, /\.mobile-dock-loading-status\s*\{[\s\S]*?display:\s*inline-flex;[\s\S]*?border-radius:\s*999px;/);
 assert.match(styles, /\.mobile-dock-weather-timeline\s*>\s*\.mobile-dock-loading-status\s*\{[\s\S]*?position:\s*absolute;/);

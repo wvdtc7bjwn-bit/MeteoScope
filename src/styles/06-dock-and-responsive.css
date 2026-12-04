@@ -452,6 +452,7 @@
   }
 
   .mobile-dock-radar {
+    grid-template-columns: minmax(0, 1fr);
     gap: 5px;
     padding-top: 5px;
   }
@@ -514,7 +515,7 @@
   @media (max-width: 350px) {
     .mobile-weather-toolbar.is-satellite { --satellite-time-width: 60px; gap: 2px; }
     .is-satellite .mobile-weather-readout > time { position: absolute; clip-path: inset(50%); }
-    .is-satellite .mobile-dock-loading-status { padding-inline: 2px; }
+    .mobile-weather-readout > .mobile-dock-loading-status { padding-inline: 2px; }
     .is-satellite .mobile-dock-loading-status > span { display: none; }
   }
   .mobile-weather-control svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -542,8 +543,8 @@
 
   .mobile-dock-weather-timeline > .mobile-dock-loading-status {
     position: absolute;
-    top: -2px;
-    left: 1px;
+    inset-inline-end: 1px;
+    inset-block-end: 2px;
     z-index: 3;
     max-width: calc(100% - 4px);
   }
@@ -569,8 +570,14 @@
     white-space: nowrap;
   }
 
-  .mobile-dock-amedas-head > .mobile-dock-loading-status,
-  .mobile-dock-archive-count > .mobile-dock-loading-status {
+  .mobile-weather-readout > .mobile-dock-loading-status strong,
+  .mobile-dock-warning .mobile-dock-loading-status strong {
+    line-height: 1.1;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .mobile-dock-amedas-head > .mobile-dock-loading-status {
     justify-self: end;
   }
 
@@ -642,6 +649,29 @@
     align-content: start;
     gap: 8px;
     padding-top: 17px;
+  }
+
+  .mobile-dock-warning .warning-status-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mobile-dock-warning .warning-status-row > strong {
+    display: grid;
+    align-content: center;
+    align-self: start;
+    min-height: inherit;
+  }
+
+  @media (max-width: 380px) {
+    .mobile-dock-warning .warning-status-badges {
+      gap: 2px 4px;
+    }
+
+    .mobile-dock-warning .warning-status-badges > .warning-status-badge {
+      min-height: 20px;
+      padding-block: 1px;
+    }
   }
 
   .mobile-dock-warning-actions .mobile-dock-action {
@@ -817,7 +847,7 @@
   }
 
   .mobile-dock-earthquake-distribution-summary.is-archive-summary {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: max-content minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) 13px;
     column-gap: 12px;
     row-gap: 3px;
@@ -844,12 +874,17 @@
 
   .mobile-dock-archive-count {
     display: grid;
+    grid-template-rows: 23px 18px;
     align-content: center;
+    align-items: center;
+    justify-items: end;
     gap: 2px;
+    min-width: 0;
     text-align: right;
   }
 
   .mobile-dock-archive-count > strong {
+    grid-row: 1;
     font-size: 23px;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -864,6 +899,10 @@
     font-size: 9px;
     line-height: 1;
     opacity: 0.7;
+  }
+
+  .mobile-dock-archive-count > :not(strong) {
+    grid-row: 2;
   }
 
   .is-archive-summary .mobile-dock-earthquake-distribution-range-hint {

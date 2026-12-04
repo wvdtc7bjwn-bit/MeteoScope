@@ -4,7 +4,7 @@ const values = new Map();
 const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
 const focus = createEewAutoFocus(storage);
 const moves = [];
-const move = coordinates => moves.push(coordinates);
+const move = event => moves.push(event.coordinates);
 const event = { eventId: 'A', coordinates: [140, 36], announcedTime: '2026-11-13T10:00:00+09:00' };
 assert.equal(focus.enabled, true);
 assert.equal(focus.focus([event], move), true);
