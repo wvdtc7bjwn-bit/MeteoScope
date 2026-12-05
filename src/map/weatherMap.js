@@ -14,8 +14,8 @@ import { buildEarthquakeMapCard } from "./mapDetailCard.js";
 import { fitSingleLineText } from "../ui/fitSingleLineText.js";
 import { addTsunamiObservationBarLayer, setupTsunamiObservationBarImages, TSUNAMI_OBSERVATION_BAR_LAYER_ID } from "./tsunamiObservationBars.js";
 import { createEarthquakeCoordinateRange } from "../earthquake/coordinateRange.js";
-import { VECTOR_BASE_MAP_ENABLED, registerBaseMapProtocol, createMunicipalitySource, baseMapSourceLayer, municipalityStateTarget } from "./baseMapTiles.js";
-import { waitForInitialMapGeometry } from "./initialMapReadiness.js";
+import { VECTOR_BASE_MAP_ENABLED, registerBaseMapProtocol, createMunicipalitySource, baseMapSourceLayer, getCoarsestRenderedTileZoom, municipalityStateTarget } from "./baseMapTiles.js";
+import { hasReadyMapGeometry, waitForInitialMapGeometry } from "./initialMapReadiness.js";
 import { JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint, registerTerrainTileProtocol, terrainTileTemplate } from "./terrainTiles.js";
 import { normalizeTerrainCoverage, normalizeTerrainLayerColorMode } from "../preferences/mapPreferences.js";
 import { createSimulationMapOverlay } from "./simulationOverlay.js";
@@ -534,6 +534,7 @@ export function createWeatherMap(elementId, options = {}) {
   let satelliteGlobePreviousView = null;
   let satelliteGlobeFitZoom = null;
   let basemapTransition = null;
+  let initialLocationPrefetch = null;
   const satelliteSky = createHimawariSky(() => map);
   let modeApplyPending = false;
   let activeMode = "radar";
@@ -668,6 +669,7 @@ export function createWeatherMap(elementId, options = {}) {
       terrainTileLoader?.cancelPrefetch();
       if (event.originalEvent) {
         basemapTransition?.abort();
+        initialLocationPrefetch?.abort();
         userCameraRevision += 1;
         showJapanOverview = false;
         viewportFocus.clear();
@@ -685,6 +687,7 @@ export function createWeatherMap(elementId, options = {}) {
     tsunamiMotionPreference?.addEventListener?.("change", syncTsunamiCoastBlink);
     map.once("remove", () => {
       satelliteSky.destroy();
+      initialLocationPrefetch?.abort();
       baseMapTiles?.cancelPrefetch();
       terrainTileLoader?.cancelPrefetch();
       document.removeEventListener("visibilitychange", cancelPrefetchWhenHidden);
@@ -1485,21 +1488,119 @@ export function createWeatherMap(elementId, options = {}) {
 
   function flyToLocation(coordinates, options = {}) {
     if (!map || !Array.isArray(coordinates)) return;
-    showJapanOverview = false;
+    initialLocationPrefetch?.abort();
+    const initialFocus = options.prefetchBasemap && showJapanOverview && !satelliteGlobePreviousView;
+    const baseMapTiles = initialFocus ? registerBaseMapProtocol(maplibregl) : null;
     options = { ...options, focusCoordinates: [coordinates] };
     if (options.followViewport) viewportFocus.remember([coordinates], options);
     else viewportFocus.clear();
     const minZoom = Number.isFinite(options.minZoom) ? options.minZoom : 8.2;
     const zoom = Number.isFinite(options.zoom) ? options.zoom : Math.max(map.getZoom(), minZoom);
-    map.flyTo({
-      center: coordinates,
-      zoom,
-      duration: options.waitForBasemap ? 0 : cameraDuration(customization.controls.cameraSpeed, Number.isFinite(options.duration) ? options.duration : 850, window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches),
-      padding: 0,
-      offset: getFocusOffset(options),
-      essential: true
+    const defaultDuration = initialFocus ? 1650 : 850;
+    const duration = cameraDuration(customization.controls.cameraSpeed,
+      Number.isFinite(options.duration) ? options.duration : defaultDuration, window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+    const fly = (targetZoom = zoom, travelTime = duration, easing = smoothCameraProgress) => {
+      showJapanOverview = false;
+      map.flyTo({
+        center: coordinates,
+        zoom: targetZoom,
+        duration: travelTime,
+        ...(initialFocus ? { easing } : {}),
+        padding: 0,
+        offset: getFocusOffset(options),
+        essential: true
+      });
+    };
+    if (!baseMapTiles) {
+      fly();
+      return;
+    }
+    const controller = new AbortController();
+    initialLocationPrefetch = controller;
+    const container = map.getContainer();
+    const offset = getFocusOffset(options);
+    const startZoom = map.getZoom();
+    const distance = zoom - startZoom;
+    const stageCount = Math.max(1, Math.ceil(distance / 2));
+    const stages = Array.from({ length: stageCount }, (_, index) => startZoom + distance * (index + 1) / stageCount);
+    const finalLevel = Math.floor(zoom);
+    const firstDetailLevel = Math.max(Math.floor(startZoom) + 1, finalLevel - 3);
+    const levels = Array.from({ length: Math.max(0, finalLevel - firstDetailLevel + 1) }, (_, index) => firstDetailLevel + index);
+    const preparation = Promise.all(levels.map(level => baseMapTiles.prefetchVisible(
+      getFlatMapFocusBounds(container, coordinates, level, offset), level, controller.signal
+    )));
+    let timer;
+    const readyToStart = duration > 0 ? Promise.race([
+      preparation,
+      new Promise(resolve => { timer = window.setTimeout(resolve, 180); })
+    ]) : Promise.resolve();
+    return readyToStart.then(() => {
+      window.clearTimeout(timer);
+      return flyThroughLoadedBasemap(fly, stages, duration, controller.signal);
+    }).finally(() => {
+      if (initialLocationPrefetch === controller) initialLocationPrefetch = null;
     });
-    if (options.waitForBasemap) waitForBasemapPaint();
+  }
+
+  async function flyThroughLoadedBasemap(fly, stages, duration, signal) {
+    if (signal.aborted) return;
+
+    const waitForPaint = () => waitForInitialMapGeometry(map, {
+      sourceIds: INITIAL_GEOMETRY_SOURCE_IDS,
+      layerIds: INITIAL_GEOMETRY_LAYER_IDS,
+      signal
+    });
+    if (duration === 0) {
+      for (const [index, zoom] of stages.entries()) {
+        if (signal.aborted) return;
+        fly(zoom, 0);
+        if (index < stages.length - 1 && !await waitForPaint()) return;
+      }
+      return;
+    }
+
+    const startZoom = map.getZoom();
+    const targetZoom = stages.at(-1);
+    const distance = targetZoom - startZoom;
+    if (distance <= 0) {
+      fly(targetZoom, duration);
+      return;
+    }
+
+    // Keep one camera flight while its animation clock slows for coarse tiles.
+    // The extra time only bounds how long the camera can wait for a good paint.
+    const timeBudget = duration + 8000;
+    let lastPaintedLevel = Math.floor(startZoom);
+    let elapsed = 0;
+    let traveled = 0;
+    let speed = 1;
+    const onRender = () => {
+      if (signal.aborted) return;
+      const renderedLevel = getCoarsestRenderedTileZoom(map, MUNICIPALITY_SOURCE_ID);
+      if (renderedLevel !== null) lastPaintedLevel = renderedLevel;
+      else if (hasReadyMapGeometry(map, INITIAL_GEOMETRY_SOURCE_IDS, INITIAL_GEOMETRY_LAYER_IDS)) {
+        lastPaintedLevel = Math.floor(map.getZoom());
+      }
+      if (traveled >= duration) map.stop();
+    };
+    const easing = progress => {
+      const time = progress * timeBudget;
+      // Avoid catching up in a jump after a long frame.
+      const step = Math.min(32, time - elapsed);
+      elapsed = time;
+      const zoomGap = map.getZoom() - lastPaintedLevel;
+      const permittedSpeed = smoothCameraProgress(clampNumber((2.1 - zoomGap) / 0.65, 0, 1));
+      speed = Math.min(permittedSpeed, speed + step / 150);
+      traveled = Math.min(duration, traveled + step * speed);
+      return smoothCameraProgress(traveled / duration);
+    };
+    map.on("render", onRender);
+    try {
+      fly(targetZoom, timeBudget, easing);
+      await whenCameraIdle();
+    } finally {
+      map.off("render", onRender);
+    }
   }
 
   function setWorldEarthquakeMapZoom(visible) {
@@ -1558,6 +1659,7 @@ export function createWeatherMap(elementId, options = {}) {
       return;
     }
 
+    initialLocationPrefetch?.abort();
     map.stop();
     if (showGlobe) {
       basemapTransition?.abort();
@@ -1606,6 +1708,7 @@ export function createWeatherMap(elementId, options = {}) {
       return;
     }
 
+    initialLocationPrefetch?.abort();
     showJapanOverview = false;
     // Selection can move the camera before its queued map render runs.
     if (options.allowWorldZoom && activeMode === "earthquake") {
@@ -3909,6 +4012,19 @@ function getFocusOffset(options = {}) {
   return [Math.round((left - right) / 2), Math.round((top - bottom) / 2)];
 }
 
+function getFlatMapFocusBounds({ clientWidth, clientHeight }, center, zoom, [offsetX, offsetY]) {
+  const point = maplibregl.MercatorCoordinate.fromLngLat(center);
+  const worldSize = 512 * 2 ** zoom;
+  const left = point.x - (clientWidth / 2 + offsetX) / worldSize;
+  const right = left + clientWidth / worldSize;
+  const top = point.y - (clientHeight / 2 + offsetY) / worldSize;
+  const bottom = top + clientHeight / worldSize;
+  return new maplibregl.LngLatBounds(
+    new maplibregl.MercatorCoordinate(left, bottom).toLngLat(),
+    new maplibregl.MercatorCoordinate(right, top).toLngLat()
+  );
+}
+
 function getFocusPadding(options = {}) {
   if (options.padding) return options.padding;
   const viewport = document.getElementById("map")?.getBoundingClientRect()
@@ -3959,6 +4075,10 @@ function getMapOverlayObstructions(viewport, { sideControls = false, includeClos
 function clampNumber(value, min, max) {
   if (max < min) return min;
   return Math.min(max, Math.max(min, value));
+}
+
+function smoothCameraProgress(progress) {
+  return progress ** 2 * (3 - 2 * progress);
 }
 
 function createBaseStyle(theme = "dark") {
