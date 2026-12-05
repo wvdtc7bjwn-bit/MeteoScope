@@ -69,9 +69,16 @@ const assertGlisseGrowth = element => {
   assert.ok(Math.abs(element.width * (scaleX - 1) - 24) < 1e-9);
   assert.ok(Math.abs(30 * (scaleY - 1) - 16) < 1e-9);
 };
-const mainTabs = fixture({ id: "main-tabs" }); mainTabs.send("pointerdown");
+const mainTabs = fixture({ id: "main-tabs", width: 71 });
+mainTabs.send("pointerdown", { pointerId: 1, clientX: 50, clientY: 40 });
 assert.equal(mainTabs.pressed(), true);
 assertGlisseGrowth(mainTabs.scope.current);
+const tabPressAxes = scale(mainTabs.scope.current);
+mainTabs.rootClassList.add("is-dragging");
+for (const clientX of [120, 192, 264, 336, 50]) {
+  mainTabs.send("pointermove", { pointerId: 1, clientX, clientY: 34 });
+  assert.equal(scale(mainTabs.scope.current), tabPressAxes, "the tab lens keeps its pressed shape at every stop");
+}
 
 const distantTab = fixture({ id: "main-tabs", tabIndex: 4 });
 distantTab.send("pointerdown");
