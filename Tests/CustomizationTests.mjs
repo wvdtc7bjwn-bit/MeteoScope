@@ -120,12 +120,10 @@ for (const [, classes, attributes] of groups) {
 }
 console.log("Customization: validated storage, startup precedence, camera motion, idempotent map styles and settings coverage passed");
 
-// Run the real settings click/render path: the saved boolean, ARIA state and
-// switch thumb's visual class must agree before/after a click and restoration.
+// The app renders the persisted boolean as the ARIA state used by the thumb.
 let uiState = normalizeCustomization();
-const attributes = new Map(), classes = new Set(), listeners = new Map();
+const attributes = new Map(), listeners = new Map();
 const button = { dataset: { customizationGroup: "controls", customizationToggle: "tsunamiFocus" },
-  classList: { toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); } },
   setAttribute: (name, value) => attributes.set(name, value), hasAttribute: () => false };
 const modal = { querySelector: selector => selector.startsWith(".settings-theme-group") ? { insertAdjacentHTML() {} } : {},
   querySelectorAll: selector => selector === "[data-customization-toggle]" ? [button] : [],
@@ -136,13 +134,14 @@ try {
   const ui = setupCustomizationSettings(modal, { getState: () => ({ customization: uiState }),
     onChange: (group, patch) => { uiState = saveCustomization({ ...uiState, [group]: { ...uiState[group], ...patch } }, storage); } });
   ui.render();
-  assert.equal(attributes.get("aria-checked"), "true"); assert.ok(classes.has("is-enabled"));
+  assert.equal(attributes.get("aria-checked"), "true");
   listeners.get("click")({ target: { closest: () => button } });
   assert.equal(uiState.controls.tsunamiFocus, false);
-  assert.equal(attributes.get("aria-checked"), "false"); assert.equal(classes.has("is-enabled"), false);
+  assert.equal(attributes.get("aria-checked"), "false");
   uiState = loadCustomization(storage); ui.render();
-  assert.equal(classes.has("is-enabled"), false, "restored switches must reflect their saved state");
+  assert.equal(attributes.get("aria-checked"), "false", "restored switches must reflect their saved state");
   listeners.get("click")({ target: { closest: () => button } });
-  assert.equal(uiState.controls.tsunamiFocus, true); assert.ok(classes.has("is-enabled"));
+  assert.equal(uiState.controls.tsunamiFocus, true);
+  assert.equal(attributes.get("aria-checked"), "true");
 } finally { globalThis.document = previousDocument; }
 console.log("Customization switches: actual click handler, persisted boolean, ARIA and thumb styling passed");

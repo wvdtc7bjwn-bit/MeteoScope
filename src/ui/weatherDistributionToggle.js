@@ -1,3 +1,5 @@
+import { createMapMenuDisclosure } from "./mapMenuDisclosure.js";
+
 const layerToggleControllers = new Map();
 
 let updateWeatherDistributionToggle = () => {};
@@ -14,8 +16,7 @@ function setupLayerChoiceToggle({
   dockPickerSelector = "",
   closedLabel,
   openLabel,
-  onChoice,
-  syncChoice = () => {}
+  onChoice
 }) {
   const existing = layerToggleControllers.get(key);
   if (existing) return existing;
@@ -25,48 +26,20 @@ function setupLayerChoiceToggle({
   const choices = document.getElementById(choicesId);
   if (!root || !toggle || !choices) return null;
 
-  const collapseDurationMs = 220;
-  let collapseTimer = 0;
-  let isCollapsed = true;
   const choiceButtons = [...choices.querySelectorAll(choiceSelector)];
 
-  const finishCollapse = () => {
-    if (!isCollapsed) return;
-    choices.hidden = true;
-    root.classList.remove("is-collapsing");
-  };
-
-  const syncDockPickerState = () => {
+  const syncDockPickerState = (open) => {
     if (!dockPickerSelector) return;
-    document.querySelector(dockPickerSelector)?.setAttribute("aria-expanded", String(!isCollapsed));
+    document.querySelector(dockPickerSelector)?.setAttribute("aria-expanded", String(open));
   };
 
-  const setCollapsed = (collapsed, { animate = true } = {}) => {
-    window.clearTimeout(collapseTimer);
-    isCollapsed = Boolean(collapsed);
-    root.classList.toggle("collapsed", isCollapsed);
-    root.classList.toggle("is-open", !isCollapsed);
-    root.classList.toggle("is-collapsing", isCollapsed && animate);
-    toggle.setAttribute("aria-expanded", String(!isCollapsed));
-    toggle.setAttribute("aria-label", isCollapsed ? closedLabel : openLabel);
-    toggle.title = isCollapsed ? closedLabel : openLabel;
-    choices.setAttribute("aria-hidden", String(isCollapsed));
-    choices.inert = isCollapsed;
-    syncDockPickerState();
-
-    if (isCollapsed) {
-      if (animate) {
-        collapseTimer = window.setTimeout(finishCollapse, collapseDurationMs);
-      } else {
-        finishCollapse();
-      }
-    } else {
-      choices.hidden = false;
-      void root.offsetWidth;
-    }
-  };
-
-  toggle.addEventListener("click", () => setCollapsed(!isCollapsed));
+  const disclosure = createMapMenuDisclosure(root, toggle, choices, {
+    closedLabel,
+    openLabel,
+    relatedTrigger: dockPickerSelector,
+    trailing: true,
+    onChange: syncDockPickerState
+  });
   choiceButtons.forEach((choice) => {
     choice.addEventListener("pointerdown", (event) => event.stopPropagation());
     choice.addEventListener("click", (event) => {
@@ -77,12 +50,8 @@ function setupLayerChoiceToggle({
   });
 
   const controller = {
-    close: () => setCollapsed(true, { animate: false }),
-    toggle: () => {
-      if (root.hidden) return false;
-      setCollapsed(!isCollapsed);
-      return !isCollapsed;
-    },
+    close: disclosure.close,
+    toggle: disclosure.toggle,
     update: ({ visible = false, isSelected = () => false, isAvailable } = {}) => {
       root.hidden = !visible;
       if (!visible && !choices.hidden) controller.close();
@@ -92,13 +61,11 @@ function setupLayerChoiceToggle({
         choice.classList.toggle("active", selected);
         const stateAttribute = choice.getAttribute("role") === "switch" ? "aria-checked" : "aria-pressed";
         choice.setAttribute(stateAttribute, String(selected));
-        syncChoice(choice, selected);
       });
-      syncDockPickerState();
+      syncDockPickerState(disclosure.open);
     }
   };
   layerToggleControllers.set(key, controller);
-  controller.close();
   return controller;
 }
 
@@ -163,14 +130,12 @@ export function setupEarthquakeLayerToggle({
     closedLabel: "地震地図のレイヤーを選択",
     openLabel: "地震地図のレイヤーを閉じる",
     onChoice: (choice) => {
+      const enabled = choice.getAttribute("aria-checked") === "true";
       if (choice.dataset.earthquakeMapLayer) {
-        onLayerChange?.(choice.dataset.earthquakeMapLayer, choice.dataset.earthquakeLayerVisible === "on");
+        onLayerChange?.(choice.dataset.earthquakeMapLayer, !enabled);
       } else if (choice.dataset.earthquakeDistributionPresentation) {
-        onPresentationChange?.(choice.getAttribute("aria-pressed") === "true" ? "flat" : "3d");
+        onPresentationChange?.(enabled ? "flat" : "3d");
       }
-    },
-    syncChoice: (choice, selected) => {
-      if (choice.dataset.earthquakeMapLayer) choice.dataset.earthquakeLayerVisible = selected ? "off" : "on";
     }
   });
   if (!controller) return;
@@ -181,10 +146,10 @@ export function setupEarthquakeLayerToggle({
     if (tsunamiChoice) tsunamiChoice.hidden = !tsunamiInundationAvailable;
     if (estimatedIntensityChoice) estimatedIntensityChoice.hidden = !estimatedIntensityAvailable;
     controller.update({
-    visible,
-    isSelected: (choice) => choice.dataset.earthquakeMapLayer
-      ? layers[choice.dataset.earthquakeMapLayer] === true
-      : choice.dataset.earthquakeDistributionPresentation === "3d" && presentation3d
+      visible,
+      isSelected: (choice) => choice.dataset.earthquakeMapLayer
+        ? layers[choice.dataset.earthquakeMapLayer] === true
+        : choice.dataset.earthquakeDistributionPresentation === "3d" && presentation3d
     });
   };
 }

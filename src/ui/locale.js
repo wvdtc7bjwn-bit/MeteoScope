@@ -311,6 +311,7 @@ const EXACT_TRANSLATIONS = new Map(Object.entries({
   "プライバシーポリシー": "Privacy Policy",
   "謝辞": "Acknowledgements",
   "データ提供・技術への感謝": "Data and technology acknowledgements",
+  "ボタンやスイッチの操作にGlisseのコードを利用しています。MITライセンスで公開したKelvin Zhang（0kzh）に感謝します。": "MeteoScope uses Glisse code for button and switch interactions. Thanks to Kelvin Zhang (0kzh) for releasing Glisse under the MIT License.",
   "情報出典・加工": "Sources and processing",
   "外観": "Appearance",
   "アプリと地図の配色を選択します。": "Choose the color scheme for the app and map.",

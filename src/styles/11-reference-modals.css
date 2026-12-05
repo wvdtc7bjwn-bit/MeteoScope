@@ -758,9 +758,6 @@ html[data-theme="light"] .local-eew-test-controls small { color: #8a4b08; }
 /* Terrain is shared by the active map-layer picker. */
 #map-layer-toggle-choices button[hidden] { display: none !important; }
 #typhoon-radar-overlay-button:disabled { opacity: .55; cursor: wait; }
-#weather-distribution-toggle .weather-distribution-toggle-choices button[data-map-terrain-toggle]::after { width: 24px; height: 14px; border-radius: 999px; border: 1px solid rgba(188, 213, 234, .28); background: rgba(118, 144, 170, .16); content: ""; }
-#weather-distribution-toggle .weather-distribution-toggle-choices button[data-map-terrain-toggle]::before { display: block; }
-#weather-distribution-toggle .weather-distribution-toggle-choices button[data-map-terrain-toggle].active::after { background: rgba(56,153,202,.72); }
 html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices::before { color: #4b6278; }
 html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices button { color: #263d54; }
 html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices button.active { color: #075a83; background: rgba(39,139,190,.13); }

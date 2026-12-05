@@ -1,0 +1,295 @@
+/* Glisse Dialog, Switch, Slider and Button on the existing app controls. */
+:root {
+  --glass-switch-off: rgb(235 235 245 / .3);
+  --glass-switch-on: #30d158;
+  --glass-range-fill: #0091ff;
+  --glass-thumb-face: #fff;
+  --glass-thumb-shadow: 0 1px 4px rgb(0 0 0 / .28);
+  --glass-thumb-lift: inset 0 0 0 1px rgb(255 255 255 / .55), inset 0 2px 3px rgb(255 255 255 / .35), 0 3px 8px rgb(0 0 0 / .22);
+  --glass-control-settle: cubic-bezier(.2, .72, .3, 1);
+}
+
+html[data-theme="light"] {
+  --glass-switch-off: rgb(59 59 66 / .3);
+  --glass-switch-on: #34c759;
+  --glass-range-fill: #007be5;
+}
+
+@media (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+  html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) .warning-modal .warning-modal-panel {
+    --glass-shell-static-background: color-mix(in srgb, var(--modal-surface) 94%, transparent);
+    background: var(--glass-shell-static-background);
+    border-color: color-mix(in srgb, var(--modal-divider) 88%, #fff);
+  }
+}
+
+:is(button, section.collapsed)[data-glass-pulling] {
+  scale: var(--glass-pull-scale);
+  translate: var(--glass-pull-offset);
+  transform-origin: center;
+}
+
+:where(.warning-modal-panel, #map-utility-actions) button {
+  touch-action: pan-y;
+}
+
+:where(.warning-modal-panel) :is(.warning-modal-close, .settings-navigation-back) {
+  touch-action: none;
+}
+
+:is(.settings-switch, .weather-distribution-toggle-choices button[role="switch"]) {
+  --glass-switch-checked: 0;
+  --glass-switch-height: 26px;
+  --glass-switch-pad-x: calc(var(--glass-switch-height) * 12 / 26);
+  touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.settings-switch, .weather-distribution-toggle-choices button[role="switch"])[aria-checked="true"] {
+  --glass-switch-checked: 1;
+}
+
+.settings-switch {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  min-width: 62px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.settings-switch:focus-visible {
+  outline: 2px solid var(--modal-focus, #56b7f2);
+  outline-offset: 3px;
+}
+
+.weather-distribution-toggle-choices button[role="switch"] {
+  --glass-switch-height: 22px;
+  padding-inline-end: var(--glass-switch-pad-x);
+}
+
+.glass-switch-visual {
+  /* The upstream 160 × 67 track, scaled to 26px high. */
+  --glass-switch-width: calc(var(--glass-switch-height) * 160 / 67);
+  --glass-switch-travel-ratio: .361875;
+  --glass-switch-pad-y: calc(var(--glass-switch-height) * 6 / 26);
+  --glass-switch-thumb-width: calc(var(--glass-switch-height) * 56.66 / 26);
+  --glass-switch-thumb-left: calc(var(--glass-switch-height) * -8.52 / 26);
+  --glass-switch-thumb-scale: calc(.65 + .06 * var(--glass-switch-lift, 0));
+  --glass-switch-thumb-scale-x: calc(var(--glass-switch-thumb-scale) *
+    (1 + (var(--glass-thumb-pull-x, 1) - 1) * var(--glass-switch-lift, 0)));
+  --glass-switch-thumb-scale-y: calc(var(--glass-switch-thumb-scale) *
+    (1 + (var(--glass-thumb-pull-y, 1) - 1) * var(--glass-switch-lift, 0)));
+  /* Only the pull can take the thumb slightly past the track ends. */
+  --glass-switch-thumb-center: calc(var(--glass-switch-thumb-left) + var(--glass-switch-thumb-width) / 2);
+  --glass-switch-overhang: max(0px, calc((var(--glass-thumb-pull-x, 1) - 1) * var(--glass-switch-lift, 0) * 20px));
+  --glass-switch-visible-half: calc(var(--glass-switch-thumb-width) * var(--glass-switch-thumb-scale-x) / 2 +
+    .4px - var(--glass-switch-overhang));
+  --glass-switch-x: clamp(
+    calc(var(--glass-switch-visible-half) - var(--glass-switch-thumb-center)),
+    calc(var(--glass-switch-width) * var(--glass-switch-travel-ratio) * var(--glass-switch-position, var(--glass-switch-checked))),
+    calc(var(--glass-switch-width) - var(--glass-switch-thumb-center) - var(--glass-switch-visible-half))
+  );
+  position: relative;
+  display: block;
+  width: var(--glass-switch-width);
+  height: var(--glass-switch-height);
+  flex: none;
+  pointer-events: none;
+}
+
+.glass-switch-bed {
+  position: absolute;
+  inset: calc(-1 * var(--glass-switch-pad-y)) calc(-1 * var(--glass-switch-pad-x));
+}
+
+.glass-switch-track,
+.glass-switch-fill {
+  position: absolute;
+  border-radius: 999px;
+}
+
+.glass-switch-track {
+  inset: var(--glass-switch-pad-y) var(--glass-switch-pad-x);
+  background: var(--glass-switch-off);
+}
+
+.glass-switch-fill {
+  inset: 0;
+  background: var(--glass-switch-on);
+  opacity: var(--glass-switch-fill, var(--glass-switch-checked));
+}
+
+.glass-switch-inset { visibility: hidden; }
+
+.glass-switch-inset .glass-switch-track {
+  inset: 50% auto auto 50%;
+  width: calc(var(--glass-switch-height) * 52.77 / 26);
+  height: calc(var(--glass-switch-height) * 16 / 26);
+  translate: -50% -50%;
+}
+
+.glass-switch-thumb {
+  position: absolute;
+  top: 50%;
+  left: var(--glass-switch-thumb-left);
+  width: var(--glass-switch-thumb-width);
+  height: calc(var(--glass-switch-height) * 35.7 / 26);
+  border-radius: 999px;
+  transform: translate(var(--glass-switch-x), -50%) scale(var(--glass-switch-thumb-scale-x), var(--glass-switch-thumb-scale-y));
+}
+
+.glass-switch-face {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--glass-thumb-face);
+  box-shadow: var(--glass-thumb-shadow);
+  opacity: calc(1 - .85 * var(--glass-switch-lift, 0));
+}
+
+.glass-switch-visual:not([data-glass-switch-lensing]) .glass-switch-thumb {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / calc(var(--glass-switch-lift, 0) * .6));
+}
+
+.glass-switch-thumb[data-drawn] { isolation: isolate; }
+
+.glass-switch-thumb > .lg-drawn {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.glass-switch-thumb > .lg-drawn > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.settings-glass-range {
+  /* Half of the raised thumb's 38px width plus its maximum 10% stretch. */
+  --glass-range-thumb-inset: 21px;
+  --glass-range-position: var(--glass-range-drag-position, var(--glass-range-fraction, 0));
+  --glass-range-progress: calc(var(--glass-range-position) * 100%);
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 36px;
+}
+
+.settings-glass-range-bed {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.settings-glass-range-magnified {
+  visibility: hidden;
+}
+
+.settings-glass-range-track {
+  position: absolute;
+  top: 50%;
+  inset-inline: var(--glass-range-thumb-inset);
+  height: 6px;
+  border-radius: 999px;
+  transform: translateY(-50%);
+  background: linear-gradient(to right, var(--glass-range-fill) 0 var(--glass-range-progress),
+    var(--glass-switch-off) var(--glass-range-progress) 100%);
+}
+
+.settings-glass-range-magnified .settings-glass-range-track { height: 9px; }
+
+.settings-glass-range-thumb {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--glass-range-thumb-inset) + (100% - 2 * var(--glass-range-thumb-inset)) * var(--glass-range-position));
+  width: 38px;
+  height: 24px;
+  border-radius: 999px;
+  translate: -50% -50%;
+  scale: .64;
+  transform: scale(var(--glass-thumb-pull-x, 1), var(--glass-thumb-pull-y, 1));
+  background: var(--glass-thumb-face);
+  box-shadow: var(--glass-thumb-shadow);
+  transition: left 110ms ease-out, scale 170ms var(--glass-control-settle), background-color 140ms ease;
+  pointer-events: none;
+}
+
+.settings-glass-range:has(input:enabled:active) .settings-glass-range-thumb {
+  scale: 1;
+  background: rgb(255 255 255 / .27);
+  box-shadow: var(--glass-thumb-lift);
+}
+
+.settings-glass-range[data-glass-range-dragging] .settings-glass-range-thumb {
+  transition-property: scale, background-color;
+}
+
+#settings-modal .settings-glass-range input[type="range"] {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  box-shadow: none;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+
+.settings-glass-range input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  -webkit-appearance: none;
+  width: calc(2 * var(--glass-range-thumb-inset));
+  height: 24px;
+  opacity: 0;
+}
+
+.settings-glass-range input[type="range"]::-moz-range-thumb {
+  width: calc(2 * var(--glass-range-thumb-inset));
+  height: 24px;
+  border: 0;
+  opacity: 0;
+}
+
+#settings-modal .settings-glass-range input[type="range"]:focus-visible {
+  outline: 2px solid var(--modal-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-glass-range-thumb { transition: none; }
+  .settings-glass-range:has(input:enabled:active) .settings-glass-range-thumb { scale: .64; }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .glass-switch-face { opacity: 1; }
+  .settings-glass-range:has(input:enabled:active) .settings-glass-range-thumb {
+    background: var(--glass-thumb-face);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .glass-switch-track,
+  .settings-glass-range-track { border: 1px solid ButtonText; }
+  .glass-switch-fill { background: Highlight; forced-color-adjust: none; }
+  .glass-switch-face,
+  .settings-glass-range-thumb { border: 1px solid ButtonText; }
+}
