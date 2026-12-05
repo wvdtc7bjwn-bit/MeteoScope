@@ -539,6 +539,38 @@
   margin-top: 6px;
 }
 
+.weekly-weather-precipitation.is-periodic {
+  display: grid;
+  align-self: start;
+  justify-content: stretch;
+  gap: 4px;
+  text-align: left;
+}
+
+.weekly-weather-precipitation-periods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weekly-weather-precipitation-periods li {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  border-radius: 4px;
+  background: var(--weekly-panel-card);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+
+.weekly-weather-precipitation-periods b {
+  font-size: 12px;
+}
+
 .weekly-weather-day-summary {
   display: contents;
 }
@@ -559,15 +591,16 @@
 }
 
 .weekly-weather-day.is-hourly-expanded {
-  grid-column: 1 / -1;
-  display: block;
-  padding: 0;
   background: var(--weekly-panel-card-strong);
-  text-align: left;
+  touch-action: auto;
 }
 
 .weekly-weather-day.is-hourly-expanded .weekly-weather-day-summary {
-  display: none;
+  visibility: hidden;
+}
+
+.weekly-weather-day.is-hourly-selected .weekly-weather-precipitation.is-periodic {
+  visibility: hidden;
 }
 
 .weekly-weather-hourly-panel {
@@ -575,6 +608,19 @@
   border: 0;
   border-radius: inherit;
   background: transparent;
+}
+
+.weekly-weather-hourly-panel.is-inline {
+  position: absolute;
+  inset: 0;
+}
+
+.weekly-weather-hourly-panel.is-inline .weekly-weather-hourly-list {
+  height: 100%;
+}
+
+.weekly-weather-hourly-panel.is-inline .weekly-weather-hourly-item {
+  height: auto;
 }
 
 .weekly-weather-wide-hourly-stage {
@@ -609,12 +655,10 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(88px, 1fr);
-  gap: 0;
   overflow-x: auto;
   padding: 4px 4px 6px;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
-  -ms-overflow-style: none;
   overscroll-behavior-inline: contain;
 }
 
@@ -1179,18 +1223,11 @@ html[data-theme="light"] .weekly-weather-issued strong {
     text-align: left;
   }
 
-  .weekly-weather-day.is-hourly-expanded,
-  .weekly-weather-day.is-hourly-expanded.is-first {
-    display: block;
-    padding: 0;
-  }
-
   .weekly-weather-hourly-heading {
     display: none;
   }
 
   .weekly-weather-hourly-list {
-    height: 82px;
     padding: 0 4px;
   }
 
@@ -1340,6 +1377,28 @@ html[data-theme="light"] .weekly-weather-issued strong {
     text-align: right;
   }
 
+  .weekly-weather-day.has-precipitation-intervals {
+    grid-template-areas:
+      "heading icon label temperature temperature"
+      "precipitation precipitation precipitation precipitation precipitation";
+    row-gap: 2px;
+  }
+
+  .weekly-weather-day .weekly-weather-precipitation.is-periodic {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    justify-items: stretch;
+    gap: 6px;
+    margin: 0;
+    text-align: left;
+  }
+
+  .weekly-weather-precipitation-periods {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: none;
+  }
+
   .weekly-weather-reliability {
     position: static;
     margin-top: 2px;
@@ -1388,22 +1447,10 @@ html[data-theme="light"] .weekly-weather-issued strong {
 
   .weekly-weather-day,
   .weekly-weather-day.is-first {
-    grid-template:
-      "heading icon label temperature precipitation" minmax(64px, auto)
-      / 64px 52px minmax(68px, 1fr) 54px 38px;
+    grid-template-columns: 64px 52px minmax(68px, 1fr) 54px 38px;
+    grid-template-rows: minmax(64px, auto);
     gap: 4px;
     padding-inline: 8px;
-  }
-
-  .weekly-weather-day.is-hourly-expanded,
-  .weekly-weather-day.is-hourly-expanded.is-first {
-    display: block;
-    padding: 0;
-  }
-
-  .weekly-weather-hourly-list,
-  .weekly-weather-hourly-item {
-    height: 78px;
   }
 
   .weekly-weather-today {
@@ -1449,8 +1496,6 @@ html[data-theme="light"] .weekly-weather-issued strong {
   }
 }
 
-/* Keep the three-hourly view dense on wide screens instead of stretching a
-   small number of forecast cells across the full modal width. */
 @media (min-width: 801px) {
   .weekly-weather-wide-hourly-stage:not([hidden]) {
     margin-top: 10px;
@@ -1459,8 +1504,7 @@ html[data-theme="light"] .weekly-weather-issued strong {
 
   .weekly-weather-hourly-list {
     grid-auto-columns: clamp(96px, 10vw, 112px);
-    align-items: stretch;
-    justify-content: center;
+    justify-content: safe center;
   }
 
   .weekly-weather-hourly-item {
@@ -1623,8 +1667,7 @@ html[data-theme="light"] .weekly-weather-issued strong {
 
   .weekly-weather-hourly-list {
     grid-auto-columns: clamp(90px, 11vw, 104px);
-    justify-content: center;
-    height: 76px;
+    justify-content: safe center;
     padding: 0 3px;
   }
 
@@ -1839,46 +1882,6 @@ html[data-theme="light"] .weekly-weather-issued strong {
   color: var(--settings-ink);
   font-size: 15px;
   font-weight: 500;
-}
-
-.settings-switch {
-  position: relative;
-  flex: 0 0 auto;
-  width: 50px;
-  height: 30px;
-  padding: 0;
-  border: 1px solid rgba(207, 232, 255, 0.22);
-  border-radius: 999px;
-  background: #4c5b6d;
-  cursor: pointer;
-  transition: background-color 160ms ease, border-color 160ms ease;
-}
-
-.settings-switch.is-enabled {
-  border-color: #41bff4;
-  background: #168bc7;
-}
-
-.settings-switch-thumb {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.34);
-  transform: translateX(0);
-  transition: transform 160ms ease;
-}
-
-.settings-switch.is-enabled .settings-switch-thumb {
-  transform: translateX(20px);
-}
-
-.settings-switch:focus-visible {
-  outline: 2px solid #56b7f2;
-  outline-offset: 3px;
 }
 
 .settings-terrain-opacity,

@@ -4969,6 +4969,13 @@ if (layerId === "river") {
       loader.hidden = true;
     }
     requestAnimationFrame(() => weatherMap?.resize());
+    const prepareMapGlass = () => {
+      void import("./ui/mapGlassButtons.js").then(({ setupMapGlassButtons }) => setupMapGlassButtons()).catch((error) => {
+        console.warn("[MeteoScope] map glass unavailable", error);
+      });
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(prepareMapGlass, { timeout: 1200 });
+    else window.setTimeout(prepareMapGlass, 120);
   }
 
   function renderMapStartupState(loader, state) {
