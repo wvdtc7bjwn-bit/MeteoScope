@@ -17,6 +17,7 @@ import { summarizeEewAreaNames } from "../eew/eewSummaryAreas.js";
 import { renderFocalMechanism } from "./focalMechanism.js";
 import { renderLongPeriodGroundMotion, renderLongPeriodSummary } from "./longPeriodGroundMotion.js";
 import { bindAmedasChartInspection } from "./amedasChartInspection.js";
+import { createSegmentDrag } from "./segmentedPress.js";
 import { AMEDAS_CHART_LAYOUT, AMEDAS_SUMMARY_CHART_LAYOUT, formatAmedasChartDate, getAmedasChartAxis, splitAmedasChartSegments } from "../amedasChart.js";
 import {
   AMEDAS_LEVELS_BY_METRIC,
@@ -125,7 +126,8 @@ let mobileVolcanoAshSliderDragging = false;
 let mobileEarthquakeSummaryPage = "earthquake";
 
 function consumeCompatibilityClick(event, isSuppressed, clearSuppression, selector) {
-  if (!isSuppressed || !(event.target instanceof Element) || !event.target.closest(selector)) return false;
+  if (!isSuppressed || event.isTrusted === false || event.detail === 0
+    || !(event.target instanceof Element) || !event.target.closest(selector)) return false;
   clearSuppression();
   event.preventDefault();
   event.stopImmediatePropagation();
@@ -307,7 +309,7 @@ export function setupAmedasDailyChartToggle({ onChange } = {}) {
     const activeButton = buttons.find((button) => button.classList.contains("active")) ?? buttons[0];
     const pointerButton = event.target.closest("button");
     const previewButton = pointerButton && slider.contains(pointerButton) ? pointerButton : activeButton;
-    if (!activeButton || !previewButton) return;
+    if (!activeButton || !previewButton || (previewButton.disabled && previewButton !== activeButton)) return;
     dragState = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
@@ -316,7 +318,7 @@ export function setupAmedasDailyChartToggle({ onChange } = {}) {
       lastX: event.clientX,
       committedButton: activeButton,
       previewButton,
-      activeLeft: previewButton.offsetLeft,
+      gesture: createSegmentDrag(buttons, previewButton, event.clientX),
       moved: false
     };
     if (previewButton !== activeButton) renderSliderButton(slider, previewButton);
@@ -337,15 +339,7 @@ export function setupAmedasDailyChartToggle({ onChange } = {}) {
     if (!dragState.moved) return;
     event.preventDefault();
     event.stopPropagation();
-    const buttons = [...dragState.slider.querySelectorAll("button")];
-    const firstButton = buttons[0];
-    const lastButton = buttons.at(-1);
-    const activeButton = buttons.find((button) => button.classList.contains("active"));
-    const indicatorWidth = activeButton?.offsetWidth ?? 0;
-    const minDelta = (firstButton?.offsetLeft ?? 0) - dragState.activeLeft;
-    const maxDelta = (lastButton?.offsetLeft ?? 0) + (lastButton?.offsetWidth ?? 0)
-      - indicatorWidth - dragState.activeLeft;
-    const offset = Math.min(maxDelta, Math.max(minDelta, delta));
+    const offset = dragState.gesture.offsetAt(event.clientX);
     dragState.slider.style.setProperty("--amedas-chart-period-drag-x", `${offset}px`);
   });
 
@@ -357,10 +351,9 @@ export function setupAmedasDailyChartToggle({ onChange } = {}) {
     const isCommit = event.type === "pointerup";
     let targetButton = isCommit ? state.previewButton : null;
     if (isCommit && moved) {
-      const rect = slider.getBoundingClientRect();
       const releaseX = Number.isFinite(event.clientX) ? event.clientX : lastX;
-      const buttons = [...slider.querySelectorAll("button")];
-      targetButton = releaseX < rect.left + rect.width / 2 ? buttons[0] : buttons[1];
+      slider.style.setProperty("--amedas-chart-period-drag-x", `${state.gesture.offsetAt(releaseX)}px`);
+      targetButton = state.gesture.buttonAt(releaseX);
     }
     if (slider.hasPointerCapture?.(event.pointerId)) {
       slider.releasePointerCapture(event.pointerId);
@@ -410,14 +403,6 @@ export function setupAmedasRankingToggle({ onChange, onSelectStation } = {}) {
   let suppressCompatibilityClick = false;
 
   const getSliderButtons = (slider) => [...slider.querySelectorAll("button")];
-  const getSliderButtonAtPoint = (slider, clientX) => {
-    const buttons = getSliderButtons(slider);
-    if (!buttons.length) return null;
-    const rect = slider.getBoundingClientRect();
-    const ratio = (clientX - rect.left) / Math.max(1, rect.width);
-    const index = Math.min(buttons.length - 1, Math.max(0, Math.floor(ratio * buttons.length)));
-    return buttons[index] ?? null;
-  };
   const resetRankingSlider = (slider) => {
     slider.classList.remove("is-dragging");
     slider.style.setProperty("--ranking-drag-x", "0px");
@@ -509,22 +494,24 @@ export function setupAmedasRankingToggle({ onChange, onSelectStation } = {}) {
     const activeButton = buttons.find((button) => button.classList.contains("active")) ?? buttons[0];
     const pointerButton = event.target.closest("button");
     const previewButton = pointerButton && slider.contains(pointerButton) ? pointerButton : activeButton;
-    if (!activeButton || !previewButton || previewButton.disabled) return;
+    if (!activeButton || !previewButton || (previewButton.disabled && previewButton !== activeButton)) return;
     dragState = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       slider,
       startX: event.clientX,
+      lastX: event.clientX,
       moved: false,
       committedButton: activeButton,
       previewButton,
-      activeLeft: previewButton.offsetLeft
+      gesture: createSegmentDrag(buttons, previewButton, event.clientX)
     };
     if (previewButton !== activeButton) renderRankingSliderButton(slider, previewButton);
   });
 
   root.addEventListener("pointermove", (event) => {
     if (!dragState || dragState.pointerId !== event.pointerId) return;
+    dragState.lastX = event.clientX;
     const delta = event.clientX - dragState.startX;
     if (!dragState.moved && Math.abs(delta) > 6) {
       dragState.moved = true;
@@ -535,16 +522,7 @@ export function setupAmedasRankingToggle({ onChange, onSelectStation } = {}) {
     }
     if (!dragState.moved) return;
     event.preventDefault();
-    const buttons = getSliderButtons(dragState.slider);
-    const activeButton = buttons.find((button) => button.classList.contains("active"));
-    const indicatorWidth = activeButton?.offsetWidth ?? 0;
-    const firstButton = buttons[0];
-    const lastButton = buttons.at(-1);
-    const trackStart = firstButton?.offsetLeft ?? 0;
-    const trackEnd = (lastButton?.offsetLeft ?? 0) + (lastButton?.offsetWidth ?? 0);
-    const minDelta = trackStart - dragState.activeLeft;
-    const maxDelta = Math.max(minDelta, trackEnd - indicatorWidth - dragState.activeLeft);
-    dragState.slider.style.setProperty("--ranking-drag-x", `${Math.min(maxDelta, Math.max(minDelta, delta))}px`);
+    dragState.slider.style.setProperty("--ranking-drag-x", `${dragState.gesture.offsetAt(event.clientX)}px`);
   });
 
   const finishRankingSliderDrag = (event) => {
@@ -552,9 +530,12 @@ export function setupAmedasRankingToggle({ onChange, onSelectStation } = {}) {
     const state = dragState;
     const { slider, moved } = state;
     dragState = null;
-    const targetButton = event.type === "pointerup"
-      ? (moved ? getSliderButtonAtPoint(slider, event.clientX) : state.previewButton)
-      : null;
+    const releaseX = Number.isFinite(event.clientX) ? event.clientX : state.lastX;
+    const isCommit = event.type === "pointerup";
+    if (moved && isCommit) {
+      slider.style.setProperty("--ranking-drag-x", `${state.gesture.offsetAt(releaseX)}px`);
+    }
+    const targetButton = isCommit ? (moved ? state.gesture.buttonAt(releaseX) : state.previewButton) : null;
     if (slider.hasPointerCapture?.(event.pointerId)) {
       slider.releasePointerCapture(event.pointerId);
     }
@@ -617,14 +598,6 @@ function setupSegmentedControls(root) {
   const setDragOffset = (segment, offset) => {
     segment.style.setProperty("--mobile-dock-drag-x", `${offset}px`);
   };
-  const getButtonAtPoint = (segment, clientX) => {
-    const buttons = getButtons(segment);
-    return buttons.reduce((nearest, button) => {
-      const rect = button.getBoundingClientRect();
-      const distance = Math.abs(clientX - (rect.left + rect.width / 2));
-      return !nearest || distance < nearest.distance ? { button, distance } : nearest;
-    }, null)?.button ?? null;
-  };
   const renderPreview = (segment, button, { sync = true } = {}) => {
     if (!button) return;
     getButtons(segment).forEach((item) => {
@@ -653,7 +626,7 @@ function setupSegmentedControls(root) {
   };
 
   root.addEventListener("click", (event) => {
-    if (!suppressedCompatibilitySource || event.isTrusted === false) return;
+    if (!suppressedCompatibilitySource || event.isTrusted === false || event.detail === 0) return;
     if (!(event.target instanceof Element)) return;
     const sourceButton = event.target.closest(".mobile-dock-segmented button");
     if (sourceButton !== suppressedCompatibilitySource) return;
@@ -676,18 +649,18 @@ function setupSegmentedControls(root) {
     syncMobileDockSegmentIndicator(segment);
     const pointerButton = event.target.closest("button");
     const previewButton = pointerButton && segment.contains(pointerButton) ? pointerButton : activeButton;
+    if (previewButton.disabled && previewButton !== activeButton) return;
     dragState = {
       pointerId: event.pointerId,
       pointerType: event.pointerType,
       segment,
       startX: event.clientX,
+      lastX: event.clientX,
       committedButton: activeButton,
       previewButton,
-      targetButton: previewButton,
       sourceButton: pointerButton && segment.contains(pointerButton) ? pointerButton : null,
       buttonPresentation: captureButtonPresentation(segment),
-      activeLeft: previewButton.offsetLeft,
-      activeWidth: previewButton.offsetWidth,
+      gesture: createSegmentDrag(buttons, previewButton, event.clientX),
       moved: false
     };
     if (previewButton !== activeButton) renderPreview(segment, previewButton);
@@ -695,6 +668,7 @@ function setupSegmentedControls(root) {
 
   root.addEventListener("pointermove", (event) => {
     if (!dragState || dragState.pointerId !== event.pointerId) return;
+    dragState.lastX = event.clientX;
     const delta = event.clientX - dragState.startX;
     if (!dragState.moved && Math.abs(delta) > 6) {
       dragState.moved = true;
@@ -705,19 +679,8 @@ function setupSegmentedControls(root) {
     }
     if (!dragState.moved) return;
     event.preventDefault();
-    dragState.targetButton = getButtonAtPoint(dragState.segment, event.clientX) ?? dragState.targetButton;
-    const buttons = getButtons(dragState.segment);
-    const firstButton = buttons[0];
-    const lastButton = buttons.at(-1);
-    const minOffset = (firstButton?.offsetLeft ?? dragState.activeLeft) - dragState.activeLeft;
-    const maxOffset = Math.max(
-      minOffset,
-      (lastButton?.offsetLeft ?? dragState.activeLeft) + (lastButton?.offsetWidth ?? dragState.activeWidth)
-        - dragState.activeWidth - dragState.activeLeft
-    );
-    const nextOffset = Math.min(maxOffset, Math.max(minOffset, delta));
     const segment = dragState.segment;
-    pendingOffset = nextOffset;
+    pendingOffset = dragState.gesture.offsetAt(event.clientX);
     if (pendingFrame) return;
     pendingFrame = window.requestAnimationFrame(() => {
       setDragOffset(segment, pendingOffset);
@@ -736,21 +699,18 @@ function setupSegmentedControls(root) {
     }
     dragState = null;
     const isCommit = event.type === "pointerup";
-    const targetButton = isCommit
-      ? (moved ? getButtonAtPoint(segment, event.clientX) ?? state.targetButton : state.previewButton)
-      : null;
+    const releaseX = Number.isFinite(event.clientX) ? event.clientX : state.lastX;
+    if (isCommit && moved) setDragOffset(segment, state.gesture.offsetAt(releaseX));
+    const targetButton = isCommit ? (moved ? state.gesture.buttonAt(releaseX) : state.previewButton) : null;
+    // Ignore the native click for the pressed button, including after a drag back to a disabled selection.
+    if (isCommit) suppressedCompatibilitySource = state.sourceButton;
     if (segment.hasPointerCapture?.(event.pointerId)) {
       segment.releasePointerCapture(event.pointerId);
     }
-    if (isCommit && targetButton) {
+    if (targetButton && (!targetButton.disabled || targetButton === state.committedButton)) {
       // Like the bottom tab slider, keep the in-flight glass position through
       // this frame, then settle the base indicator on the committed button.
       if (targetButton !== state.previewButton) renderPreview(segment, targetButton, { sync: false });
-      // Ignore the browser click generated for the button initially pressed by
-      // this gesture, even if release lands on the active disabled button.
-      // Otherwise a slide back to the committed segment is followed by a
-      // compatibility click on the first unselected button and jumps back.
-      suppressedCompatibilitySource = state.sourceButton;
       // Existing per-panel handlers own application state. The currently
       // active segment is disabled, so there is nothing to commit when the
       // gesture returns to it; still keep the compatibility-click guard above.
@@ -2595,8 +2555,8 @@ function renderHimawariDetails(satellite) {
       const name = escapeHtml(localizeText(label));
       return `<div class="settings-switch-row">
         <span>${name}</span>
-        <button class="settings-switch${enabled ? " is-enabled" : ""}" type="button" role="switch" aria-checked="${Boolean(enabled)}"
-          aria-label="${name}" data-satellite-layer="${id}"><span class="settings-switch-thumb" aria-hidden="true"></span></button>
+        <button class="settings-switch" type="button" role="switch" aria-checked="${Boolean(enabled)}"
+          aria-label="${name}" data-satellite-layer="${id}"></button>
       </div>`;
     }).join("")}
   </div><div class="himawari-source-details">${renderHimawariCredit(product)}
@@ -2834,8 +2794,16 @@ function renderMobileContextDock(tab, state, context = {}) {
   const switchRowSelector = '.mobile-dock-switch-row:not([aria-hidden="true"] *)';
   const previousSwitchRow = root.dataset.tab === tab.id ? root.querySelector(switchRowSelector) : null;
   const previousSlot = previousSwitchRow?.querySelector(".mobile-dock-switch-slot");
-  const previousSlotWidth = previousSlot?.getBoundingClientRect().width ?? 0;
-  const previousSlotOpacity = previousSlot ? Number(getComputedStyle(previousSlot).opacity) : 0;
+  const previousSlotStyle = previousSlot ? getComputedStyle(previousSlot) : null;
+  const previousWidth = parseFloat(previousSlotStyle?.width) || 0;
+  const previousOpacity = Number(previousSlotStyle?.opacity ?? 0);
+  const previousMotion = previousSlot?.getAnimations?.().find((motion) => motion.id === "mobile-dock-switch-slot");
+  const previousFrames = previousMotion?.effect?.getKeyframes();
+  const previousTime = previousMotion?.currentTime;
+  if (previousMotion) {
+    previousMotion.onfinish = null;
+    previousMotion.cancel();
+  }
   root.dataset.tab = tab.id;
   const showAmedasChart = tab.id === "amedas" && Boolean(state.selectedAmedasStationId && state.amedasSummaryChartVisible);
   root.classList.toggle("has-amedas-chart", showAmedasChart);
@@ -2856,7 +2824,9 @@ function renderMobileContextDock(tab, state, context = {}) {
   initializeMobileDockSegmentIndicators(root);
   fitWorldEarthquakeHeadline(root);
   if (previousSwitchRow) {
-    animateMobileDockSwitchSlot(root.querySelector(switchRowSelector), previousSlot, previousSlotWidth, previousSlotOpacity);
+    animateMobileDockSwitchSlot(root.querySelector(switchRowSelector), previousSlot, {
+      width: previousWidth, opacity: previousOpacity, frames: previousFrames, time: previousTime
+    });
   }
 }
 
@@ -2864,15 +2834,15 @@ function fitWorldEarthquakeHeadline(root) {
   fitSingleLineText(root.querySelector(".is-world-event .mobile-dock-earthquake-headline strong"));
 }
 
-function animateMobileDockSwitchSlot(row, previousSlot, previousWidth, previousOpacity) {
+function animateMobileDockSwitchSlot(row, previousSlot, previous) {
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
   if (!row || typeof row.animate !== "function") return;
   const nextSlot = row.querySelector(".mobile-dock-switch-slot");
-  const nextWidth = nextSlot?.getBoundingClientRect().width ?? 0;
-  if (Math.abs(previousWidth - nextWidth) < 0.5) return;
+  const nextWidth = nextSlot ? parseFloat(getComputedStyle(nextSlot).width) || 0 : 0;
+  if (Math.abs(previous.width - nextWidth) < 0.5) return;
 
   // Keep the outgoing controls visible during collapse while removing them from keyboard and pointer navigation.
-  const slot = nextSlot ?? previousSlot.cloneNode(true);
+  const slot = nextSlot ?? previousSlot;
   if (!nextSlot) {
     slot.inert = true;
     slot.setAttribute("aria-hidden", "true");
@@ -2881,10 +2851,15 @@ function animateMobileDockSwitchSlot(row, previousSlot, previousWidth, previousO
 
   const viewSwitch = row.querySelector(":scope > .mobile-dock-segmented");
   row.classList.add("is-switch-changing");
-  const animation = slot.animate([
-    { width: `${previousWidth}px`, opacity: previousOpacity },
+  const sameDestination = previous.frames && Math.abs(parseFloat(previous.frames.at(-1).width) - nextWidth) < 0.5;
+  const frames = sameDestination ? previous.frames : [
+    { width: `${previous.width}px`, opacity: previous.opacity },
     { width: `${nextWidth}px`, opacity: nextSlot ? 1 : 0 }
-  ], { duration: 230, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" });
+  ];
+  const animation = slot.animate(frames, {
+    id: "mobile-dock-switch-slot", duration: 300, easing: "cubic-bezier(0.28, 0.62, 0.32, 1)", fill: "both"
+  });
+  if (sameDestination && Number.isFinite(previous.time)) animation.currentTime = previous.time;
   const refreshIndicator = () => {
     if (!slot.isConnected || animation.playState === "finished" || animation.playState === "idle") return;
     if (!viewSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(viewSwitch);

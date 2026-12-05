@@ -1,0 +1,146 @@
+/* Glisse's button field and menu frost, on the existing map controls. */
+[data-map-glass-control] {
+  --map-glass-fill: rgb(110 110 110 / 0.35);
+  --map-glass-soften: blur(3px);
+  --map-glass-rim-shine: 0.24;
+  --map-glass-edge: rgb(255 255 255 / 0.2);
+  --lg-finish: brightness(1.1) saturate(1.7);
+}
+
+html[data-theme="light"] [data-map-glass-control] {
+  --map-glass-fill: rgb(252 252 252 / 0.5);
+  --map-glass-rim-shine: 0.35;
+  --map-glass-edge: rgb(14 32 53 / 0.18);
+  --lg-finish: saturate(1.95);
+}
+
+section[data-map-glass-control]:not(.collapsed) {
+  --map-glass-fill: rgb(24 31 43 / 0.8);
+  --map-glass-soften: blur(12px);
+}
+
+html[data-theme="light"] section[data-map-glass-control]:not(.collapsed) {
+  --map-glass-fill: rgb(250 251 253 / 0.88);
+}
+
+html[data-surface-appearance="translucent"] #map-area [data-map-glass-control] {
+  --map-glass-fill: var(--ui-surface-fill);
+  --map-glass-soften: var(--ui-surface-filter);
+  --lg-finish: saturate(1);
+}
+
+html:not([data-surface-appearance="opaque"]) #map-area [data-map-glass-control] {
+  border-color: var(--map-glass-edge);
+  background: var(--map-glass-fill) !important;
+  -webkit-backdrop-filter: var(--map-glass-soften) !important;
+  backdrop-filter: var(--map-glass-soften) !important;
+}
+
+html:not([data-surface-appearance="opaque"]) #map-area :is(button[data-map-glass-control], section[data-map-glass-control].collapsed) {
+  background: var(--map-glass-rim, none) center / 100% 100% no-repeat var(--map-glass-fill) !important;
+  -webkit-backdrop-filter: var(--map-glass-filter, var(--map-glass-soften)) !important;
+  backdrop-filter: var(--map-glass-filter, var(--map-glass-soften)) !important;
+}
+
+html:not([data-surface-appearance="opaque"]) #map-area :is(button[data-map-glass-control]:active, section[data-map-glass-control].collapsed:has(> button:active)) {
+  background-color: color-mix(in srgb, var(--map-glass-fill), currentColor 10%) !important;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html:not([data-surface-appearance="opaque"]) #map-area [data-map-glass-control] {
+    --map-glass-fill: var(--glass-shell-static-background);
+    --map-glass-rim: none !important;
+    --map-glass-filter: none !important;
+    --map-glass-soften: none;
+  }
+}
+
+.map-weather-distribution-toggle[data-map-glass-control].collapsed {
+  max-height: 44px;
+}
+
+#map-area :is(button[data-map-glass-control], section[data-map-glass-control].collapsed > button) {
+  touch-action: none;
+}
+
+#map-area #locate-button.pressing[data-glass-pulling] {
+  transform: none;
+}
+
+/* The Menu shape owns its size during a morph. The map layout can continue
+   to reserve the final panel's position, even while the controls fade in. */
+#map-area section[data-map-menu],
+#map-area section[data-map-menu] :is(.legend-list, .weather-distribution-toggle-choices) {
+  transition: none;
+}
+
+html #map-area section[data-map-glass-control][data-map-menu-morph] {
+  width: var(--map-menu-width);
+  height: var(--map-menu-height);
+  overflow: visible;
+  pointer-events: none;
+  border-color: transparent;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.map-menu-morph-surface,
+.map-menu-morph-content,
+.map-menu-morph-glyph,
+.map-menu-morph-hit {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.map-menu-morph-surface {
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--map-glass-fill) var(--map-menu-glass-mix, 0%), var(--map-menu-trigger-fill));
+  -webkit-backdrop-filter: var(--map-glass-soften);
+  backdrop-filter: var(--map-glass-soften);
+  box-shadow: inset 0 0 0 0.5px var(--map-glass-edge), inset 0 1px 2px rgb(255 255 255 / 0.22), 0 10px 34px rgb(0 0 0 / 0.22);
+}
+
+[data-surface-appearance="opaque"] .map-menu-morph-surface {
+  background: var(--ui-surface-fill);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.map-menu-morph-content {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  transform-origin: 0 0;
+  pointer-events: auto;
+}
+
+[data-map-menu-motion="closing"] .map-menu-morph-content {
+  pointer-events: none;
+}
+
+.map-menu-morph-glyph,
+.map-menu-morph-hit {
+  bottom: 0;
+  left: 0;
+  border-radius: 50%;
+}
+
+[data-map-menu-morph="end"] :is(.map-menu-morph-glyph, .map-menu-morph-hit) {
+  right: 0;
+  left: auto;
+}
+
+.map-menu-morph-glyph {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.map-menu-morph-hit {
+  cursor: pointer;
+  pointer-events: auto;
+}

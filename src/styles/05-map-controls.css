@@ -888,6 +888,7 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
 #main-tabs {
   --tab-shell-padding: 5px;
   --tab-shell-gap: 2px;
+  --tab-slide-duration: 340ms;
   --tab-indicator-y: 0px;
   --tab-glass-rim: rgba(207, 232, 255, 0.22);
   --tab-glass-bg:
@@ -959,11 +960,12 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   box-shadow: var(--tab-lens-shadow);
   opacity: var(--tab-lens-opacity);
   pointer-events: none;
-  transform: translate3d(0, var(--tab-indicator-y), 0) scale(var(--segmented-press-scale, 1));
+  translate: 0 var(--tab-indicator-y);
+  transform: scale(var(--segmented-press-scale, 1));
   backdrop-filter: var(--tab-lens-filter);
   -webkit-backdrop-filter: var(--tab-lens-filter);
-  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 140ms ease;
-  will-change: transform;
+  transition: translate var(--tab-slide-duration) cubic-bezier(0.25, 0.15, 0.25, 1), transform 160ms ease-out;
+  will-change: translate, transform;
 }
 
 #main-tabs.is-dragging::after {
@@ -1330,14 +1332,11 @@ html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weath
   background: rgba(39, 139, 190, 0.13);
   box-shadow: none;
 }
-html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weather-distribution-toggle) .weather-distribution-toggle-choices button::after {
+html[data-theme="light"] #weather-distribution-toggle .weather-distribution-toggle-choices[data-layer-picker-kind="single"] button:not([role="switch"])::after {
   border-color: #91a7ba;
   background: #c5d3df;
 }
-html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weather-distribution-toggle) .weather-distribution-toggle-choices button::before {
-  background: #ffffff;
-}
-html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weather-distribution-toggle) .weather-distribution-toggle-choices button.active::after {
+html[data-theme="light"] #weather-distribution-toggle .weather-distribution-toggle-choices[data-layer-picker-kind="single"] button.active:not([role="switch"])::after {
   border-color: #087fb4;
   background: #087fb4;
 }
@@ -1389,6 +1388,7 @@ html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weath
   min-height: 0;
   margin: 0;
   padding: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   border: 0;
@@ -1441,27 +1441,14 @@ html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weath
   border-bottom: 0;
 }
 
-.weather-distribution-toggle-choices button::after {
+.weather-distribution-toggle-choices[data-layer-picker-kind="single"] button:not([role="switch"])::after {
   content: "";
   box-sizing: border-box;
-  width: 24px;
+  width: 14px;
   height: 14px;
   border: 1px solid rgba(188, 213, 234, 0.28);
-  border-radius: 999px;
-  background: rgba(118, 144, 170, 0.16);
-}
-
-.weather-distribution-toggle-choices button::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 18px;
-  width: 8px;
-  height: 8px;
   border-radius: 50%;
-  background: rgba(192, 211, 227, 0.7);
-  transform: translateY(-50%);
-  transition: transform 160ms ease, background-color 160ms ease;
+  background: transparent;
 }
 
 .weather-distribution-toggle-choices button.active {
@@ -1470,28 +1457,7 @@ html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weath
   box-shadow: inset 2px 0 0 rgba(118, 209, 246, 0.9);
 }
 
-.weather-distribution-toggle-choices button.active::after {
-  border-color: rgba(132, 221, 253, 0.78);
-  background: rgba(56, 153, 202, 0.72);
-}
-
-.weather-distribution-toggle-choices button.active::before {
-  background: #e4f8ff;
-  transform: translate(8px, -50%);
-}
-
-.weather-distribution-toggle-choices[data-layer-picker-kind="single"] button::after {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: transparent;
-}
-
-.weather-distribution-toggle-choices[data-layer-picker-kind="single"] button::before {
-  display: none;
-}
-
-.weather-distribution-toggle-choices[data-layer-picker-kind="single"] button.active::after {
+.weather-distribution-toggle-choices[data-layer-picker-kind="single"] button.active:not([role="switch"])::after {
   content: "✓";
   display: grid;
   place-items: center;

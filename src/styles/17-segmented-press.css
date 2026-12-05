@@ -2,14 +2,253 @@
    Share the press state across all sliding controls, including dynamic docks. */
 :where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
   --segmented-press-scale: 1;
+  --lg-lens-shine: 1;
+  --glisse-label: #fff;
+  --glisse-selection-well: rgb(0 0 0 / 0.25);
+  --glisse-selected-label: color-mix(in srgb, #0091ff, #fff 18%);
+  --glisse-segment-lens: transparent;
+  --glisse-lens-drop: transparent;
 }
 
-:where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-press] {
-  --segmented-press-scale: var(--segmented-press-axes, 1.07);
+html[data-theme="light"] :where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
+  --lg-lens-shine: -1.5;
+  --glisse-label: rgb(0 0 0 / 0.88);
+  --glisse-selection-well: rgb(0 0 0 / 0.1);
+  --glisse-selected-label: color-mix(in srgb, #0088ff, #000 8%);
+  --glisse-light-field: rgb(252 252 252 / 0.5);
+  --glisse-segment-lens: rgb(0 0 0 / 0.03);
+  --glisse-lens-drop: rgb(0 0 0 / 0.11);
+}
+
+/* Glisse's icon Tab Bar uses a grey field with a darker selection well.
+   Keep the width and anchors shared with the map's summary panel. */
+#main-tabs {
+  --glisse-tab-field: rgb(110 110 110 / 0.35);
+  --glisse-tab-finish: blur(3px) brightness(1.1) saturate(1.7);
+  --tab-shell-gap: 0px;
+}
+
+html:not([data-theme="light"]) #main-tabs {
+  --glisse-segment-lens: rgb(255 255 255 / 0.055);
+}
+
+html[data-theme="light"] #main-tabs {
+  --glisse-tab-field: var(--glisse-light-field);
+  --glisse-tab-finish: blur(3px) saturate(1.95);
+}
+
+html[data-theme="light"] :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
+  background: var(--glisse-light-field);
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #main-tabs {
+  background: var(--glisse-tab-field) !important;
+  -webkit-backdrop-filter: var(--glisse-tab-finish) !important;
+  backdrop-filter: var(--glisse-tab-finish) !important;
+}
+
+#main-tabs::before {
+  inset: 0;
+  z-index: 0;
+  background: none;
+  box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.18), inset 0 -1px 1px rgb(255 255 255 / 0.12);
+  opacity: 1;
+}
+
+html #main-tabs::after,
+html[data-theme] #main-tabs.is-dragging::after,
+html :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)::before,
+html[data-theme] :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider).is-dragging::before {
+  border-color: transparent;
+  background: var(--glisse-selection-well);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+#main-tabs .tab-button,
+.segmented-glisse-label {
+  gap: 1px;
+}
+
+#main-tabs .tab-button {
+  color: var(--glisse-label);
+  transform: none;
+}
+
+:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)
+  > button:is(.active, [aria-selected="true"], [aria-pressed="true"]) {
+  color: var(--glisse-selected-label);
+  background-color: transparent;
+}
+
+#main-tabs .tab-button .tab-button-label {
+  color: inherit;
+  text-shadow: none;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+#main-tabs .tab-button::before,
+#main-tabs .segmented-glisse-icon {
+  width: 26px;
+  height: 26px;
+  background: currentColor;
+  -webkit-mask: var(--tab-icon) center / contain no-repeat;
+  mask: var(--tab-icon) center / contain no-repeat;
+  filter: none;
+  opacity: 1;
+}
+
+.segmented-glisse-probe {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--glisse-selection-well) calc((1 - var(--lg-lift, 0)) * 100%), var(--glisse-segment-lens));
+  box-shadow: 0 calc(7px / var(--lg-lift-y, 1)) calc(11px / var(--lg-lift-y, 1))
+    color-mix(in srgb, var(--glisse-lens-drop) calc(var(--lg-lift, 0) * 100%), transparent);
+}
+
+html[data-theme="light"] .segmented-glisse-probe {
+  background: color-mix(in srgb, var(--glisse-selection-well) calc(var(--lg-rest, 1) * 100%),
+    color-mix(in srgb, var(--glisse-segment-lens) calc(var(--lg-under, 0) * 100%), transparent));
+  -webkit-backdrop-filter: var(--lg-filter, none);
+  backdrop-filter: var(--lg-filter, none);
+}
+
+.segmented-glisse-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lg-rim) center / 100% 100% no-repeat;
+  opacity: var(--lg-lift, 0);
+}
+
+html[data-theme="light"] .segmented-glisse-rim {
+  background-image: var(--lg-rim-bright);
+}
+
+/* The SVG filter clips to the ink's box. Glisse leaves 16px horizontally
+   and 12px vertically around the labels for the whole raised lens. */
+.segmented-glisse-labels {
+  position: absolute;
+  inset: -12px -16px;
+  display: block;
+  z-index: 1;
+  color: var(--glisse-label);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+[data-segmented-lensing] > .segmented-glisse-labels:not(.segmented-glisse-ink) {
+  visibility: visible;
+}
+
+.segmented-glisse-ink {
+  z-index: 2;
+  color: var(--glisse-selected-label);
+}
+
+.segmented-glisse-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.segmented-glisse-alert {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border: 1px solid rgb(255 255 255 / 0.9);
+  border-radius: 50%;
+  background: #e84b43;
+}
+
+:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-lensing]:not([data-tab-travel]) > button:not(:focus-visible) {
+  opacity: 0;
+}
+
+.mobile-dock-switch-slot:has([data-segmented-glisse]) {
+  overflow: visible;
+}
+
+/* Keep neighboring summary pages clipped on the sides while their top row lifts. */
+.mobile-dock-earthquake-summary-viewport:has([data-segmented-glisse]) {
+  overflow: visible;
+  clip-path: inset(-12px 0 0);
+}
+
+.mobile-dock-earthquake-summary-track:has([data-segmented-glisse]) {
+  contain: layout style;
+}
+
+#main-tabs[data-segmented-glisse]:not([data-tab-travel])::after {
+  opacity: 0;
+}
+
+#main-tabs[data-tab-travel] {
+  overflow: visible;
+}
+
+#main-tabs[data-tab-travel] > :is(.segmented-glisse-probe, .segmented-glisse-labels) {
+  display: none;
+}
+
+#main-tabs[data-tab-travel]::after {
+  animation: main-tab-travel var(--tab-slide-duration) both;
+}
+
+#main-tabs[data-tab-travel] .tab-button {
+  color: var(--glisse-label);
+  transition: none;
+}
+
+#main-tabs[data-tab-travel] .tab-button[data-tab-travel-highlight] {
+  color: var(--glisse-selected-label);
+}
+
+@keyframes main-tab-travel {
+  0%, 100% { transform: scaleX(1); }
+  35% { transform: scaleX(1.14); }
+}
+
+:is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-glisse]::before {
+  opacity: 0;
+  transition: none;
+}
+
+:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider):is([data-segmented-glisse], [data-segmented-press]) {
+  overflow: visible;
+  clip-path: none;
+  contain: none;
+}
+
+:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-press] {
+  --segmented-press-scale: var(--segmented-press-axes, 1);
+}
+
+/* A selected disabled button stays disabled. Hit-test its track so a drag
+   can still start there in browsers that suppress pointer events on it. */
+:is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)
+  button:disabled:is(.active, [aria-pressed="true"], [aria-selected="true"]) {
+  pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-press] {
+  #main-tabs::after,
+  #main-tabs[data-tab-travel]::after {
+    transition: none;
+    animation: none;
+  }
+
+  :is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-press] {
     --segmented-press-scale: 1;
   }
 }

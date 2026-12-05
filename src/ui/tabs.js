@@ -1,4 +1,5 @@
 import { loadTabOrder, normalizeTabOrder, saveTabOrder } from "./tabOrder.js";
+import { createSegmentDrag } from "./segmentedPress.js";
 
 export function setupTabs({ onChange, tabs = [] }) {
   const root = document.getElementById("main-tabs");
@@ -8,6 +9,7 @@ export function setupTabs({ onChange, tabs = [] }) {
   let dragStartCoord = 0;
   let dragStartIndicatorOffset = 0;
   let dragMoved = false;
+  let dragGeometry = null;
   let pendingIndicatorFrame = 0;
   let pendingIndicatorOffset = 0;
   let suppressNextClick = false;
@@ -86,14 +88,7 @@ export function setupTabs({ onChange, tabs = [] }) {
   }
 
   function getTabFromPoint(event, axis) {
-    refreshButtons();
-    if (!root || buttons.length === 0) return null;
-    const rect = root.getBoundingClientRect();
-    const position = axis === "y" ? event.clientY - rect.top : event.clientX - rect.left;
-    const size = axis === "y" ? rect.height : rect.width;
-    const ratio = position / Math.max(1, size);
-    const index = Math.min(buttons.length - 1, Math.max(0, Math.floor(ratio * buttons.length)));
-    return buttons[index]?.dataset.tab ?? null;
+    return dragGeometry?.buttonAt(getAxisCoordinate(event, axis))?.dataset.tab ?? null;
   }
 
   function getIndicatorLimits(axis) {
@@ -121,9 +116,8 @@ export function setupTabs({ onChange, tabs = [] }) {
   }
 
   function setIndicatorOffset(axis, offset) {
-    const limits = getIndicatorLimits(axis);
-    if (!root || !limits) return;
-    pendingIndicatorOffset = Math.min(limits.maxOffset, Math.max(0, offset));
+    if (!root) return;
+    pendingIndicatorOffset = offset;
     if (pendingIndicatorFrame) return;
     pendingIndicatorFrame = window.requestAnimationFrame(() => {
       root.style.setProperty(axis === "y" ? "--tab-indicator-y" : "--tab-indicator-x", `${pendingIndicatorOffset}px`);
@@ -147,6 +141,7 @@ export function setupTabs({ onChange, tabs = [] }) {
     stopIndicatorDrag();
     dragPointerId = null;
     dragMoved = false;
+    dragGeometry = null;
     dragTargetTabId = null;
     clearPointerPreview();
   }
@@ -177,7 +172,7 @@ export function setupTabs({ onChange, tabs = [] }) {
   }
 
   root?.addEventListener("click", (event) => {
-    if (suppressNextClick) {
+    if (suppressNextClick && event.isTrusted !== false && event.detail !== 0) {
       suppressNextClick = false;
       clearPointerPreview();
       event.preventDefault();
@@ -210,6 +205,8 @@ export function setupTabs({ onChange, tabs = [] }) {
     // before the preview is applied makes it jump back to the previously
     // active tab as soon as the gesture crosses the drag threshold.
     dragStartIndicatorOffset = getActiveIndicatorOffset(dragAxis);
+    const originButton = buttons.find((item) => item.dataset.tab === dragTargetTabId) ?? buttons[0];
+    dragGeometry = createSegmentDrag(buttons, originButton, dragStartCoord, dragAxis);
   }
 
   function moveIndicatorDrag({ pointerId, point, pointerType, preventDefault }) {
@@ -226,7 +223,7 @@ export function setupTabs({ onChange, tabs = [] }) {
     if (!dragMoved) return;
     preventDefault?.();
     dragTargetTabId = getTabFromPoint(point, dragAxis) ?? dragTargetTabId;
-    setIndicatorOffset(dragAxis, dragStartIndicatorOffset + delta);
+    setIndicatorOffset(dragAxis, dragStartIndicatorOffset + dragGeometry.offsetAt(getAxisCoordinate(point, dragAxis)));
   }
 
   function finishIndicatorDrag({ pointerId, type, point = null }) {
@@ -261,6 +258,7 @@ export function setupTabs({ onChange, tabs = [] }) {
     stopIndicatorDrag();
     dragPointerId = null;
     dragMoved = false;
+    dragGeometry = null;
     dragTargetTabId = null;
     // Clear our gesture state before releasing capture. Browsers dispatch
     // lostpointercapture synchronously in some mobile implementations; if it

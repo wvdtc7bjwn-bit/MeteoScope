@@ -10,6 +10,7 @@ import { version as vtPbfVersion } from "../../node_modules/@maplibre/vt-pbf/pac
 import vtPbfLicense from "../../node_modules/@maplibre/vt-pbf/LICENSE?raw";
 import { version as pbfVersion } from "../../node_modules/pbf/package.json";
 import pbfLicense from "../../node_modules/pbf/LICENSE?raw";
+import glisseLicense from "../../public/licenses/glisse.txt?raw";
 import { escapeHtml } from "../utils/html.js";
 
 const libraries = [
@@ -18,7 +19,8 @@ const libraries = [
   ["@mapbox/vector-tile", vectorTileVersion, vectorTileLicense],
   ["@maplibre/geojson-vt", geoJsonVtVersion, geoJsonVtLicense],
   ["@maplibre/vt-pbf", vtPbfVersion, vtPbfLicense],
-  ["pbf", pbfVersion, pbfLicense]
+  ["pbf", pbfVersion, pbfLicense],
+  ["Glisse", "91ea5e9", glisseLicense]
 ];
 
 export function buildLicenseNotices() {

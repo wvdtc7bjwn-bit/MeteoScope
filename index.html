@@ -270,7 +270,7 @@
         </div>
         <button id="clock-display-close" class="clock-display-close" type="button" data-clock-display-close aria-label="時計表示モードを終了">終了</button>
       </section>
-      <button id="map-utility-menu-toggle" class="disaster-map-open-button map-utility-menu-toggle" type="button" aria-label="機能メニューを開く" title="機能メニュー" aria-expanded="false" aria-controls="map-utility-actions"></button>
+      <button id="map-utility-menu-toggle" class="disaster-map-open-button map-utility-menu-toggle" type="button" aria-label="機能メニューを開く" title="機能メニュー" aria-expanded="false" aria-controls="map-utility-actions" data-map-glass-control></button>
       <div id="map-utility-actions" class="map-utility-actions" role="group" aria-label="機能メニュー" hidden>
         <button id="disaster-quiz-button" class="disaster-map-open-button disaster-quiz-open-button" type="button" aria-label="宇宙・気象クイズを開く" title="宇宙・気象クイズ"><span class="map-utility-app-icon"><svg class="map-utility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01"/></svg></span><span class="map-utility-label">宇宙・気象クイズ</span></button>
         <button id="disaster-dashboard-button" class="disaster-map-open-button disaster-dashboard-open-button" type="button" aria-label="防災情報まとめを開く" title="防災情報まとめ" aria-haspopup="dialog" aria-controls="disaster-dashboard-modal" aria-expanded="false"><span class="map-utility-app-icon"><svg class="map-utility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6z"/><path d="M8 12h3l1.5-3 2 6 1.5-3H18"/></svg></span><span class="map-utility-label">防災情報まとめ</span></button>
@@ -285,10 +285,10 @@
         <button id="warning-chat-button" class="disaster-map-open-button" type="button" aria-label="気象・地震・津波についてAIに質問する" title="防災チャット（先行機能）" aria-haspopup="dialog" aria-controls="warning-chat-modal" aria-expanded="false" hidden><span class="map-utility-app-icon"><svg class="map-utility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v12H10l-6 4V4Z"/><path d="M8 8h8M8 12h5"/></svg></span><span class="map-utility-label">AIチャット</span></button>
         <button id="settings-button" class="disaster-map-open-button map-settings-open-button" type="button" aria-label="設定を開く" title="設定" aria-haspopup="dialog" aria-controls="settings-modal" aria-expanded="false"><span class="map-utility-app-icon"><svg class="map-utility-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.03-.66-.08-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98L14.5 2.42A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1a.49.49 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.04.32-.08.66-.08.98s.03.66.08.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46a.5.5 0 0 0 .61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.04.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"/></svg></span><span class="map-utility-label">設定</span></button>
       </div>
-      <button id="locate-button" class="map-locate-button" type="button" aria-label="現在地へ移動。長押しで現在地マーカーを非表示" title="現在地へ移動。長押しで現在地マーカーを非表示" aria-keyshortcuts="Shift+Enter"></button>
-      <button id="world-typhoon-target-button" class="map-world-typhoon-target-button" type="button" aria-label="海外モデル資料の対象を選択" title="対象選択" aria-haspopup="dialog" aria-controls="world-typhoon-target-modal" aria-expanded="false" hidden></button>
-      <button id="community-report-map-open" class="map-community-report-button" type="button" data-community-report-open aria-label="現在地の様子を投稿" title="現在地の様子を投稿" aria-haspopup="dialog" aria-controls="community-report-modal" hidden></button>
-      <section id="weather-distribution-toggle" class="map-weather-distribution-toggle collapsed" aria-label="天気分布予報の種類" hidden>
+      <button id="locate-button" class="map-locate-button" type="button" aria-label="現在地へ移動。長押しで現在地マーカーを非表示" title="現在地へ移動。長押しで現在地マーカーを非表示" aria-keyshortcuts="Shift+Enter" data-map-glass-control></button>
+      <button id="world-typhoon-target-button" class="map-world-typhoon-target-button" type="button" aria-label="海外モデル資料の対象を選択" title="対象選択" aria-haspopup="dialog" aria-controls="world-typhoon-target-modal" aria-expanded="false" hidden data-map-glass-control></button>
+      <button id="community-report-map-open" class="map-community-report-button" type="button" data-community-report-open aria-label="現在地の様子を投稿" title="現在地の様子を投稿" aria-haspopup="dialog" aria-controls="community-report-modal" hidden data-map-glass-control></button>
+      <section id="weather-distribution-toggle" class="map-weather-distribution-toggle collapsed" aria-label="天気分布予報の種類" hidden data-map-glass-control>
         <button id="weather-distribution-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="weather-distribution-toggle-choices" aria-label="天気分布予報の種類を選択" title="天気分布予報の種類を選択"><span>天気分布予報</span></button>
         <div id="weather-distribution-toggle-choices" class="weather-distribution-toggle-choices" data-layer-picker-title="天気分布予報" data-layer-picker-kind="single" aria-hidden="true" hidden>
           <button type="button" data-weather-distribution-mode="weather" aria-pressed="false">天気</button>
@@ -297,14 +297,14 @@
           <button type="button" role="switch" aria-checked="false" data-map-terrain-toggle>地形</button>
         </div>
       </section>
-      <section id="earthquake-layer-toggle" class="map-weather-distribution-toggle map-earthquake-layer-toggle collapsed" aria-label="地震地図のレイヤー" hidden>
+      <section id="earthquake-layer-toggle" class="map-weather-distribution-toggle map-earthquake-layer-toggle collapsed" aria-label="地震地図のレイヤー" hidden data-map-glass-control>
         <button id="earthquake-layer-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="earthquake-layer-toggle-choices" aria-label="地震地図のレイヤーを選択" title="地震地図のレイヤーを選択"><span>地震レイヤー</span></button>
         <div id="earthquake-layer-toggle-choices" class="weather-distribution-toggle-choices" data-layer-picker-title="地震レイヤー" aria-hidden="true" hidden>
-          <button type="button" data-earthquake-map-layer="tsunamiInundation" data-earthquake-layer-visible="on" aria-pressed="false" hidden>津波浸水想定（都道府県）</button>
-          <button type="button" data-earthquake-map-layer="estimatedIntensity" aria-pressed="false" hidden>推計震度</button>
-          <button type="button" data-earthquake-map-layer="activeFault" aria-pressed="false">主要活断層</button>
-          <button type="button" data-earthquake-map-layer="plateBoundary" aria-pressed="false">プレート境界</button>
-          <button type="button" data-earthquake-map-layer="plateDepthContours" aria-pressed="false">プレート等深線</button>
+          <button type="button" role="switch" aria-checked="false" data-earthquake-map-layer="tsunamiInundation" hidden>津波浸水想定（都道府県）</button>
+          <button type="button" role="switch" aria-checked="false" data-earthquake-map-layer="estimatedIntensity" hidden>推計震度</button>
+          <button type="button" role="switch" aria-checked="false" data-earthquake-map-layer="activeFault">主要活断層</button>
+          <button type="button" role="switch" aria-checked="false" data-earthquake-map-layer="plateBoundary">プレート境界</button>
+          <button type="button" role="switch" aria-checked="false" data-earthquake-map-layer="plateDepthContours">プレート等深線</button>
           <label class="earthquake-plate-source">等深線のデータ
             <select id="earthquake-plate-source" aria-label="プレート等深線のデータ元">
               <option value="slab2">USGS Slab2</option>
@@ -312,7 +312,7 @@
             </select>
             <a href="https://www.mri-jma.go.jp/Dep/sei/fhirose/plate/PlateData.html" target="_blank" rel="noopener noreferrer">気象研究所データ（平面表示）の出典</a>
           </label>
-          <button type="button" data-earthquake-distribution-presentation="3d" aria-pressed="false">震央の立体表示</button>
+          <button type="button" role="switch" aria-checked="false" data-earthquake-distribution-presentation="3d">震央の立体表示</button>
           <button type="button" role="switch" aria-checked="false" data-map-terrain-toggle>地形</button>
           <label id="local-eew-test-controls" class="local-eew-test-controls" hidden>EEW動作テスト
             <select id="local-eew-test-scenario" aria-label="ローカルEEW動作テストの種類">
@@ -339,7 +339,7 @@
           </label>
         </div>
       </section>
-      <section id="map-layer-toggle" class="map-weather-distribution-toggle map-common-layer-toggle collapsed" aria-label="地図のレイヤー" hidden>
+      <section id="map-layer-toggle" class="map-weather-distribution-toggle map-common-layer-toggle collapsed" aria-label="地図のレイヤー" hidden data-map-glass-control>
         <button id="map-layer-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="map-layer-toggle-choices" aria-label="地図のレイヤーを選択" title="地図のレイヤーを選択"><span>地図レイヤー</span></button>
         <div id="map-layer-toggle-choices" class="weather-distribution-toggle-choices" data-layer-picker-title="地図レイヤー" aria-hidden="true" hidden>
           <button id="map-terrain-toggle" type="button" role="switch" aria-checked="false" data-map-terrain-toggle>地形</button>
@@ -353,13 +353,13 @@
       <div id="radar-overlay-tabs" class="kikikuru-layer-tabs map-kikikuru-tabs radar-overlay-tabs" hidden></div>
       <div id="kikikuru-layer-tabs" class="kikikuru-layer-tabs map-kikikuru-tabs" hidden></div>
       <div class="map-left-controls">
-      <section id="map-legend" class="map-legend collapsed" aria-label="凡例">
+      <section id="map-legend" class="map-legend collapsed" aria-label="凡例" data-map-glass-control>
         <button id="legend-toggle" class="legend-toggle" type="button" aria-expanded="false" aria-controls="legend-list">
           <span>凡例</span>
         </button>
         <div id="legend-list" class="legend-list" hidden></div>
       </section>
-      <button id="earthquake-simulation-button" class="map-simulation-button" type="button" aria-label="地震シミュレーションを開く" title="地震シミュレーション" aria-haspopup="dialog" aria-controls="earthquake-simulation-modal" aria-expanded="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 12 4-1 3 7 4-13 3 8 4-1" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="earthquake-simulation-button" class="map-simulation-button" type="button" aria-label="地震シミュレーションを開く" title="地震シミュレーション" aria-haspopup="dialog" aria-controls="earthquake-simulation-modal" aria-expanded="false" hidden data-map-glass-control><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m3 12 4-1 3 7 4-13 3 8 4-1" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
       <span id="ski-resort-attribution" hidden>
         <a href="https://openskidata.org/#license" target="_blank" rel="noopener noreferrer">OpenSkiData / OpenSkiMap.org</a> ·
@@ -699,7 +699,6 @@
                 <div class="settings-switch-row">
                   <div class="settings-switch-copy"><strong>EEW自動フォーカス</strong></div>
                   <button id="settings-eew-auto-focus" aria-describedby="settings-eew-focus-note" class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="EEW自動フォーカス" data-settings-eew-auto-focus>
-                  <span class="settings-switch-thumb" aria-hidden="true"></span>
                 </button>
                 </div>
                 <p class="settings-item-note" id="settings-eew-focus-note">地震タブで速報の震源へ一度だけ移動します。移動中も地図を操作できます。</p>
@@ -708,7 +707,6 @@
                 <div class="settings-switch-row">
                   <div class="settings-switch-copy"><strong>当日・前日の有感地震</strong></div>
                   <button id="settings-earthquake-recent-xml-toggle" aria-describedby="settings-recent-earthquake-note" class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="当日・前日の有感地震を表示" data-settings-earthquake-recent-xml-toggle>
-                  <span class="settings-switch-thumb" aria-hidden="true"></span>
                 </button>
                 </div>
                 <p class="settings-item-note" id="settings-recent-earthquake-note">震央分布に気象庁防災情報XMLで発表された有感地震を表示します。</p>
@@ -717,7 +715,6 @@
                 <div class="settings-switch-row">
                   <div class="settings-switch-copy"><strong>過去の地震に最新情報を補完</strong></div>
                   <button id="settings-earthquake-history-recent" aria-describedby="settings-earthquake-history-recent-note" class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="過去の地震に最新情報を補完" data-settings-earthquake-history-recent>
-                    <span class="settings-switch-thumb" aria-hidden="true"></span>
                   </button>
                 </div>
                 <p class="settings-item-note" id="settings-earthquake-history-recent-note">過去の地震検索で、気象庁の公開済み最新日の翌日から今日までをP2P地震情報で補完します。公開後は気象庁のデータを優先します。オフでは気象庁データのみを検索します。</p>
@@ -802,6 +799,7 @@
               <div class="settings-policy-copy">
                 <p>MeteoScopeは、公開データとオープンソースソフトウェア、ならびに情報を整備・提供する各機関の協力によって成り立っています。関係する皆さまに感謝します。</p>
                 <p><strong>WE-Simulator</strong><br>開発者：<a href="https://github.com/itachi-kun-itc" target="_blank" rel="noopener noreferrer">itachi-kun-itc</a><br>計算コードと想定震源域の公開、およびMeteoScopeへの移植・利用許可に感謝します。<br><a href="https://itachi-kun-itc.github.io/WE-Simulator/" target="_blank" rel="noopener noreferrer">WE-Simulatorを開く ↗</a> · <a href="https://github.com/itachi-kun-itc/WE-Simulator" target="_blank" rel="noopener noreferrer">ソースコード ↗</a></p>
+                <p><strong>Glisse</strong><br>ボタンやスイッチの操作にGlisseのコードを利用しています。MITライセンスで公開したKelvin Zhang（0kzh）に感謝します。<br><a href="https://glisse.kelvinzhang.ca/" target="_blank" rel="noopener noreferrer">Glisse ↗</a> · <a href="https://github.com/0kzh/glisse/blob/91ea5e93786588b57c952ba28add1a4192caecc0/LICENSE" target="_blank" rel="noopener noreferrer">MIT License ↗</a></p>
                 <p><strong>気象・防災データ</strong><br><a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>、<a href="https://maps.gsi.go.jp/" target="_blank" rel="noopener noreferrer">国土地理院</a>、<a href="https://www.j-shis.bosai.go.jp/" target="_blank" rel="noopener noreferrer">防災科学技術研究所（J-SHIS）</a>、<a href="https://www.usgs.gov/" target="_blank" rel="noopener noreferrer">U.S. Geological Survey（USGS）</a>、<a href="https://www.esrij.com/" target="_blank" rel="noopener noreferrer">ESRIジャパン株式会社</a>の公開情報・データを利用しています。個別の出典・利用条件は「情報出典・加工」に記載しています。</p>
                 <p><strong>地形表示</strong><br>色別標高図・陰影起伏図は<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">国土地理院の地理院タイル</a>を利用しています。色別標高図の海域部は海上保安庁海洋情報部の資料を使用して作成されています。</p>
                 <p><strong>技術基盤</strong><br><a href="https://maplibre.org/" target="_blank" rel="noopener noreferrer">MapLibre GL JS</a>、<a href="https://www.cloudflare.com/" target="_blank" rel="noopener noreferrer">Cloudflare</a>、および本アプリで利用するオープンソースソフトウェアの開発者・貢献者に感謝します。</p>

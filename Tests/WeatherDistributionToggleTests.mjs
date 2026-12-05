@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
+import { createSegmentDrag } from "../src/ui/segmentedPress.js";
+import { createMapMenuDisclosure } from "../src/ui/mapMenuDisclosure.js";
+import { mapMenuPose } from "../src/vendor/glisse/menuMotion.js";
 
 const index = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const app = fs.readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
@@ -94,10 +97,11 @@ const layerElements = {
 };
 const overlayChanges = [];
 const layersContext = vm.createContext({
+  createMapMenuDisclosure,
   document: { getElementById: id => layerElements[id] },
   window: { setTimeout: () => 1, clearTimeout() {} }
 });
-vm.runInContext(toggle.replace(/^export /gm, ""), layersContext);
+vm.runInContext(toggle.replace(/^import .*\r?\n/gm, "").replace(/^export /gm, ""), layersContext);
 layersContext.setupCommonLayerToggle({ onSatelliteLayerChange: id => overlayChanges.push(id) });
 assert.equal(commonLayerChoices.hidden, true);
 layersContext.syncCommonLayerToggle({ visible: true, satellite: { enabled: true, radarOverlayEnabled: true } });
@@ -123,6 +127,49 @@ layersContext.syncCommonLayerToggle({ visible: false });
 assert.equal(commonLayers.hidden, true);
 assert.equal(commonLayerChoices.hidden, true);
 
+const earthquakeChoices = [...index.matchAll(/<button\b[^>]*data-earthquake-(map-layer|distribution-presentation)="([^"]+)"[^>]*>/g)];
+assert.equal(earthquakeChoices.length, 6);
+assert.ok(earthquakeChoices.every(([markup]) => markup.includes('role="switch"') && markup.includes('aria-checked="false"')));
+const earthquakeLayers = new Node("root");
+const earthquakeLayerChoices = new Node("choices");
+earthquakeLayerChoices.buttons = earthquakeChoices.map(([, type, key]) => {
+  const choice = new Node("button");
+  choice.dataset[type === "map-layer" ? "earthquakeMapLayer" : "earthquakeDistributionPresentation"] = key;
+  choice.setAttribute("role", "switch");
+  return choice;
+});
+layerElements["earthquake-layer-toggle"] = earthquakeLayers;
+layerElements["earthquake-layer-toggle-button"] = new Node("button");
+layerElements["earthquake-layer-toggle-choices"] = earthquakeLayerChoices;
+const earthquakeChanges = [];
+layersContext.setupEarthquakeLayerToggle({
+  onLayerChange: (...args) => earthquakeChanges.push(args),
+  onPresentationChange: mode => earthquakeChanges.push(mode)
+});
+const activeFault = earthquakeLayerChoices.buttons.find(choice => choice.dataset.earthquakeMapLayer === "activeFault");
+const presentation = earthquakeLayerChoices.buttons.find(choice => choice.dataset.earthquakeDistributionPresentation);
+layersContext.syncEarthquakeLayerToggle({ visible: true, layers: { activeFault: true } });
+assert.equal(activeFault.getAttribute("aria-checked"), "true");
+assert.equal(presentation.getAttribute("aria-checked"), "false");
+activeFault.emit("click", {});
+presentation.emit("click", {});
+layersContext.syncEarthquakeLayerToggle({ visible: true, presentation3d: true });
+activeFault.emit("click", {});
+presentation.emit("click", {});
+assert.deepEqual(earthquakeChanges, [["activeFault", false], "3d", ["activeFault", true], "flat"]);
+
+const trigger = { width: 44, height: 44 };
+const card = { width: 236, height: 186, radius: 14 };
+for (const trailing of [false, true]) {
+  const start = mapMenuPose(0, trigger, card, trailing, false);
+  assert.deepEqual([start.left, start.top, start.width, start.height], [trailing ? 192 : 0, 142, 44, 44]);
+  const lifted = mapMenuPose(0.2, trigger, card, trailing, false);
+  assert.ok(lifted.width < trigger.width && lifted.lean !== 0);
+  const end = mapMenuPose(1, trigger, card, trailing, false);
+  assert.deepEqual([end.left, end.top, end.width, end.height], [0, 0, 236, 186]);
+  assert.equal(end.contentOpacity, 1);
+}
+
 function sliderFixture() {
   const root = new Node("root"), segment = new Node("segment", root), doc = new Node("document"), win = new Node("window");
   const frames = new Map(); let sequence = 0, opened = 0;
@@ -138,6 +185,7 @@ function sliderFixture() {
   });
   doc.getElementById = id => id === "mobile-context-dock" ? root : null;
   const ctx = vm.createContext({ Element: Node, window: win, document: doc,
+    createSegmentDrag,
     syncMobileDockSegmentIndicators() {}, syncMobileDockSegmentIndicator() {},
     isSegmentButtonActive: button => button.classList.contains("active") });
   vm.runInContext(panel.slice(panel.indexOf("function setupSegmentedControls(root)"), panel.indexOf("export function setupMobileDockSegmentedControls")), ctx);
@@ -161,4 +209,10 @@ assert.equal(returned.changed.length, 0);
 const cancelled = sliderFixture(); cancelled.send("pointerdown", 150); cancelled.send("pointermove", 350); cancelled.send("pointercancel", 350);
 assert.equal(cancelled.opened(), 0); assert.equal(cancelled.changed.length, 0);
 assert.equal(cancelled.buttons[1].getAttribute("aria-pressed"), "true");
+const offCenter = sliderFixture(); offCenter.send("pointerdown", 195); offCenter.send("pointermove", 220); offCenter.send("pointerup", 220);
+assert.equal(offCenter.changed.length, 0, "release should follow the indicator centre, not the edge of the finger grab");
+const unavailable = sliderFixture(); unavailable.buttons[3].disabled = true;
+unavailable.send("pointerdown", 150); unavailable.send("pointermove", 350); unavailable.send("pointerup", 350);
+assert.equal(unavailable.changed.length, 0);
+assert.equal(unavailable.buttons[1].getAttribute("aria-pressed"), "true", "releasing over an unavailable option restores the selected state");
 console.log("Distribution gestures: all four destinations, picker tap, compatibility click, return and cancellation passed");

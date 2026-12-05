@@ -111,12 +111,12 @@ assert.match(
 );
 assert.match(
   panel,
-  /function setupSegmentedControls\(root\)[\s\S]*?let pendingFrame = 0;[\s\S]*?let suppressedCompatibilitySource = null;[\s\S]*?buttonPresentation: captureButtonPresentation\(segment\),[\s\S]*?activeLeft: previewButton\.offsetLeft,[\s\S]*?if \(previewButton !== activeButton\) renderPreview\(segment, previewButton\);/,
+  /function setupSegmentedControls\(root\)[\s\S]*?let pendingFrame = 0;[\s\S]*?let suppressedCompatibilitySource = null;[\s\S]*?buttonPresentation: captureButtonPresentation\(segment\),[\s\S]*?gesture: createSegmentDrag\(buttons, previewButton, event\.clientX\),[\s\S]*?if \(previewButton !== activeButton\) renderPreview\(segment, previewButton\);/,
   "all segmented controls must preview the released selection from the button under the pointer"
 );
 assert.match(
   panel,
-  /targetButton: previewButton,[\s\S]*?sourceButton: pointerButton && segment\.contains\(pointerButton\) \? pointerButton : null,[\s\S]*?dragState\.targetButton = getButtonAtPoint\(dragState\.segment, event\.clientX\) \?\? dragState\.targetButton;[\s\S]*?getButtonAtPoint\(segment, event\.clientX\) \?\? state\.targetButton/,
+  /pendingOffset = dragState\.gesture\.offsetAt\(event\.clientX\);[\s\S]*?state\.gesture\.buttonAt\(releaseX\)/,
   "segmented controls must commit the final crossed segment instead of the segment where a drag began"
 );
 assert.match(
@@ -131,7 +131,7 @@ assert.match(
 );
 assert.match(
   panel,
-  /if \(targetButton !== state\.previewButton\) renderPreview\(segment, targetButton, \{ sync: false \}\);[\s\S]*?suppressedCompatibilitySource = state\.sourceButton;[\s\S]*?if \(!targetButton\.disabled && !returnedToPicker\) targetButton\.click\(\);[\s\S]*?clearDragPresentation\(segment, \{ resetOffset: false \}\);[\s\S]*?window\.requestAnimationFrame\(\(\) => syncMobileDockSegmentIndicators\(root\)\);/,
+  /if \(targetButton !== state\.previewButton\) renderPreview\(segment, targetButton, \{ sync: false \}\);[\s\S]*?if \(!targetButton\.disabled && !returnedToPicker\) targetButton\.click\(\);[\s\S]*?clearDragPresentation\(segment, \{ resetOffset: false \}\);[\s\S]*?window\.requestAnimationFrame\(\(\) => syncMobileDockSegmentIndicators\(root\)\);/,
   "segmented controls must preserve the glass indicator through release before settling it"
 );
 assert.match(
@@ -477,8 +477,8 @@ assert.match(mapUtilityMenu, /actions\.inert = !open/u);
 assert.match(mapUtilityMenu, /window\.setTimeout\(finishClose, closeDurationMs\)/u);
 assert.match(styles, /\.map-legend\.collapsed \.legend-list\s*\{[\s\S]*?opacity:\s*0;[\s\S]*?transform:\s*translate3d\(/u);
 assert.match(styles, /\.map-legend\.is-open\s*\{[\s\S]*?backdrop-filter:\s*blur\(22px\) saturate\(1\.24\)/u);
-assert.match(legendToggle, /list\.setAttribute\("aria-hidden", String\(isCollapsed\)\)/u);
-assert.match(legendToggle, /window\.setTimeout\(finishCollapse, collapseDurationMs\)/u);
+assert.match(legendToggle, /createMapMenuDisclosure\(legend, toggle, list,/u);
+assert.match(styles, /section\[data-map-glass-control\]\[data-map-menu-morph\]\s*\{[\s\S]*?width:\s*var\(--map-menu-width\)/u);
 assert.match(app, /setupMapUtilityMenu\(\)/u);
 assert.match(time, /hour:\s*"2-digit"[\s\S]*?minute:\s*"2-digit"[\s\S]*?second:\s*"2-digit"/u);
 assert.doesNotMatch(time, /month:\s*"2-digit"|day:\s*"2-digit"/u);
@@ -656,7 +656,8 @@ assert.match(index, /data-layer-picker-kind="single"/);
 assert.doesNotMatch(index, /id="satellite-layer-toggle/);
 assert.match(index, /data-layer-picker-title="地震レイヤー"/);
 assert.match(styles, /\.weather-distribution-toggle-choices::before\s*\{[\s\S]*?content:\s*attr\(data-layer-picker-title\);/);
-assert.match(styles, /\.weather-distribution-toggle-choices button\.active::before\s*\{[\s\S]*?transform:\s*translate\(8px, -50%\);/);
+assert.match(styles, /\.weather-distribution-toggle-choices\s*\{[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;/);
+assert.match(styles, /\.weather-distribution-toggle-choices\[data-layer-picker-kind="single"\] button\.active:not\(\[role="switch"\]\)::after\s*\{[^}]*content:\s*"✓";/);
 assert.doesNotMatch(panel, /mobile-dock-earthquake-layer-list/);
 assert.doesNotMatch(panel, /buildMobileEarthquakeLayerButton/);
 const mobileEarthquakeIntensityStyle = styles.match(
@@ -716,7 +717,7 @@ assert.match(panelToggle, /velocityX: event\.type === "pointercancel" \? 0 : hor
 assert.match(tabs, /let suppressNextClick = false;/);
 assert.match(
   tabs,
-  /if \(suppressNextClick\) \{[\s\S]*?suppressNextClick = false;[\s\S]*?clearPointerPreview\(\);[\s\S]*?event\.preventDefault\(\);[\s\S]*?return;/
+  /if \(suppressNextClick && event\.isTrusted !== false && event\.detail !== 0\) \{[\s\S]*?suppressNextClick = false;[\s\S]*?clearPointerPreview\(\);[\s\S]*?event\.preventDefault\(\);[\s\S]*?return;/
 );
 assert.match(
   tabs,
@@ -1126,11 +1127,11 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.warning-modal-panel\s*\{[\s\S]*?transition:\s*transform 380ms cubic-bezier\(0\.22, 1, 0\.36, 1\);/
+  /\.warning-modal-panel\s*\{[^}]*transform:\s*scale\(1\);[^}]*transition:\s*transform 300ms var\(--modal-open-curve\)/
 );
 assert.match(
   styles,
-  /\.warning-modal\[hidden\] \.warning-modal-panel\s*\{[\s\S]*?translate3d\(0, 100dvh, 0\);[\s\S]*?transition-duration:\s*320ms;/
+  /\.warning-modal\[hidden\] \.warning-modal-panel\s*\{[^}]*opacity:\s*0;[^}]*transform:\s*scale\(\.92\);[^}]*transition:\s*transform 220ms var\(--modal-close-curve\)/
 );
 assert.match(
   styles,

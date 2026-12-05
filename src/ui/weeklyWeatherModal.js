@@ -185,7 +185,8 @@ async function loadWeeklyWeather() {
 
 function renderForecast(body, forecast) {
   const days = forecast.days ?? [];
-  const threeHourlyByDate = groupThreeHourlyForecastsByDate(forecast.threeHourlyForecasts);
+  const threeHourlyByDate = groupForecastsByDate(forecast.threeHourlyForecasts);
+  const precipitationByDate = groupForecastsByDate(forecast.precipitationIntervals);
   const daysWithThreeHourlyForecasts = days
     .map((day) => ({
       day,
@@ -214,7 +215,8 @@ function renderForecast(body, forecast) {
         day,
         index,
         language,
-        threeHourlyByDate.get(forecastDateKey(day.date)) ?? []
+        threeHourlyByDate.get(forecastDateKey(day.date)) ?? [],
+        precipitationByDate.get(forecastDateKey(day.date)) ?? []
       )).join("")}
     </div>
     <div class="weekly-weather-wide-hourly-stage" data-weekly-weather-wide-hourly-stage hidden>
@@ -232,8 +234,7 @@ function renderForecast(body, forecast) {
   `;
 }
 
-function renderDay(day, index, language = getCurrentLanguage(), threeHourlyForecasts = []) {
-  const date = new Date(day.date);
+function renderDay(day, index, language, threeHourlyForecasts, precipitationIntervals) {
   const sourceWeatherLabel = day.weather || getJmaWeeklyWeatherLabel(day.weatherCode) || "天気未取得";
   const weatherLabel = localizeText(sourceWeatherLabel, language);
   const dateLabel = formatWeeklyWeatherDateLabel(day.date, language);
@@ -241,8 +242,6 @@ function renderDay(day, index, language = getCurrentLanguage(), threeHourlyForec
   const temperatureUnavailableText = language === "en" ? "N/A" : temperatureUnavailableLabel;
   const highLabel = localizeText("最高", language);
   const lowLabel = localizeText("最低", language);
-  const precipitationLabel = localizeText("降水確率", language);
-  const precipitationText = language === "en" ? "Rain" : precipitationLabel;
   const temperature = day.maxTemperature === null && day.minTemperature === null
     ? `<span class="weekly-weather-temperature-empty" aria-label="${escapeHtml(temperatureUnavailableLabel)}">${escapeHtml(temperatureUnavailableText)}</span>`
     : `
@@ -255,7 +254,7 @@ function renderDay(day, index, language = getCurrentLanguage(), threeHourlyForec
         <b class="weekly-weather-low">${formatTemperature(day.minTemperature)}</b>
       </span>
     `;
-  const precipitation = day.precipitationProbability === null ? "－" : `${day.precipitationProbability}%`;
+  const showPrecipitationIntervals = day.precipitationProbability === null && precipitationIntervals.length > 0;
   const reliability = day.reliability
     ? `<span class="weekly-weather-reliability" aria-label="予報の信頼度 ${escapeHtml(day.reliability)}">${escapeHtml(day.reliability)}</span>`
     : "";
@@ -269,7 +268,7 @@ function renderDay(day, index, language = getCurrentLanguage(), threeHourlyForec
     : "";
 
   return `
-    <article class="weekly-weather-day${index === 0 ? " is-first" : ""}${threeHourlyForecasts.length ? " has-hourly" : ""}" role="listitem"${hourlyAttributes}>
+    <article class="weekly-weather-day${index === 0 ? " is-first" : ""}${threeHourlyForecasts.length ? " has-hourly" : ""}${showPrecipitationIntervals ? " has-precipitation-intervals" : ""}" role="listitem"${hourlyAttributes}>
       <div class="weekly-weather-day-summary">
         <header class="weekly-weather-day-heading">
           <div>${dayLabel}<time datetime="${escapeHtml(day.date)}">${escapeHtml(dateLabel)}</time></div>
@@ -280,14 +279,37 @@ function renderDay(day, index, language = getCurrentLanguage(), threeHourlyForec
         </div>
         <strong class="weekly-weather-label">${escapeHtml(weatherLabel)}</strong>
         <div class="weekly-weather-temperature">${temperature}</div>
-        <p class="weekly-weather-precipitation"><span aria-label="${escapeHtml(precipitationLabel)}">${escapeHtml(precipitationText)}</span><b>${escapeHtml(precipitation)}</b></p>
+        ${renderDayPrecipitation(day.precipitationProbability, showPrecipitationIntervals ? precipitationIntervals : [], language)}
       </div>
       ${threeHourlyForecasts.length ? renderThreeHourlyPanel(day, threeHourlyForecasts, language) : ""}
     </article>
   `;
 }
 
-function groupThreeHourlyForecastsByDate(forecasts = []) {
+function renderDayPrecipitation(probability, intervals, language) {
+  const label = localizeText("降水確率", language);
+  const text = language === "en" ? "Rain" : label;
+  const heading = `<span aria-label="${escapeHtml(label)}">${escapeHtml(text)}</span>`;
+  if (!intervals.length) {
+    const value = probability === null ? "－" : `${probability}%`;
+    return `<p class="weekly-weather-precipitation">${heading}<b>${escapeHtml(value)}</b></p>`;
+  }
+  return `
+    <div class="weekly-weather-precipitation is-periodic">
+      ${heading}
+      <ul class="weekly-weather-precipitation-periods">
+        ${intervals.map(({ dateTime, endTime, probability: value }) => {
+          const start = formatJapanHour(dateTime);
+          const end = formatJapanHour(endTime);
+          const period = `${start}–${end === "00" ? "24" : end}${language === "en" ? "" : "時"}`;
+          return `<li><span>${escapeHtml(period)}</span><b>${escapeHtml(`${value}%`)}</b></li>`;
+        }).join("")}
+      </ul>
+    </div>
+  `;
+}
+
+function groupForecastsByDate(forecasts = []) {
   const grouped = new Map();
   forecasts.forEach((forecast) => {
     const dateKey = forecastDateKey(forecast.dateTime);
@@ -378,13 +400,18 @@ function toggleThreeHourlyForecast(modal, toggle) {
 function formatThreeHourlyTime(value, language) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value ?? "");
-  const hour = new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    hour12: false,
-    hourCycle: "h23",
-    timeZone: "Asia/Tokyo"
-  }).format(date);
+  const hour = formatJapanHour(date);
   return language === "en" ? `${hour}:00` : `${Number(hour)}時`;
+}
+
+const japanHourFormatter = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Tokyo"
+});
+
+function formatJapanHour(value) {
+  return japanHourFormatter.format(new Date(value));
 }
 
 function formatThreeHourlyWind(forecast, language) {
