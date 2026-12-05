@@ -1,6 +1,6 @@
 import { setupGlassButtonPull } from "./glassButtonPull.js";
 import { SEGMENTED_PRESS_SELECTOR } from "./segmentedPress.js";
-import { beginSettingsRangePress } from "./settingsRangePress.js";
+import { beginGlassRangePress } from "./glassRangePress.js";
 import { GLASS_SWITCH_SELECTOR, setupGlassSwitches } from "./glassSwitch.js";
 
 const buttonScope = ":is(.warning-modal-panel, #map-utility-actions) button";
@@ -28,10 +28,10 @@ export function setupGlassControlInteractions(doc = document) {
   doc.addEventListener("pointerdown", (event) => {
     if (!event.isPrimary || event.button !== 0) return;
     suppressedClick = null;
-    const input = event.target.closest?.(".settings-glass-range > input");
+    const input = event.target.closest?.('.glass-range > input[type="range"]');
     if (input && !input.disabled) {
       releaseRange();
-      rangePress = beginSettingsRangePress(input, event);
+      rangePress = beginGlassRangePress(input, event);
       return;
     }
     const button = event.target.closest?.("button");
