@@ -5,6 +5,7 @@
   --lg-lens-shine: 1;
   --glisse-label: #fff;
   --glisse-selection-well: rgb(0 0 0 / 0.25);
+  --glisse-selection-edge: transparent;
   --glisse-selected-label: color-mix(in srgb, #0091ff, #fff 18%);
   --glisse-segment-lens: transparent;
   --glisse-lens-drop: transparent;
@@ -13,18 +14,15 @@
 html[data-theme="light"] :where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
   --lg-lens-shine: -1.5;
   --glisse-label: rgb(0 0 0 / 0.88);
-  --glisse-selection-well: rgb(0 0 0 / 0.1);
+  --glisse-selection-well: var(--segmented-indicator-background);
+  --glisse-selection-edge: var(--segmented-indicator-border);
   --glisse-selected-label: color-mix(in srgb, #0088ff, #000 8%);
   --glisse-light-field: rgb(252 252 252 / 0.5);
   --glisse-segment-lens: rgb(0 0 0 / 0.03);
   --glisse-lens-drop: rgb(0 0 0 / 0.11);
 }
 
-/* Glisse's icon Tab Bar uses a grey field with a darker selection well.
-   Keep the width and anchors shared with the map's summary panel. */
 #main-tabs {
-  --glisse-tab-field: rgb(110 110 110 / 0.35);
-  --glisse-tab-finish: blur(3px) brightness(1.1) saturate(1.7);
   --tab-shell-gap: 0px;
 }
 
@@ -32,19 +30,12 @@ html:not([data-theme="light"]) #main-tabs {
   --glisse-segment-lens: rgb(255 255 255 / 0.055);
 }
 
-html[data-theme="light"] #main-tabs {
-  --glisse-tab-field: var(--glisse-light-field);
-  --glisse-tab-finish: blur(3px) saturate(1.95);
-}
-
 html[data-theme="light"] :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
   background: var(--glisse-light-field);
 }
 
-html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #main-tabs {
-  background: var(--glisse-tab-field) !important;
-  -webkit-backdrop-filter: var(--glisse-tab-finish) !important;
-  backdrop-filter: var(--glisse-tab-finish) !important;
+html[data-theme] .mobile-dock-content .mobile-dock-segmented {
+  box-shadow: none;
 }
 
 #main-tabs::before {
@@ -55,11 +46,11 @@ html:not([data-surface-appearance="opaque"], [data-surface-appearance="transluce
   opacity: 1;
 }
 
-html #main-tabs::after,
-html[data-theme] #main-tabs.is-dragging::after,
-html :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)::before,
-html[data-theme] :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider).is-dragging::before {
-  border-color: transparent;
+html:root #main-tabs::after,
+html:root #main-tabs.is-dragging::after,
+html:root :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)::before,
+html:root :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider).is-dragging::before {
+  border-color: var(--glisse-selection-edge);
   background: var(--glisse-selection-well);
   box-shadow: none;
   -webkit-backdrop-filter: none;
