@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createBaseMapTileLoader, planBaseMapPrefetch } from "../src/map/baseMapTiles.js";
+import { createBaseMapTileLoader, getCoarsestRenderedTileZoom, planBaseMapPrefetch } from "../src/map/baseMapTiles.js";
 import { baseMapTileManifest as manifest } from "../src/map/data/baseMapTileManifest.js";
 
 const url = key => `meteoscope-basemap://tiles/${key}.pbf`;
@@ -60,4 +60,18 @@ await bounded.prefetch(bounds,8);
 assert.equal(warmed.length,Math.min(6,candidates.length));
 await bounded({url:url(candidates[0])});
 assert.equal(warmed.length,Math.min(6,candidates.length),"a prefetched tile needs no foreground request");
+const focusTiles = planBaseMapPrefetch(bounds, 8, { visible: true });
+assert.ok(focusTiles.length);
+assert.ok(focusTiles.every(key => !candidates.includes(key)), "Destination and adjacent tiles are separate");
+const focusRequests = [];
+const focusLoader = createBaseMapTileLoader(async target => { focusRequests.push(target); return reply(); }, "http://localhost");
+await focusLoader.prefetchVisible(bounds, 8);
+await focusLoader({ url: url(focusTiles[0]) });
+assert.equal(focusRequests.length, focusTiles.length, "Destination tiles are ready when the camera requests them");
+const tileManager = {
+  getRenderableIds: () => ["8", "7"],
+  getTileByID: id => ({ tileID: { canonical: { z: Number(id) } } })
+};
+assert.equal(getCoarsestRenderedTileZoom({ style: { tileManagers: { basemap: tileManager } } }, "basemap"), 7);
+assert.equal(getCoarsestRenderedTileZoom({}, "basemap"), null);
 console.log("Basemap cache transfer, eviction, deduplication, cancellation and bounded prefetch passed.");

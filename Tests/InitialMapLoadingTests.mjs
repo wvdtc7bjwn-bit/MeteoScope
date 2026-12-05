@@ -142,27 +142,95 @@ overview.fitJapanOverview();
 assert.equal(overviewFits.length, 2, "Resizing must preserve a manually focused map");
 
 const locationCameraCalls = [];
+let cameraZoom = 3;
+let renderedTileZoom = 3;
+let cameraIdle;
+let endCameraFlight;
+let checkCameraPaint;
 const locationCamera = {
+  AbortController,
+  INITIAL_GEOMETRY_SOURCE_IDS: [],
+  INITIAL_GEOMETRY_LAYER_IDS: [],
+  MUNICIPALITY_SOURCE_ID: "municipalities",
   showJapanOverview: true,
+  satelliteGlobePreviousView: null,
+  initialLocationPrefetch: null,
+  maplibregl: {},
   map: {
-    getZoom: () => 3,
-    flyTo: (view) => locationCameraCalls.push(view.duration)
+    getZoom: () => cameraZoom,
+    getContainer: () => mapContainer,
+    flyTo(view) {
+      endCameraFlight?.();
+      locationCameraCalls.push(view);
+      cameraIdle = new Promise(resolve => { endCameraFlight = resolve; });
+    },
+    stop: () => endCameraFlight(),
+    on: (_event, listener) => { checkCameraPaint = listener; },
+    off: () => { checkCameraPaint = null; }
   },
+  registerBaseMapProtocol: () => ({
+    prefetchVisible: async () => {}
+  }),
   getFocusOffset: () => [0, 0],
-  waitForBasemapPaint: () => locationCameraCalls.push("wait for paint"),
+  getFlatMapFocusBounds: () => ({}),
+  whenCameraIdle: () => cameraIdle,
+  getCoarsestRenderedTileZoom: () => renderedTileZoom,
   viewportFocus: { clear() {} },
   customization: { controls: { cameraSpeed: "normal" } },
   cameraDuration: (_speed, duration) => duration,
-  window: {}
+  window: { setTimeout, clearTimeout }
 };
-runInNewContext(weatherMap.slice(
-  weatherMap.indexOf("  function flyToLocation("),
-  weatherMap.indexOf("  function setWorldEarthquakeMapZoom(")
-), locationCamera);
-locationCamera.flyToLocation([139.7671, 35.6812], { waitForBasemap: true });
-locationCamera.flyToLocation([139.7671, 35.6812]);
-assert.deepEqual(locationCameraCalls, [0, "wait for paint", 850],
-  "The first location focus loads the destination directly and waits for its paint. Manual focus keeps its animation.");
+runInNewContext(
+  weatherMap.slice(weatherMap.indexOf("  function flyToLocation("), weatherMap.indexOf("  function setWorldEarthquakeMapZoom("))
+  + weatherMap.slice(weatherMap.indexOf("\nfunction clampNumber("), weatherMap.indexOf("\nfunction createBaseStyle(")),
+  locationCamera
+);
+
+function simulateLocationFrames(view, start, end, tilesKeepUp) {
+  for (let time = start; time <= end; time += 16) {
+    const progress = view.easing(time / view.duration);
+    cameraZoom = 3 + (view.zoom - 3) * progress;
+    if (tilesKeepUp) renderedTileZoom = Math.floor(cameraZoom);
+    checkCameraPaint();
+    if (progress === 1) return time;
+  }
+  return null;
+}
+
+const firstFocus = locationCamera.flyToLocation([139.7671, 35.6812], { prefetchBasemap: true });
+await new Promise(setImmediate);
+const firstView = locationCameraCalls[0];
+assert.equal(firstView.zoom, 8.2);
+assert.equal(firstView.easing(0), 0);
+const reached = simulateLocationFrames(firstView, 16, 1800, true);
+assert.ok(reached >= 1650 && reached < 1700, "A ready basemap completes the flight at its normal speed");
+await firstFocus;
+assert.equal(locationCameraCalls.length, 1, "A ready basemap uses one continuous flight");
+
+async function startDelayedFocus() {
+  cameraZoom = 3;
+  renderedTileZoom = 3;
+  locationCamera.showJapanOverview = true;
+  const pending = locationCamera.flyToLocation([139.7671, 35.6812], { prefetchBasemap: true });
+  await new Promise(setImmediate);
+  return { pending, view: locationCameraCalls.at(-1) };
+}
+const delayedFocus = await startDelayedFocus();
+assert.ok(delayedFocus.view.easing(300 / delayedFocus.view.duration) < 0.002,
+  "The camera does not jump ahead after a long frame");
+assert.equal(simulateLocationFrames(delayedFocus.view, 316, 2200, false), null);
+assert.ok(cameraZoom > 4.5 && cameraZoom < 5.2, "The camera slows before enlarging coarse tiles further");
+renderedTileZoom = Math.floor(cameraZoom);
+assert.ok(simulateLocationFrames(delayedFocus.view, 2208, 5000, true) > 2200);
+await delayedFocus.pending;
+assert.equal(locationCameraCalls.length, 2, "The same flight continues after the map catches up");
+
+const supersededFocus = await startDelayedFocus();
+locationCamera.flyToLocation([135.5, 34.7]);
+await supersededFocus.pending;
+assert.equal(locationCameraCalls.length, 4, "A newer camera action cancels an unfinished startup flight");
+assert.equal(locationCameraCalls.at(-1).duration, 850);
+assert.equal(locationCameraCalls.at(-1).easing, undefined);
 
 assert.match(app, /monitorInitialMapLoad\(weatherMap\.whenReady\(\)\)/);
 assert.match(app, /monitorInitialMapLoad\(Promise\.resolve\(\)\.then\(\(\) => weatherMap\.retryInitialLoad\(\)\)\)/);
@@ -172,7 +240,7 @@ assert.match(app, /loader\.hidden = true/);
 assert.match(app, /function showInitialMapLoadingError\(reset = false\)/);
 assert.match(app, /function startLocationWatchOnLaunch\(\)/);
 assert.match(app, /requestAndFocusCurrentPosition\(\{ announceLoading: false, setBusy: false, initialFocus: true \}\)/);
-assert.match(app, /flyToLocation\(coordinates, \{ waitForBasemap: options\.initialFocus \}\)/);
+assert.match(app, /flyToLocation\(coordinates, \{ prefetchBasemap: options\.initialFocus \}\)/);
 assert.match(app, /void startLocationWatchOnLaunch\(\)/);
 
 assert.match(weatherMap, /registerWorldTileProtocol\(maplibregl\)/);
