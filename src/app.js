@@ -128,6 +128,7 @@ import { CommunityReportClient } from "./domain/communityReportClient.js";
 import { openCommunityReportModal, setupCommunityReportModal } from "./ui/communityReportModal.js";
 import { setupWorldTyphoonTargetModal, updateWorldTyphoonTargetPicker } from "./ui/worldTyphoonTargetModal.js";
 import { yieldToMainThread, yieldAfterPaint } from "./scheduling.js";
+import { waitForSegmentedArrival } from "./ui/segmentedPress.js";
 import { setupLongPressButton } from "./ui/longPressButton.js";
 import { setupEarthquakeLongPressHint } from "./ui/earthquakeLongPressHint.js";
 import { setupMapUtilityMenu } from "./ui/mapUtilityMenu.js";
@@ -2543,6 +2544,10 @@ if (layerId === "river") {
     tabAutoFocusSettled = (async () => {
       // Prepare the cached map before moving the camera. Otherwise large
       // geometry transfers start in the middle of the focus animation.
+      const eewActive = tabId === "earthquake"
+        && (getDisplayedEewEvents().some((event) => !event.isCancel) || continuedEewWaves.length);
+      const arrival = !eewActive && waitForSegmentedArrival();
+      if (arrival) await arrival;
       await yieldAfterPaint();
       await yieldAfterPaint();
       if (generation !== tabAutoFocusGeneration || activeTab !== tabId) return;
@@ -2754,9 +2759,13 @@ if (layerId === "river") {
     scheduledMapRenderFrame = window.requestAnimationFrame(async () => {
       scheduledMapRenderFrame = 0;
       if (generation !== mapRenderGeneration || activeTab !== tabId) return;
+      const liveAlert = displayData?.eewEvents?.length || displayData?.tsunami?.isActive;
+      const arrival = !liveAlert && waitForSegmentedArrival();
+      if (arrival) await arrival;
+      if (generation !== mapRenderGeneration || activeTab !== tabId) return;
       // Earthquake polygons can be large. Let the deferred summary panel paint
       // before preparing them, and discard work superseded during that yield.
-      if (tabId === "earthquake") await yieldAfterPaint();
+      if (arrival || tabId === "earthquake") await yieldAfterPaint();
       if (generation !== mapRenderGeneration || activeTab !== tabId) return;
       weatherMap?.renderData(tabId, displayData);
       if (tabId === "earthquake" && tsunamiCoastFocusPending) focusPendingTsunamiCoast(displayData);
