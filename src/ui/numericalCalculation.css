@@ -1,7 +1,5 @@
 /* Keep the workspace header and close control above the global notice ticker. */
 #numerical-calculation-modal { z-index: 9300; }
-/* Override the shared mobile glass rule only in this reading workspace. */
-#numerical-calculation-modal .warning-modal-panel.numerical-calculation-panel { display: flex; flex-direction: column; width: min(1100px, 100%); max-height: calc(100dvh - 36px); padding: 0; overflow: hidden; border-radius: var(--modal-card-radius); background: var(--modal-surface) !important; color: var(--modal-foreground); box-shadow: none !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .numerical-calculation-body { overflow-y: auto; padding: 18px 22px 28px; color: var(--modal-foreground); }
 .numerical-calculation-body p { line-height: 1.65; font-size: 14px; }
 .numerical-intro, .numerical-description, .numerical-sources { color: var(--modal-muted); }

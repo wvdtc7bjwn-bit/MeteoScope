@@ -3,10 +3,10 @@ import { createLens } from "../vendor/glisse/lens.ts";
 // Keep the boundary between the two rail colors legible under the small lens.
 const optics = { strength: 0.38, dispersion: 0.2, depth: 2, dome: 5, splay: 0.5, paintsLight: true };
 
-export function showSettingsRangeLens(surface, lift) {
-  const thumb = surface.querySelector(".settings-glass-range-thumb");
-  const base = surface.querySelector(".settings-glass-range-bed");
-  const magnified = surface.querySelector(".settings-glass-range-magnified");
+export function showGlassRangeLens(surface, lift) {
+  const thumb = surface.querySelector(".glass-range-thumb");
+  const base = surface.querySelector(".glass-range-bed");
+  const magnified = surface.querySelector(".glass-range-magnified");
   const view = surface.ownerDocument.defaultView;
   const lens = createLens(thumb, magnified, optics, base);
   let frame = 0;

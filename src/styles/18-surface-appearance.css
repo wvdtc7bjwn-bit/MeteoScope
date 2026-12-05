@@ -1,24 +1,109 @@
-/* The summary and navigation share the same glass in standard appearance. */
+/* Standard glass takes its tint and edge from the summary dock. */
+:root {
+  --ui-glass-tint: rgb(110 110 110 / .35);
+  --ui-glass-finish: brightness(1.1) saturate(1.7);
+  --ui-standard-fill: var(--glass-shell-static-background);
+  --ui-standard-filter: none;
+  --ui-standard-modal-filter: none;
+  --ui-standard-card: #363b44;
+  --ui-standard-muted: #bdc3cc;
+}
+
+html[data-theme="light"] {
+  --ui-glass-tint: rgb(252 252 252 / .5);
+  --ui-glass-finish: saturate(1.95);
+  --ui-standard-card: #f1f3f6;
+  --ui-standard-muted: #526171;
+}
+
 @supports ((backdrop-filter: blur(3px)) or (-webkit-backdrop-filter: blur(3px))) {
   :root {
-    --ui-dock-fill: rgb(110 110 110 / .35);
-    --ui-dock-filter: blur(3px) brightness(1.1) saturate(1.7);
+    --ui-standard-fill: var(--ui-glass-tint);
+    --ui-standard-filter: blur(3px) var(--ui-glass-finish);
+    --ui-standard-reading-finish: saturate(.65) brightness(.55);
+    --ui-standard-reading-filter: blur(16px) var(--ui-standard-reading-finish);
+    --ui-standard-modal-filter: blur(30px) var(--ui-standard-reading-finish);
+    --ui-standard-clock-filter: blur(3px) saturate(.75) brightness(.42);
   }
   html[data-theme="light"] {
-    --ui-dock-fill: rgb(252 252 252 / .5);
-    --ui-dock-filter: blur(3px) saturate(1.95);
+    --ui-standard-reading-finish: saturate(.8);
+    --ui-standard-clock-filter: var(--ui-standard-filter);
+  }
+  @media (max-width: 800px), (max-height: 600px) {
+    :root { --ui-standard-modal-filter: var(--ui-standard-reading-filter); }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    :root, html[data-theme="light"] {
-      --ui-dock-fill: var(--glass-shell-static-background);
-      --ui-dock-filter: none;
+    :root {
+      --ui-standard-fill: var(--glass-shell-static-background);
+      --ui-standard-filter: none;
+      --ui-standard-reading-filter: none;
+      --ui-standard-modal-filter: none;
+      --ui-standard-clock-filter: none;
     }
   }
-  html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) :is(#main-tabs, #mobile-context-dock) {
-    background: var(--ui-dock-fill) !important;
-    backdrop-filter: var(--ui-dock-filter) !important;
-    -webkit-backdrop-filter: var(--ui-dock-filter) !important;
-  }
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) :is(
+  #main-tabs, #mobile-context-dock, #sidebar, #clock, #map-utility-actions,
+  .warning-modal-panel, .hypocenter-date-wheel-sheet
+) {
+  border-color: var(--glass-border);
+  background: var(--ui-standard-fill) !important;
+  backdrop-filter: var(--ui-standard-shell-filter, var(--ui-standard-filter)) !important;
+  -webkit-backdrop-filter: var(--ui-standard-shell-filter, var(--ui-standard-filter)) !important;
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #clock {
+  /* Inset the rim so it doesn't change the width of the clock readout. */
+  --ui-standard-shell-filter: var(--ui-standard-clock-filter, none);
+  outline: 1px solid var(--glass-border);
+  outline-offset: -1px;
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #sidebar {
+  --ui-standard-shell-filter: var(--ui-standard-reading-filter, none);
+}
+
+/* A document uses the same tint as the dock, with Glisse Modal's softer
+   backdrop so map labels don't compete with the text inside the panel. */
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) :is(
+  .warning-modal-panel, .hypocenter-date-wheel-sheet
+) {
+  --ui-standard-shell-filter: var(--ui-standard-modal-filter) var(--lg-filter,);
+  --modal-frame-radius: clamp(26px, 7vw, 36px);
+  --modal-shell-radius: var(--modal-frame-radius);
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) .disaster-dashboard-modal .warning-modal-backdrop {
+  background: var(--modal-backdrop-bg);
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) .warning-modal .warning-modal-panel {
+  --modal-card-solid: var(--ui-standard-card);
+  --modal-muted: var(--ui-standard-muted);
+  --modal-divider: color-mix(in srgb, var(--modal-foreground) 16%, transparent);
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) .warning-modal-panel :is(.warning-modal-close, .settings-navigation-back) {
+  --ui-standard-modal-button: var(--modal-control-surface);
+  background: var(--ui-standard-modal-button) !important;
+  border-color: var(--modal-control-border) !important;
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) .warning-modal-panel :is(.warning-modal-close, .settings-navigation-back):is(:hover, :focus-visible) {
+  --ui-standard-modal-button: color-mix(in srgb, var(--modal-control-surface), var(--modal-foreground) 10%);
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #settings-modal :is(
+  .settings-navigation-icon, .settings-overview-icon, .settings-navigation-row:hover
+) {
+  background: color-mix(in srgb, var(--settings-ink) 9%, transparent);
+}
+
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #settings-modal :is(.settings-navigation-icon, .settings-overview-icon),
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #settings-modal .settings-filter input::placeholder {
+  color: var(--settings-muted);
+  opacity: 1;
 }
 
 /* Explicit preferences override the standard appearance of app surfaces. */
@@ -71,13 +156,17 @@ html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaqu
   --modal-control-surface: var(--modal-card) !important;
 }
 
-/* A nested opaque header/footer would mask the selected modal material.
-   Keep the surface on the shell to avoid stacking translucent backgrounds. */
-html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaque"]) .warning-modal-panel :is(
-  .settings-modal-header, .warning-modal-head, .warning-chat-composer
-) { background: transparent !important; }
-html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaque"]) .warning-modal-panel > :is([class$="-body"], .feedback-form) {
+/* Paint the outer shell once. Inner cards retain their own readable surfaces. */
+.warning-modal-panel :is(.settings-modal-header, .warning-modal-head, .warning-chat-composer),
+.warning-modal-panel > :is([class$="-body"], .feedback-form) {
   background: transparent !important;
+}
+
+/* Glisse Modal softens the scroll edge just below its fixed title bar. */
+@media (prefers-contrast: no-preference) and (prefers-reduced-transparency: no-preference) {
+  html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) .warning-modal-panel [data-glisse-scrolled] {
+    mask-image: linear-gradient(to bottom, transparent, #000 14px);
+  }
 }
 
 .settings-surface-range { display: grid; gap: 8px; margin: 8px 0 24px; }

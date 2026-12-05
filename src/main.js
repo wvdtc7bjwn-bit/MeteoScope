@@ -2,10 +2,12 @@ import { createWeatherApp } from "./app.js";
 import { setupRuntimeDiagnostics } from "./runtimeDiagnostics.js";
 import { setupSegmentedPressFeedback } from "./ui/segmentedPress.js";
 import { setupGlassControlInteractions } from "./ui/glassControlInteractions.js";
+import { setupGlisseModals } from "./ui/glisseModals.js";
 
 setupRuntimeDiagnostics();
 setupSegmentedPressFeedback();
 setupGlassControlInteractions();
+setupGlisseModals();
 registerAppServiceWorker(import.meta.env.BASE_URL);
 setupConnectionStatus();
 const app = createWeatherApp();

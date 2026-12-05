@@ -2,7 +2,7 @@ import { createBackdropLens, createLens } from "../vendor/glisse/lens.ts";
 import { fitSelectionRim } from "../vendor/glisse/selection.ts";
 import { createSpring } from "../vendor/glisse/spring.ts";
 import { glassPullScale } from "./glassPullMotion.js";
-import { readTabIndicatorOffset } from "./segmentedPress.js";
+import { readSegmentIndicatorOffset } from "./segmentedPress.js";
 
 // Glisse's Tab Bar and Segmented Control use separate surfaces for the
 // rail, the lifted glass and the ink. Keep the real buttons as hit targets.
@@ -61,27 +61,26 @@ function drawLabels(root, labels, ink, tabBar) {
   labels.replaceChildren(layer);
 }
 
-export function showSegmentedGlisse(root, growthX, growthY) {
+export function showSegmentedGlisse(root, growthX, growthY, { travelling = false } = {}) {
   const document = root.ownerDocument;
   const view = document.defaultView;
   if (!view || view.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return null;
 
   const tabBar = root.id === "main-tabs";
   const earthquakeTab = tabBar ? root.querySelector('button[data-tab="earthquake"]') : null;
-  if (root.closest(".is-switch-changing")) return null;
+  if (!travelling && root.closest(".is-switch-changing")) return null;
   const activeLens = activeLenses.get(root);
-  if (tabBar && activeLens) {
-    activeLens.press();
+  if (activeLens) {
+    if (!travelling) activeLens.press();
     return activeLens;
   }
-  activeLens?.destroy();
 
   const pseudo = tabBar ? "::after" : "::before";
   const bounds = root.getBoundingClientRect();
   const vertical = tabBar && bounds.height > bounds.width;
   const tabOffsetProperty = vertical ? "--tab-indicator-y" : "--tab-indicator-x";
   const readTransform = (style) => new view.DOMMatrixReadOnly(style.transform === "none" ? undefined : style.transform);
-  const getOffset = (style) => tabBar ? readTabIndicatorOffset(style, vertical) : readTransform(style).m41;
+  const getOffset = (style) => readSegmentIndicatorOffset(style, vertical);
   const initial = view.getComputedStyle(root, pseudo);
   const width = parseFloat(initial.width);
   const height = parseFloat(initial.height);
@@ -141,25 +140,32 @@ export function showSegmentedGlisse(root, growthX, growthY) {
     activeLenses.delete(root);
   };
 
-  const paint = () => {
-    if (!root.isConnected || document.hidden || root.closest(".is-switch-changing")
-      || (tabBar && root.hasAttribute("data-tab-travel"))) {
+  const schedulePaint = () => {
+    if (frame) return;
+    frame = view.requestAnimationFrame(() => {
+      frame = 0;
+      paint();
+    });
+  };
+  const paint = (indicator = view.getComputedStyle(root, pseudo)) => {
+    const travelling = root.hasAttribute("data-tab-travel");
+    if (disposed) return;
+    if (!root.isConnected || document.hidden || (!travelling && root.closest(".is-switch-changing"))) {
       destroy();
       return;
     }
-    const indicator = view.getComputedStyle(root, pseudo);
     const nextOffset = getOffset(indicator);
-    if (tabBar) {
+    if (tabBar || travelling) {
       // Follow the same transition as the flat indicator through presses,
       // rapid retargets and release. Lift has its own independent spring.
       offset = nextOffset;
-      target = parseFloat(indicator.getPropertyValue(tabOffsetProperty)) || 0;
+      target = tabBar ? parseFloat(indicator.getPropertyValue(tabOffsetProperty)) || 0 : nextOffset;
     } else if (nextOffset !== target) {
       target = nextOffset;
       slideSpring.set(target, root.classList.contains("is-dragging"));
     }
     const arrived = Math.abs(target - offset) <= 0.15;
-    if (releasing && arrived) {
+    if (!travelling && releasing && arrived) {
       // Keep the lifted rim visible until the tab underneath it is reached.
       if (!settling) settleLift();
       else if (lift < 0.002 && Math.abs(stretch) < 0.002) {
@@ -173,10 +179,20 @@ export function showSegmentedGlisse(root, growthX, growthY) {
       destroy();
       return;
     }
-    const amount = unit(lift);
-    const [pullX, pullY] = glassPullScale(stretch);
-    const sx = (1 + growthX * amount / width) * pullX;
-    const sy = (1 + growthY * amount / height) * pullY;
+    let amount = unit(lift);
+    let [sx, sy] = glassPullScale(stretch);
+    if (travelling) {
+      // Use the animated shape as well as the position of the CSS indicator.
+      const arrival = readTransform(indicator);
+      sx = (parseFloat(indicator.scale) || 1) * arrival.a;
+      sy = arrival.d;
+      amount = root.hasAttribute("data-tab-travel-settling")
+        ? unit((sy - 1) / parseFloat(indicator.getPropertyValue("--segmented-travel-grow-y")))
+        : unit(0.55 + (sy - 1) * 3);
+    } else {
+      sx *= 1 + growthX * amount / width;
+      sy *= 1 + growthY * amount / height;
+    }
     const transform = `translate3d(${vertical ? 0 : offset}px, ${vertical ? offset : 0}px, 0) scale(${sx}, ${sy})`;
     const currentShape = `${indicator.width}/${indicator.height}/${indicator.borderRadius}`;
     const currentPose = `${indicator.left}/${indicator.top}/${transform}`;
@@ -200,14 +216,14 @@ export function showSegmentedGlisse(root, growthX, growthY) {
       probe.style.transform = transform;
       probe.style.setProperty("--lg-lift-y", sy);
     }
-    if (lift !== paintedLift) {
+    if (amount !== paintedLift) {
       probe.style.setProperty("--lg-lift", amount);
-      const under = unit((lift - 0.5) / 0.5);
+      const under = unit((amount - 0.5) / 0.5);
       probe.style.setProperty("--lg-under", under);
-      probe.style.setProperty("--lg-rest", unit(1 - lift / 0.5));
+      probe.style.setProperty("--lg-rest", unit(1 - amount / 0.5));
       backdrop?.update(under);
     }
-    if (!visible && lift > 0.01) {
+    if (!visible && amount > 0.01) {
       lens.update(amount);
       lens.setActive(true);
       if (ink.style.filter) {
@@ -216,12 +232,12 @@ export function showSegmentedGlisse(root, growthX, growthY) {
       }
     } else if (visible) {
       if (currentShape !== shape) lens.refit();
-      if (currentPose !== pose || lift !== paintedLift) lens.update(amount);
+      if (currentPose !== pose || amount !== paintedLift) lens.update(amount);
     }
     shape = currentShape;
     pose = currentPose;
-    paintedLift = lift;
-    frame = view.requestAnimationFrame(paint);
+    paintedLift = amount;
+    if (!travelling) schedulePaint();
   };
 
   const controls = {
@@ -231,6 +247,16 @@ export function showSegmentedGlisse(root, growthX, growthY) {
       liftSpring.tune(576, 44.2);
       liftSpring.set(1);
       stretchSpring.tune(576, 44.2);
+      slideSpring?.set(offset, true);
+      slideSpring?.tune(2500, 94);
+      schedulePaint();
+    },
+    paintTravel(indicator) {
+      if (frame) {
+        view.cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      paint(indicator);
     },
     setPull(amount) {
       if (amount === stretchTarget) return;
@@ -247,13 +273,12 @@ export function showSegmentedGlisse(root, growthX, growthY) {
       stretchSpring.tune(230, 23.7);
       controls.setPull(0);
       slideSpring?.tune(1024, 58.9);
-      if (!tabBar) settleLift();
     },
     destroy
   };
   activeLenses.set(root, controls);
   root.setAttribute("data-segmented-glisse", "");
-  controls.press();
+  if (!travelling) controls.press();
   try {
     paint();
   } catch (error) {

@@ -86,6 +86,8 @@ export interface LensOptions {
   bezel?: boolean;
   /** The most `depth` comes to, in px, when it's a share of the lens. */
   maxDepth?: number;
+  /** Limit the displacement map's pixel count for large panels. */
+  maxMapPixels?: number;
   /**
    * Whether the light on the rim comes and goes with how far the lens bends
    * (its `amount`), as a lens that lifts off glass and settles back into it,
@@ -897,7 +899,8 @@ function fit(glass: HTMLElement, options: LensOptions, sized: HTMLElement = glas
   const bends = !flat(glass);
   const reach = bends ? bent : 0;
   const shine = options.paintsLight ? 0 : options.shine === undefined ? page : Math.sign(page) * options.shine;
-  const density = Math.min(devicePixelRatio || 1, 2);
+  const density = Math.min(devicePixelRatio || 1, 2,
+    options.maxMapPixels ? Math.sqrt(options.maxMapPixels / (width * height)) : Infinity);
   // Glass that paints its own light uses only where the map bends, which is
   // the same on any page.
   const theme = page < 0 && !options.paintsLight ? LIGHT : DARK;
