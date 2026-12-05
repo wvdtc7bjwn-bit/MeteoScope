@@ -1,3 +1,13 @@
+export function hasReadyMapGeometry(map, sourceIds, layerIds) {
+  try {
+    return sourceIds.every(id => map.getSource(id) && map.isSourceLoaded(id))
+      && layerIds.every(id => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
+  } catch {
+    // Style/source metadata may not yet have been installed.
+    return false;
+  }
+}
+
 // A render event is emitted after MapLibre paints. Only the required basemap
 // sources gate startup; optional imagery and world geometry must not gate it.
 export function waitForInitialMapGeometry(map, {
@@ -30,16 +40,7 @@ export function waitForInitialMapGeometry(map, {
       onState(ready ? "paint-ready" : reason);
       resolve(ready);
     };
-    const ready = () => {
-      if (visibilityTarget?.hidden || contextLost) return false;
-      try {
-        return sourceIds.every(id => map.getSource(id) && map.isSourceLoaded(id))
-          && layerIds.every(id => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
-      } catch {
-        // Style/source metadata may not yet have been installed.
-        return false;
-      }
-    };
+    const ready = () => !visibilityTarget?.hidden && !contextLost && hasReadyMapGeometry(map, sourceIds, layerIds);
     const requestPaint = () => {
       if (settled || !ready()) return;
       if (!sourcesReady) {

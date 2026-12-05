@@ -165,6 +165,7 @@ const projectionContext = vm.createContext({
   satelliteGlobePreviousView: null,
   satelliteGlobeFitZoom: null,
   basemapTransition: null,
+  initialLocationPrefetch: null,
   satelliteSky: { setVisible: visible => skyVisibility.push(visible) },
   HIMAWARI_SUBSATELLITE_POINT: [140.7, 0],
   getCameraView: () => previousView,
