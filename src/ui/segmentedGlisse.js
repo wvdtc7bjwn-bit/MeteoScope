@@ -1,5 +1,5 @@
 import { createBackdropLens, createLens } from "../vendor/glisse/lens.ts";
-import { fitSelection } from "../vendor/glisse/selection.ts";
+import { fitSelectionRim } from "../vendor/glisse/selection.ts";
 import { createSpring } from "../vendor/glisse/spring.ts";
 import { glassPullScale } from "./glassPullMotion.js";
 import { readTabIndicatorOffset } from "./segmentedPress.js";
@@ -156,7 +156,7 @@ export function showSegmentedGlisse(root, growthX, growthY) {
       target = parseFloat(indicator.getPropertyValue(tabOffsetProperty)) || 0;
     } else if (nextOffset !== target) {
       target = nextOffset;
-      slideSpring.set(target);
+      slideSpring.set(target, root.classList.contains("is-dragging"));
     }
     const arrived = Math.abs(target - offset) <= 0.15;
     if (releasing && arrived) {
@@ -191,7 +191,7 @@ export function showSegmentedGlisse(root, growthX, growthY) {
       probe.style.width = indicator.width;
       probe.style.height = indicator.height;
       probe.style.borderRadius = indicator.borderRadius;
-      fitSelection(probe, false);
+      fitSelectionRim(probe);
       backdrop?.refit();
     }
     if (currentPose !== pose) {

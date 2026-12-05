@@ -242,7 +242,6 @@ html[data-theme="light"] :is(
 
   .mobile-dock-segmented::before,
   html[data-theme="light"] .mobile-dock-segmented::before {
-    box-shadow: var(--glass-shell-shadow);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
