@@ -4209,10 +4209,10 @@ if (layerId === "river") {
   }
 
   async function startLocationWatchOnLaunch() {
-    await requestAndFocusCurrentPosition({ announceLoading: false, setBusy: false });
+    await requestAndFocusCurrentPosition({ announceLoading: false, setBusy: false, initialFocus: true });
   }
 
-  async function requestAndFocusCurrentPosition({ announceLoading, setBusy, flyTo = true }) {
+  async function requestAndFocusCurrentPosition({ announceLoading, setBusy, flyTo = true, initialFocus = false }) {
     if (!navigator.geolocation) {
       currentLocationInfo = {
         status: "error",
@@ -4237,7 +4237,7 @@ if (layerId === "river") {
     locationRequest = (async () => {
       try {
         const position = await requestCurrentPosition();
-        await applyCurrentPosition(position, { forceResolve: true, flyTo });
+        await applyCurrentPosition(position, { forceResolve: true, flyTo, initialFocus });
         if (locationWatchId === null) startLocationWatch({ announceLoading: false });
       } catch (error) {
         currentLocationInfo = buildCurrentLocationError(error);
@@ -4277,7 +4277,7 @@ if (layerId === "river") {
     locationWatchId = navigator.geolocation.watchPosition(
       (position) => {
         const shouldFocus = !launchOptions.initialView && !hasFocusedInitialLocation && Boolean(getPositionCoordinates(position));
-        applyCurrentPosition(position, { flyTo: shouldFocus }).catch((error) => {
+        applyCurrentPosition(position, { flyTo: shouldFocus, initialFocus: shouldFocus }).catch((error) => {
           console.warn("[MeteoScope] current location watch update failed", error);
         });
       },
@@ -4310,7 +4310,7 @@ if (layerId === "river") {
     weatherMap?.showCurrentLocation(coordinates, position.coords.accuracy);
     if (options.flyTo) {
       hasFocusedInitialLocation = true;
-      weatherMap?.flyToLocation(coordinates);
+      weatherMap?.flyToLocation(coordinates, { waitForBasemap: options.initialFocus });
     }
 
     const fix=normalizeLocationFix({accuracy:position.coords.accuracy,positionTimestamp:position.timestamp});
