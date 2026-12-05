@@ -82,6 +82,9 @@ export function createBaseMapTileLoader(fetcher = globalThis.fetch, origin = glo
     return { data: entry.data.slice(0), ...(entry.cacheControl ? { cacheControl: entry.cacheControl } : {}) };
   }
   load.cancelPrefetch = () => { prefetchController?.abort(); prefetchController = null; };
+  load.prefetchVisible = (bounds, zoom, signal) => Promise.allSettled(
+    planBaseMapPrefetch(bounds, zoom, { visible: true }).map(async key => obtain(key, signal))
+  );
   load.prefetch = async (bounds, zoom) => {
     load.cancelPrefetch();
     const keys = planBaseMapPrefetch(bounds, zoom).filter(key => !memory.has(key) && !inFlight.has(key)).slice(0, MAX_PREFETCH_TILES);
@@ -106,7 +109,7 @@ export function registerBaseMapProtocol(maplibre) {
   return loader;
 }
 
-export function planBaseMapPrefetch(bounds, zoom) {
+export function planBaseMapPrefetch(bounds, zoom, { visible = false } = {}) {
   if (!bounds || !Number.isFinite(zoom)) return [];
   const [west, south, east, north] = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
   if (![west, south, east, north].every(Number.isFinite) || east <= west || east - west >= 360 || north < south) return [];
@@ -115,9 +118,10 @@ export function planBaseMapPrefetch(bounds, zoom) {
   const tileY = lat => Math.max(0, Math.min(n - 1, Math.floor((1 - Math.asinh(Math.tan(Math.max(-85.05112878, Math.min(85.05112878, lat)) * Math.PI / 180)) / Math.PI) / 2 * n)));
   const left = tileX(west), right = tileX(east), top = tileY(north), bottom = tileY(south);
   if (right - left > 32 || bottom - top > 32) return [];
+  const margin = visible ? 0 : 1;
   const keys = new Map(), centerX = (left + right) / 2, centerY = (top + bottom) / 2;
-  for (let x = left - 1; x <= right + 1; x++) for (let y = Math.max(0, top - 1); y <= Math.min(n - 1, bottom + 1); y++) {
-    if (x >= left && x <= right && y >= top && y <= bottom) continue;
+  for (let x = left - margin; x <= right + margin; x++) for (let y = Math.max(0, top - margin); y <= Math.min(n - 1, bottom + margin); y++) {
+    if (!visible && x >= left && x <= right && y >= top && y <= bottom) continue;
     const key = `${z}/${((x % n) + n) % n}/${y}`;
     if (availableTiles.has(key)) keys.set(key, (x - centerX) ** 2 + (y - centerY) ** 2);
   }
@@ -131,6 +135,17 @@ export function createMunicipalitySource(vector = VECTOR_BASE_MAP_ENABLED) {
 }
 export function baseMapSourceLayer(name, vector = VECTOR_BASE_MAP_ENABLED) {
   return vector ? { "source-layer": name } : {};
+}
+export function getCoarsestRenderedTileZoom(map, sourceId) {
+  // The source can still be loading even when a suitable parent is painted.
+  // Use MapLibre's render list when available and fall back to paint readiness.
+  const manager = map.style?.tileManagers?.[sourceId];
+  let coarsest = Infinity;
+  for (const id of manager?.getRenderableIds?.() ?? []) {
+    const zoom = manager.getTileByID?.(id)?.tileID?.canonical?.z;
+    if (Number.isFinite(zoom)) coarsest = Math.min(coarsest, zoom);
+  }
+  return Number.isFinite(coarsest) ? coarsest : null;
 }
 export function municipalityStateTarget(areaCode, corrected, vector = VECTOR_BASE_MAP_ENABLED) {
   return {

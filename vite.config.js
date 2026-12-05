@@ -12,6 +12,7 @@ import { onRequest as handleJmaDisasterCasesRequest } from "./functions/api/jma-
 import { onRequest as handleJmaUpperAirArchiveRequest } from "./functions/api/jma-upper-air-archive.js";
 import { findLatestUpperAirObservation } from "./functions/api/upper-air.js";
 import { buildGfsSubsetUrl, getLatestGfsCycle, parseGfsPointProfile, normalizeGfsCoordinates } from "./functions/api/gfs-profile.js";
+import { baseMapTileManifest } from "./src/map/data/baseMapTileManifest.js";
 
 const cloudflareApiTarget = process.env.METEOSCOPE_API_TARGET || "https://meteoscope.pages.dev";
 
@@ -419,6 +420,18 @@ function baseMapPreloadHints() {
   return {
     name: "meteoscope-base-map-preload-hints",
     configResolved(config) { vectorEnabled = config.env.VITE_MAP_GEOMETRY === "vector"; },
+    configureServer(server) {
+      if (!vectorEnabled) return;
+      const { version, tiles } = baseMapTileManifest;
+      const tilePaths = new Set(tiles.map(key => `/data/base-map-tiles/${version}/${key}.pbf`));
+      server.middlewares.use((request, response, next) => {
+        if (tilePaths.has((request.url ?? "").split("?", 1)[0])) {
+          // Use the same cache policy as Pages for versioned tiles.
+          response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        }
+        next();
+      });
+    },
     transformIndexHtml(html) {
       if (!vectorEnabled) return html;
       return html.replace(/<link rel="preload" as="fetch" href="[^"<>]*data\/(?:jma-weather-warning-municipalities-map|japan-prefectures-map|jma-weather-warning-municipality-fixes)\.geojson" crossorigin\s*\/>/g, "");
