@@ -3,7 +3,6 @@ import { createMapMenuDisclosure } from "./mapMenuDisclosure.js";
 const layerToggleControllers = new Map();
 
 let updateWeatherDistributionToggle = () => {};
-let toggleWeatherDistributionToggle = () => {};
 let updateEarthquakeLayerToggle = () => {};
 let updateCommonLayerToggle = () => {};
 
@@ -13,7 +12,6 @@ function setupLayerChoiceToggle({
   toggleId,
   choicesId,
   choiceSelector,
-  dockPickerSelector = "",
   closedLabel,
   openLabel,
   onChoice
@@ -28,17 +26,10 @@ function setupLayerChoiceToggle({
 
   const choiceButtons = [...choices.querySelectorAll(choiceSelector)];
 
-  const syncDockPickerState = (open) => {
-    if (!dockPickerSelector) return;
-    document.querySelector(dockPickerSelector)?.setAttribute("aria-expanded", String(open));
-  };
-
   const disclosure = createMapMenuDisclosure(root, toggle, choices, {
     closedLabel,
     openLabel,
-    relatedTrigger: dockPickerSelector,
-    trailing: true,
-    onChange: syncDockPickerState
+    trailing: true
   });
   choiceButtons.forEach((choice) => {
     choice.addEventListener("pointerdown", (event) => event.stopPropagation());
@@ -51,7 +42,6 @@ function setupLayerChoiceToggle({
 
   const controller = {
     close: disclosure.close,
-    toggle: disclosure.toggle,
     update: ({ visible = false, isSelected = () => false, isAvailable } = {}) => {
       root.hidden = !visible;
       if (!visible && !choices.hidden) controller.close();
@@ -62,7 +52,6 @@ function setupLayerChoiceToggle({
         const stateAttribute = choice.getAttribute("role") === "switch" ? "aria-checked" : "aria-pressed";
         choice.setAttribute(stateAttribute, String(selected));
       });
-      syncDockPickerState(disclosure.open);
     }
   };
   layerToggleControllers.set(key, controller);
@@ -80,7 +69,6 @@ export function setupWeatherDistributionToggle({ onChange }) {
     toggleId: "weather-distribution-toggle-button",
     choicesId: "weather-distribution-toggle-choices",
     choiceSelector: "[data-weather-distribution-mode]",
-    dockPickerSelector: "[data-weather-distribution-picker]",
     closedLabel: "天気分布予報の種類を選択",
     openLabel: "天気分布予報の種類を閉じる",
     onChoice: (choice) => {
@@ -92,15 +80,10 @@ export function setupWeatherDistributionToggle({ onChange }) {
     visible,
     isSelected: (choice) => choice.dataset.weatherDistributionMode === activeMode
   });
-  toggleWeatherDistributionToggle = controller.toggle;
 }
 
 export function syncWeatherDistributionToggle(options) {
   updateWeatherDistributionToggle(options);
-}
-
-export function toggleWeatherDistributionPicker() {
-  toggleWeatherDistributionToggle();
 }
 
 export function setupEarthquakeLayerToggle({

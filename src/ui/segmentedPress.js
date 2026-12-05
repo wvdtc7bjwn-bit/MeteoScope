@@ -5,20 +5,35 @@ export const SEGMENTED_PRESS_SELECTOR = "#main-tabs, .mobile-dock-segmented, .am
 const GLISSE_GROWTH_X = 24;
 const GLISSE_GROWTH_Y = 16;
 const GLISSE_HOLD_MS = 150;
+const ARRIVAL_CLEANUP_MS = 240;
 const MAX_PULL_GROWTH = 8;
 
-export function readTabIndicatorOffset(style, vertical) {
-  const [x, y] = style.translate.split(" ");
-  return parseFloat(vertical ? y : x) || 0;
+export function readSegmentIndicatorOffset(style, vertical = false) {
+  const [x, y] = style.translate?.match(/calc\([^)]*\)|\S+/g) ?? [];
+  const translation = vertical ? y : x;
+  if (!translation) return 0;
+  // The day and ranking controls can combine a percentage with a pixel gap.
+  const size = parseFloat(vertical ? style.height : style.width);
+  const lengths = translation.match(/[+-]?\s*[\d.]+(?:px|%)/g) ?? [];
+  return lengths.reduce((offset, value) => {
+    const amount = parseFloat(value.replace(/\s/g, ""));
+    return offset + (value.endsWith("%") ? amount * size / 100 : amount);
+  }, 0);
 }
 
-function distantTabButtons(root, button) {
-  if (root.id !== "main-tabs" || !button) return null;
-  const tabs = [...root.querySelectorAll(".tab-button:not([hidden])")];
-  const from = tabs.findIndex((tab) => tab.classList.contains("active"));
-  const to = tabs.indexOf(button);
-  return from >= 0 && to >= 0 && Math.abs(to - from) > 1 ? tabs : null;
+export function isSegmentButtonActive(button) {
+  return button.classList.contains("active")
+    || button.getAttribute("aria-selected") === "true"
+    || button.getAttribute("aria-pressed") === "true";
 }
+
+const visibleButtons = (element) => [...element.querySelectorAll(":scope > button:not([hidden])")];
+const indicatorPseudo = (element) => element.id === "main-tabs" ? "::after" : "::before";
+const arrivalProgress = "--segmented-travel-arrival-progress";
+const travelProperties = [
+  "--segmented-travel-delay", "--segmented-travel-continuation", "--segmented-travel-offset",
+  "--segmented-travel-from", "--segmented-travel-to", arrivalProgress
+];
 
 export function createSegmentDrag(buttons, originButton, startCoordinate, axis = "x") {
   const positions = buttons.map((button) => {
@@ -57,41 +72,120 @@ export function setupSegmentedPressFeedback(doc = document) {
   let press = null, timer = null, observer = null;
   let glass = null;
   let travel = null;
-  const clearTravel = () => {
+  let lensModule;
+  const loadLens = () => lensModule ??= import("./segmentedGlisse.js").catch(() => {
+    // The flat indicator remains available and a later press can retry.
+    lensModule = null;
+  });
+  const roots = scope => [ ...(scope.matches(SEGMENTED_PRESS_SELECTOR) ? [scope] : []), ...scope.querySelectorAll(SEGMENTED_PRESS_SELECTOR) ];
+  const highlightTravelButton = (motion, button) => {
+    if (motion.highlight === button) return;
+    motion.highlight?.removeAttribute("data-tab-travel-highlight");
+    button.setAttribute("data-tab-travel-highlight", "");
+    motion.highlight = button;
+  };
+  const unmarkTravel = ({ element, highlight }) => {
+    highlight?.removeAttribute("data-tab-travel-highlight");
+    element.removeAttribute("data-tab-travel");
+    element.removeAttribute("data-tab-travel-settling");
+    for (const property of travelProperties) element.style.removeProperty(property);
+  };
+  const clearTravel = (keepLens = false) => {
     if (!travel) return;
     view.cancelAnimationFrame(travel.frame);
-    travel.highlight?.removeAttribute("data-tab-travel-highlight");
-    travel.element.removeAttribute("data-tab-travel");
+    if (travel.settleTimer !== undefined) view.clearTimeout(travel.settleTimer);
+    unmarkTravel(travel);
+    if (!keepLens) travel.lens?.destroy();
     travel = null;
   };
-  const startTravel = (element, buttons) => {
-    const vertical = element.offsetHeight > element.offsetWidth;
-    const centers = buttons.map((button) => vertical
-      ? button.offsetTop + button.offsetHeight / 2
-      : button.offsetLeft + button.offsetWidth / 2);
-    const motion = { element, highlight: null, frame: 0 };
-    travel = motion;
-    element.setAttribute("data-tab-travel", "");
-    const paintHighlight = () => {
-      const indicator = view.getComputedStyle(element, "::after");
-      const center = readTabIndicatorOffset(indicator, vertical)
-        + parseFloat(vertical ? indicator.top : indicator.left)
-        + parseFloat(vertical ? indicator.height : indicator.width) / 2;
-      let index = 0;
-      for (let next = 1; next < centers.length; next += 1) {
-        if (Math.abs(center - centers[next]) < Math.abs(center - centers[index])) index = next;
-      }
-      const highlight = buttons[index];
-      if (highlight !== motion.highlight) {
-        motion.highlight?.removeAttribute("data-tab-travel-highlight");
-        highlight.setAttribute("data-tab-travel-highlight", "");
-        motion.highlight = highlight;
-      }
-      motion.frame = view.requestAnimationFrame(paintHighlight);
+  const startTravel = (element, buttons, destinationIndex, duration, origin, lens) => {
+    const { scope, index, started } = press;
+    const tabBar = element.id === "main-tabs";
+    const vertical = tabBar && element.offsetHeight > element.offsetWidth;
+    const buttonCenters = (items) => items.map((button) => vertical
+      ? button.offsetTop + button.offsetHeight / 2 : button.offsetLeft + button.offsetWidth / 2);
+    const readIndicator = (root) => view.getComputedStyle(root, indicatorPseudo(root));
+    const indicatorCenter = (indicator) => readSegmentIndicatorOffset(indicator, vertical)
+      + parseFloat(vertical ? indicator.top : indicator.left)
+      + parseFloat(vertical ? indicator.height : indicator.width) / 2;
+    const arrivalRadius = (button) => Math.min(42, (vertical ? button.offsetHeight : button.offsetWidth) / 2);
+    const motion = {
+      element, buttons, centers: buttonCenters(buttons), destinationIndex,
+      radius: arrivalRadius(buttons[destinationIndex]), highlight: null, frame: 0, lens
     };
-    paintHighlight();
+    travel = motion;
+    if (tabBar) {
+      // Animate from the painted position even when a style or layout change
+      // would otherwise make the browser jump to the new tab's CSS offset.
+      element.style.setProperty("--segmented-travel-from", origin);
+      element.style.setProperty("--segmented-travel-to", vertical ? "0px var(--tab-indicator-y)" : "var(--tab-indicator-x) 0px");
+    }
+    const attachTravelLens = () => {
+      if (!doc.createElement || motion.lens) return;
+      const { element } = motion;
+      loadLens().then((module) => {
+        if (module && travel === motion && motion.element === element && element.isConnected) {
+          motion.lens = module.showSegmentedGlisse(element, GLISSE_GROWTH_X, GLISSE_GROWTH_Y, { travelling: true });
+        }
+      }).catch(() => {
+        // Keep the CSS animation if the moving lens is unavailable.
+      });
+    };
+    element.setAttribute("data-tab-travel", "");
+    attachTravelLens();
+    const paintTravel = () => {
+      const elapsed = view.performance.now() - started;
+      if (!motion.element.isConnected) {
+        const replacement = roots(scope)[index];
+        const replacements = replacement ? visibleButtons(replacement) : [];
+        if (tabBar || motion.settleTimer !== undefined || elapsed >= duration || replacements.length !== buttons.length
+          || !replacements.every((button, i) => button.textContent === buttons[i].textContent)) {
+          clearTravel();
+          return;
+        }
+        // Content can re-render on release. Resume from the last drawn point
+        // while the new row already has its committed selection underneath.
+        if (press?.element === motion.element && press.travelling) press.element = replacement;
+        unmarkTravel(motion);
+        motion.lens?.destroy();
+        motion.lens = null;
+        motion.element = replacement;
+        motion.buttons = replacements;
+        motion.centers = buttonCenters(replacements);
+        motion.radius = arrivalRadius(replacements[destinationIndex]);
+        motion.highlight = null;
+        replacement.style.setProperty("--segmented-travel-offset", `${motion.center - indicatorCenter(readIndicator(replacement))}px`);
+        replacement.style.setProperty("--segmented-travel-delay", `${-elapsed}ms`);
+        replacement.style.setProperty("--segmented-travel-continuation",
+          `segmented-travel-resume ${duration - elapsed}ms cubic-bezier(0.18, 0.55, 0.38, 1) both`);
+        replacement.setAttribute("data-tab-travel", "");
+        attachTravelLens();
+      }
+      if (motion.settleTimer === undefined && elapsed >= duration + 100) {
+        finishTravel();
+        if (travel !== motion) return;
+      }
+      const indicator = readIndicator(motion.element);
+      if (motion.settleTimer === undefined) {
+        const { centers, radius } = motion;
+        motion.center = indicatorCenter(indicator);
+        const distance = Math.abs(motion.center - centers[destinationIndex]);
+        if (distance < radius) {
+          motion.element.style.setProperty(arrivalProgress, (1 - distance / radius).toFixed(3));
+        } else if (motion.element.style.getPropertyValue(arrivalProgress)) {
+          motion.element.style.removeProperty(arrivalProgress);
+        }
+        let closest = 0;
+        for (let next = 1; next < centers.length; next += 1) {
+          if (Math.abs(motion.center - centers[next]) < Math.abs(motion.center - centers[closest])) closest = next;
+        }
+        highlightTravelButton(motion, motion.buttons[closest]);
+      }
+      motion.lens?.paintTravel(indicator);
+      motion.frame = view.requestAnimationFrame(paintTravel);
+    };
+    paintTravel();
   };
-  const roots = scope => [ ...(scope.matches(SEGMENTED_PRESS_SELECTOR) ? [scope] : []), ...scope.querySelectorAll(SEGMENTED_PRESS_SELECTOR) ];
   const updatePressShape = () => {
     const { element, width, height, dx, dy } = press;
     if (!(width > 0 && height > 0)) return;
@@ -105,21 +199,42 @@ export function setupSegmentedPressFeedback(doc = document) {
   };
   const markPressed = (element) => {
     if (element.closest(".is-switch-changing")) return;
-    const indicator = view.getComputedStyle(element, element.id === "main-tabs" ? "::after" : "::before");
+    const indicator = view.getComputedStyle(element, indicatorPseudo(element));
     press.width = parseFloat(indicator.width);
     press.height = parseFloat(indicator.height);
     updatePressShape();
     element.setAttribute("data-segmented-press", "");
     if (!doc.createElement || press.reduceMotion) return;
     const currentPress = press;
-    import("./segmentedGlisse.js").then(({ showSegmentedGlisse }) => {
-      if (press === currentPress && press?.element === element && element.isConnected) {
-        glass = showSegmentedGlisse(element, GLISSE_GROWTH_X, GLISSE_GROWTH_Y);
+    loadLens().then((module) => {
+      if (module && press === currentPress && press.element === element && element.isConnected) {
+        glass = module.showSegmentedGlisse(element, GLISSE_GROWTH_X, GLISSE_GROWTH_Y);
         glass?.setPull(press.pull);
       }
     }).catch(() => {
       // The flat indicator remains available if the optical layer cannot load.
     });
+  };
+  const liftTravelPress = () => {
+    const keepLens = !press.element.closest(".is-switch-changing");
+    if (keepLens) glass = travel.lens ?? glass;
+    clearTravel(keepLens);
+    press.travelling = false;
+    markPressed(press.element);
+  };
+  const finishTravel = () => {
+    const { element, buttons, destinationIndex } = travel;
+    if (!isSegmentButtonActive(buttons[destinationIndex])) {
+      clearTravel();
+    } else if (press?.down && press.travelling && press.element === element) {
+      liftTravelPress();
+    } else {
+      // Give the arrival a visible frame even if a map redraw skipped the end of the slide.
+      element.style.setProperty(arrivalProgress, "1");
+      element.setAttribute("data-tab-travel-settling", "");
+      highlightTravelButton(travel, buttons[destinationIndex]);
+      travel.settleTimer = view.setTimeout(clearTravel, ARRIVAL_CLEANUP_MS);
+    }
   };
   const unmarkPressed = (element) => {
     element.removeAttribute("data-segmented-press");
@@ -137,30 +252,39 @@ export function setupSegmentedPressFeedback(doc = document) {
   const start = (target, kind, contact) => {
     const button = target?.closest?.("button");
     const element = target?.closest?.(SEGMENTED_PRESS_SELECTOR);
-    if (!element || (button?.disabled && !button.matches('.active, [aria-pressed="true"], [aria-selected="true"]'))) return;
+    if (!element || (button?.disabled && !isSegmentButtonActive(button))) return;
     if (press?.element === element && press.down) return;
     clear();
     const scope = element.closest("#main-tabs, #mobile-context-dock, #sidebar") ?? element.parentElement;
     const index = roots(scope).indexOf(element);
     const reduceMotion = Boolean(view.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
-    const travelButtons = !reduceMotion && distantTabButtons(element, button);
+    const buttons = !reduceMotion && kind !== "keyboard" && button ? visibleButtons(element) : [];
+    const from = buttons.findIndex(isSegmentButtonActive);
+    const destination = buttons.indexOf(button);
+    const indicator = from >= 0 && destination >= 0 && Math.abs(destination - from) > 1
+      ? view.getComputedStyle(element, indicatorPseudo(element)) : null;
+    const duration = parseFloat(indicator?.getPropertyValue("--segmented-slide-duration"));
+    const origin = indicator?.translate;
     press = {
-      element, scope, index, kind, reduceMotion, travelling: Boolean(travelButtons),
+      element, scope, index, kind, reduceMotion, travelling: duration > 0,
       contactId: contact?.pointerId ?? contact?.identifier, x: contact?.clientX, y: contact?.clientY,
       dx: 0, dy: 0, pull: 0, down: true, started: view.performance.now()
     };
-    if (travel?.element === element) {
-      clearTravel();
+    let continuingLens = null;
+    if (travel) {
+      const restart = travel.element === element && press.travelling;
+      if (restart) continuingLens = travel.lens;
+      clearTravel(restart);
       // Flush the previous animation before a second, fast tap restarts it.
-      if (press.travelling) view.getComputedStyle(element, "::after").animationName;
+      if (restart) view.getComputedStyle(element, indicatorPseudo(element)).animationName;
     }
-    if (travelButtons) startTravel(element, travelButtons);
+    if (press.travelling) startTravel(element, buttons, destination, duration, origin, continuingLens);
     else markPressed(element);
     // A tap can rebuild the dock. Carry the brief feedback to the same row in
     // the replacement DOM instead of dropping it before the user can see it.
     if (view.MutationObserver) {
       observer = new view.MutationObserver(() => {
-        if (!press || press.element.isConnected) return;
+        if (!press || press.travelling || press.element.isConnected) return;
         const replacement = roots(press.scope)[press.index];
         if (replacement) {
           glass?.destroy();
@@ -174,22 +298,23 @@ export function setupSegmentedPressFeedback(doc = document) {
     }
   };
   const trackPull = (kind, contact) => {
-    // The tab bar carries the same lifted capsule to every tab.
-    if (!press?.down || press.element.id === "main-tabs" || press.reduceMotion ||
+    if (!press?.down || press.reduceMotion ||
       press.kind !== kind || !contact ||
       press.contactId !== (contact.pointerId ?? contact.identifier)) return;
     const dx = contact.clientX - press.x;
     const dy = contact.clientY - press.y;
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
-    press.dx = dx;
-    press.dy = dy;
+    const flatDrag = press.element.id !== "main-tabs" && press.element.classList.contains("is-dragging");
+    press.dx = flatDrag ? 0 : dx;
+    press.dy = flatDrag ? 0 : dy;
     if (!press.travelling) updatePressShape();
   };
   const release = () => {
     if (!press || !press.down) return;
     press.down = false;
+    const elapsed = view.performance.now() - press.started;
     const minimum = glass || press.travelling || press.element.classList.contains("is-dragging") ? 0 : 180;
-    timer = view.setTimeout(clear, Math.max(0, minimum - (view.performance.now() - press.started)));
+    timer = view.setTimeout(clear, Math.max(0, minimum - elapsed));
   };
   doc.addEventListener("pointerdown", event => {
     if (event.isPrimary === false || (event.pointerType === "mouse" && event.button !== 0)) return;
@@ -198,22 +323,24 @@ export function setupSegmentedPressFeedback(doc = document) {
   // Some sliders consume the move while dragging, so read it in capture.
   doc.addEventListener("pointermove", event => trackPull("pointer", event), true);
   doc.addEventListener("pointermove", () => {
-    if (!press?.down || !press.travelling || !press.element.classList.contains("is-dragging")) return;
-    // Once the existing tab gesture becomes a drag, lift the normal lens.
-    press.travelling = false;
-    clearTravel();
-    markPressed(press.element);
+    if (!press?.down || !press.element.classList.contains("is-dragging")) return;
+    const resetPull = press.element.id !== "main-tabs" && (press.dx || press.dy);
+    if (resetPull) press.dx = press.dy = 0;
+    if (press.travelling) liftTravelPress();
+    else if (resetPull) updatePressShape();
   });
   doc.addEventListener("animationend", event => {
-    if (event.target === travel?.element && event.animationName === "main-tab-travel" && event.pseudoElement === "::after") {
-      clearTravel();
-    }
+    if (!travel || event.target !== travel.element || event.pseudoElement !== indicatorPseudo(travel.element)) return;
+    // A held destination takes over from the moving indicator on arrival.
+    if (event.animationName === "segmented-travel" && travel.settleTimer === undefined) finishTravel();
+    if (event.animationName === "segmented-travel-settle") clearTravel();
   });
+  const cancel = () => { clear(); clearTravel(); };
   doc.addEventListener("pointerup", release, true);
-  doc.addEventListener("pointercancel", clear, true);
+  doc.addEventListener("pointercancel", cancel, true);
   // Touch events also reach disabled selected controls on iOS Safari.
   doc.addEventListener("touchstart", event => {
-    if (event.touches.length !== 1) { clear(); return; }
+    if (event.touches.length !== 1) { cancel(); return; }
     start(event.target, "touch", event.touches[0]);
   }, { capture: true, passive: true });
   doc.addEventListener("touchmove", (event) => {
@@ -224,7 +351,7 @@ export function setupSegmentedPressFeedback(doc = document) {
     }
   }, { capture: true, passive: false });
   doc.addEventListener("touchend", release, true);
-  doc.addEventListener("touchcancel", clear, true);
+  doc.addEventListener("touchcancel", cancel, true);
   doc.addEventListener("keydown", event => {
     if (!event.repeat && [" ", "Enter"].includes(event.key)) start(event.target, "keyboard");
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -242,10 +369,9 @@ export function setupSegmentedPressFeedback(doc = document) {
     selection.click();
   }, true);
   doc.addEventListener("keyup", event => { if ([" ", "Enter"].includes(event.key)) release(); }, true);
-  view.addEventListener("blur", clear);
+  view.addEventListener("blur", cancel);
   doc.addEventListener("visibilitychange", () => {
     if (!doc.hidden) return;
-    clear();
-    clearTravel();
+    cancel();
   });
 }
