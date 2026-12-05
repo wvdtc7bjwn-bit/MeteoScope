@@ -1,26 +1,21 @@
 /* Glisse's button field and menu frost, on the existing map controls. */
 [data-map-glass-control] {
-  --map-glass-fill: rgb(110 110 110 / 0.35);
+  --map-glass-fill: var(--ui-glass-tint);
   --map-glass-soften: blur(3px);
   --map-glass-rim-shine: 0.24;
   --map-glass-edge: rgb(255 255 255 / 0.2);
-  --lg-finish: brightness(1.1) saturate(1.7);
+  --lg-finish: var(--ui-glass-finish);
 }
 
 html[data-theme="light"] [data-map-glass-control] {
-  --map-glass-fill: rgb(252 252 252 / 0.5);
   --map-glass-rim-shine: 0.35;
   --map-glass-edge: rgb(14 32 53 / 0.18);
-  --lg-finish: saturate(1.95);
 }
 
-section[data-map-glass-control]:not(.collapsed) {
-  --map-glass-fill: rgb(24 31 43 / 0.8);
-  --map-glass-soften: blur(12px);
-}
-
-html[data-theme="light"] section[data-map-glass-control]:not(.collapsed) {
-  --map-glass-fill: rgb(250 251 253 / 0.88);
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) section[data-map-glass-control]:not(.collapsed) {
+  --map-glass-fill: var(--ui-standard-fill);
+  --map-glass-soften: var(--ui-standard-filter);
+  --map-glass-edge: var(--glass-border);
 }
 
 html[data-surface-appearance="translucent"] #map-area [data-map-glass-control] {

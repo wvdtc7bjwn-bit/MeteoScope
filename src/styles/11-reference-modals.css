@@ -815,7 +815,7 @@ html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices 
   --modal-close-size: 44px;
   color: var(--modal-foreground);
   background: var(--modal-surface);
-  border-radius: 18px;
+  border-radius: var(--modal-frame-radius, 18px);
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -956,9 +956,6 @@ html[data-theme="light"] .warning-modal .warning-modal-panel {
   box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-}
-@media (max-width: 800px) {
-  .warning-modal .warning-modal-panel { border-radius: 18px; }
 }
 
 focal-mechanism .focal-mechanism-source-switch {

@@ -19,12 +19,9 @@ assert.match(app, /setupWeatherDistributionToggle/);
 assert.match(app, /snowfall-distribution/);
 assert.match(distribution, /snowfall:\s*\{\s*element: "s3",\s*label: "降雪量",\s*usesForecastPeriod: true/s);
 assert.match(app, /syncWeatherDistributionToggle/);
-assert.match(app, /toggleWeatherDistributionPicker/);
 assert.match(app, /visible: tab\?\.id === "radar" && Boolean\(weatherDistributionMode\)/);
-assert.match(panel, /aria-label="天気分布予報"/);
-assert.match(panel, /data-weather-distribution-picker/);
-assert.doesNotMatch(panel, /event\.target\.closest\("\[data-weather-distribution-picker\]"\)\) return;/,
-  "the picker button must still participate in slider gestures");
+assert.match(panel, /data-radar-overlay="weather-distribution" aria-label="天気分布予報"[^\n]+weatherDistributionEnabled \? " disabled" : ""/);
+assert.doesNotMatch(panel, /data-weather-distribution-picker/);
 assert.match(panel, /const isWeatherDistribution = Boolean\(weatherDistributionMode\);/);
 assert.match(panel, /state\.weatherDistribution \?\? state\.data\?\.weatherDistribution/);
 assert.match(panel, /\$\{distributionLabel\}の時刻を選択/);
@@ -35,13 +32,11 @@ assert.doesNotMatch(panel, />気温分布<\/button>/);
 assert.match(toggle, /data-weather-distribution-mode/);
 
 assert.match(toggle, /pointerdown/);
-assert.match(toggle, /toggleWeatherDistributionPicker/);
 assert.match(toggle, /if \(!root \|\| !toggle \|\| !choices\) return null;/);
 
 console.log("Weather distribution dock and map picker: OK");
 
-// Exercise the actual delegated slider and overlay handlers together. The
-// selected distribution button has a second job: a plain tap opens its picker.
+// Exercise the actual delegated slider and overlay handlers together.
 class Node {
   constructor(kind, parent = null) {
     this.kind = kind; this.parent = parent; this.dataset = {}; this.attributes = new Map(); this.listeners = new Map();
@@ -57,7 +52,6 @@ class Node {
   removeAttribute(name) { this.attributes.delete(name); }
   closest(selector) {
     if (this.kind === "button" && (selector === "button" || selector === ".mobile-dock-segmented button"
-      || selector === "[data-weather-distribution-picker]" && this.hasAttribute("data-weather-distribution-picker")
       || selector === "[data-radar-overlay]" && this.dataset.radarOverlay)) return this;
     if (this.kind === "segment" && selector === ".mobile-dock-segmented") return this;
     return this.parent?.closest(selector) ?? null;
@@ -67,7 +61,7 @@ class Node {
   getBoundingClientRect() { return { left: this.offsetLeft, width: this.offsetWidth }; }
   hasPointerCapture() { return false; }
   setPointerCapture() {}
-  click() { this.parent.parent.emit("click", { target: this, isTrusted: false }); }
+  click() { if (!this.disabled) this.parent.parent.emit("click", { target: this, isTrusted: false }); }
   emit(name, properties) {
     const event = { type: name, pointerId: 1, pointerType: "touch", button: 0, isTrusted: true,
       preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() { this.stopped = true; }, ...properties };
@@ -127,6 +121,26 @@ layersContext.syncCommonLayerToggle({ visible: false });
 assert.equal(commonLayers.hidden, true);
 assert.equal(commonLayerChoices.hidden, true);
 
+const distributionLayers = new Node("root");
+const distributionLayerToggle = new Node("button", distributionLayers);
+const distributionLayerChoices = new Node("choices", distributionLayers);
+distributionLayerChoices.buttons = ["weather", "temperature", "snowfall"].map(mode => {
+  const choice = new Node("button", distributionLayerChoices);
+  choice.dataset.weatherDistributionMode = mode;
+  return choice;
+});
+layerElements["weather-distribution-toggle"] = distributionLayers;
+layerElements["weather-distribution-toggle-button"] = distributionLayerToggle;
+layerElements["weather-distribution-toggle-choices"] = distributionLayerChoices;
+const distributionChanges = [];
+layersContext.setupWeatherDistributionToggle({ onChange: mode => distributionChanges.push(mode) });
+layersContext.syncWeatherDistributionToggle({ visible: true, activeMode: "weather" });
+assert.equal(distributionLayerChoices.hidden, true, "showing the weather distribution keeps its choices closed");
+distributionLayerToggle.emit("click", {});
+assert.equal(distributionLayerChoices.hidden, false, "the map's layer button opens the choices");
+distributionLayerChoices.buttons[1].emit("click", {});
+assert.deepEqual(distributionChanges, ["temperature"]);
+
 const earthquakeChoices = [...index.matchAll(/<button\b[^>]*data-earthquake-(map-layer|distribution-presentation)="([^"]+)"[^>]*>/g)];
 assert.equal(earthquakeChoices.length, 6);
 assert.ok(earthquakeChoices.every(([markup]) => markup.includes('role="switch"') && markup.includes('aria-checked="false"')));
@@ -170,17 +184,17 @@ for (const trailing of [false, true]) {
   assert.equal(end.contentOpacity, 1);
 }
 
-function sliderFixture() {
+function sliderFixture(selected = "weather-distribution") {
   const root = new Node("root"), segment = new Node("segment", root), doc = new Node("document"), win = new Node("window");
-  const frames = new Map(); let sequence = 0, opened = 0;
+  const frames = new Map(); let sequence = 0;
   const changed = [];
   win.requestAnimationFrame = fn => { frames.set(++sequence, fn); return sequence; };
   win.cancelAnimationFrame = id => frames.delete(id);
   segment.buttons = ["radar", "weather-distribution", "weather-chart", "satellite", "lightning"].map((mode, index) => {
     const button = new Node("button", segment); button.offsetLeft = index * 100; button.offsetWidth = 100;
     button.dataset.radarOverlay = mode;
-    button.setAttribute("aria-pressed", String(index === 1)); button.classList.toggle("active", index === 1);
-    if (index === 1) { button.setAttribute("data-weather-distribution-picker", ""); delete button.dataset.radarOverlay; }
+    button.disabled = mode === selected;
+    button.setAttribute("aria-pressed", String(button.disabled)); button.classList.toggle("active", button.disabled);
     return button;
   });
   doc.getElementById = id => id === "mobile-context-dock" ? root : null;
@@ -191,23 +205,25 @@ function sliderFixture() {
   vm.runInContext(panel.slice(panel.indexOf("function setupSegmentedControls(root)"), panel.indexOf("export function setupMobileDockSegmentedControls")), ctx);
   vm.runInContext(panel.slice(panel.indexOf("export function setupRadarOverlayToggle("), panel.indexOf("export function setupWeatherChartControls(")).replace("export function", "function"), ctx);
   ctx.setupSegmentedControls(root);
-  ctx.setupRadarOverlayToggle({ onChange: mode => changed.push(mode), onWeatherDistributionPicker: () => opened++ });
+  ctx.setupRadarOverlayToggle({ onChange: mode => changed.push(mode) });
   const send = (name, x, source = segment.buttons[1]) => root.emit(name, { target: source, clientX: x });
-  return { buttons: segment.buttons, changed, opened: () => opened, send };
+  return { buttons: segment.buttons, segment, changed, send };
 }
 for (const [x, mode] of [[50, "radar"], [250, "weather-chart"], [350, "satellite"], [450, "lightning"]]) {
   const f = sliderFixture(); f.send("pointerdown", 150); f.send("pointermove", x); f.send("pointerup", x);
   f.send("click", x);
   assert.deepEqual(f.changed, [mode], `slide from distribution to ${mode} commits once`);
-  assert.equal(f.opened(), 0, "a slide must not open the picker");
 }
-const tap = sliderFixture(); tap.send("pointerdown", 150); tap.send("pointerup", 150); tap.send("click", 150);
-assert.equal(tap.opened(), 1, "a tap opens the picker once despite the native compatibility click");
+const entry = sliderFixture("radar");
+entry.send("pointerdown", 150); entry.send("pointerup", 150); entry.send("click", 150);
+assert.deepEqual(entry.changed, ["weather-distribution"], "a tap switches from rain radar once");
+const tap = sliderFixture();
+tap.send("pointerdown", 150, tap.segment); tap.send("pointerup", 150, tap.segment); tap.send("click", 150, tap.segment);
+assert.deepEqual(tap.changed, [], "tapping the selected distribution leaves the current overlay alone");
 const returned = sliderFixture(); returned.send("pointerdown", 150); returned.send("pointermove", 350); returned.send("pointerup", 150); returned.send("click", 150);
-assert.equal(returned.opened(), 0, "sliding back to the selected distribution does not open its picker");
 assert.equal(returned.changed.length, 0);
 const cancelled = sliderFixture(); cancelled.send("pointerdown", 150); cancelled.send("pointermove", 350); cancelled.send("pointercancel", 350);
-assert.equal(cancelled.opened(), 0); assert.equal(cancelled.changed.length, 0);
+assert.equal(cancelled.changed.length, 0);
 assert.equal(cancelled.buttons[1].getAttribute("aria-pressed"), "true");
 const offCenter = sliderFixture(); offCenter.send("pointerdown", 195); offCenter.send("pointermove", 220); offCenter.send("pointerup", 220);
 assert.equal(offCenter.changed.length, 0, "release should follow the indicator centre, not the edge of the finger grab");
@@ -215,4 +231,4 @@ const unavailable = sliderFixture(); unavailable.buttons[3].disabled = true;
 unavailable.send("pointerdown", 150); unavailable.send("pointermove", 350); unavailable.send("pointerup", 350);
 assert.equal(unavailable.changed.length, 0);
 assert.equal(unavailable.buttons[1].getAttribute("aria-pressed"), "true", "releasing over an unavailable option restores the selected state");
-console.log("Distribution gestures: all four destinations, picker tap, compatibility click, return and cancellation passed");
+console.log("Distribution gestures: all destinations, selected tap, compatibility click, return and cancellation passed");

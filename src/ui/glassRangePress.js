@@ -41,8 +41,8 @@ function createRangeThumb(surface) {
       pull.press(pointerType, bounds, updateLens);
       spring.set(1);
       if (lens) return;
-      import("./settingsRangeLens.js").then(({ showSettingsRangeLens }) => {
-        if (held && press === revision && surface.isConnected) lens = showSettingsRangeLens(surface, lift);
+      import("./glassRangeLens.js").then(({ showGlassRangeLens }) => {
+        if (held && press === revision && surface.isConnected) lens = showGlassRangeLens(surface, lift);
       }).catch(() => {
         // The input and thumb can still move if the filter is unavailable.
       });
@@ -58,10 +58,10 @@ function createRangeThumb(surface) {
   };
 }
 
-export function beginSettingsRangePress(input, event) {
+export function beginGlassRangePress(input, event) {
   const surface = input.parentElement;
   const view = surface.ownerDocument.defaultView;
-  const thumb = surface.querySelector(".settings-glass-range-thumb");
+  const thumb = surface.querySelector(".glass-range-thumb");
   const thumbBox = thumb.getBoundingClientRect();
   if (!thumbBox.width || !thumbBox.height) return null;
   let frame = 0;

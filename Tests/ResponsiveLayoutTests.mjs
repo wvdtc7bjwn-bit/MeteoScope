@@ -126,12 +126,12 @@ assert.match(
 );
 assert.match(
   panel,
-  /suppressedCompatibilitySource = null;[\s\S]*?sourceButton: pointerButton && segment\.contains\(pointerButton\) \? pointerButton : null,[\s\S]*?suppressedCompatibilitySource = state\.sourceButton;[\s\S]*?if \(!targetButton\.disabled && !returnedToPicker\) targetButton\.click\(\);/,
+  /suppressedCompatibilitySource = null;[\s\S]*?sourceButton: pointerButton && segment\.contains\(pointerButton\) \? pointerButton : null,[\s\S]*?suppressedCompatibilitySource = state\.sourceButton;[\s\S]*?if \(!targetButton\.disabled\) targetButton\.click\(\);/,
   "segmented controls must clear stale suppression at gesture start and scope it to the pressed source button"
 );
 assert.match(
   panel,
-  /if \(targetButton !== state\.previewButton\) renderPreview\(segment, targetButton, \{ sync: false \}\);[\s\S]*?if \(!targetButton\.disabled && !returnedToPicker\) targetButton\.click\(\);[\s\S]*?clearDragPresentation\(segment, \{ resetOffset: false \}\);[\s\S]*?window\.requestAnimationFrame\(\(\) => syncMobileDockSegmentIndicators\(root\)\);/,
+  /if \(targetButton !== state\.previewButton\) renderPreview\(segment, targetButton, \{ sync: false \}\);[\s\S]*?if \(!targetButton\.disabled\) targetButton\.click\(\);[\s\S]*?clearDragPresentation\(segment, \{ resetOffset: false \}\);[\s\S]*?window\.requestAnimationFrame\(\(\) => syncMobileDockSegmentIndicators\(root\)\);/,
   "segmented controls must preserve the glass indicator through release before settling it"
 );
 assert.match(
@@ -968,7 +968,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /html\[data-theme="light"\] \.volcano-ash-timeline\s*\{[\s\S]*?--volcano-ash-thumb-background:\s*#167997;/
+  /html\[data-theme="light"\] \.volcano-ash-timeline\s*\{\s*--glass-thumb-face:\s*#167997;/
 );
 assert.match(
   styles,
@@ -1094,7 +1094,7 @@ assert.match(
   /html\[data-theme="light"\] \.mobile-dock-segmented button:is\(\.active, \[aria-selected="true"\], \[aria-pressed="true"\]\):disabled\s*\{[\s\S]*?color:\s*var\(--segmented-active-label\);[\s\S]*?opacity:\s*1;/
 );
 assert.match(
-  panel,
+  await readFile(new URL("../src/ui/segmentedPress.js", import.meta.url), "utf8"),
   /function isSegmentButtonActive\(button\)[\s\S]*?classList\.contains\("active"\)[\s\S]*?aria-selected[\s\S]*?aria-pressed/
 );
 assert.match(
