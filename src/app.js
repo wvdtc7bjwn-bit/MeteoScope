@@ -4310,7 +4310,7 @@ if (layerId === "river") {
     weatherMap?.showCurrentLocation(coordinates, position.coords.accuracy);
     if (options.flyTo) {
       hasFocusedInitialLocation = true;
-      weatherMap?.flyToLocation(coordinates, { waitForBasemap: options.initialFocus });
+      weatherMap?.flyToLocation(coordinates, { prefetchBasemap: options.initialFocus });
     }
 
     const fix=normalizeLocationFix({accuracy:position.coords.accuracy,positionTimestamp:position.timestamp});
