@@ -975,7 +975,8 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
 }
 
 .mobile-context-dock[hidden] {
-  display: none !important;
+  /* Reserve the collapsed dock's bounds while the first map view is framed. */
+  visibility: hidden;
 }
 
 .tab-button {

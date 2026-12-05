@@ -63,8 +63,8 @@
 .warning-chat-controls label:last-child { grid-column: 1 / -1; }
 .warning-chat-controls :is(#warning-chat-language-label, #warning-chat-event-label, #warning-chat-forecast-area-label) { grid-column: 1 / -1; }
 .warning-chat-controls label[hidden] { display: none; }
-.warning-chat-popover { position: absolute; z-index: 5; width: min(360px, calc(100vw - 64px)); box-sizing: border-box; border: 1px solid var(--modal-control-border); border-radius: 12px; background: var(--modal-card); text-align: left; animation: warning-chat-popover-enter 140ms ease-out; }
-.warning-chat-popover::before { content: ""; position: absolute; top: -6px; right: var(--chat-popover-pointer-right); width: 10px; height: 10px; transform: rotate(45deg); border-top: 1px solid var(--modal-control-border); border-left: 1px solid var(--modal-control-border); background: var(--modal-card); }
+.warning-chat-popover { position: absolute; z-index: 5; width: min(360px, calc(100vw - 64px)); box-sizing: border-box; border: 1px solid var(--modal-control-border); border-radius: 12px; background: var(--modal-card-solid); text-align: left; animation: warning-chat-popover-enter 140ms ease-out; }
+.warning-chat-popover::before { content: ""; position: absolute; top: -6px; right: var(--chat-popover-pointer-right); width: 10px; height: 10px; transform: rotate(45deg); border-top: 1px solid var(--modal-control-border); border-left: 1px solid var(--modal-control-border); background: inherit; }
 .warning-chat-popover-scroll { max-height: var(--chat-popover-max-height, min(420px, calc(100dvh - 180px))); overflow-y: auto; overscroll-behavior: contain; padding: 16px; border-radius: inherit; scrollbar-width: thin; }
 .warning-chat-help { top: calc(100% + 12px); right: 0; --chat-popover-pointer-right: 65px; }
 .warning-chat-help[hidden] { display: none; }

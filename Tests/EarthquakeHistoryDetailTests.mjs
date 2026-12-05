@@ -8,10 +8,9 @@ import {
   normalizeEarthquakeHistoryEventId
 } from "../src/jma/earthquakeHistoryDetail.js";
 import {
-  formatEarthquakeIntensityMarkerText,
+  EARTHQUAKE_INTENSITY_LEVELS,
   getEarthquakeIntensityColor,
   getEarthquakeIntensityLabel,
-  getEarthquakeIntensityMarkerTextColor,
   getEarthquakeIntensityRank
 } from "../src/earthquakeIntensity.js";
 import { buildEarthquakeMapCard } from "../src/map/mapDetailCard.js";
@@ -153,15 +152,16 @@ const stationIntensityLayer = map.slice(
   map.indexOf('id: "earthquake-station-intensity-marker"'),
   map.indexOf('id: "sample-wind-arrow"')
 );
-assert.match(areaIntensityLayer, /icon-image": EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_ID/u);
-assert.match(areaIntensityLayer, /3,\s*0\.44,\s*7,\s*0\.64/u);
-assert.match(areaIntensityLayer, /3,\s*7,\s*7,\s*9/u);
-assert.match(areaIntensityLayer, /"icon-allow-overlap": true/u);
-assert.match(areaIntensityLayer, /"text-allow-overlap": true/u);
+assert.match(areaIntensityLayer, /"icon-image": \["concat", EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX, \["get", "intensityKey"\]\]/u);
+assert.match(areaIntensityLayer, /3,\s*0\.25,\s*7,\s*0\.36/u);
 assert.match(stationIntensityLayer, /"icon-image": \["concat", EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID/u);
-assert.match(stationIntensityLayer, /"icon-allow-overlap": true/u);
-assert.match(stationIntensityLayer, /"icon-ignore-placement": true/u);
-assert.doesNotMatch(stationIntensityLayer, /"text-field"/u, "震度の数字をアイコンと一緒に描き、手前の丸が奥の数字を覆う");
+assert.match(stationIntensityLayer, /7,\s*0\.26,\s*9,\s*0\.34,\s*10,\s*0\.42,\s*12,\s*0\.50/u);
+for (const layer of [areaIntensityLayer, stationIntensityLayer]) {
+  assert.match(layer, /"icon-allow-overlap": true/u);
+  assert.match(layer, /"icon-ignore-placement": true/u);
+  assert.match(layer, /"symbol-sort-key": \["coalesce", \["get", "sortKey"\], 0\]/u);
+  assert.doesNotMatch(layer, /"text-field"/u, "震度の数字をアイコンと一緒に描き、手前のマーカーが奥の数字を覆う");
+}
 assert.match(map, /context\.fillText\(formatEarthquakeIntensityMarkerText\(level\.value\)/u);
 assert.match(map, /eventDetail\.event\?\.intensityAreaFeatures/u);
 assert.match(map, /const historicalAreaMarkers = createEarthquakeAreaIntensityMarkers/u);
@@ -178,12 +178,12 @@ assert.match(vite, /handleEarthquakeHistoryEventRequest/u);
 const mapContext = vm.createContext({
   getEarthquakeMapView: (data) => data.earthquakeMapView ?? "history",
   getEarthquakeIntensityColor, getEarthquakeIntensityLabel, getEarthquakeIntensityRank,
-  formatEarthquakeIntensityMarkerText, getEarthquakeIntensityMarkerTextColor,
+  EARTHQUAKE_INTENSITY_LEVELS,
   buildEarthquakeMapCard, localizeText: (text) => text,
   createTideStationFeatures: () => [], createEarthquakeCoordinateRange: () => null,
   buildEarthquakePopup: () => "", buildHistoricalEarthquakePopup: () => ""
 });
-vm.runInContext(map.slice(map.indexOf("function createEarthquakeFeatures("), map.indexOf("function getStationIntensityKey(")), mapContext);
+vm.runInContext(map.slice(map.indexOf("function createEarthquakeFeatures("), map.indexOf("function getEarthquakeMapView(")), mapContext);
 vm.runInContext(map.slice(map.indexOf("function buildEarthquakeAreaPopup("), map.indexOf("function createTyphoonFeatures(")), mapContext);
 const archiveEvent = { id: "first", longitude: 159, latitude: 53, magnitude: 6.8, maxIntensity: "1" };
 const history = {
@@ -211,6 +211,11 @@ const historicalAreaCards = mapContext.createEarthquakeFeatures({
 });
 assert.equal(latestAreaCards.length, 2);
 assert.equal(historicalAreaCards.length, 2);
+for (const features of [latestAreaCards, historicalAreaCards]) {
+  const marker = features.find(({ properties }) => properties.markerType === "earthquake-area-intensity");
+  assert.equal(marker.properties.intensityKey, "5-");
+  assert.equal(marker.properties.sortKey, getEarthquakeIntensityRank("5-"));
+}
 for (const { properties } of [...latestAreaCards, ...historicalAreaCards]) {
   assert.match(properties.popup, /class="map-detail-card earthquake-map-popup"/u);
   assert.match(properties.popup, /福島県浜通り<\/h3>[\s\S]*?>福島県<\/p>[\s\S]*?<dt>最大震度<\/dt><dd>5弱<\/dd>/u);
