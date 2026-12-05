@@ -141,6 +141,29 @@ Object.assign(mapContainer, { clientWidth: 430, clientHeight: 932 });
 overview.fitJapanOverview();
 assert.equal(overviewFits.length, 2, "Resizing must preserve a manually focused map");
 
+const locationCameraCalls = [];
+const locationCamera = {
+  showJapanOverview: true,
+  map: {
+    getZoom: () => 3,
+    flyTo: (view) => locationCameraCalls.push(view.duration)
+  },
+  getFocusOffset: () => [0, 0],
+  waitForBasemapPaint: () => locationCameraCalls.push("wait for paint"),
+  viewportFocus: { clear() {} },
+  customization: { controls: { cameraSpeed: "normal" } },
+  cameraDuration: (_speed, duration) => duration,
+  window: {}
+};
+runInNewContext(weatherMap.slice(
+  weatherMap.indexOf("  function flyToLocation("),
+  weatherMap.indexOf("  function setWorldEarthquakeMapZoom(")
+), locationCamera);
+locationCamera.flyToLocation([139.7671, 35.6812], { waitForBasemap: true });
+locationCamera.flyToLocation([139.7671, 35.6812]);
+assert.deepEqual(locationCameraCalls, [0, "wait for paint", 850],
+  "The first location focus loads the destination directly and waits for its paint. Manual focus keeps its animation.");
+
 assert.match(app, /monitorInitialMapLoad\(weatherMap\.whenReady\(\)\)/);
 assert.match(app, /monitorInitialMapLoad\(Promise\.resolve\(\)\.then\(\(\) => weatherMap\.retryInitialLoad\(\)\)\)/);
 assert.match(app, /completeMapStartup = \(\) => \{\s*if \(!legalConsent\.showIfRequired\(\)\) startUserServices\(\);/);
@@ -148,6 +171,8 @@ assert.match(app, /classList\.remove\("app-initializing"\)/);
 assert.match(app, /loader\.hidden = true/);
 assert.match(app, /function showInitialMapLoadingError\(reset = false\)/);
 assert.match(app, /function startLocationWatchOnLaunch\(\)/);
+assert.match(app, /requestAndFocusCurrentPosition\(\{ announceLoading: false, setBusy: false, initialFocus: true \}\)/);
+assert.match(app, /flyToLocation\(coordinates, \{ waitForBasemap: options\.initialFocus \}\)/);
 assert.match(app, /void startLocationWatchOnLaunch\(\)/);
 
 assert.match(weatherMap, /registerWorldTileProtocol\(maplibregl\)/);
