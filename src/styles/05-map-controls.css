@@ -888,7 +888,6 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
 #main-tabs {
   --tab-shell-padding: 5px;
   --tab-shell-gap: 2px;
-  --tab-slide-duration: 340ms;
   --tab-indicator-y: 0px;
   --tab-glass-rim: rgba(207, 232, 255, 0.22);
   --tab-glass-bg:
@@ -964,7 +963,7 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   transform: scale(var(--segmented-press-scale, 1));
   backdrop-filter: var(--tab-lens-filter);
   -webkit-backdrop-filter: var(--tab-lens-filter);
-  transition: translate var(--tab-slide-duration) cubic-bezier(0.25, 0.15, 0.25, 1), transform 160ms ease-out;
+  transition: translate var(--segmented-slide-duration) var(--segmented-slide-easing), transform 160ms ease-out;
   will-change: translate, transform;
 }
 

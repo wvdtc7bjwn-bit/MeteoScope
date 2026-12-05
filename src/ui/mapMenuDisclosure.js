@@ -2,7 +2,7 @@ import { mapMenuPose } from "../vendor/glisse/menuMotion.js";
 import { createSpring } from "../vendor/glisse/spring.ts";
 
 export function createMapMenuDisclosure(root, toggle, content, {
-  closedLabel, openLabel, relatedTrigger = "", trailing = false, onChange
+  closedLabel, openLabel, trailing = false
 }) {
   const doc = root.ownerDocument;
   const view = doc?.defaultView;
@@ -23,7 +23,6 @@ export function createMapMenuDisclosure(root, toggle, content, {
     toggle.title = open ? openLabel : closedLabel;
     content.setAttribute("aria-hidden", String(!open));
     content.inert = !open;
-    onChange?.(open);
   };
 
   const settle = () => {
@@ -152,7 +151,7 @@ export function createMapMenuDisclosure(root, toggle, content, {
 
   toggle.addEventListener("click", () => setOpen(!open));
   doc?.addEventListener("pointerdown", (event) => {
-    if (!open || root.contains(event.target) || (relatedTrigger && event.target.closest?.(relatedTrigger))) return;
+    if (!open || root.contains(event.target)) return;
     setOpen(false);
   }, true);
   doc?.addEventListener("keydown", (event) => {
@@ -163,12 +162,5 @@ export function createMapMenuDisclosure(root, toggle, content, {
   });
   view?.addEventListener("resize", () => { if (motion) settle(); });
   setOpen(false, { animate: false });
-  return {
-    get open() { return open; },
-    close: () => setOpen(false, { animate: false }),
-    toggle: () => {
-      if (!root.hidden) setOpen(!open);
-      return open;
-    }
-  };
+  return { close: () => setOpen(false, { animate: false }) };
 }
