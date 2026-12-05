@@ -174,7 +174,9 @@ export function setupSegmentedPressFeedback(doc = document) {
     }
   };
   const trackPull = (kind, contact) => {
-    if (!press?.down || press.reduceMotion || press.kind !== kind || !contact ||
+    // The tab bar carries the same lifted capsule to every tab.
+    if (!press?.down || press.element.id === "main-tabs" || press.reduceMotion ||
+      press.kind !== kind || !contact ||
       press.contactId !== (contact.pointerId ?? contact.identifier)) return;
     const dx = contact.clientX - press.x;
     const dy = contact.clientY - press.y;
