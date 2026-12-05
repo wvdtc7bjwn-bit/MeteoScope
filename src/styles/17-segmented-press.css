@@ -1,7 +1,10 @@
 /* Scale the lens after its translation so its center never drifts while pressed.
    Share the press state across all sliding controls, including dynamic docks. */
 :where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
+  --segmented-slide-duration: 340ms;
+  --segmented-slide-easing: cubic-bezier(0.25, 0.15, 0.25, 1);
   --segmented-press-scale: 1;
+  --segmented-travel-grow-y: 0.14;
   --lg-lens-shine: 1;
   --glisse-label: #fff;
   --glisse-selection-well: rgb(0 0 0 / 0.25);
@@ -32,6 +35,24 @@ html:not([data-theme="light"]) #main-tabs {
 
 html[data-theme="light"] :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
   background: var(--glisse-light-field);
+}
+
+html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaque"]) #main-tabs {
+  --glisse-selection-well: rgb(255 255 255 / 0.16);
+  --glisse-selection-edge: rgb(226 235 248 / 0.32);
+}
+
+html[data-theme="light"]:is([data-surface-appearance="translucent"], [data-surface-appearance="opaque"]) #main-tabs {
+  --glisse-selection-well: rgb(255 255 255 / 0.78);
+  --glisse-selection-edge: rgb(43 63 88 / 0.28);
+}
+
+#mobile-context-dock .mobile-dock-segmented {
+  --glisse-selection-well: var(--dock-switch-selection-fill, rgb(255 255 255 / 0.1));
+}
+
+html[data-theme="light"] #mobile-context-dock {
+  --dock-switch-selection-fill: rgb(255 255 255 / 0.8);
 }
 
 html[data-theme] .mobile-dock-content .mobile-dock-segmented {
@@ -162,60 +183,91 @@ html[data-theme="light"] .segmented-glisse-rim {
   background: #e84b43;
 }
 
-:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-lensing]:not([data-tab-travel]) > button:not(:focus-visible) {
+:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-lensing] > button:not(:focus-visible) {
   opacity: 0;
 }
 
-.mobile-dock-switch-slot:has([data-segmented-glisse]) {
+.mobile-dock-switch-row:not(.is-switch-changing) .mobile-dock-switch-slot:has(:is([data-segmented-glisse], [data-segmented-press])) {
   overflow: visible;
 }
 
 /* Keep neighboring summary pages clipped on the sides while their top row lifts. */
-.mobile-dock-earthquake-summary-viewport:has([data-segmented-glisse]) {
+.mobile-dock-earthquake-summary-viewport:has(:is([data-segmented-glisse], [data-segmented-press])) {
   overflow: visible;
   clip-path: inset(-12px 0 0);
 }
 
-.mobile-dock-earthquake-summary-track:has([data-segmented-glisse]) {
+.mobile-dock-earthquake-summary-track:has(:is([data-segmented-glisse], [data-segmented-press])) {
   contain: layout style;
 }
 
-#main-tabs[data-segmented-glisse]:not([data-tab-travel])::after {
+#main-tabs[data-segmented-lensing]::after,
+:is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-lensing]::before {
   opacity: 0;
 }
 
-#main-tabs[data-tab-travel] {
-  overflow: visible;
+[data-tab-travel]:not([data-segmented-lensing]) > .segmented-glisse-probe {
+  visibility: hidden;
 }
 
-#main-tabs[data-tab-travel] > :is(.segmented-glisse-probe, .segmented-glisse-labels) {
-  display: none;
+@media (prefers-reduced-motion: no-preference) {
+  #main-tabs[data-tab-travel]::after {
+    transition: none;
+    animation: segmented-travel var(--segmented-slide-duration) both,
+      segmented-tab-translate var(--segmented-slide-duration) var(--segmented-slide-easing) both;
+  }
+
+  :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-tab-travel]::before {
+    animation: segmented-travel var(--segmented-slide-duration) var(--segmented-travel-delay, 0ms) both,
+      var(--segmented-travel-continuation, none);
+    transition-property: translate;
+  }
+
+  #main-tabs[data-tab-travel-settling]::after,
+  :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-tab-travel-settling]::before {
+    animation: segmented-travel-settle 140ms ease-out both;
+  }
 }
 
-#main-tabs[data-tab-travel]::after {
-  animation: main-tab-travel var(--tab-slide-duration) both;
-}
-
-#main-tabs[data-tab-travel] .tab-button {
+:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-tab-travel] > button {
   color: var(--glisse-label);
   transition: none;
 }
 
-#main-tabs[data-tab-travel] .tab-button[data-tab-travel-highlight] {
+:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-tab-travel] > button[data-tab-travel-highlight] {
   color: var(--glisse-selected-label);
 }
 
-@keyframes main-tab-travel {
-  0%, 100% { transform: scaleX(1); }
-  35% { transform: scaleX(1.14); }
+[data-tab-travel] {
+  --segmented-press-scale: calc(1 + 0.07 * var(--segmented-travel-arrival-progress, 0)),
+    calc(1 + var(--segmented-travel-grow-y) * var(--segmented-travel-arrival-progress, 0));
 }
 
-:is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-glisse]::before {
-  opacity: 0;
+@keyframes segmented-travel {
+  0%, 100% { scale: 1 1; }
+  35% { scale: 1.14 1; }
+}
+
+@keyframes segmented-travel-settle {
+  from { transform: scale(var(--segmented-press-scale)); }
+  to { transform: scale(1); }
+}
+
+@keyframes segmented-tab-translate {
+  from { translate: var(--segmented-travel-from); }
+  to { translate: var(--segmented-travel-to); }
+}
+
+@keyframes segmented-travel-resume {
+  from { translate: calc(var(--segmented-indicator-offset) + var(--segmented-travel-offset)) 0; }
+  to { translate: var(--segmented-indicator-offset) 0; }
+}
+
+:is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-glisse]:not([data-tab-travel])::before {
   transition: none;
 }
 
-:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider):is([data-segmented-glisse], [data-segmented-press]) {
+:is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider):is([data-segmented-glisse], [data-segmented-press], [data-tab-travel]) {
   overflow: visible;
   clip-path: none;
   contain: none;
@@ -234,9 +286,8 @@ html[data-theme="light"] .segmented-glisse-rim {
 
 @media (prefers-reduced-motion: reduce) {
   #main-tabs::after,
-  #main-tabs[data-tab-travel]::after {
+  :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)::before {
     transition: none;
-    animation: none;
   }
 
   :is(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-segmented-press] {

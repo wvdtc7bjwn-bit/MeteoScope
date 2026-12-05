@@ -39,7 +39,7 @@ import { applyAmedasPrecipitationPeriod, normalizeAmedasPrecipitationPeriod } fr
 import { fetchWorldEarthquakes, WORLD_EARTHQUAKE_REFRESH_MS } from "./earthquake/worldEarthquakes.js";
 import { closeLegendToggle, setupLegendToggle } from "./ui/legendToggle.js";
 import { setupEarthquakeSimulation } from "./ui/earthquakeSimulation.js";
-import { closeMapLayerToggles, setupCommonLayerToggle, setupEarthquakeLayerToggle, setupWeatherDistributionToggle, syncCommonLayerToggle, syncEarthquakeLayerToggle, syncWeatherDistributionToggle, toggleWeatherDistributionPicker } from "./ui/weatherDistributionToggle.js";
+import { closeMapLayerToggles, setupCommonLayerToggle, setupEarthquakeLayerToggle, setupWeatherDistributionToggle, syncCommonLayerToggle, syncEarthquakeLayerToggle, syncWeatherDistributionToggle } from "./ui/weatherDistributionToggle.js";
 import { setupPanelToggle } from "./ui/panelToggle.js";
 import { setupFeedbackModal } from "./ui/feedbackModal.js";
 import { setupWeeklyWeatherModal } from "./ui/weeklyWeatherModal.js";
@@ -5301,7 +5301,6 @@ if (layerId === "river") {
     });
     setupRadarOverlayToggle({
       onChange: selectRadarOverlay,
-      onWeatherDistributionPicker: toggleWeatherDistributionPicker,
       onSatelliteAreaChange: area => selectWeatherChartSatelliteView(area, weatherChartSatelliteProduct),
       onSatelliteProductNext: () => {
         const products = Object.keys(HIMAWARI_PRODUCTS);

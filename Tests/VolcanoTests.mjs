@@ -570,8 +570,9 @@ assert.doesNotMatch(panel, /mobileDock\?\.addEventListener\("input", handleFilte
 assert.match(panel, /function previewVolcanoAshForecast|const previewVolcanoAshForecast/);
 assert.match(panel, /mobileDock\?\.addEventListener\("input", \(event\) => \{[\s\S]*?previewVolcanoAshForecast\(target\)/);
 assert.match(panel, /mobileVolcanoAshSliderDragging[\s\S]*?state\.earthquakeContentMode === "volcano"/);
-assert.match(panel, /const updateVolcanoAshSliderFromPointer = \(slider, clientX\) =>/);
-assert.match(panel, /slider\.value = String\(nextValue\);[\s\S]*?previewVolcanoAshForecast\(slider\)/);
+assert.match(panel, /const updateVolcanoAshSliderFromPointer = \(\{ slider, thumbInset \}, clientX\) =>/);
+assert.match(panel, /slider\.value = String\(nextValue\);\s*slider\.dispatchEvent\(new Event\("input", \{ bubbles: true \}\)\);/);
+assert.match(panel, /const previewVolcanoAshForecast = \(slider\) => \{[\s\S]*?syncGlassRangeProgress\(slider\)/);
 assert.match(panel, /mobileDock\?\.addEventListener\("pointermove", \(event\) => \{[\s\S]*?updateVolcanoAshSliderFromPointer/);
 assert.match(
   app,
@@ -581,9 +582,9 @@ assert.match(app, /function refreshVolcanoView[\s\S]*?updateCurrentView/);
 assert.match(app, /function updateCurrentView[\s\S]*?scheduleMapRender\(tab\.id, displayData\)/);
 assert.match(style, /\.volcano-ash-timeline\s*\{[\s\S]*?height:\s*34px;/);
 assert.match(style, /\.volcano-ash-timeline-labels,\s*\.volcano-ash-timeline-rail\s*\{[\s\S]*?justify-content:\s*space-between;/);
-assert.match(style, /\.volcano-ash-slider::\-webkit-slider-thumb[\s\S]*?width:\s*44px;[\s\S]*?border-radius:\s*999px;/);
-assert.match(style, /\.volcano-ash-slider::\-webkit-slider-thumb[\s\S]*?background:\s*linear-gradient\(var\(--volcano-ash-thumb-background\), var\(--volcano-ash-thumb-background\)\) center \/ 6px 20px no-repeat;[\s\S]*?box-shadow:\s*none;/);
-assert.match(style, /\.volcano-ash-slider::\-moz-range-thumb[\s\S]*?background:\s*linear-gradient\(var\(--volcano-ash-thumb-background\), var\(--volcano-ash-thumb-background\)\) center \/ 6px 20px no-repeat;[\s\S]*?box-shadow:\s*none;/);
+assert.match(panel, /glassRangeMarkup\(\s*`<input class="volcano-ash-slider"/);
+assert.match(style, /\.volcano-ash-timeline-labels,\s*\.volcano-ash-timeline-rail\s*\{[^}]*inset-inline:\s*var\(--glass-range-thumb-inset\)/);
+assert.match(style, /\.volcano-ash-timeline\s*\{[^}]*--glass-range-thumb-inset:\s*22px;/);
 assert.doesNotMatch(style, /\.volcano-ash-timeline-rail i\.active/);
 assert.match(panel, /function formatVolcanoBulletinTitle/);
 assert.match(panel, /replace\(\/\^火山名\[\\s\\u3000\]\*\/u/);

@@ -1,5 +1,6 @@
 import { escapeHtml } from "../utils/html.js";
 import { CUSTOMIZATION_DEFAULTS, applySurfaceAppearance } from "../preferences/customization.js";
+import { glassRangeMarkup, syncGlassRangeProgress } from "./glassRange.js";
 
 const select = (group, key, label, choices) => `<label class="settings-customization-field"><span>${label}</span><select aria-label="${label}" data-customization-group="${group}" data-customization-key="${key}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select></label>`;
 const toggle = (group, key, label) => `<div class="settings-detail-item settings-toggle-item"><div class="settings-customization-toggle settings-switch-row"><span>${label}</span><button type="button" class="settings-switch" role="switch" aria-checked="true" aria-label="${label}" data-customization-toggle="${key}" data-customization-group="${group}"></button></div></div>`;
@@ -30,12 +31,7 @@ export function customizationSettingsMarkup() {
 export function surfaceSettingsMarkup() {
   const range = (key, label, min, max, unit, ends) => `<label class="settings-surface-range">
     <span>${label}<output data-surface-output="${key}" aria-hidden="true"></output></span>
-    <span class="settings-glass-range">
-      <span class="settings-glass-range-bed" aria-hidden="true"><span class="settings-glass-range-track"></span></span>
-      <span class="settings-glass-range-bed settings-glass-range-magnified" aria-hidden="true"><span class="settings-glass-range-track"></span></span>
-      <span class="settings-glass-range-thumb" aria-hidden="true"></span>
-      <input type="range" min="${min}" max="${max}" step="1" aria-label="${label}" data-surface-adjustment="${key}" data-surface-unit="${unit}">
-    </span>
+    ${glassRangeMarkup(`<input type="range" min="${min}" max="${max}" step="1" aria-label="${label}" data-surface-adjustment="${key}" data-surface-unit="${unit}">`)}
     <small><span>${ends[0]}</span><span>${ends[1]}</span></small>
   </label>`;
   return `<div class="settings-detail-item"><p class="settings-theme-help" id="settings-surface-label">背景の透け具合</p>
@@ -105,10 +101,7 @@ export function setupCustomizationSettings(modal, { getState, onChange, getMapVi
   }
   function renderRange(input) {
     const unit = input.dataset.surfaceUnit;
-    const min = Number(input.min);
-    const max = Number(input.max);
-    const progress = max > min ? (input.valueAsNumber - min) / (max - min) : 0;
-    input.parentElement.style.setProperty("--glass-range-fraction", progress);
+    syncGlassRangeProgress(input);
     input.setAttribute("aria-valuetext", `${input.value}${unit}`);
     modal.querySelector(`[data-surface-output="${input.dataset.surfaceAdjustment}"]`).textContent = `${input.value}${unit}`;
   }

@@ -2454,7 +2454,13 @@ html[data-theme="light"] .typhoon-world-attribution a {
 }
 
 .volcano-ash-timeline {
-  --volcano-ash-thumb-background: #61d7ff;
+  --glass-thumb-face: #b8efff;
+  --glass-range-thumb-inset: 22px;
+  --glass-range-thumb-width: 34px;
+  --glass-range-thumb-height: 20px;
+  --glass-range-focus: var(--accent);
+  --glass-range-touch-action: none;
+  --glass-range-cursor: grab;
   position: relative;
   height: 34px;
   user-select: none;
@@ -2471,8 +2477,7 @@ html[data-theme="light"] .typhoon-world-attribution a {
 .volcano-ash-timeline-labels,
 .volcano-ash-timeline-rail {
   position: absolute;
-  right: 22px;
-  left: 22px;
+  inset-inline: var(--glass-range-thumb-inset);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2492,10 +2497,14 @@ html[data-theme="light"] .typhoon-world-attribution a {
 .volcano-ash-timeline-labels time.active { color: var(--accent); }
 
 .volcano-ash-timeline-rail {
-  top: 23px;
+  top: 50%;
   height: 1px;
   background: var(--line);
   transform: translateY(-50%);
+}
+
+.volcano-ash-timeline .glass-range-magnified .volcano-ash-timeline-rail {
+  height: 2px;
 }
 
 .volcano-ash-timeline-rail i {
@@ -2506,48 +2515,17 @@ html[data-theme="light"] .typhoon-world-attribution a {
   background: var(--muted);
 }
 
-.mobile-dock-volcano-forecast input[type="range"] {
+.volcano-ash-timeline .glass-range {
   position: absolute;
   top: 11px;
   left: 0;
   width: 100%;
   height: 24px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  appearance: none;
-  cursor: grab;
-  background: transparent;
-  box-shadow: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-user-drag: none;
-  touch-action: none;
 }
 
-.mobile-dock-volcano-forecast input[type="range"]:active { cursor: grabbing; }
-.volcano-ash-slider::-webkit-slider-runnable-track { height: 2px; background: transparent; }
-.volcano-ash-slider::-webkit-slider-thumb {
-  width: 44px;
-  height: 24px;
-  margin-top: -11px;
-  border: 0;
-  border-radius: 999px;
-  appearance: none;
-  background: linear-gradient(var(--volcano-ash-thumb-background), var(--volcano-ash-thumb-background)) center / 6px 20px no-repeat;
-  box-shadow: none;
-}
-.volcano-ash-slider::-moz-range-track { height: 2px; background: transparent; }
-.volcano-ash-slider::-moz-range-thumb {
-  width: 44px;
-  height: 24px;
-  border: 0;
-  border-radius: 999px;
-  background: linear-gradient(var(--volcano-ash-thumb-background), var(--volcano-ash-thumb-background)) center / 6px 20px no-repeat;
-  box-shadow: none;
-}
-.volcano-ash-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-radius: 6px; }
-html[data-theme="light"] .volcano-ash-timeline { --volcano-ash-thumb-background: #167997; }
+.volcano-ash-timeline [data-glass-range-dragging] { --glass-range-cursor: grabbing; }
+.volcano-ash-slider { -webkit-user-drag: none; }
+html[data-theme="light"] .volcano-ash-timeline { --glass-thumb-face: #167997; }
 
 html[data-theme="light"] .volcano-selected-header h2 { color: #0c2b47; }
 

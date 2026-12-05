@@ -279,6 +279,10 @@ export function setupTabs({ onChange, tabs = [] }) {
     beginIndicatorDrag({ pointerId: event.pointerId, point: event, target: event.target });
   });
   root?.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse" && (event.buttons & 1) === 0) {
+      if (dragPointerId === event.pointerId) cancelIndicatorDrag();
+      return;
+    }
     moveIndicatorDrag({
       pointerId: event.pointerId,
       point: event,
@@ -286,10 +290,13 @@ export function setupTabs({ onChange, tabs = [] }) {
       preventDefault: () => event.preventDefault()
     });
   });
-  root?.addEventListener("pointerup", (event) => {
-    finishIndicatorDrag({ pointerId: event.pointerId, type: event.type, point: event });
+  window.addEventListener("pointerup", (event) => {
+    // The rail may lose the pointer before a drag crosses its threshold.
+    const releasedOnRail = event.composedPath().includes(root);
+    const type = dragMoved || releasedOnRail ? event.type : "pointercancel";
+    finishIndicatorDrag({ pointerId: event.pointerId, type, point: event });
   });
-  root?.addEventListener("pointercancel", (event) => {
+  window.addEventListener("pointercancel", (event) => {
     finishIndicatorDrag({ pointerId: event.pointerId, type: event.type, point: event });
   });
   root?.addEventListener("lostpointercapture", (event) => {

@@ -17,7 +17,7 @@ import { summarizeEewAreaNames } from "../eew/eewSummaryAreas.js";
 import { renderFocalMechanism } from "./focalMechanism.js";
 import { renderLongPeriodGroundMotion, renderLongPeriodSummary } from "./longPeriodGroundMotion.js";
 import { bindAmedasChartInspection } from "./amedasChartInspection.js";
-import { createSegmentDrag } from "./segmentedPress.js";
+import { createSegmentDrag, isSegmentButtonActive } from "./segmentedPress.js";
 import { AMEDAS_CHART_LAYOUT, AMEDAS_SUMMARY_CHART_LAYOUT, formatAmedasChartDate, getAmedasChartAxis, splitAmedasChartSegments } from "../amedasChart.js";
 import {
   AMEDAS_LEVELS_BY_METRIC,
@@ -104,6 +104,7 @@ import {
 } from "../warningOutlookTime.js";
 import { getCurrentLanguage, localizeText, localizeVolcanoText } from "./locale.js";
 import { buildModalLoadingState } from "./modalLoadingState.js";
+import { glassRangeMarkup, syncGlassRangeProgress } from "./glassRange.js";
 
 let selectedWarningAreaCode = "";
 const amedasRankingOrderByMetric = {
@@ -714,11 +715,7 @@ function setupSegmentedControls(root) {
       // Existing per-panel handlers own application state. The currently
       // active segment is disabled, so there is nothing to commit when the
       // gesture returns to it; still keep the compatibility-click guard above.
-      // A tap on the selected item opens its picker. Sliding
-      // back to it only restores the current mode, without opening the picker.
-      const returnedToPicker = moved && targetButton === state.committedButton
-        && targetButton.hasAttribute("data-weather-distribution-picker");
-      if (!targetButton.disabled && !returnedToPicker) targetButton.click();
+      if (!targetButton.disabled) targetButton.click();
       clearDragPresentation(segment, { resetOffset: false });
     } else {
       restoreCommittedButton(state, { sync: false });
@@ -1017,19 +1014,14 @@ export function setupMobileWeatherTimelineControls({ onStep, onTogglePlay, onGoL
   });
 }
 
-export function setupRadarOverlayToggle({ onChange, onWeatherDistributionPicker, onSatelliteProductNext, onSatelliteAreaChange }) {
+export function setupRadarOverlayToggle({ onChange, onSatelliteProductNext, onSatelliteAreaChange }) {
   const handleClick = (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest("[data-radar-overlay]");
-    const weatherDistributionPicker = event.target.closest("[data-weather-distribution-picker]");
     const nextSatelliteProduct = event.target.closest("[data-satellite-product-next]");
     const nextSatelliteArea = event.target.closest("[data-satellite-area-next]");
-    if (!button && !weatherDistributionPicker && !nextSatelliteProduct && !nextSatelliteArea) return;
+    if (!button && !nextSatelliteProduct && !nextSatelliteArea) return;
     event.stopPropagation();
-    if (weatherDistributionPicker) {
-      onWeatherDistributionPicker?.();
-      return;
-    }
     if (nextSatelliteProduct) {
       onSatelliteProductNext?.();
       return;
@@ -1038,7 +1030,7 @@ export function setupRadarOverlayToggle({ onChange, onWeatherDistributionPicker,
       onSatelliteAreaChange?.(nextSatelliteArea.dataset.satelliteAreaNext);
       return;
     }
-    onChange?.(button.dataset.radarOverlay);
+    if (!button.disabled) onChange?.(button.dataset.radarOverlay);
   };
 
   document.getElementById("radar-overlay-tabs")?.addEventListener("click", handleClick);
@@ -1692,11 +1684,6 @@ export function setupEarthquakeSelector({
       onArchiveFilterChange?.(readArchiveSearchFilters(archiveForm));
       return;
     }
-    if (target instanceof HTMLInputElement && target.dataset.volcanoAshForecastIndex !== undefined) {
-      mobileVolcanoAshSliderDragging = false;
-      onVolcanoAshForecastChange?.(Number(target.value));
-      return;
-    }
     if (target instanceof HTMLInputElement && target.dataset.earthquakeDistributionRangeDate) {
       const controls = target.closest(".earthquake-distribution-range-controls");
       controls?.querySelectorAll("[data-earthquake-distribution-range-preset]").forEach((button) => {
@@ -1732,6 +1719,7 @@ export function setupEarthquakeSelector({
 
   const previewVolcanoAshForecast = (slider) => {
     const index = Number(slider.value);
+    syncGlassRangeProgress(slider);
     const forecastTimes = parseJsonArray(slider.dataset.volcanoAshForecastTimes);
     const forecastTime = forecastTimes[index] ?? "";
     const label = slider.closest(".mobile-dock-volcano-forecast")?.querySelector("strong");
@@ -1740,37 +1728,45 @@ export function setupEarthquakeSelector({
     slider.closest(".volcano-ash-timeline")?.querySelectorAll(".volcano-ash-timeline-labels time").forEach((label, position) => {
       label.classList.toggle("active", position === index);
     });
-    onVolcanoAshForecastChange?.(index);
+    const wasDragging = mobileVolcanoAshSliderDragging;
+    mobileVolcanoAshSliderDragging = true;
+    try {
+      // Keep the input mounted while the map updates, including keyboard changes.
+      onVolcanoAshForecastChange?.(index);
+    } finally {
+      mobileVolcanoAshSliderDragging = wasDragging;
+    }
   };
 
-  let activeVolcanoAshSlider = null;
-  const updateVolcanoAshSliderFromPointer = (slider, clientX) => {
+  let volcanoAshDrag = null;
+  const updateVolcanoAshSliderFromPointer = ({ slider, thumbInset }, clientX) => {
     const rect = slider.getBoundingClientRect();
-    const thumbWidth = Math.min(44, rect.width);
-    const trackStart = rect.left + thumbWidth / 2;
-    const trackWidth = Math.max(1, rect.width - thumbWidth);
+    const trackStart = rect.left + thumbInset;
+    const trackWidth = Math.max(1, rect.width - 2 * thumbInset);
     const ratio = Math.min(1, Math.max(0, (clientX - trackStart) / trackWidth));
     const min = Number(slider.min) || 0;
     const max = Number(slider.max) || min;
     const nextValue = Math.round(min + ratio * (max - min));
     if (Number(slider.value) === nextValue) return;
     slider.value = String(nextValue);
-    previewVolcanoAshForecast(slider);
+    slider.dispatchEvent(new Event("input", { bubbles: true }));
   };
 
   mobileDock?.addEventListener("pointerdown", (event) => {
     const target = event.target;
-    if (!(target instanceof HTMLInputElement) || target.dataset.volcanoAshForecastIndex === undefined) return;
-    activeVolcanoAshSlider = target;
+    if (!event.isPrimary || event.button !== 0 || !(target instanceof HTMLInputElement)
+      || target.dataset.volcanoAshForecastIndex === undefined) return;
+    const thumbInset = parseFloat(getComputedStyle(target).getPropertyValue("--glass-range-thumb-inset"));
+    volcanoAshDrag = { slider: target, thumbInset, pointerId: event.pointerId };
     mobileVolcanoAshSliderDragging = true;
     target.setPointerCapture?.(event.pointerId);
-    updateVolcanoAshSliderFromPointer(target, event.clientX);
+    updateVolcanoAshSliderFromPointer(volcanoAshDrag, event.clientX);
     event.preventDefault();
     event.stopPropagation();
   });
   mobileDock?.addEventListener("pointermove", (event) => {
-    if (!activeVolcanoAshSlider) return;
-    updateVolcanoAshSliderFromPointer(activeVolcanoAshSlider, event.clientX);
+    if (volcanoAshDrag?.pointerId !== event.pointerId) return;
+    updateVolcanoAshSliderFromPointer(volcanoAshDrag, event.clientX);
     event.preventDefault();
     event.stopPropagation();
   });
@@ -1780,18 +1776,16 @@ export function setupEarthquakeSelector({
     previewVolcanoAshForecast(target);
   });
   const finishVolcanoAshForecastDrag = (event) => {
-    if (!activeVolcanoAshSlider) return;
-    const slider = activeVolcanoAshSlider;
-    if (event.type === "pointerup") updateVolcanoAshSliderFromPointer(slider, event.clientX);
-    slider.releasePointerCapture?.(event.pointerId);
-    activeVolcanoAshSlider = null;
+    if (volcanoAshDrag?.pointerId !== event.pointerId) return;
+    if (event.type === "pointerup") updateVolcanoAshSliderFromPointer(volcanoAshDrag, event.clientX);
+    volcanoAshDrag = null;
     mobileVolcanoAshSliderDragging = false;
-    onVolcanoAshForecastChange?.(Number(slider.value));
     event.preventDefault();
     event.stopPropagation();
   };
   mobileDock?.addEventListener("pointerup", finishVolcanoAshForecastDrag);
   mobileDock?.addEventListener("pointercancel", finishVolcanoAshForecastDrag);
+  mobileDock?.addEventListener("lostpointercapture", finishVolcanoAshForecastDrag);
 }
 
 function buildDescription(tab, state) {
@@ -3013,12 +3007,6 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView, 
     );
   }
   return buildMobileContextMarkup(tab.label ?? "情報", "詳細情報", "開く");
-}
-
-function isSegmentButtonActive(button) {
-  return button?.classList.contains("active")
-    || button?.getAttribute("aria-selected") === "true"
-    || button?.getAttribute("aria-pressed") === "true";
 }
 
 function buildTideObservationMobileContextMarkup(tideObservation = {}) {
@@ -4498,7 +4486,7 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
     <div class="mobile-dock-content mobile-dock-radar" aria-busy="${Boolean(loadingLabel)}">
       <div class="mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented">
         <button type="button" class="mobile-dock-action${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="radar" aria-label="雨雲レーダー" aria-pressed="${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? "true" : "false"}"${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? " disabled" : ""}>雨雲</button>
-        <button type="button" class="mobile-dock-action${weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control ${weatherDistributionEnabled ? "data-weather-distribution-picker aria-controls=\"weather-distribution-toggle-choices\" aria-expanded=\"false\"" : "data-radar-overlay=\"weather-distribution\""} aria-label="天気分布予報" aria-pressed="${weatherDistributionEnabled ? "true" : "false"}">天気分布</button>
+        <button type="button" class="mobile-dock-action${weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="weather-distribution" aria-label="天気分布予報" aria-pressed="${weatherDistributionEnabled ? "true" : "false"}"${weatherDistributionEnabled ? " disabled" : ""}>天気分布</button>
         <button type="button" class="mobile-dock-action${weatherChartEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="weather-chart" aria-pressed="${weatherChartEnabled ? "true" : "false"}"${weatherChartEnabled ? " disabled" : ""}>天気図</button>
         <button type="button" class="mobile-dock-action${isSatelliteMode ? " active" : ""}" data-mobile-dock-control data-radar-overlay="satellite" aria-pressed="${isSatelliteMode ? "true" : "false"}"${isSatelliteMode ? " disabled" : ""}>衛星</button>
         <button type="button" class="mobile-dock-action${lightningEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="lightning" aria-pressed="${lightningEnabled ? "true" : "false"}"${lightningEnabled ? " disabled" : ""}>雷</button>
@@ -6621,10 +6609,13 @@ function buildVolcanoMobileContextMarkup(state) {
             <div class="volcano-ash-timeline-labels" aria-hidden="true">
               ${forecasts.map((item, index) => `<time class="${index === forecastIndex ? "active" : ""}" datetime="${escapeHtml(item.startTime)}">${index % Math.max(1, Math.ceil((forecasts.length - 1) / 5)) === 0 || index === forecasts.length - 1 ? escapeHtml(formatVolcanoForecastTime(item.startTime, false)) : ""}</time>`).join("")}
             </div>
-            <div class="volcano-ash-timeline-rail" aria-hidden="true">
-              ${forecasts.map(() => "<i></i>").join("")}
-            </div>
-            <input class="volcano-ash-slider" type="range" min="0" max="${forecasts.length - 1}" step="1" value="${forecastIndex}" data-mobile-dock-control data-volcano-ash-forecast-index data-volcano-ash-forecast-times="${escapeHtml(JSON.stringify(forecastTimes))}" aria-label="${escapeHtml(localizeText(`${forecastLabel}の予測時間`))}" aria-valuetext="${escapeHtml(forecastTime)}">
+            ${glassRangeMarkup(
+              `<input class="volcano-ash-slider" type="range" min="0" max="${forecasts.length - 1}" step="1" value="${forecastIndex}" data-mobile-dock-control data-volcano-ash-forecast-index data-volcano-ash-forecast-times="${escapeHtml(JSON.stringify(forecastTimes))}" aria-label="${escapeHtml(localizeText(`${forecastLabel}の予測時間`))}" aria-valuetext="${escapeHtml(forecastTime)}">`,
+              {
+                fraction: forecastIndex / (forecasts.length - 1),
+                track: `<span class="volcano-ash-timeline-rail">${forecasts.map(() => "<i></i>").join("")}</span>`
+              }
+            )}
           </div>
         </div>` : forecast ? `<div class="mobile-dock-volcano-forecast"><span><b>${escapeHtml(localizeText(forecastLabel))}</b><strong>${escapeHtml(forecastTime)}</strong></span></div>` : ""}
     </div>`;
