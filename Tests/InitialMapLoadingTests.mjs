@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import { DEFAULT_VIEW, JAPAN_OVERVIEW_BOUNDS } from "../src/config.js";
 import { createMapStartupRecovery } from "../src/mapStartupRecovery.js";
 
 const [html, app, weatherMap, main, serviceWorker, headers, manifestSource] = await Promise.all([
@@ -103,6 +105,41 @@ assert.doesNotMatch(weatherMap, /revealInitialGeometryLayers|finishAfterPaint/);
 assert.match(weatherMap, /return \{ initialize, whenReady,/);
 assert.match(weatherMap, /visibility: "visible"/);
 assert.match(weatherMap, /if \(!map\.isStyleLoaded\?\.\(\)\) \{[\s\S]*?map\.once\("idle", \(\) => \{[\s\S]*?setMode\(activeMode\);/);
+
+const mapContainer = { clientWidth: 430, clientHeight: 932 };
+const overviewFits = [];
+let overlayPadding = { top: 62, bottom: 220, left: 26, right: 26 };
+const overview = {
+  DEFAULT_VIEW,
+  JAPAN_OVERVIEW_BOUNDS,
+  showJapanOverview: true,
+  japanOverviewLayout: "",
+  satelliteGlobePreviousView: null,
+  activeEews: [],
+  getFocusPadding: () => overlayPadding,
+  map: {
+    getContainer: () => mapContainer,
+    fitBounds: (bounds, options) => overviewFits.push({ bounds, ...options })
+  }
+};
+runInNewContext(weatherMap.slice(
+  weatherMap.indexOf("  function fitJapanOverview("),
+  weatherMap.indexOf("  function resize()")
+), overview);
+overview.fitJapanOverview();
+assert.deepEqual(overviewFits[0], {
+  bounds: JAPAN_OVERVIEW_BOUNDS, padding: overlayPadding, maxZoom: DEFAULT_VIEW.zoom, duration: 0
+});
+overlayPadding = { ...overlayPadding, bottom: 200 };
+overview.fitJapanOverview();
+assert.equal(overviewFits.length, 1, "Changing just the panels must not move the overview");
+Object.assign(mapContainer, { clientWidth: 932, clientHeight: 430 });
+overview.fitJapanOverview();
+assert.equal(overviewFits.length, 2, "Resizing the viewport must reframe Japan");
+overview.showJapanOverview = false;
+Object.assign(mapContainer, { clientWidth: 430, clientHeight: 932 });
+overview.fitJapanOverview();
+assert.equal(overviewFits.length, 2, "Resizing must preserve a manually focused map");
 
 assert.match(app, /monitorInitialMapLoad\(weatherMap\.whenReady\(\)\)/);
 assert.match(app, /monitorInitialMapLoad\(Promise\.resolve\(\)\.then\(\(\) => weatherMap\.retryInitialLoad\(\)\)\)/);

@@ -5364,7 +5364,9 @@ if (layerId === "river") {
       scheduleCriticalWarningPrefetch();
       void adminNoticePush.initialize().then(() => refreshSettingsModalView());
       void startLocationWatchOnLaunch();
-      void selectTab(activeTab, { focusInitialEarthquake: activeTab === "earthquake" && !launchOptions.initialView });
+      void selectTab(activeTab, {
+        focusInitialEarthquake: activeTab === "earthquake" && !launchOptions.initialView && currentLocationInfo.status === "found"
+      });
       void refreshEarlyAccess();
       onboarding.showFirstRun();
       earthquakeLongPressHint.showFirstRun();

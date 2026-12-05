@@ -789,7 +789,8 @@ html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices 
   padding: 0;
   overflow: hidden;
   --modal-surface: #101b2b;
-  --modal-card: #1b293a;
+  --modal-card-solid: #1b293a;
+  --modal-card: var(--modal-card-solid);
   --modal-muted: #a4b4c7;
   --modal-divider: rgba(174, 194, 219, .17);
   --modal-control-surface: var(--modal-card);
@@ -824,7 +825,7 @@ html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices 
 }
 html[data-theme="light"] .warning-modal .warning-modal-panel {
   --modal-surface: #f5f8fb;
-  --modal-card: #fff;
+  --modal-card-solid: #fff;
   --modal-muted: #62768a;
   --modal-divider: rgba(55, 79, 105, .16);
   --modal-foreground: #20364a;

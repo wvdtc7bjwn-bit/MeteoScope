@@ -102,9 +102,8 @@ assert.match(mapSource, /id:\s*"earthquake-station-intensity-marker"/u);
 assert.match(mapSource, /\["!=",\s*\["get",\s*"markerType"\],\s*"earthquake-station"\]/u);
 assert.match(mapSource, /maxzoom:\s*6\.5/u);
 assert.match(mapSource, /minzoom:\s*6\.5/u);
-assert.match(mapSource, /markerType:\s*"earthquake-area-intensity"/u);
+assert.match(mapSource, /markerType:\s*"earthquake-area-intensity",\s*intensityKey:\s*getEarthquakeIntensityMarkerKey\(intensity\)/u);
 assert.match(mapSource, /markerType:\s*"earthquake-station"/u);
-assert.match(mapSource, /formatEarthquakeIntensityMarkerText\(intensity\)/u);
 assert.match(read("src", "earthquakeIntensity.js"), /code\.includes\("未入電"\)/u);
 
 assert.match(read("index.html"), /id="earthquake-layer-toggle-choices"[^>]*>[\s\S]*?<button[^>]*data-earthquake-map-layer="estimatedIntensity"[^>]*hidden>推計震度<\/button>/u);

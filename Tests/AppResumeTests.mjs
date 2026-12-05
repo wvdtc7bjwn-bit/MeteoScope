@@ -32,6 +32,7 @@ const calls = [];
 const mapContext = vm.createContext({
   document: { documentElement: { classList: { contains: () => false } } },
   activeEews: [],
+  showJapanOverview: false,
   satelliteGlobePreviousView: null,
   fitSatelliteGlobeViewport: () => calls.push('fit globe'),
   viewportFocus: { refresh: () => calls.push('refresh focus') },

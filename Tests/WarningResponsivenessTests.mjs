@@ -1,6 +1,7 @@
 import { readStylesheet } from "./helpers/readStylesheet.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { getRiverFloodLevelLabel, isRiverFloodReportActive, normalizeRiverWarningText, resolveRiverFloodLevel } from "../src/jma/riverFlood.js";
 import {
   buildWarningLevelMap,
@@ -483,7 +484,7 @@ assert.doesNotMatch(
 );
 assert.match(
   appSource,
-  /const startUserServices = \(\) => \{[\s\S]*?scheduleCriticalWarningPrefetch\(\);[\s\S]*?selectTab\(activeTab, \{ focusInitialEarthquake: activeTab === "earthquake" && !launchOptions\.initialView \}\)/
+  /const startUserServices = \(\) => \{[\s\S]*?scheduleCriticalWarningPrefetch\(\);[\s\S]*?selectTab\(activeTab, \{\s*focusInitialEarthquake: activeTab === "earthquake" && !launchOptions\.initialView && currentLocationInfo\.status === "found"\s*\}\)/
 );
 assert.doesNotMatch(
   appSource,
@@ -637,18 +638,68 @@ assert.match(styleSource, /\.warning-prefecture-group\.is-open \.warning-prefect
 assert.doesNotMatch(leftPanelSource, /data-warning-load-more|WARNING_AREA_PAGE_SIZE/);
 assert.match(
   weatherMapSource,
-  /function prepareWarningData\(data\)[\s\S]*?updateWarningFeatureStates\(map, statusAreas, "status"\)[\s\S]*?updateWarningFeatureStates\(map, earlyAreas, "early"\)/
+  /function prepareWarningData\(data\)[\s\S]*?for \(const warningView of \["status", "early"\]\)[\s\S]*?if \(warningView === visibleChannel\) continue;[\s\S]*?updateWarningFeatureStates\(map, areas, warningView\)/
 );
 assert.match(weatherMapSource, /runWarningFeatureStateOperations\(operations, \{[\s\S]*?budgetMs: 7,[\s\S]*?maxPerFrame: getWarningFeatureStateBatchLimit\(\)/);
 assert.match(
   weatherMapSource,
   /const WARNING_FEATURE_STATE_KEYS = \{[\s\S]*?status: "warningStatusLevel"[\s\S]*?early: "warningEarlyLevel"/
 );
-const activeWarningPaintBranch = weatherMapSource.match(
-  /function updateWarningMunicipalityPaint\(map, mode, data = \{\}\) \{[\s\S]*?\n\}/
-)?.[0] ?? "";
-assert.match(activeWarningPaintBranch, /if \(!cache\.visibleChannel\) \{[\s\S]*?setWarningOverlayVisibility\(map, warningView\)/);
-assert.doesNotMatch(activeWarningPaintBranch, /setWarningOverlayVisibility\(map, null\);\s*setWarningHatchVisibility\(map, false\);\s*\n\s*void updateWarningFeatureStates/);
+
+// Check the real rendering code with more areas than a single preload batch.
+const warningLevels = new Map();
+const visibleSnapshots = [];
+const queuedFrames = [];
+const fakeMap = {
+  getLayer: () => true,
+  getSource: () => true,
+  setFeatureState({ id }, { warningStatusLevel }) { warningLevels.set(id, warningStatusLevel); },
+  removeFeatureState({ id }) { warningLevels.delete(id); },
+  setLayoutProperty(layer, property, value) {
+    if (layer === "status" && property === "visibility" && value === "visible") {
+      visibleSnapshots.push(new Map(warningLevels));
+    }
+  },
+  triggerRepaint() {}
+};
+const mapContext = {
+  map: fakeMap,
+  WARNING_FEATURE_STATE_KEYS: { status: "warningStatusLevel", early: "warningEarlyLevel" },
+  WARNING_OVERLAY_LAYER_IDS: ["status", "early"],
+  WARNING_STATUS_OVERLAY_LAYER_IDS: ["status"],
+  WARNING_EARLY_OVERLAY_LAYER_IDS: ["early"],
+  WARNING_HATCH_LAYER_IDS: ["hatch"],
+  MUNICIPALITY_SOURCE_ID: "municipalities",
+  municipalityStateTarget: id => ({ id }),
+  warningGeometryFixCodeSet: new Set(),
+  warningFeatureStateCache: new WeakMap(),
+  planWarningFeatureStateChanges,
+  runWarningFeatureStateOperations,
+  document: { hidden: false },
+  window: { requestAnimationFrame: callback => queuedFrames.push(callback) }
+};
+runInNewContext([
+  weatherMapSource.slice(weatherMapSource.indexOf("  function prepareWarningData("), weatherMapSource.indexOf("  function setTsunamiInundationVisible(")),
+  weatherMapSource.slice(weatherMapSource.indexOf("function updateWarningMunicipalityPaint("), weatherMapSource.indexOf("function updateRadarLayer("))
+].join("\n"), mapContext);
+
+const initialAreas = Array.from({ length: 100 }, (_, index) => ({ areaCode: String(1310100 + index), level: "advisory" }));
+mapContext.prepareWarningData({ activeAreas: initialAreas });
+assert.equal(warningLevels.size, 0, "hidden preloading can wait for its first batch");
+mapContext.updateWarningMunicipalityPaint(fakeMap, "warnings", { activeAreas: initialAreas });
+await Promise.resolve();
+assert.equal(visibleSnapshots.length, 1);
+assert.deepEqual(visibleSnapshots[0], buildWarningLevelMap(initialAreas), "every area is ready on the first visible frame");
+
+const revisedAreas = initialAreas.slice(1).map(area => ({ ...area, level: "warning" }));
+mapContext.prepareWarningData({ activeAreas: revisedAreas });
+assert.deepEqual(warningLevels, buildWarningLevelMap(initialAreas), "preloading leaves a visible layer alone");
+mapContext.updateWarningMunicipalityPaint(fakeMap, "warnings", { activeAreas: revisedAreas });
+await Promise.resolve();
+assert.deepEqual(visibleSnapshots.at(-1), buildWarningLevelMap(revisedAreas), "changed and cancelled areas commit together");
+for (const frame of queuedFrames.splice(0)) frame();
+await Promise.resolve();
+assert.deepEqual(warningLevels, buildWarningLevelMap(revisedAreas), "superseded preload cannot overwrite the visible update");
 assert.match(
   weatherMapSource,
   /const visible = mode === "warnings" && data\?\.activeWarningView === "river";/

@@ -7,6 +7,9 @@ import { loadWarningChatContext, fetchWarningChatJson } from "../functions/_shar
 import { buildWarningChatMessages, parseWarningChatAnswer } from "../functions/_shared/warningChatAnswer.js";
 import { hashQuizToken } from "../functions/_shared/quizSecurity.js";
 import { onRequest } from "../functions/api/warning-chat.js";
+import {
+  loadWarningChatConsent, saveWarningChatConsent, WARNING_CHAT_CONSENT_STORAGE_KEY
+} from "../src/preferences/warningChatConsent.js";
 
 // Synthetic fixtures follow JMA's r8 VPWW55 / warning_timeline JSON shape,
 // verified against the JMA public JSON endpoints on 2026-11-13. No real alert.
@@ -338,6 +341,28 @@ assert.match(utilityMenuMarkup, /id="warning-chat-button"[^>]*class="disaster-ma
 assert.equal((html.match(/id="warning-chat-button"/gu) ?? []).length, 1, "only one launcher owns the existing chat handlers");
 assert.match(html, /id="warning-chat-button"[^>]+hidden/u);
 assert.match(html, /id="warning-chat-consent"[^>]+required/u);
+assert.match(ui, /consent\.checked = loadWarningChatConsent\(\)/u);
+assert.match(ui, /saveWarningChatConsent\(consent\.checked\)/u);
+assert.match(ui, /isEarlyAccessEnabled\(\) \|\| !consent\.checked\) return/u);
+const storedConsent = new Map();
+const consentStorage = {
+  getItem: storedConsent.get.bind(storedConsent),
+  setItem: storedConsent.set.bind(storedConsent),
+  removeItem: storedConsent.delete.bind(storedConsent)
+};
+assert.equal(loadWarningChatConsent(consentStorage), false);
+saveWarningChatConsent(true, consentStorage);
+assert.deepEqual([...storedConsent], [[WARNING_CHAT_CONSENT_STORAGE_KEY, "true"]]);
+assert.equal(loadWarningChatConsent(consentStorage), true);
+saveWarningChatConsent(false, consentStorage);
+assert.equal(loadWarningChatConsent(consentStorage), false);
+assert.equal(storedConsent.size, 0);
+const unavailableStorage = {
+  getItem() { throw new Error("Storage unavailable"); },
+  setItem() { throw new Error("Storage unavailable"); }
+};
+assert.equal(loadWarningChatConsent(unavailableStorage), false);
+assert.doesNotThrow(() => saveWarningChatConsent(true, unavailableStorage));
 assert.match(ui, /meteoscope:early-access-change/u);
 assert.match(ui, /controller\?\.abort/u);
 assert.match(ui, /history = \[\]/u);
