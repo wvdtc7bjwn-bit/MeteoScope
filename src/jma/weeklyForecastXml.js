@@ -328,10 +328,12 @@ function parseForecastXml(xml, context = {}, bulletinCode = "VPFW50") {
   const area = areaSelection.target;
   const station = pointSelection?.target ?? null;
   const days = [...daysByRef.values()].sort((left, right) => left.date.localeCompare(right.date));
+  const precipitationIntervals = readPrecipitationIntervals(areaInfos, context);
   const threeHourlyForecasts = buildThreeHourlyForecasts(
     areaInfos,
     pointInfos,
-    context
+    context,
+    precipitationIntervals
   );
 
   return {
@@ -348,6 +350,7 @@ function parseForecastXml(xml, context = {}, bulletinCode = "VPFW50") {
     stationCode: station?.code ?? "",
     stationName: station?.name ?? "",
     days,
+    precipitationIntervals,
     threeHourlyForecasts
   };
 }
@@ -387,11 +390,12 @@ export function mergeWeeklyForecastWithShortTerm(weeklyForecast, shortTermForeca
     bulletinCode: "VPFD51+VPFW50",
     bulletinCodes: ["VPFD51", "VPFW50"],
     days: mergedDays,
+    precipitationIntervals: shortTermForecast.precipitationIntervals ?? [],
     threeHourlyForecasts: shortTermForecast.threeHourlyForecasts ?? []
   };
 }
 
-function buildThreeHourlyForecasts(areaInfos, pointInfos, context) {
+function buildThreeHourlyForecasts(areaInfos, pointInfos, context, precipitationIntervals) {
   const weatherSelection = chooseAreaSelectionByProperty(
     areaInfos,
     context.areaPath,
@@ -423,19 +427,7 @@ function buildThreeHourlyForecasts(areaInfos, pointInfos, context) {
     );
   }
 
-  const precipitationSelection = chooseAreaSelectionByProperty(
-    areaInfos,
-    context.areaPath,
-    context.targetAreaName,
-    "降水確率"
-  );
-  if (precipitationSelection) {
-    applyPrecipitationIntervals(
-      precipitationSelection.series,
-      precipitationSelection.item,
-      slots
-    );
-  }
+  applyPrecipitationIntervals(precipitationIntervals, slots);
 
   return slots.map((slot) => ({
     ...slot,
@@ -514,7 +506,15 @@ function applyTimedWindSpeedValues(series, item, slotsByDateTime) {
   });
 }
 
-function applyPrecipitationIntervals(series, item, slots) {
+function readPrecipitationIntervals(areaInfos, context) {
+  const selection = chooseAreaSelectionByProperty(
+    areaInfos,
+    context.areaPath,
+    context.targetAreaName,
+    "降水確率"
+  );
+  if (!selection) return [];
+  const { series, item } = selection;
   const definitions = new Map(
     elementsByLocalName(series, "TimeDefine").map((definition) => [
       definition.getAttribute("timeId") ?? "",
@@ -524,16 +524,28 @@ function applyPrecipitationIntervals(series, item, slots) {
       }
     ])
   );
-  elementsByLocalName(item, "ProbabilityOfPrecipitation").forEach((node) => {
+  return elementsByLocalName(item, "ProbabilityOfPrecipitation").flatMap((node) => {
     const definition = definitions.get(node.getAttribute("refID") ?? "");
     const start = Date.parse(definition?.dateTime ?? "");
     const durationMs = parseIsoDurationMs(definition?.duration);
-    const value = numberOrNull(node.textContent);
-    if (!Number.isFinite(start) || !durationMs || value === null) return;
+    const probability = numberOrNull(node.textContent);
+    if (!Number.isFinite(start) || !durationMs || probability === null) return [];
+    return [{
+      dateTime: definition.dateTime,
+      endTime: new Date(start + durationMs).toISOString(),
+      probability
+    }];
+  });
+}
+
+function applyPrecipitationIntervals(intervals, slots) {
+  intervals.forEach(({ dateTime, endTime, probability }) => {
+    const start = Date.parse(dateTime);
+    const end = Date.parse(endTime);
     slots.forEach((slot) => {
       const slotTime = Date.parse(slot.dateTime);
-      if (slotTime >= start && slotTime < start + durationMs) {
-        slot.precipitationProbability = value;
+      if (slotTime >= start && slotTime < end) {
+        slot.precipitationProbability = probability;
       }
     });
   });

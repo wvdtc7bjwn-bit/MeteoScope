@@ -2,7 +2,7 @@ import { escapeHtml } from "../utils/html.js";
 import { CUSTOMIZATION_DEFAULTS, applySurfaceAppearance } from "../preferences/customization.js";
 
 const select = (group, key, label, choices) => `<label class="settings-customization-field"><span>${label}</span><select aria-label="${label}" data-customization-group="${group}" data-customization-key="${key}">${choices.map(([value, text]) => `<option value="${value}">${text}</option>`).join("")}</select></label>`;
-const toggle = (group, key, label) => `<div class="settings-detail-item settings-toggle-item"><div class="settings-customization-toggle settings-switch-row"><span>${label}</span><button type="button" class="settings-switch" role="switch" aria-checked="true" aria-label="${label}" data-customization-toggle="${key}" data-customization-group="${group}"><span class="settings-switch-thumb"></span></button></div></div>`;
+const toggle = (group, key, label) => `<div class="settings-detail-item settings-toggle-item"><div class="settings-customization-toggle settings-switch-row"><span>${label}</span><button type="button" class="settings-switch" role="switch" aria-checked="true" aria-label="${label}" data-customization-toggle="${key}" data-customization-group="${group}"></button></div></div>`;
 const group = (key, title, description, content) => `<section class="settings-group settings-customization-${key}-group"><button class="settings-group-title settings-group-toggle" type="button" aria-expanded="false" data-settings-group-toggle><span class="settings-group-title-copy"><strong>${title}</strong><small>${description}</small></span></button><div class="settings-group-content" hidden>${content}<button type="button" class="settings-tab-order-reset" data-customization-reset="${key}">${key === "menu" ? "表示・お気に入りを標準に戻す" : "標準に戻す"}</button><p class="settings-theme-help" data-customization-status="${key}" role="status"></p></div></section>`;
 
 export function customizationSettingsMarkup() {
@@ -28,7 +28,16 @@ export function customizationSettingsMarkup() {
 }
 
 export function surfaceSettingsMarkup() {
-  const range = (key, label, min, max, unit, ends) => `<label class="settings-surface-range"><span>${label}<output data-surface-output="${key}" aria-hidden="true"></output></span><input type="range" min="${min}" max="${max}" step="1" aria-label="${label}" data-surface-adjustment="${key}" data-surface-unit="${unit}"><small><span>${ends[0]}</span><span>${ends[1]}</span></small></label>`;
+  const range = (key, label, min, max, unit, ends) => `<label class="settings-surface-range">
+    <span>${label}<output data-surface-output="${key}" aria-hidden="true"></output></span>
+    <span class="settings-glass-range">
+      <span class="settings-glass-range-bed" aria-hidden="true"><span class="settings-glass-range-track"></span></span>
+      <span class="settings-glass-range-bed settings-glass-range-magnified" aria-hidden="true"><span class="settings-glass-range-track"></span></span>
+      <span class="settings-glass-range-thumb" aria-hidden="true"></span>
+      <input type="range" min="${min}" max="${max}" step="1" aria-label="${label}" data-surface-adjustment="${key}" data-surface-unit="${unit}">
+    </span>
+    <small><span>${ends[0]}</span><span>${ends[1]}</span></small>
+  </label>`;
   return `<div class="settings-detail-item"><p class="settings-theme-help" id="settings-surface-label">背景の透け具合</p>
     <div class="settings-theme-options" role="radiogroup" aria-labelledby="settings-surface-label">${[["default", "標準"], ["translucent", "半透明"], ["opaque", "不透明"]].map(([value, label]) => `<button type="button" role="radio" aria-checked="false" tabindex="-1" data-surface-choice="${value}">${label}</button>`).join("")}</div>
     <p class="settings-theme-help">要約パネル、下部ボタン、時計、地図上のボタン、メニュー、モーダルの背景にまとめて反映します。文字やアイコンの濃さは変わりません。</p></div>
@@ -42,7 +51,10 @@ export function surfaceSettingsMarkup() {
 export function setupCustomizationSettings(modal, { getState, onChange, getMapView }) {
   modal.querySelector(".settings-theme-group").insertAdjacentHTML("beforebegin", customizationSettingsMarkup());
   modal.querySelector(".settings-theme-group .settings-group-content").insertAdjacentHTML("beforeend", surfaceSettingsMarkup());
+  const view = modal.ownerDocument?.defaultView;
   let menuSignature = "";
+  let previewFrame = 0;
+  let previewPatch = null;
   const state = () => getState().customization ?? CUSTOMIZATION_DEFAULTS;
   const menuButtons = () => [...document.querySelectorAll("#map-utility-actions > button[id]")].filter(button => !button.hidden);
   function render() {
@@ -64,7 +76,6 @@ export function setupCustomizationSettings(modal, { getState, onChange, getMapVi
     for (const element of modal.querySelectorAll("[data-customization-toggle]")) {
       const enabled = preferences[element.dataset.customizationGroup][element.dataset.customizationToggle];
       element.setAttribute("aria-checked", String(enabled));
-      element.classList.toggle("is-enabled", enabled);
     }
     const savedView = preferences.startup.savedView;
     modal.querySelector("[data-customization-view-status]").textContent = savedView
@@ -82,6 +93,11 @@ export function setupCustomizationSettings(modal, { getState, onChange, getMapVi
     }
   }
   function save(key, patch) {
+    if (key === "appearance" && previewFrame) {
+      view.cancelAnimationFrame(previewFrame);
+      previewFrame = 0;
+      previewPatch = null;
+    }
     onChange(key, patch);
     const status = modal.querySelector(`[data-customization-status="${key}"]`);
     if (status) status.textContent = "";
@@ -89,6 +105,10 @@ export function setupCustomizationSettings(modal, { getState, onChange, getMapVi
   }
   function renderRange(input) {
     const unit = input.dataset.surfaceUnit;
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const progress = max > min ? (input.valueAsNumber - min) / (max - min) : 0;
+    input.parentElement.style.setProperty("--glass-range-fraction", progress);
     input.setAttribute("aria-valuetext", `${input.value}${unit}`);
     modal.querySelector(`[data-surface-output="${input.dataset.surfaceAdjustment}"]`).textContent = `${input.value}${unit}`;
   }
@@ -96,7 +116,15 @@ export function setupCustomizationSettings(modal, { getState, onChange, getMapVi
     const input = event.target;
     if (!input.dataset.surfaceAdjustment) return;
     renderRange(input);
-    applySurfaceAppearance({ ...state().appearance, [input.dataset.surfaceAdjustment]: Number(input.value) });
+    previewPatch = { [input.dataset.surfaceAdjustment]: Number(input.value) };
+    if (previewFrame) return;
+    const preview = () => {
+      previewFrame = 0;
+      applySurfaceAppearance({ ...state().appearance, ...previewPatch });
+      previewPatch = null;
+    };
+    if (view?.requestAnimationFrame) previewFrame = view.requestAnimationFrame(preview);
+    else preview();
   });
   modal.addEventListener("change", event => {
     const element = event.target;

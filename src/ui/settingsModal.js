@@ -375,20 +375,17 @@ function renderSettingsEarthquake() {
   const recentButton = document.getElementById("settings-earthquake-history-recent");
   if (recentButton) {
     const enabled = state.earthquakeHistoryRecentEnabled !== false;
-    recentButton.classList.toggle("is-enabled", enabled);
     recentButton.setAttribute("aria-checked", String(enabled));
   }
   const focusButton = document.getElementById("settings-eew-auto-focus");
   if (focusButton) {
     const enabled = state.eewAutoFocusEnabled !== false;
     focusButton.closest(".settings-detail-item").hidden = !state.earlyAccessEnabled;
-    focusButton.classList.toggle("is-enabled", enabled);
     focusButton.setAttribute("aria-checked", String(enabled));
   }
   const button = document.getElementById("settings-earthquake-recent-xml-toggle");
   if (!button) return;
   const enabled = state.earthquakeDistributionRecentXmlVisible !== false;
-  button.classList.toggle("is-enabled", enabled);
   button.setAttribute("aria-checked", String(enabled));
   button.setAttribute(
     "aria-label",

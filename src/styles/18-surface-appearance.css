@@ -60,14 +60,9 @@ html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaqu
 
 .settings-surface-range { display: grid; gap: 8px; margin: 8px 0 24px; }
 .settings-surface-range + .settings-surface-range { padding-top: 24px; border-top: 1px solid rgba(148, 163, 184, .18); }
-.settings-surface-range > span, .settings-surface-range > small { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.settings-surface-range > span:first-child, .settings-surface-range > small { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .settings-surface-range output { color: var(--modal-focus); font-variant-numeric: tabular-nums; }
 .settings-surface-range > small { color: var(--modal-muted); }
-#settings-modal .settings-surface-range input[type="range"] {
-  width: 100%; min-width: 0; height: 32px; min-height: 0; margin: 0; padding: 0;
-  border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  accent-color: var(--modal-focus); cursor: pointer;
-}
 
 #settings-modal select[data-settings-choice-native] { display: none !important; }
 .settings-choice-field { min-width: 0; margin-bottom: 20px; }
