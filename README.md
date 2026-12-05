@@ -109,3 +109,5 @@ EEWのP波・S波はJMA2001走時表を使った概算です。仮定震源要�
 ### 謝辞
 
 地震シミュレーションの計算コードと想定震源域の公開、およびMeteoScopeへの移植・利用許可に感謝します。[WE-Simulator（itachi-kun-itc）](https://itachi-kun-itc.github.io/WE-Simulator/)
+
+ボタンやスイッチの操作にGlisseのコードを利用しています。MITライセンスで公開したKelvin Zhang（0kzh）に感謝します。[Glisse](https://github.com/0kzh/glisse) · [MIT License](public/licenses/glisse.txt)

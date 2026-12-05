@@ -323,9 +323,13 @@ const shortTermTemperatureXml = `<?xml version="1.0" encoding="UTF-8"?>
     </TimeSeriesInfo><TimeSeriesInfo>
       <TimeDefines>
         <TimeDefine timeId="1"><DateTime>2026-07-29T12:00:00+09:00</DateTime><Duration>PT6H</Duration></TimeDefine>
+        <TimeDefine timeId="2"><DateTime>2026-07-29T18:00:00+09:00</DateTime><Duration>PT6H</Duration></TimeDefine>
+        <TimeDefine timeId="3"><DateTime>2026-07-30T00:00:00+09:00</DateTime><Duration>PT6H</Duration></TimeDefine>
       </TimeDefines>
       <Item><Kind><Property><Type>降水確率</Type><ProbabilityOfPrecipitationPart>
         <jmx_eb:ProbabilityOfPrecipitation refID="1">30</jmx_eb:ProbabilityOfPrecipitation>
+        <jmx_eb:ProbabilityOfPrecipitation refID="2">0</jmx_eb:ProbabilityOfPrecipitation>
+        <jmx_eb:ProbabilityOfPrecipitation refID="3" condition="値なし" />
       </ProbabilityOfPrecipitationPart></Property></Kind><Area><Name>千葉県</Name><Code>120000</Code></Area></Item>
     </TimeSeriesInfo><TimeSeriesInfo>
       <TimeDefines>
@@ -397,6 +401,10 @@ assert.deepEqual(
     ["2026-07-29T15:00:00+09:00", "くもり", 28, "西", "5 9", 30]
   ]
 );
+assert.deepEqual(shortTermTemperatureForecast.precipitationIntervals, [
+  { dateTime: "2026-07-29T12:00:00+09:00", endTime: "2026-07-29T09:00:00.000Z", probability: 30 },
+  { dateTime: "2026-07-29T18:00:00+09:00", endTime: "2026-07-29T15:00:00.000Z", probability: 0 }
+]);
 
 const mergedForecast = mergeWeeklyForecastWithShortTerm(forecast, {
   ...forecast,
@@ -405,6 +413,7 @@ const mergedForecast = mergeWeeklyForecastWithShortTerm(forecast, {
   reportTimeLabel: "2026/07/29 05:00",
   areaCode: "050010",
   areaName: "沿岸",
+  precipitationIntervals: shortTermTemperatureForecast.precipitationIntervals,
   threeHourlyForecasts: shortTermTemperatureForecast.threeHourlyForecasts,
   days: [{
     ...forecast.days[0],
@@ -419,6 +428,7 @@ assert.equal(mergedForecast.reportTimeLabel, "2026/07/29 05:00");
 assert.equal(mergedForecast.bulletinCode, "VPFD51+VPFW50");
 assert.equal(mergedForecast.areaCode, "050010");
 assert.equal(mergedForecast.areaName, "沿岸");
+assert.deepEqual(mergedForecast.precipitationIntervals, shortTermTemperatureForecast.precipitationIntervals);
 assert.equal(mergedForecast.threeHourlyForecasts.length, 2);
 assert.equal(mergedForecast.days.length, 2);
 assert.deepEqual(
@@ -651,7 +661,7 @@ assert.match(styles, /\.weekly-weather-days\s*\{[^}]*grid-auto-flow:\s*column;[^
 assert.match(modal, /weekly-weather-today/u);
 assert.match(styles, /\.weekly-weather-today\s*\{[\s\S]*?white-space:\s*nowrap;/u);
 assert.match(styles, /@media\s*\(max-width:\s*430px\)[\s\S]*?\.weekly-weather-region-control\s*\{[\s\S]*?grid-template-columns:\s*108px\s+minmax\(0,\s*1fr\)/u);
-assert.match(styles, /@media\s*\(max-width:\s*430px\)[\s\S]*?grid-template:[\s\S]*?\/\s*64px\s+52px/u);
+assert.match(styles, /@media\s*\(max-width:\s*430px\)[\s\S]*?grid-template-columns:\s*64px\s+52px/u);
 assert.match(modal, /weekly-weather-precipitation/u);
 assert.match(modal, /data-weekly-weather-hourly-toggle/u);
 assert.match(modal, /data-weekly-weather-hourly-panel/u);
@@ -665,19 +675,21 @@ assert.match(modal, /weekly-weather-hourly-main/u);
 assert.match(modal, /weekly-weather-hourly-wind-row/u);
 assert.doesNotMatch(modal, /renderThreeHourlyPanels/u);
 assert.doesNotMatch(modal, /hourlyToggle\s*&&\s*!event\.target\.closest\("\.weekly-weather-hourly-list"\)/u);
-assert.match(styles, /\.weekly-weather-hourly-list\s*\{[\s\S]*?overflow-x:\s*auto;/u);
+assert.match(styles, /\.weekly-weather-hourly-list\s*\{[^}]*overflow-x:\s*auto;/u);
+assert.match(styles, /\.weekly-weather-day\.is-hourly-expanded\s+\.weekly-weather-day-summary\s*\{\s*visibility:\s*hidden;/u);
+assert.match(styles, /\.weekly-weather-hourly-panel\.is-inline\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;/u);
+assert.match(styles, /\.weekly-weather-hourly-panel\.is-inline\s+\.weekly-weather-hourly-list\s*\{\s*height:\s*100%;/u);
 assert.match(styles, /\.weekly-weather-hourly-wind-row\s*\{/u);
 assert.match(styles, /\.weekly-weather-day\.has-hourly/u);
 assert.match(styles, /\.weekly-weather-day\.is-hourly-expanded/u);
 assert.match(styles, /\.weekly-weather-wide-hourly-stage:not\(\[hidden\]\)/u);
 assert.match(styles, /\.weekly-weather-day\.is-hourly-selected/u);
-assert.match(styles, /@media\s*\(min-width:\s*801px\)[\s\S]*?\.weekly-weather-hourly-list\s*\{[\s\S]*?grid-auto-columns:\s*clamp\(96px,\s*10vw,\s*112px\);[\s\S]*?justify-content:\s*center;/u);
+assert.match(styles, /@media\s*\(min-width:\s*801px\)[\s\S]*?\.weekly-weather-hourly-list\s*\{[^}]*grid-auto-columns:\s*clamp\(96px,\s*10vw,\s*112px\);/u);
 assert.match(styles, /@media\s*\(min-width:\s*801px\)[\s\S]*?\.weekly-weather-hourly-item\s*\{[\s\S]*?"time"\s*14px[\s\S]*?"main"\s*46px[\s\S]*?"wind"\s*25px[\s\S]*?height:\s*94px;/u);
 assert.match(styles, /@media\s*\(min-width:\s*801px\)[\s\S]*?\.weekly-weather-hourly-wind-arrow\s*\{[\s\S]*?font-size:\s*15px;[\s\S]*?line-height:\s*15px;/u);
 assert.match(styles, /@media\s*\(min-width:\s*801px\)[\s\S]*?\.weekly-weather-hourly-main\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-rows:\s*28px\s*18px;[\s\S]*?justify-items:\s*center;/u);
 assert.match(styles, /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*600px\)[\s\S]*?\.weekly-weather-hourly-main\s*\{[\s\S]*?grid-template-rows:\s*18px\s*14px;/u);
 assert.match(styles, /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*600px\)[\s\S]*?\.weekly-weather-panel\s*\{[\s\S]*?max-height:\s*calc\(100dvh\s*-\s*16px\);/u);
-assert.match(styles, /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*600px\)[\s\S]*?\.weekly-weather-hourly-list\s*\{[\s\S]*?height:\s*76px;/u);
 assert.match(modal, /language === "en" \? "N\/A"/u);
 assert.match(modal, /language === "en" \? "Rain"/u);
 assert.match(styles, /\.weekly-weather-temperature-empty\s*\{[\s\S]*?white-space:\s*nowrap;/u);

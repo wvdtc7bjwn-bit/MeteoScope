@@ -1,9 +1,11 @@
 import { createWeatherApp } from "./app.js";
 import { setupRuntimeDiagnostics } from "./runtimeDiagnostics.js";
 import { setupSegmentedPressFeedback } from "./ui/segmentedPress.js";
+import { setupGlassControlInteractions } from "./ui/glassControlInteractions.js";
 
 setupRuntimeDiagnostics();
 setupSegmentedPressFeedback();
+setupGlassControlInteractions();
 registerAppServiceWorker(import.meta.env.BASE_URL);
 setupConnectionStatus();
 const app = createWeatherApp();
