@@ -533,7 +533,7 @@ export function createWeatherMap(elementId, options = {}) {
   let lastRenderedData = null;
   let satelliteGlobePreviousView = null;
   let satelliteGlobeFitZoom = null;
-  let satelliteBasemapTransition = null;
+  let basemapTransition = null;
   const satelliteSky = createHimawariSky(() => map);
   let modeApplyPending = false;
   let activeMode = "radar";
@@ -667,6 +667,7 @@ export function createWeatherMap(elementId, options = {}) {
       baseMapTiles?.cancelPrefetch();
       terrainTileLoader?.cancelPrefetch();
       if (event.originalEvent) {
+        basemapTransition?.abort();
         userCameraRevision += 1;
         showJapanOverview = false;
         viewportFocus.clear();
@@ -1493,11 +1494,12 @@ export function createWeatherMap(elementId, options = {}) {
     map.flyTo({
       center: coordinates,
       zoom,
-      duration: cameraDuration(customization.controls.cameraSpeed, Number.isFinite(options.duration) ? options.duration : 850, window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches),
+      duration: options.waitForBasemap ? 0 : cameraDuration(customization.controls.cameraSpeed, Number.isFinite(options.duration) ? options.duration : 850, window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches),
       padding: 0,
       offset: getFocusOffset(options),
       essential: true
     });
+    if (options.waitForBasemap) waitForBasemapPaint();
   }
 
   function setWorldEarthquakeMapZoom(visible) {
@@ -1506,11 +1508,11 @@ export function createWeatherMap(elementId, options = {}) {
     if (map.getMinZoom() !== minimum) map.setMinZoom(minimum);
   }
 
-  function waitForRestoredBasemap() {
-    // Changing projection clears MapLibre's offscreen tile cache. Cover the
-    // interim frame where globe tiles would be enlarged at the restored zoom.
+  function waitForBasemapPaint() {
+    // MapLibre may enlarge a parent tile while the destination tile is loading.
+    basemapTransition?.abort();
     const transition = new AbortController();
-    satelliteBasemapTransition = transition;
+    basemapTransition = transition;
     const container = map.getContainer();
     const loading = document.createElement("div");
     loading.className = "map-projection-loading";
@@ -1524,7 +1526,7 @@ export function createWeatherMap(elementId, options = {}) {
       timeoutMs: 1800
     }).then(() => {
       loading.remove();
-      if (satelliteBasemapTransition === transition) satelliteBasemapTransition = null;
+      if (basemapTransition === transition) basemapTransition = null;
     });
   }
 
@@ -1558,7 +1560,7 @@ export function createWeatherMap(elementId, options = {}) {
 
     map.stop();
     if (showGlobe) {
-      satelliteBasemapTransition?.abort();
+      basemapTransition?.abort();
       satelliteGlobePreviousView = { ...getCameraView(), padding: map.getPadding() };
       setWorldEarthquakeMapZoom(true);
       map.setProjection({ type: "globe" });
@@ -1574,7 +1576,7 @@ export function createWeatherMap(elementId, options = {}) {
       setWorldEarthquakeMapZoom(allowWorldZoom);
       map.jumpTo(previousView);
       fitJapanOverview();
-      waitForRestoredBasemap();
+      waitForBasemapPaint();
     }
   }
 
