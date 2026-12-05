@@ -1,35 +1,34 @@
 import { createLens } from "../vendor/glisse/lens.ts";
 
-// Glisse Slider's magnified copy of the rail sits inside its lifted thumb.
-const optics = { strength: 0.75, dispersion: 0.65, depth: 2, dome: 5, splay: 0.5 };
+// Keep the boundary between the two rail colors legible under the small lens.
+const optics = { strength: 0.38, dispersion: 0.2, depth: 2, dome: 5, splay: 0.5, paintsLight: true };
 
-export function showSettingsRangeLens(surface) {
+export function showSettingsRangeLens(surface, lift) {
   const thumb = surface.querySelector(".settings-glass-range-thumb");
   const base = surface.querySelector(".settings-glass-range-bed");
   const magnified = surface.querySelector(".settings-glass-range-magnified");
   const view = surface.ownerDocument.defaultView;
   const lens = createLens(thumb, magnified, optics, base);
   let frame = 0;
-  const update = () => {
-    if (frame) return;
-    frame = view.requestAnimationFrame(() => {
-      frame = 0;
-      lens.update();
-    });
-  };
+  let amount = lift;
   try {
+    lens.update(lift);
     lens.setActive(true);
-    update();
-    surface.addEventListener("transitionend", update);
   } catch (error) {
     lens.destroy();
     throw error;
   }
   return {
-    update: () => lens.update(),
+    update(next) {
+      amount = next;
+      if (frame) return;
+      frame = view.requestAnimationFrame(() => {
+        frame = 0;
+        lens.update(amount);
+      });
+    },
     destroy() {
       view.cancelAnimationFrame(frame);
-      surface.removeEventListener("transitionend", update);
       lens.destroy();
     }
   };

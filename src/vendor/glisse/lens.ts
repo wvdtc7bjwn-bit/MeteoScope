@@ -532,6 +532,14 @@ interface Part {
   soften?: SVGElement;
   /** Sets the light on the rim to this share of its strength, if the filter lights it. */
   light?: (share: number) => void;
+  placement?: {
+    rect: { x: number; y: number; width: number; height: number };
+    reachX: number;
+    reachY: number;
+    dispersion: number;
+    blur: string;
+    light: number;
+  };
 }
 
 const matrix = (input: string, values: string, result: string) => svg("feColorMatrix", { in: input, type: "matrix", values, result });
@@ -599,6 +607,8 @@ function inked(k: number, page: Ink): SVGElement[] {
 interface Graph {
   filter: SVGElement;
   parts: Part[];
+  contentWidth?: number;
+  contentHeight?: number;
 }
 
 /** How a lens bends and lights what's under it, as its filter needs. */
@@ -751,28 +761,42 @@ interface Placed {
 
 // Places each lens's maps and passes over content `across` by `down` px.
 function place(graph: Graph, placed: Placed[], across: number, down: number, box: boolean): void {
-  if (!box) {
-    for (const [key, value] of Object.entries({ x: 0, y: 0, width: across, height: down })) {
-      graph.filter.setAttribute(key, String(value));
-    }
+  if (!box && (graph.contentWidth !== across || graph.contentHeight !== down)) {
+    graph.filter.setAttribute("x", "0");
+    graph.filter.setAttribute("y", "0");
+    graph.filter.setAttribute("width", String(across));
+    graph.filter.setAttribute("height", String(down));
+    graph.contentWidth = across;
+    graph.contentHeight = down;
   }
   placed.forEach((lens, k) => {
     const part = graph.parts[k]!;
-    const spectrum = [1 + 0.2 * lens.dispersion, 1 + 0.1 * lens.dispersion, 1];
-    part.rays.forEach(([pullAcross, pullDown], i) => {
-      pullAcross.setAttribute("scale", String((box ? lens.reach / across : lens.reach) * spectrum[i]!));
-      pullDown.setAttribute("scale", String((box ? lens.reach / down : lens.reach) * spectrum[i]!));
-    });
-    // A blur of nothing is a tiny one: some browsers draw nothing at all for 0.
-    const blur = Math.max(lens.blur, 0.01);
-    part.soften?.setAttribute("stdDeviation", box ? `${blur / across} ${blur / down}` : String(blur));
-    part.light?.(lens.light ?? 1);
-    const rect = box
-      ? { x: lens.x / across, y: lens.y / down, width: lens.width / across, height: lens.height / down }
-      : { x: lens.x, y: lens.y, width: lens.width, height: lens.height };
-    for (const element of part.boxed) {
-      for (const [key, value] of Object.entries(rect)) element.setAttribute(key, String(value));
+    const previous = part.placement;
+    const widthUnit = box ? across : 1;
+    const heightUnit = box ? down : 1;
+    const reachX = lens.reach / widthUnit;
+    const reachY = lens.reach / heightUnit;
+    const { dispersion } = lens;
+    if (!previous || reachX !== previous.reachX || reachY !== previous.reachY || dispersion !== previous.dispersion) {
+      const spectrum = [1 + 0.2 * dispersion, 1 + 0.1 * dispersion, 1];
+      part.rays.forEach(([pullAcross, pullDown], i) => {
+        pullAcross.setAttribute("scale", String(reachX * spectrum[i]!));
+        pullDown.setAttribute("scale", String(reachY * spectrum[i]!));
+      });
     }
+    // A blur of nothing is a tiny one: some browsers draw nothing at all for 0.
+    const sigma = Math.max(lens.blur, 0.01);
+    const blur = box ? `${sigma / across} ${sigma / down}` : String(sigma);
+    if (blur !== previous?.blur) part.soften?.setAttribute("stdDeviation", blur);
+    const light = lens.light ?? 1;
+    if (light !== previous?.light) part.light?.(light);
+    const rect = { x: lens.x / widthUnit, y: lens.y / heightUnit, width: lens.width / widthUnit, height: lens.height / heightUnit };
+    for (const key of ["x", "y", "width", "height"] as const) {
+      if (rect[key] === previous?.rect[key]) continue;
+      const value = String(rect[key]);
+      for (const element of part.boxed) element.setAttribute(key, value);
+    }
+    part.placement = { rect, reachX, reachY, dispersion, blur, light };
   });
 }
 
@@ -930,8 +954,7 @@ interface Surface {
 const surfaces = new Map<HTMLElement, Surface>();
 let made = 0;
 
-// Filters the content for wherever its active lenses stand now, giving the
-// filter a new id whenever any of them has moved.
+// Filters the content wherever its active lenses stand now.
 function render(surface: Surface): void {
   const { content } = surface;
   const from = content.getBoundingClientRect();
@@ -990,8 +1013,11 @@ function render(surface: Surface): void {
   if (next === surface.placed) return;
   surface.placed = next;
   place(surface.graph, placed, across, down, box);
-  surface.graph.filter.id = `${surface.name}-${++surface.version}`;
-  content.style.filter = `url("#${surface.graph.filter.id}")`;
+  // WebKit needs a new reference to repaint a moving SVG filter.
+  if (box || !surface.graph.filter.id || !content.style.filter) {
+    surface.graph.filter.id = `${surface.name}-${++surface.version}`;
+    content.style.filter = `url("#${surface.graph.filter.id}")`;
+  }
 
   for (const member of shown) {
     if (!member.replaces) continue;
@@ -1199,20 +1225,29 @@ export function liftAhead(lift: (amount: number) => void, held: () => boolean): 
 }
 
 const MASKING = ["image", "position", "size", "repeat", "composite"] as const;
+type MaskLayers = { image: string; position: string; size: string };
+const activeMasks = new WeakMap<HTMLElement, MaskLayers>();
 
 // Masks an element with its layers excluding each other, or clears its mask.
-export function mask(element: HTMLElement, layers?: { image: string; position: string; size: string }): void {
-  for (const part of MASKING) {
-    element.style.removeProperty(`-webkit-mask-${part}`);
-    element.style.removeProperty(`mask-${part}`);
+export function mask(element: HTMLElement, layers?: MaskLayers): void {
+  const previous = activeMasks.get(element);
+  if (!layers) {
+    if (!previous) return;
+    for (const part of MASKING) {
+      element.style.removeProperty(`-webkit-mask-${part}`);
+      element.style.removeProperty(`mask-${part}`);
+    }
+    activeMasks.delete(element);
+    return;
   }
-  if (!layers) return;
+  const changed = previous ? (["image", "position", "size"] as const).filter(part => layers[part] !== previous[part]) : MASKING;
   const values = { ...layers, repeat: "no-repeat", composite: "exclude" };
-  for (const part of MASKING) {
+  for (const part of changed) {
     // Older WebKit knows only the prefixed names, and calls exclude xor.
     element.style.setProperty(`-webkit-mask-${part}`, part === "composite" ? "xor" : values[part]);
     element.style.setProperty(`mask-${part}`, values[part]);
   }
+  activeMasks.set(element, layers);
 }
 
 /**
@@ -1307,12 +1342,14 @@ export function createBackdropLens(glass: HTMLElement, options: LensOptions): Ba
     const { width, height, dispersion, blur } = fitted;
     const reach = fitted.reach * amount;
     place(built, [{ x: 0, y: 0, width, height, reach, dispersion, blur: blur * amount }], width, height, false);
-    built.filter.id = `${name}-${++version}`;
-    glass.style.setProperty("--lg-filter", `url("#${built.filter.id}")`);
+    if (!built.filter.id) {
+      built.filter.id = `${name}-${++version}`;
+      glass.style.setProperty("--lg-filter", `url("#${built.filter.id}")`);
+    }
   };
   return {
     update(next) {
-      // In twentieths: each change rebuilds the backdrop's filter.
+      // In twentieths to avoid repainting for imperceptible changes in lift.
       next = Math.round(clamp(next, 0, 1) * 20) / 20;
       if (next === amount) return;
       amount = next;

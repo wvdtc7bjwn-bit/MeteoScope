@@ -4,7 +4,6 @@ html[data-theme="light"] .amedas-temperature-chart {
   --amedas-gust-ink: color-mix(in srgb, var(--amedas-gust-color), var(--text) 45%);
 }
 
-html[data-theme="light"] #mobile-context-dock.has-amedas-chart,
 html[data-theme="light"] #sidebar:has(.current-panel.is-amedas) {
   --glass-shell-static-background: rgba(248, 251, 255, 0.98);
 }

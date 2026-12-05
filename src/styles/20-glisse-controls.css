@@ -6,7 +6,6 @@
   --glass-thumb-face: #fff;
   --glass-thumb-shadow: 0 1px 4px rgb(0 0 0 / .28);
   --glass-thumb-lift: inset 0 0 0 1px rgb(255 255 255 / .55), inset 0 2px 3px rgb(255 255 255 / .35), 0 3px 8px rgb(0 0 0 / .22);
-  --glass-control-settle: cubic-bezier(.2, .72, .3, 1);
 }
 
 html[data-theme="light"] {
@@ -175,8 +174,7 @@ html[data-theme="light"] {
 .settings-glass-range {
   /* Half of the raised thumb's 38px width plus its maximum 10% stretch. */
   --glass-range-thumb-inset: 21px;
-  --glass-range-position: var(--glass-range-drag-position, var(--glass-range-fraction, 0));
-  --glass-range-progress: calc(var(--glass-range-position) * 100%);
+  --glass-range-progress: calc(var(--glass-range-fraction, 0) * 100%);
   position: relative;
   display: block;
   min-width: 0;
@@ -204,32 +202,30 @@ html[data-theme="light"] {
     var(--glass-switch-off) var(--glass-range-progress) 100%);
 }
 
-.settings-glass-range-magnified .settings-glass-range-track { height: 9px; }
+.settings-glass-range-magnified .settings-glass-range-track {
+  height: calc(6px + 2px * var(--glass-range-lift, 0));
+}
 
 .settings-glass-range-thumb {
   position: absolute;
   top: 50%;
-  left: calc(var(--glass-range-thumb-inset) + (100% - 2 * var(--glass-range-thumb-inset)) * var(--glass-range-position));
+  left: calc(var(--glass-range-thumb-inset) + (100% - 2 * var(--glass-range-thumb-inset)) * var(--glass-range-fraction, 0));
   width: 38px;
   height: 24px;
   border-radius: 999px;
   translate: -50% -50%;
-  scale: .64;
+  scale: calc(.64 + .36 * var(--glass-range-lift, 0));
   transform: scale(var(--glass-thumb-pull-x, 1), var(--glass-thumb-pull-y, 1));
   background: var(--glass-thumb-face);
+  background: color-mix(in srgb, var(--glass-thumb-face), rgb(255 255 255 / .27) calc(var(--glass-range-lift, 0) * 100%));
   box-shadow: var(--glass-thumb-shadow);
-  transition: left 110ms ease-out, scale 170ms var(--glass-control-settle), background-color 140ms ease;
+  transition: left 110ms ease-out, box-shadow 140ms ease;
   pointer-events: none;
 }
 
-.settings-glass-range:has(input:enabled:active) .settings-glass-range-thumb {
-  scale: 1;
-  background: rgb(255 255 255 / .27);
-  box-shadow: var(--glass-thumb-lift);
-}
-
 .settings-glass-range[data-glass-range-dragging] .settings-glass-range-thumb {
-  transition-property: scale, background-color;
+  box-shadow: var(--glass-thumb-lift);
+  transition-property: box-shadow;
 }
 
 #settings-modal .settings-glass-range input[type="range"] {
@@ -274,15 +270,12 @@ html[data-theme="light"] {
 
 @media (prefers-reduced-motion: reduce) {
   .settings-glass-range-thumb { transition: none; }
-  .settings-glass-range:has(input:enabled:active) .settings-glass-range-thumb { scale: .64; }
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .glass-switch-face { opacity: 1; }
-  .settings-glass-range:has(input:enabled:active) .settings-glass-range-thumb {
+  .settings-glass-range-thumb {
     background: var(--glass-thumb-face);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 }
 
