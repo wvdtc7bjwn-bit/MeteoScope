@@ -112,6 +112,7 @@ export function showSegmentedGlisse(root, growthX, growthY, { travelling = false
   let shape = "";
   let layout = "";
   let paintedLift = -1;
+  let inkBounds;
   let stretch = 0;
   let stretchTarget = 0;
   const liftSpring = createSpring(lift, 576, 44.2, (amount) => { lift = amount; });
@@ -147,14 +148,13 @@ export function showSegmentedGlisse(root, growthX, growthY, { travelling = false
       paint();
     });
   };
-  const paint = (indicator = view.getComputedStyle(root, pseudo)) => {
+  const paint = (indicator = view.getComputedStyle(root, pseudo), nextOffset = getOffset(indicator)) => {
     const travelling = root.hasAttribute("data-tab-travel");
     if (disposed) return;
     if (!root.isConnected || document.hidden || (!travelling && root.closest(".is-switch-changing"))) {
       destroy();
       return;
     }
-    const nextOffset = getOffset(indicator);
     if (tabBar || travelling) {
       // Follow the same transition as the flat indicator through presses,
       // rapid retargets and release. Lift has its own independent spring.
@@ -199,10 +199,22 @@ export function showSegmentedGlisse(root, growthX, growthY, { travelling = false
     // The earthquake button can change modes while the real icon is hidden by the lens.
     const volcanoMode = earthquakeTab?.classList.contains("is-volcano-mode");
     const currentLayout = `${root.offsetWidth}/${root.offsetHeight}/${currentShape}/${volcanoMode}`;
-    if (currentLayout !== layout) {
+    const layoutChanged = currentLayout !== layout;
+    if (layoutChanged) {
       drawLabels(root, labels, ink, tabBar);
+      inkBounds = { left: ink.offsetLeft, top: ink.offsetTop, width: ink.offsetWidth, height: ink.offsetHeight };
       layout = currentLayout;
     }
+    const left = parseFloat(indicator.left);
+    const top = parseFloat(indicator.top);
+    const position = travelling && Number.isFinite(left + top) ? {
+      contentWidth: inkBounds.width,
+      contentHeight: inkBounds.height,
+      left: left - inkBounds.left + (vertical ? 0 : offset) - width * (sx - 1) / 2,
+      top: top - inkBounds.top + (vertical ? offset : 0) - height * (sy - 1) / 2,
+      width: width * sx,
+      height: height * sy
+    } : undefined;
     if (currentShape !== shape) {
       probe.style.width = indicator.width;
       probe.style.height = indicator.height;
@@ -224,7 +236,7 @@ export function showSegmentedGlisse(root, growthX, growthY, { travelling = false
       backdrop?.update(under);
     }
     if (!visible && amount > 0.01) {
-      lens.update(amount);
+      lens.update(amount, position);
       lens.setActive(true);
       if (ink.style.filter) {
         visible = true;
@@ -232,7 +244,7 @@ export function showSegmentedGlisse(root, growthX, growthY, { travelling = false
       }
     } else if (visible) {
       if (currentShape !== shape) lens.refit();
-      if (currentPose !== pose || amount !== paintedLift) lens.update(amount);
+      if (currentPose !== pose || amount !== paintedLift || layoutChanged) lens.update(amount, position);
     }
     shape = currentShape;
     pose = currentPose;
@@ -251,12 +263,12 @@ export function showSegmentedGlisse(root, growthX, growthY, { travelling = false
       slideSpring?.tune(2500, 94);
       schedulePaint();
     },
-    paintTravel(indicator) {
+    paintTravel(indicator, offset) {
       if (frame) {
         view.cancelAnimationFrame(frame);
         frame = 0;
       }
-      paint(indicator);
+      paint(indicator, offset);
     },
     setPull(amount) {
       if (amount === stretchTarget) return;
