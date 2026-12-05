@@ -109,10 +109,12 @@ console.log("Tab responsiveness tests passed");
 const frames2 = [];
 const paints2 = [];
 const renders2 = [];
+let mapArrival;
 const ctx2 = vm.createContext({
   mapRenderGeneration: 0, scheduledMapRenderFrame: 0, activeTab: "earthquake",
   tsunamiCoastFocusPending: false,
   window: { requestAnimationFrame: cb => { frames2.push(cb); return frames2.length; }, cancelAnimationFrame: () => {} },
+  waitForSegmentedArrival: () => mapArrival,
   yieldAfterPaint: () => new Promise(resolve => paints2.push(resolve)),
   weatherMap: { renderData: (tab, data) => renders2.push([tab, data]) }
 });
@@ -136,6 +138,26 @@ assert.equal(renders2.length, 1, "leaving the tab cancels pending earthquake map
 ctx2.scheduleMapRender("radar", "radar");
 await frames2.shift()();
 assert.deepEqual(renders2.at(-1), ["radar", "radar"]);
+let finishMapArrival;
+mapArrival = new Promise(resolve => { finishMapArrival = resolve; });
+ctx2.scheduleMapRender("radar", "after-slide");
+const delayedRadar = frames2.shift()();
+assert.deepEqual(renders2.at(-1), ["radar", "radar"], "ordinary map work waits for the selected marker");
+finishMapArrival();
+await new Promise(setImmediate);
+assert.deepEqual(renders2.at(-1), ["radar", "radar"], "the arrival frame gets a paint before map work");
+paints2.shift()();
+await delayedRadar;
+assert.deepEqual(renders2.at(-1), ["radar", "after-slide"]);
+
+mapArrival = new Promise(() => {});
+ctx2.activeTab = "earthquake";
+const liveTsunami = { tsunami: { isActive: true } };
+ctx2.scheduleMapRender("earthquake", liveTsunami);
+const urgent = frames2.shift()();
+paints2.shift()();
+await urgent;
+assert.deepEqual(renders2.at(-1), ["earthquake", liveTsunami], "a live alert does not wait for the transition");
 
 const mapSource = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const anchorStart = mapSource.indexOf("const earthquakeAreaAnchorCache =");
@@ -288,6 +310,7 @@ const focusCtx = vm.createContext({
   earthquakeContentMode: 'earthquake', earthquakeView: 'recent', recentEarthquakeScope: 'japan',
   earthquakeNearbySearchActive: false, earthquakeSummaryPage: 'earthquake', console,
   yieldAfterPaint: () => new Promise(resolve => focusPaints.push(resolve)),
+  waitForSegmentedArrival: () => undefined,
   getDisplayedEewEvents: () => [], continuedEewWaves: [],
   focusEewOnce: () => focused.push('eew'),
   focusSelectedEarthquake: () => focused.push('earthquake'),

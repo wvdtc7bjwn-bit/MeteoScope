@@ -3,6 +3,7 @@
 :where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
   --segmented-slide-duration: 340ms;
   --segmented-slide-easing: cubic-bezier(0.25, 0.15, 0.25, 1);
+  --segmented-travel-easing: cubic-bezier(0.35, 0.12, 0.35, 1);
   --segmented-press-scale: 1;
   --segmented-travel-grow-y: 0.14;
   --lg-lens-shine: 1;
@@ -213,14 +214,16 @@ html[data-theme="light"] .segmented-glisse-rim {
 @media (prefers-reduced-motion: no-preference) {
   #main-tabs[data-tab-travel]::after {
     transition: none;
-    animation: segmented-travel var(--segmented-slide-duration) both,
-      segmented-tab-translate var(--segmented-slide-duration) var(--segmented-slide-easing) both;
+    animation: segmented-travel var(--segmented-travel-duration) both,
+      segmented-tab-translate var(--segmented-travel-duration) var(--segmented-travel-easing) both;
   }
 
   :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)[data-tab-travel]::before {
-    animation: segmented-travel var(--segmented-slide-duration) var(--segmented-travel-delay, 0ms) both,
+    animation: segmented-travel var(--segmented-travel-duration) var(--segmented-travel-delay, 0ms) both,
       var(--segmented-travel-continuation, none);
     transition-property: translate;
+    transition-duration: var(--segmented-travel-duration);
+    transition-timing-function: var(--segmented-travel-easing);
   }
 
   #main-tabs[data-tab-travel-settling]::after,

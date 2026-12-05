@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createSegmentDrag, readSegmentIndicatorOffset, setupSegmentedPressFeedback, SEGMENTED_PRESS_SELECTOR } from "../src/ui/segmentedPress.js";
+import { createSegmentDrag, readSegmentIndicatorOffset, setupSegmentedPressFeedback, waitForSegmentedArrival, SEGMENTED_PRESS_SELECTOR } from "../src/ui/segmentedPress.js";
 
 class Target {
   listeners = new Map();
@@ -97,6 +97,9 @@ for (const id of ["main-tabs", ""]) {
   distantTab.send("pointerdown");
   assert.equal(distantTab.pressed(), false, "distant tabs move before lifting at the destination");
   assert.equal(distantTab.scope.current.hasAttribute("data-tab-travel"), true);
+  assert.equal(distantTab.scope.current.style.getPropertyValue("--segmented-travel-duration"), "454ms");
+  const arrival = waitForSegmentedArrival(distantTab.doc);
+  assert.ok(arrival instanceof Promise);
   if (id === "main-tabs") {
     assert.equal(distantTab.scope.current.style.getPropertyValue("--segmented-travel-from"), "0px");
     assert.equal(distantTab.scope.current.style.getPropertyValue("--segmented-travel-to"), "var(--tab-indicator-x) 0px");
@@ -111,12 +114,16 @@ for (const id of ["main-tabs", ""]) {
   const travelStyle = distantTab.scope.current.style;
   const progress = "--segmented-travel-arrival-progress";
   assert.equal(travelStyle.getPropertyValue(progress), undefined, "the marker stays flat midway");
+  distantTab.moveTravelTo(808.5);
+  assert.equal(travelStyle.getPropertyValue(progress), "0.156", "the arrival lift starts gently at the edge of its range");
   distantTab.moveTravelTo(819);
   assert.equal(travelStyle.getPropertyValue(progress), "0.500", "the marker grows near the destination");
   assert.equal(distantTab.tabs[4].attributes.has("data-tab-travel-highlight"), true);
   distantTab.moveTravelTo(840);
   assert.equal(travelStyle.getPropertyValue(progress), "1.000");
   distantTab.finishTravel();
+  await arrival;
+  assert.equal(waitForSegmentedArrival(distantTab.doc), undefined, "map work can resume while the marker settles");
   assert.equal(distantTab.scope.current.hasAttribute("data-tab-travel-settling"), true);
   distantTab.send("animationend", {
     target: distantTab.scope.current, animationName: "segmented-travel-settle", pseudoElement: id === "main-tabs" ? "::after" : "::before"
@@ -125,6 +132,7 @@ for (const id of ["main-tabs", ""]) {
   assert.equal(distantTab.scope.current.hasAttribute("data-tab-travel"), false);
   assert.equal(travelStyle.getPropertyValue(progress), undefined);
   assert.equal(distantTab.scope.current.style.getPropertyValue("--segmented-travel-from"), undefined);
+  assert.equal(distantTab.scope.current.style.getPropertyValue("--segmented-travel-duration"), undefined);
   assert.equal(distantTab.tabs[4].attributes.has("data-tab-travel-highlight"), false);
   assert.equal(distantTab.pressed(), false, "a released distant tab stays flat on arrival");
   distantTab.selectTab(0);
@@ -137,7 +145,7 @@ for (const id of ["main-tabs", ""]) {
   const heldDistantTab = fixture({ id, tabIndex: 4 });
   heldDistantTab.send("pointerdown");
   heldDistantTab.selectTab(4);
-  heldDistantTab.advance(340);
+  heldDistantTab.advance(454);
   heldDistantTab.finishTravel();
   assert.equal(heldDistantTab.scope.current.hasAttribute("data-tab-travel-settling"), false, "a held marker continues into the full lift");
   assert.equal(heldDistantTab.scope.current.hasAttribute("data-tab-travel"), false);
@@ -162,6 +170,7 @@ assert.equal(detachedTravel.hasAttribute("data-tab-travel"), false);
 assert.equal(rebuiltTravel.scope.current.hasAttribute("data-tab-travel"), true);
 assert.equal(rebuiltTravel.scope.current.style.getPropertyValue("--segmented-travel-offset"), "-198px");
 assert.equal(rebuiltTravel.scope.current.style.getPropertyValue("--segmented-travel-delay"), "-60ms");
+assert.equal(rebuiltTravel.scope.current.style.getPropertyValue("--segmented-travel-duration"), "454ms");
 rebuiltTravel.moveTravelTo(247.5);
 assert.equal(rebuiltTravel.scope.current.style.getPropertyValue("--segmented-travel-arrival-progress"), "0.500");
 rebuiltTravel.finishTravel();

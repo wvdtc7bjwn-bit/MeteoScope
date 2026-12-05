@@ -922,10 +922,20 @@ export interface Lens {
    * `amount`, from 0 to 1, is how far it bends now, as when it lifts: its
    * bend and blur grow with it. It stays as it was when left out.
    */
-  update(amount?: number): void;
+  update(amount?: number, position?: LensPosition): void;
   /** Call after the glass changes size or shape, to draw its map again. */
   refit(): void;
   destroy(): void;
+}
+
+/** The transformed lens box in content pixels, when both label layers share the same bounds. */
+export interface LensPosition {
+  contentWidth: number;
+  contentHeight: number;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 }
 
 interface Member {
@@ -934,6 +944,7 @@ interface Member {
   replaces?: HTMLElement;
   /** How far it bends now, from 0 to 1. */
   amount: number;
+  position?: LensPosition;
   fit?: Fit;
   placed?: Placed;
 }
@@ -960,16 +971,19 @@ let made = 0;
 // Filters the content wherever its active lenses stand now.
 function render(surface: Surface): void {
   const { content } = surface;
-  const from = content.getBoundingClientRect();
+  const position = surface.members.length === 1 ? surface.members[0]?.position : undefined;
+  const from = position ? null : content.getBoundingClientRect();
   // A drawing has no offset size; its own, before any scale on it, is its client's.
-  const across = content.offsetWidth ?? (content.clientWidth || from.width);
-  const down = content.offsetHeight ?? (content.clientHeight || from.height);
+  const across = position?.contentWidth ?? content.offsetWidth ?? (content.clientWidth || from?.width || 0);
+  const down = position?.contentHeight ?? content.offsetHeight ?? (content.clientHeight || from?.height || 0);
+  const left = from?.left ?? 0;
+  const top = from?.top ?? 0;
+  const unit = (from?.width ?? across) / across || 1;
   const shown: Member[] = [];
   if (across && down) {
     // Each lens's box in the content's own pixels, past any scale on either.
-    const unit = from.width / across || 1;
     for (const member of surface.members) {
-      const at = member.glass.getBoundingClientRect();
+      const at = position ?? member.glass.getBoundingClientRect();
       if (!member.fit || !at.width || !at.height) continue;
       const width = at.width / unit;
       const height = at.height / unit;
@@ -978,7 +992,7 @@ function render(surface: Surface): void {
       const { dispersion } = member.fit;
       const blur = member.fit.blur * member.amount;
       const light = member.options.lightLifts ? member.amount : 1;
-      member.placed = { x: (at.left - from.left) / unit, y: (at.top - from.top) / unit, width, height, reach, dispersion, blur, light };
+      member.placed = { x: (at.left - left) / unit, y: (at.top - top) / unit, width, height, reach, dispersion, blur, light };
       shown.push(member);
     }
   }
@@ -1027,11 +1041,10 @@ function render(surface: Surface): void {
     content.style.visibility = "visible";
     // What's replaced keeps everything but the lens's shape.
     const { x, y, width, height } = member.placed!;
-    const behind = member.replaces.getBoundingClientRect();
-    const unit = from.width / across || 1;
+    const behind = position ? null : member.replaces.getBoundingClientRect();
     mask(member.replaces, {
       image: `url("${member.fit!.maps.shape}"), linear-gradient(#000, #000)`,
-      position: `${x + (from.left - behind.left) / unit}px ${y + (from.top - behind.top) / unit}px, 0 0`,
+      position: `${x + (left - (behind?.left ?? left)) / unit}px ${y + (top - (behind?.top ?? top)) / unit}px, 0 0`,
       size: `${width}px ${height}px, 100% 100%`,
     });
   }
@@ -1299,8 +1312,9 @@ export function createLens(glass: HTMLElement, content: HTMLElement, options: Le
       }
       render(shared);
     },
-    update(amount) {
+    update(amount, position) {
       if (amount !== undefined) member.amount = clamp(amount, 0, 1);
+      member.position = position;
       if (active) render(shared);
     },
     refit() {

@@ -7,6 +7,7 @@ const GLISSE_GROWTH_Y = 16;
 const GLISSE_HOLD_MS = 150;
 const ARRIVAL_CLEANUP_MS = 240;
 const MAX_PULL_GROWTH = 8;
+const EXTRA_TRAVEL_MS_PER_SEGMENT = 38;
 
 export function readSegmentIndicatorOffset(style, vertical = false) {
   const [x, y] = style.translate?.match(/calc\([^)]*\)|\S+/g) ?? [];
@@ -29,9 +30,16 @@ export function isSegmentButtonActive(button) {
 
 const visibleButtons = (element) => [...element.querySelectorAll(":scope > button:not([hidden])")];
 const indicatorPseudo = (element) => element.id === "main-tabs" ? "::after" : "::before";
+const pendingTravel = new WeakMap();
+
+export function waitForSegmentedArrival(doc = document) {
+  // A second tap can start another slide before the awaiting map work resumes.
+  return pendingTravel.get(doc)?.then(() => waitForSegmentedArrival(doc));
+}
+
 const arrivalProgress = "--segmented-travel-arrival-progress";
 const travelProperties = [
-  "--segmented-travel-delay", "--segmented-travel-continuation", "--segmented-travel-offset",
+  "--segmented-travel-delay", "--segmented-travel-duration", "--segmented-travel-continuation", "--segmented-travel-offset",
   "--segmented-travel-from", "--segmented-travel-to", arrivalProgress
 ];
 
@@ -90,12 +98,17 @@ export function setupSegmentedPressFeedback(doc = document) {
     element.removeAttribute("data-tab-travel-settling");
     for (const property of travelProperties) element.style.removeProperty(property);
   };
+  const signalArrival = () => {
+    pendingTravel.delete(doc);
+    travel.resolveArrival();
+  };
   const clearTravel = (keepLens = false) => {
     if (!travel) return;
     view.cancelAnimationFrame(travel.frame);
     if (travel.settleTimer !== undefined) view.clearTimeout(travel.settleTimer);
     unmarkTravel(travel);
     if (!keepLens) travel.lens?.destroy();
+    signalArrival();
     travel = null;
   };
   const startTravel = (element, buttons, destinationIndex, duration, origin, lens) => {
@@ -105,7 +118,7 @@ export function setupSegmentedPressFeedback(doc = document) {
     const buttonCenters = (items) => items.map((button) => vertical
       ? button.offsetTop + button.offsetHeight / 2 : button.offsetLeft + button.offsetWidth / 2);
     const readIndicator = (root) => view.getComputedStyle(root, indicatorPseudo(root));
-    const indicatorCenter = (indicator) => readSegmentIndicatorOffset(indicator, vertical)
+    const indicatorCenter = (indicator, offset) => offset
       + parseFloat(vertical ? indicator.top : indicator.left)
       + parseFloat(vertical ? indicator.height : indicator.width) / 2;
     const arrivalRadius = (button) => Math.min(42, (vertical ? button.offsetHeight : button.offsetWidth) / 2);
@@ -113,7 +126,10 @@ export function setupSegmentedPressFeedback(doc = document) {
       element, buttons, centers: buttonCenters(buttons), destinationIndex,
       radius: arrivalRadius(buttons[destinationIndex]), highlight: null, frame: 0, lens
     };
+    const setTravelDuration = (root) => root.style.setProperty("--segmented-travel-duration", `${duration}ms`);
     travel = motion;
+    pendingTravel.set(doc, new Promise(resolve => { motion.resolveArrival = resolve; }));
+    setTravelDuration(element);
     if (tabBar) {
       // Animate from the painted position even when a style or layout change
       // would otherwise make the browser jump to the new tab's CSS offset.
@@ -154,7 +170,10 @@ export function setupSegmentedPressFeedback(doc = document) {
         motion.centers = buttonCenters(replacements);
         motion.radius = arrivalRadius(replacements[destinationIndex]);
         motion.highlight = null;
-        replacement.style.setProperty("--segmented-travel-offset", `${motion.center - indicatorCenter(readIndicator(replacement))}px`);
+        const initial = readIndicator(replacement);
+        replacement.style.setProperty("--segmented-travel-offset",
+          `${motion.center - indicatorCenter(initial, readSegmentIndicatorOffset(initial, vertical))}px`);
+        setTravelDuration(replacement);
         replacement.style.setProperty("--segmented-travel-delay", `${-elapsed}ms`);
         replacement.style.setProperty("--segmented-travel-continuation",
           `segmented-travel-resume ${duration - elapsed}ms cubic-bezier(0.18, 0.55, 0.38, 1) both`);
@@ -166,12 +185,14 @@ export function setupSegmentedPressFeedback(doc = document) {
         if (travel !== motion) return;
       }
       const indicator = readIndicator(motion.element);
+      const offset = readSegmentIndicatorOffset(indicator, vertical);
       if (motion.settleTimer === undefined) {
         const { centers, radius } = motion;
-        motion.center = indicatorCenter(indicator);
+        motion.center = indicatorCenter(indicator, offset);
         const distance = Math.abs(motion.center - centers[destinationIndex]);
         if (distance < radius) {
-          motion.element.style.setProperty(arrivalProgress, (1 - distance / radius).toFixed(3));
+          const progress = 1 - distance / radius;
+          motion.element.style.setProperty(arrivalProgress, (progress ** 2 * (3 - 2 * progress)).toFixed(3));
         } else if (motion.element.style.getPropertyValue(arrivalProgress)) {
           motion.element.style.removeProperty(arrivalProgress);
         }
@@ -181,7 +202,7 @@ export function setupSegmentedPressFeedback(doc = document) {
         }
         highlightTravelButton(motion, motion.buttons[closest]);
       }
-      motion.lens?.paintTravel(indicator);
+      motion.lens?.paintTravel(indicator, offset);
       motion.frame = view.requestAnimationFrame(paintTravel);
     };
     paintTravel();
@@ -234,6 +255,7 @@ export function setupSegmentedPressFeedback(doc = document) {
       element.setAttribute("data-tab-travel-settling", "");
       highlightTravelButton(travel, buttons[destinationIndex]);
       travel.settleTimer = view.setTimeout(clearTravel, ARRIVAL_CLEANUP_MS);
+      signalArrival();
     }
   };
   const unmarkPressed = (element) => {
@@ -261,9 +283,11 @@ export function setupSegmentedPressFeedback(doc = document) {
     const buttons = !reduceMotion && kind !== "keyboard" && button ? visibleButtons(element) : [];
     const from = buttons.findIndex(isSegmentButtonActive);
     const destination = buttons.indexOf(button);
-    const indicator = from >= 0 && destination >= 0 && Math.abs(destination - from) > 1
+    const steps = Math.abs(destination - from);
+    const indicator = from >= 0 && destination >= 0 && steps > 1
       ? view.getComputedStyle(element, indicatorPseudo(element)) : null;
-    const duration = parseFloat(indicator?.getPropertyValue("--segmented-slide-duration"));
+    const duration = parseFloat(indicator?.getPropertyValue("--segmented-slide-duration"))
+      + EXTRA_TRAVEL_MS_PER_SEGMENT * (steps - 1);
     const origin = indicator?.translate;
     press = {
       element, scope, index, kind, reduceMotion, travelling: duration > 0,
