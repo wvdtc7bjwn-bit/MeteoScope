@@ -1,5 +1,27 @@
-/* Explicit preferences override the existing surface rules. Leaving the
-   preference at "default" preserves each component's current appearance. */
+/* The summary and navigation share the same glass in standard appearance. */
+@supports ((backdrop-filter: blur(3px)) or (-webkit-backdrop-filter: blur(3px))) {
+  :root {
+    --ui-dock-fill: rgb(110 110 110 / .35);
+    --ui-dock-filter: blur(3px) brightness(1.1) saturate(1.7);
+  }
+  html[data-theme="light"] {
+    --ui-dock-fill: rgb(252 252 252 / .5);
+    --ui-dock-filter: blur(3px) saturate(1.95);
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    :root, html[data-theme="light"] {
+      --ui-dock-fill: var(--glass-shell-static-background);
+      --ui-dock-filter: none;
+    }
+  }
+  html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) :is(#main-tabs, #mobile-context-dock) {
+    background: var(--ui-dock-fill) !important;
+    backdrop-filter: var(--ui-dock-filter) !important;
+    -webkit-backdrop-filter: var(--ui-dock-filter) !important;
+  }
+}
+
+/* Explicit preferences override the standard appearance of app surfaces. */
 html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaque"]) {
   --ui-chrome-rgb: 7, 16, 34;
   --ui-modal-rgb: 16, 27, 43;

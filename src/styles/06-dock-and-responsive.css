@@ -2319,7 +2319,6 @@
 
 /* A selected station replaces the picker within the original summary size. */
 #mobile-context-dock.has-amedas-chart {
-  --glass-shell-static-background: rgba(12, 22, 38, 0.98);
   cursor: default;
   padding-bottom: 17px;
 }
