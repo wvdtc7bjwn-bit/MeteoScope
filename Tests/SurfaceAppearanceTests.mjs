@@ -77,6 +77,9 @@ const callbacks = new Map(), inserted = [];
 const radios = ["default", "translucent", "opaque"].map(value => ({ dataset: { surfaceChoice: value }, attributes: new Map(),
   setAttribute(key, text) { this.attributes.set(key, text); }, hasAttribute: () => false, focus() {} }));
 const ranges = ["opacity", "blur"].map(key => ({ dataset: { surfaceAdjustment: key, surfaceUnit: key === "opacity" ? "%" : "px" },
+  min: key === "opacity" ? "40" : "0", max: key === "opacity" ? "100" : "24",
+  parentElement: { style: { setProperty(_name, value) { this.fraction = value; } } },
+  get valueAsNumber() { return Number(this.value); },
   value: "", attributes: new Map(), setAttribute(key, text) { this.attributes.set(key, text); }, matches: () => false }));
 const adjustments = {}, outputs = { opacity: {}, blur: {} }, status = {};
 const modal = { querySelector: selector => selector.startsWith(".settings-theme-group") ? { insertAdjacentHTML: (_position, html) => inserted.push(html) }
@@ -104,6 +107,7 @@ try {
   ranges[0].value = "65";
   callbacks.get("input")({ target: ranges[0] });
   assert.equal(root.properties.get("--ui-custom-surface-alpha"), "0.65");
+  assert.equal(ranges[0].parentElement.style.fraction, (65 - 40) / 60, "the glass thumb follows the native range");
   assert.equal(stored, beforePreview, "dragging previews without synchronous storage writes");
   callbacks.get("change")({ target: ranges[0] });
   assert.equal(loadCustomization(storage).appearance.opacity, 65);

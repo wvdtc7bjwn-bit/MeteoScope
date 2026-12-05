@@ -1,0 +1,264 @@
+import { createBackdropLens, createLens } from "../vendor/glisse/lens.ts";
+import { fitSelection } from "../vendor/glisse/selection.ts";
+import { createSpring } from "../vendor/glisse/spring.ts";
+import { glassPullScale } from "./glassPullMotion.js";
+import { readTabIndicatorOffset } from "./segmentedPress.js";
+
+// Glisse's Tab Bar and Segmented Control use separate surfaces for the
+// rail, the lifted glass and the ink. Keep the real buttons as hit targets.
+const segmentOptics = { strength: 0.3, dispersion: 0.1, depth: 2.5, dome: 0, splay: 1, lightLifts: true };
+const tabOptics = { strength: 0.2, dispersion: 4, depth: 4, dome: 0, splay: 1, ink: true, blur: 3, lightLifts: true };
+const activeLenses = new WeakMap();
+const unit = (value) => Math.max(0, Math.min(1, value));
+
+function makeLayer(document, className) {
+  const layer = document.createElement("span");
+  layer.className = className;
+  layer.setAttribute("aria-hidden", "true");
+  return layer;
+}
+
+function drawLabels(root, labels, ink, tabBar) {
+  const document = root.ownerDocument;
+  const view = document.defaultView;
+  const frame = labels.getBoundingClientRect();
+  const scale = frame.width / labels.offsetWidth || 1;
+  const layer = document.createDocumentFragment();
+
+  for (const button of root.querySelectorAll("button")) {
+    const rect = button.getBoundingClientRect();
+    if (!rect.width || !rect.height) continue;
+    const text = tabBar ? button.querySelector(".tab-button-label") ?? button : button;
+    const style = view.getComputedStyle(text);
+    const label = document.createElement("span");
+    label.className = "segmented-glisse-label";
+    Object.assign(label.style, {
+      left: `${(rect.left - frame.left) / scale}px`,
+      top: `${(rect.top - frame.top) / scale}px`,
+      width: `${rect.width / scale}px`,
+      height: `${rect.height / scale}px`,
+      fontFamily: style.fontFamily,
+      fontSize: style.fontSize,
+      fontWeight: style.fontWeight,
+      letterSpacing: style.letterSpacing,
+      lineHeight: style.lineHeight
+    });
+    if (tabBar) {
+      const icon = document.createElement("span");
+      icon.className = "segmented-glisse-icon";
+      icon.style.setProperty("--tab-icon", view.getComputedStyle(button).getPropertyValue("--tab-icon"));
+      label.append(icon);
+      if (button.matches(".has-eew-alert")) {
+        const badge = document.createElement("span");
+        badge.className = "segmented-glisse-alert";
+        label.append(badge);
+      }
+    }
+    label.append(text.textContent);
+    layer.append(label);
+  }
+  ink.replaceChildren(layer.cloneNode(true));
+  labels.replaceChildren(layer);
+}
+
+export function showSegmentedGlisse(root, growthX, growthY) {
+  const document = root.ownerDocument;
+  const view = document.defaultView;
+  if (!view || view.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return null;
+
+  const tabBar = root.id === "main-tabs";
+  const earthquakeTab = tabBar ? root.querySelector('button[data-tab="earthquake"]') : null;
+  if (root.closest(".is-switch-changing")) return null;
+  const activeLens = activeLenses.get(root);
+  if (tabBar && activeLens) {
+    activeLens.press();
+    return activeLens;
+  }
+  activeLens?.destroy();
+
+  const pseudo = tabBar ? "::after" : "::before";
+  const bounds = root.getBoundingClientRect();
+  const vertical = tabBar && bounds.height > bounds.width;
+  const tabOffsetProperty = vertical ? "--tab-indicator-y" : "--tab-indicator-x";
+  const readTransform = (style) => new view.DOMMatrixReadOnly(style.transform === "none" ? undefined : style.transform);
+  const getOffset = (style) => tabBar ? readTabIndicatorOffset(style, vertical) : readTransform(style).m41;
+  const initial = view.getComputedStyle(root, pseudo);
+  const width = parseFloat(initial.width);
+  const height = parseFloat(initial.height);
+  if (!(width > 0 && height > 0)) return null;
+  const initialTransform = readTransform(initial);
+
+  const probe = makeLayer(document, "segmented-glisse-probe");
+  const rim = makeLayer(document, "segmented-glisse-rim");
+  const labels = makeLayer(document, "segmented-glisse-labels");
+  const ink = makeLayer(document, "segmented-glisse-labels segmented-glisse-ink");
+  probe.append(rim);
+  root.append(probe, labels, ink);
+  const light = document.documentElement.dataset.theme === "light";
+  const options = tabBar || light ? tabOptics : segmentOptics;
+  const lens = createLens(probe, ink, options, labels);
+  // The upstream backdrop displacement is supported by Chromium. The
+  // foreground label displacement and the drawn rim work on WebKit too.
+  const bendsBackdrop = light && /Chrom(?:e|ium)\//.test(view.navigator.userAgent);
+  const backdrop = bendsBackdrop ? createBackdropLens(probe, options) : null;
+  let frame = 0;
+  let lift = unit((initialTransform.a - 1) * width / growthX);
+  let offset = getOffset(initial);
+  let target = offset;
+  let releasing = false;
+  let settling = false;
+  let disposed = false;
+  let visible = false;
+  let pose = "";
+  let shape = "";
+  let layout = "";
+  let paintedLift = -1;
+  let stretch = 0;
+  let stretchTarget = 0;
+  const liftSpring = createSpring(lift, 576, 44.2, (amount) => { lift = amount; });
+  const stretchSpring = createSpring(0, 576, 44.2, (amount) => { stretch = amount; });
+  const slideSpring = tabBar ? null : createSpring(offset, 2500, 94, (position) => { offset = position; });
+  const settleLift = () => {
+    settling = true;
+    liftSpring.tune(676, 47.8);
+    liftSpring.set(0);
+  };
+
+  const destroy = () => {
+    if (disposed) return;
+    disposed = true;
+    view.cancelAnimationFrame(frame);
+    liftSpring.stop();
+    stretchSpring.stop();
+    slideSpring?.stop();
+    lens.destroy();
+    backdrop?.destroy();
+    root.removeAttribute("data-segmented-glisse");
+    root.removeAttribute("data-segmented-lensing");
+    probe.remove();
+    labels.remove();
+    ink.remove();
+    activeLenses.delete(root);
+  };
+
+  const paint = () => {
+    if (!root.isConnected || document.hidden || root.closest(".is-switch-changing")
+      || (tabBar && root.hasAttribute("data-tab-travel"))) {
+      destroy();
+      return;
+    }
+    const indicator = view.getComputedStyle(root, pseudo);
+    const nextOffset = getOffset(indicator);
+    if (tabBar) {
+      // Follow the same transition as the flat indicator through presses,
+      // rapid retargets and release. Lift has its own independent spring.
+      offset = nextOffset;
+      target = parseFloat(indicator.getPropertyValue(tabOffsetProperty)) || 0;
+    } else if (nextOffset !== target) {
+      target = nextOffset;
+      slideSpring.set(target);
+    }
+    const arrived = Math.abs(target - offset) <= 0.15;
+    if (releasing && arrived) {
+      // Keep the lifted rim visible until the tab underneath it is reached.
+      if (!settling) settleLift();
+      else if (lift < 0.002 && Math.abs(stretch) < 0.002) {
+        destroy();
+        return;
+      }
+    }
+    const width = parseFloat(indicator.width);
+    const height = parseFloat(indicator.height);
+    if (!(width > 0 && height > 0)) {
+      destroy();
+      return;
+    }
+    const amount = unit(lift);
+    const [pullX, pullY] = glassPullScale(stretch);
+    const sx = (1 + growthX * amount / width) * pullX;
+    const sy = (1 + growthY * amount / height) * pullY;
+    const transform = `translate3d(${vertical ? 0 : offset}px, ${vertical ? offset : 0}px, 0) scale(${sx}, ${sy})`;
+    const currentShape = `${indicator.width}/${indicator.height}/${indicator.borderRadius}`;
+    const currentPose = `${indicator.left}/${indicator.top}/${transform}`;
+    // The earthquake button can change modes while the real icon is hidden by the lens.
+    const volcanoMode = earthquakeTab?.classList.contains("is-volcano-mode");
+    const currentLayout = `${root.offsetWidth}/${root.offsetHeight}/${currentShape}/${volcanoMode}`;
+    if (currentLayout !== layout) {
+      drawLabels(root, labels, ink, tabBar);
+      layout = currentLayout;
+    }
+    if (currentShape !== shape) {
+      probe.style.width = indicator.width;
+      probe.style.height = indicator.height;
+      probe.style.borderRadius = indicator.borderRadius;
+      fitSelection(probe, false);
+      backdrop?.refit();
+    }
+    if (currentPose !== pose) {
+      probe.style.left = indicator.left;
+      probe.style.top = indicator.top;
+      probe.style.transform = transform;
+      probe.style.setProperty("--lg-lift-y", sy);
+    }
+    if (lift !== paintedLift) {
+      probe.style.setProperty("--lg-lift", amount);
+      const under = unit((lift - 0.5) / 0.5);
+      probe.style.setProperty("--lg-under", under);
+      probe.style.setProperty("--lg-rest", unit(1 - lift / 0.5));
+      backdrop?.update(under);
+    }
+    if (!visible && lift > 0.01) {
+      lens.update(amount);
+      lens.setActive(true);
+      if (ink.style.filter) {
+        visible = true;
+        root.setAttribute("data-segmented-lensing", "");
+      }
+    } else if (visible) {
+      if (currentShape !== shape) lens.refit();
+      if (currentPose !== pose || lift !== paintedLift) lens.update(amount);
+    }
+    shape = currentShape;
+    pose = currentPose;
+    paintedLift = lift;
+    frame = view.requestAnimationFrame(paint);
+  };
+
+  const controls = {
+    press() {
+      releasing = false;
+      settling = false;
+      liftSpring.tune(576, 44.2);
+      liftSpring.set(1);
+      stretchSpring.tune(576, 44.2);
+    },
+    setPull(amount) {
+      if (amount === stretchTarget) return;
+      stretchTarget = amount;
+      stretchSpring.set(amount);
+    },
+    release() {
+      if (disposed) return;
+      if (document.hidden) {
+        destroy();
+        return;
+      }
+      releasing = true;
+      stretchSpring.tune(230, 23.7);
+      controls.setPull(0);
+      slideSpring?.tune(1024, 58.9);
+      if (!tabBar) settleLift();
+    },
+    destroy
+  };
+  activeLenses.set(root, controls);
+  root.setAttribute("data-segmented-glisse", "");
+  controls.press();
+  try {
+    paint();
+  } catch (error) {
+    destroy();
+    throw error;
+  }
+  return controls;
+}
