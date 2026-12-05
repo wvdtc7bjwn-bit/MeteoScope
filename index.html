@@ -53,17 +53,14 @@
       position: fixed;
       inset: 0;
       z-index: 20000;
-      display: grid;
-      grid-template-columns: minmax(0, 26rem);
-      place-content: center;
-      justify-items: center;
-      gap: 12px;
-      padding: 16px;
+      overflow: auto;
       background: var(--startup-background);
       color: #f4f8ff;
-      font-family: "Noto Sans JP", system-ui, sans-serif;
+      font-family: system-ui, sans-serif;
       font-size: 14px;
       font-weight: 600;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
 
     html[data-theme="light"] #app-startup-loader {
@@ -79,9 +76,30 @@
       display: none;
     }
 
+    .app-startup-content {
+      --startup-retry-height: 44px;
+      box-sizing: border-box;
+      /* Keep centering stable when the mobile browser toolbar changes height. */
+      min-block-size: 100vh;
+      min-block-size: 100svh;
+      display: grid;
+      grid-template:
+        "." var(--startup-retry-height)
+        "indicator" 58px
+        "message" auto
+        "retry" minmax(var(--startup-retry-height), auto)
+        / minmax(0, 26rem);
+      place-content: center;
+      justify-items: center;
+      gap: 12px;
+      padding-block: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+      padding-inline: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+    }
+
     .app-startup-message {
-      margin-block-start: 3px;
-      font-size: clamp(1rem, 0.94rem + 0.45vw, 1.1875rem);
+      grid-area: message;
+      min-block-size: 2.9em;
+      font-size: 1.0625rem;
       font-weight: 400;
       line-height: 1.45;
       letter-spacing: 0.03em;
@@ -90,7 +108,9 @@
     }
 
     .app-startup-retry {
-      min-height: 44px;
+      grid-area: retry;
+      box-sizing: border-box;
+      min-height: var(--startup-retry-height);
       padding: 8px 18px;
       border: 1px solid var(--startup-track);
       border-radius: 12px;
@@ -104,6 +124,7 @@
     .app-startup-retry:focus-visible { outline: 2px solid var(--startup-accent); outline-offset: 3px; }
 
     .app-startup-indicator {
+      grid-area: indicator;
       position: relative;
       width: 58px;
       height: 58px;
@@ -162,9 +183,11 @@
 <body>
   <div id="connection-status" class="connection-status" role="status" aria-live="polite" hidden></div>
   <div id="app-startup-loader" data-state="loading">
-    <span class="app-startup-indicator" aria-hidden="true"></span>
-    <span class="app-startup-message" role="status">地図を読み込み中</span>
-    <button class="app-startup-retry" type="button" hidden>再試行</button>
+    <div class="app-startup-content">
+      <span class="app-startup-indicator" aria-hidden="true"></span>
+      <span class="app-startup-message" role="status">地図を読み込み中</span>
+      <button class="app-startup-retry" type="button" hidden>再試行</button>
+    </div>
   </div>
   <div id="app">
     <nav id="main-tabs" aria-label="表示切替">

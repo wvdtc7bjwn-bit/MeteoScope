@@ -41,9 +41,11 @@ export const MAP_DATA_ENDPOINTS = {
 export const DEFAULT_VIEW = {
   center: [37.6, 137.8],
   zoom: 5,
-  minZoom: 3,
+  minZoom: 1.5,
   maxZoom: 10
 };
+
+export const JAPAN_OVERVIEW_BOUNDS = [[122.8, 24], [154.1, 46]];
 
 export const JMA_ENDPOINTS = {
   // NOTE: These are intentionally centralized so Codex can replace or extend them

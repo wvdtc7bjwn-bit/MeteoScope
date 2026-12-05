@@ -139,7 +139,7 @@ assert.deepEqual(renders2.at(-1), ["radar", "radar"]);
 
 const mapSource = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const anchorStart = mapSource.indexOf("const earthquakeAreaAnchorCache =");
-const anchorEnd = mapSource.indexOf("function getStationIntensityKey", anchorStart);
+const anchorEnd = mapSource.indexOf("function getEarthquakeIntensityMarkerKey", anchorStart);
 const anchorCtx = vm.createContext({});
 vm.runInContext(mapSource.slice(anchorStart, anchorEnd), anchorCtx);
 let scans = 0;

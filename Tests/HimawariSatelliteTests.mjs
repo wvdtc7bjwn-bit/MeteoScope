@@ -168,6 +168,7 @@ const projectionContext = vm.createContext({
   satelliteSky: { setVisible: visible => skyVisibility.push(visible) },
   HIMAWARI_SUBSATELLITE_POINT: [140.7, 0],
   getCameraView: () => previousView,
+  fitJapanOverview() {},
   ensureWorldGeometryLoaded() {},
   waitForRestoredBasemap: () => cameraCalls.push(["wait for basemap"]),
   setWorldEarthquakeMapZoom: value => cameraCalls.push(["overview zoom", value]),
