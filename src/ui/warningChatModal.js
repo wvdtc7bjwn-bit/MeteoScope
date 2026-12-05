@@ -5,6 +5,9 @@ import { localizeText } from "./locale.js";
 import { PREFECTURE_NAMES } from "../jma/warningCore.js";
 import { formatWarningOutlookTime } from "../warningOutlookTime.js";
 import { createWarningChatConversation } from "./warningChatConversation.js";
+import {
+  loadWarningChatConsent, saveWarningChatConsent, WARNING_CHAT_CONSENT_STORAGE_KEY
+} from "../preferences/warningChatConsent.js";
 
 export function setupWarningChatModal({ isEarlyAccessEnabled = () => false, getCurrentLocation = () => ({}), onOpenAccount = () => {} } = {}) {
   const button = document.getElementById("warning-chat-button");
@@ -12,6 +15,8 @@ export function setupWarningChatModal({ isEarlyAccessEnabled = () => false, getC
   if (!button || !modal) return;
   const byId = (id) => document.getElementById(`warning-chat-${id}`);
   const form = byId("form");
+  const consent = byId("consent");
+  const consentDetails = byId("consent-details");
   const status = byId("status");
   const areaSelect = byId("area");
   const prefecture = byId("prefecture");
@@ -58,6 +63,13 @@ export function setupWarningChatModal({ isEarlyAccessEnabled = () => false, getC
     if (button.hidden) close();
   }
   function setStatus(text) { status.textContent = text; }
+  function syncConsentDetails(visible) {
+    byId("consent-summary").textContent = localizeText(
+      consent.checked ? "送信について確認済み" : "送信前に確認してください"
+    );
+    consentDetails.hidden = !visible;
+    consentDetails.open = visible;
+  }
   function hideHelp({ focus = false } = {}) {
     byId("help").hidden = true;
     byId("help").open = false;
@@ -255,6 +267,7 @@ export function setupWarningChatModal({ isEarlyAccessEnabled = () => false, getC
   }
   async function open() {
     if (!isEarlyAccessEnabled()) return;
+    syncConsentDetails(false);
     modal.hidden = false;
     document.body.classList.add("modal-open");
     button.setAttribute("aria-expanded", "true");
@@ -313,7 +326,7 @@ export function setupWarningChatModal({ isEarlyAccessEnabled = () => false, getC
   }
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (busy || !configured || !/^\d{7}$/u.test(areaSelect.value) || !isEarlyAccessEnabled() || !byId("consent").checked) return;
+    if (busy || !configured || !/^\d{7}$/u.test(areaSelect.value) || !isEarlyAccessEnabled() || !consent.checked) return;
     const question = byId("question").value.trim();
     if (!question) return;
     const id = ++sequence;
@@ -357,9 +370,8 @@ export function setupWarningChatModal({ isEarlyAccessEnabled = () => false, getC
   });
   byId("privacy").addEventListener("click", () => {
     hideHelp();
-    byId("consent-details").hidden = false;
-    byId("consent-details").open = true;
-    byId("consent").focus();
+    syncConsentDetails(true);
+    consent.focus();
   });
   prefecture.addEventListener("change", () => { fillAreas(); void refreshContext(); });
   areaSelect.addEventListener("change", () => { syncSelection(); void refreshContext(); });
@@ -377,12 +389,20 @@ export function setupWarningChatModal({ isEarlyAccessEnabled = () => false, getC
   });
   forecastAreaSelect.addEventListener("change", () => { syncSelection(); void refreshContext(); });
   byId("subject").addEventListener("click", () => { byId("official").open = false; hideHelp(); byId("settings").open = true; eventSelect.focus(); });
-  byId("consent").addEventListener("change", () => {
-    byId("consent-summary").textContent = byId("consent").checked ? "送信について確認済み" : "送信前に確認してください";
-    byId("consent-details").open = !byId("consent").checked;
-    byId("consent-details").hidden = byId("consent").checked;
+  consent.checked = loadWarningChatConsent();
+  consent.addEventListener("change", () => {
+    saveWarningChatConsent(consent.checked);
+    syncConsentDetails(!consent.checked);
+    if (consent.checked) byId("question").focus();
   });
-  byId("consent").addEventListener("invalid", () => { byId("consent-details").hidden = false; byId("consent-details").open = true; });
+  consent.addEventListener("invalid", () => syncConsentDetails(true));
+  window.addEventListener("storage", (event) => {
+    if (event.key !== WARNING_CHAT_CONSENT_STORAGE_KEY && event.key !== null) return;
+    const accepted = loadWarningChatConsent();
+    if (consent.checked === accepted) return;
+    consent.checked = accepted;
+    syncConsentDetails(!accepted && !modal.hidden);
+  });
   byId("question").addEventListener("input", resizeInput);
   byId("question").addEventListener("keydown", (event) => {
     if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;

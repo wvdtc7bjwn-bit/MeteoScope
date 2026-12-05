@@ -17,6 +17,11 @@
     pointer-events: none;
   }
 
+  /* Keep the launcher below the detail sheet while it opens or closes. */
+  html:is(.mobile-drawer-open, .is-drawer-transitioning) #map-utility-menu-toggle {
+    z-index: 419;
+  }
+
   #sidebar {
     bottom: calc(max(0px, env(safe-area-inset-bottom)) + 8px);
     left: 11px;

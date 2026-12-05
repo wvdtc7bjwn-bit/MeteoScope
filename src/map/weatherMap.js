@@ -49,6 +49,7 @@ import {
   APP_BASE_URL,
   EARTHQUAKE_INTENSITY_LEVELS,
   DEFAULT_VIEW,
+  JAPAN_OVERVIEW_BOUNDS,
   getAmedasObservationColor,
   getEarthquakeIntensityColor,
   getEarthquakeIntensityLabel,
@@ -293,7 +294,7 @@ const TYPHOON_FORECAST_INFO_LAYERS = [
 ];
 const WIND_ARROW_IMAGE_ID = "amedas-wind-arrow";
 const VOLCANO_MARKER_IMAGE_ID = "volcano-filled-triangle";
-const EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_ID = "earthquake-area-intensity-square";
+const EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX = "earthquake-area-intensity-square";
 const RADAR_SOURCE_PREFIX = "jma-nowcast-radar-z";
 const RADAR_LAYER_PREFIX = "jma-nowcast-radar-z";
 const LIGHTNING_SOURCE_PREFIX = "jma-nowcast-lightning-z";
@@ -357,7 +358,9 @@ const WEATHER_FRONT_OVERVIEW_MAX_ZOOM = 4.25;
 const KIKIKURU_SOURCE_PREFIX = "jma-kikikuru";
 const KIKIKURU_LAYER_PREFIX = "jma-kikikuru";
 const RIVER_FLOOD_SOURCE_ID = "jma-river-flood";
-const RIVER_FLOOD_LAYERS = ["jma-river-flood-casing", "jma-river-flood-line", "jma-river-flood-label"];
+const RIVER_FLOOD_LINE_LAYER_ID = "jma-river-flood-line";
+const RIVER_FLOOD_LAYERS = ["jma-river-flood-casing", RIVER_FLOOD_LINE_LAYER_ID, "jma-river-flood-label"];
+const ACTIVE_RIVER_FLOOD = [">=", ["coalesce", ["get", "level"], 0], 2];
 const JSHIS_MAJOR_FAULT_SOURCE_ID = "jshis-major-faults";
 const JSHIS_MAJOR_FAULT_FILL_LAYER_ID = "jshis-major-fault-fill";
 const JSHIS_MAJOR_FAULT_LINE_LAYER_ID = "jshis-major-fault-line";
@@ -457,6 +460,7 @@ const MAP_THEME_COLORS = {
     worldCountryLine: "#5e6672",
     municipalityFill: "#3c3d40",
     municipalityLine: "#848a94",
+    riverFloodLine: "#7998ad",
     weatherIsobar: "rgba(246, 250, 255, 0.78)",
     weatherIsobarLabel: "rgba(246, 250, 255, 0.86)",
     weatherIsobarHalo: "rgba(5, 9, 20, 0.82)",
@@ -482,6 +486,7 @@ const MAP_THEME_COLORS = {
     worldCountryLine: "#7f8d9b",
     municipalityFill: "#f8fafc",
     municipalityLine: "#788797",
+    riverFloodLine: "#6087a0",
     weatherIsobar: "rgba(48, 66, 85, 0.82)",
     weatherIsobarLabel: "rgba(37, 55, 74, 0.92)",
     weatherIsobarHalo: "rgba(247, 251, 255, 0.9)",
@@ -515,6 +520,8 @@ export function createWeatherMap(elementId, options = {}) {
   let customization = normalizeCustomization(options.customization);
   const informationController = createMapInformationController();
   let map = null;
+  let showJapanOverview = !options.initialView;
+  let japanOverviewLayout = "";
   let simulationCameraInteractionHandler = null;
   const simulationOverlay = createSimulationMapOverlay(
     () => map,
@@ -648,6 +655,7 @@ export function createWeatherMap(elementId, options = {}) {
       attributionControl: false,
       style: createBaseStyle(activeTheme)
     });
+    fitJapanOverview();
     map.getContainer().dataset.theme = activeTheme;
     map.on("moveend", () => {
       if (!satelliteGlobePreviousView) options.onViewChange?.(getCameraView());
@@ -660,6 +668,7 @@ export function createWeatherMap(elementId, options = {}) {
       terrainTileLoader?.cancelPrefetch();
       if (event.originalEvent) {
         userCameraRevision += 1;
+        showJapanOverview = false;
         viewportFocus.clear();
         simulationCameraInteractionHandler?.();
         options.onUserCameraMove?.();
@@ -924,16 +933,12 @@ export function createWeatherMap(elementId, options = {}) {
 
   function prepareWarningData(data) {
     if (!map?.getSource(MUNICIPALITY_SOURCE_ID) || !data) return;
-    const statusAreas = getActiveWarningOverlayAreas("warnings", {
-      ...data,
-      activeWarningView: "status"
-    });
-    const earlyAreas = getActiveWarningOverlayAreas("warnings", {
-      ...data,
-      activeWarningView: "early"
-    });
-    void updateWarningFeatureStates(map, statusAreas, "status");
-    void updateWarningFeatureStates(map, earlyAreas, "early");
+    const { visibleChannel } = getWarningFeatureStateCache(map);
+    for (const warningView of ["status", "early"]) {
+      if (warningView === visibleChannel) continue;
+      const areas = getActiveWarningOverlayAreas("warnings", { ...data, activeWarningView: warningView });
+      void updateWarningFeatureStates(map, areas, warningView);
+    }
   }
 
   function setTsunamiInundationVisible(visible) {
@@ -1479,6 +1484,7 @@ export function createWeatherMap(elementId, options = {}) {
 
   function flyToLocation(coordinates, options = {}) {
     if (!map || !Array.isArray(coordinates)) return;
+    showJapanOverview = false;
     options = { ...options, focusCoordinates: [coordinates] };
     if (options.followViewport) viewportFocus.remember([coordinates], options);
     else viewportFocus.clear();
@@ -1567,6 +1573,7 @@ export function createWeatherMap(elementId, options = {}) {
       map.setProjection({ type: "mercator" });
       setWorldEarthquakeMapZoom(allowWorldZoom);
       map.jumpTo(previousView);
+      fitJapanOverview();
       waitForRestoredBasemap();
     }
   }
@@ -1597,6 +1604,7 @@ export function createWeatherMap(elementId, options = {}) {
       return;
     }
 
+    showJapanOverview = false;
     // Selection can move the camera before its queued map render runs.
     if (options.allowWorldZoom && activeMode === "earthquake") {
       setWorldEarthquakeMapZoom(true);
@@ -1776,19 +1784,24 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       layout: { "line-cap": "round", "line-join": "round" },
       paint: {
         "line-color": "#f8fbff",
-        "line-opacity": 0.94,
-        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 4.8, 8, 7.2, 11, 9]
+        "line-opacity": ["case", ["==", ["get", "level"], 5], 0.94, ACTIVE_RIVER_FLOOD, 0.82, 0],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 4.1, 8, 6.4, 11, 8.3]
       }
     });
     map.addLayer({
-      id: "jma-river-flood-line",
+      id: RIVER_FLOOD_LINE_LAYER_ID,
       type: "line",
       source: RIVER_FLOOD_SOURCE_ID,
-      layout: { "line-cap": "round", "line-join": "round" },
+      layout: { "line-cap": "round", "line-join": "round", "line-sort-key": ["coalesce", ["get", "level"], 0] },
       paint: {
-        "line-color": ["match", ["get", "level"], 5, "#111111", 4, "#a900d6", 3, "#ef3340", 2, "#f4d000", "#4aa8d8"],
-        "line-opacity": 1,
-        "line-width": ["interpolate", ["linear"], ["zoom"], 4, 2.8, 8, 4.8, 11, 6.2]
+        "line-color": buildRiverFloodLineColor(MAP_THEME_COLORS[activeTheme].riverFloodLine),
+        "line-opacity": ["case", ACTIVE_RIVER_FLOOD, 1, 0.88],
+        "line-width": [
+          "interpolate", ["linear"], ["zoom"],
+          4, ["case", ACTIVE_RIVER_FLOOD, 2.8, 1.4],
+          8, ["case", ACTIVE_RIVER_FLOOD, 4.8, 2.3],
+          11, ["case", ACTIVE_RIVER_FLOOD, 6.2, 3.1]
+        ]
       }
     });
     map.addLayer({
@@ -1812,8 +1825,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     });
     setupWindArrowImage(map);
     setupVolcanoMarkerImage(map);
-    setupEarthquakeAreaIntensityMarkerImage(map);
-    setupEarthquakeStationIntensityMarkerImage(map);
+    setupEarthquakeIntensityMarkerImages(map);
     setupWarningHatchImage(map);
     setupWeatherFrontImages(map);
 
@@ -2079,38 +2091,11 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         ["==", ["get", "markerType"], "earthquake-area-intensity"]
       ],
       layout: {
-        "icon-image": EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_ID,
-        "icon-size": [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          3,
-          0.44,
-          7,
-          0.64
-        ],
+        "icon-image": ["concat", EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX, ["get", "intensityKey"]],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.25, 7, 0.36],
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
-        "text-field": ["get", "intensityText"],
-        "text-font": ["Noto Sans JP"],
-        "text-size": [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          3,
-          7,
-          7,
-          9
-        ],
-        "text-anchor": "center",
-        "text-allow-overlap": true,
-        "text-ignore-placement": true,
         "symbol-sort-key": ["coalesce", ["get", "sortKey"], 0]
-      },
-      paint: {
-        "icon-color": ["get", "color"],
-        "text-color": ["get", "textColor"],
-        "text-halo-width": 0
       }
     });
 
@@ -2126,7 +2111,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       ],
       layout: {
         "icon-image": ["concat", EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID, ["get", "intensityKey"]],
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.10, 5, 0.15, 7, 0.23, 9, 0.30, 10, 0.37, 12, 0.44],
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.11, 5, 0.17, 7, 0.26, 9, 0.34, 10, 0.42, 12, 0.50],
         "icon-padding": 1,
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
@@ -3301,10 +3286,22 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     return collection;
   }
 
+  function fitJapanOverview() {
+    if (!showJapanOverview || !map || satelliteGlobePreviousView || activeEews.length) return;
+    const { clientWidth, clientHeight } = map.getContainer();
+    if (!clientWidth || !clientHeight) return;
+    const layout = `${clientWidth}x${clientHeight}`;
+    if (layout === japanOverviewLayout) return;
+    const padding = getFocusPadding({ overview: true, followViewport: true, focusCoordinates: JAPAN_OVERVIEW_BOUNDS });
+    japanOverviewLayout = layout;
+    map.fitBounds(JAPAN_OVERVIEW_BOUNDS, { padding, maxZoom: DEFAULT_VIEW.zoom, duration: 0 });
+  }
+
   function resize() {
     map?.resize();
     if (!document.documentElement.classList.contains("is-drawer-transitioning") && !activeEews.length) {
       if (satelliteGlobePreviousView) fitSatelliteGlobeViewport();
+      else if (showJapanOverview) fitJapanOverview();
       else viewportFocus.refresh();
     }
     // Resume may leave the canvas compositor stale even at the same size.
@@ -3636,7 +3633,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function refreshObservationColors() {
     recentEarthquakeCollectionCache = null;
     if (!map?.getSource(SAMPLE_SOURCE_ID)) return;
-    setupEarthquakeStationIntensityMarkerImage(map, true);
+    setupEarthquakeIntensityMarkerImages(map, true);
     setEmergencyEarthquakeWarnings(eewMapEvents);
   }
 
@@ -3915,7 +3912,10 @@ function getFocusPadding(options = {}) {
   const viewport = document.getElementById("map")?.getBoundingClientRect()
     ?? { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth, width: window.innerWidth, height: window.innerHeight };
   let top = 0, bottom = 0;
-  const obstructions = getMapOverlayObstructions(viewport, { sideControls: options.followViewport && viewport.width > viewport.height });
+  const obstructions = getMapOverlayObstructions(viewport, {
+    overview: options.overview,
+    sideControls: !options.overview && options.followViewport && viewport.width > viewport.height
+  });
   for (const rect of obstructions) {
     if (rect.topControl) top = Math.max(top, rect.bottom);
     else bottom = Math.max(bottom, viewport.height - Math.max(0, rect.top));
@@ -3933,14 +3933,17 @@ function getMapOverlayElements(sideControls = false) {
   return elements;
 }
 
-function getMapOverlayObstructions(viewport, { sideControls = false, includeClosingDrawer = false } = {}) {
+function getMapOverlayObstructions(viewport, { sideControls = false, includeClosingDrawer = false, overview = false } = {}) {
   const obstructions = [];
-  for (const element of getMapOverlayElements(sideControls)) {
-    if (!element || element.hidden) continue;
+  const elements = getMapOverlayElements(sideControls);
+  if (overview) elements.push(document.getElementById("map-attribution"));
+  for (const element of elements) {
+    if (!element || (element.hidden && !overview)) continue;
+    if (overview && element.id === "sidebar") continue;
     if (element.id === "sidebar" && !includeClosingDrawer
       && !document.documentElement.classList.contains("mobile-drawer-open")) continue;
     const style = getComputedStyle(element);
-    if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) continue;
+    if (style.display === "none" || (!overview && (style.visibility === "hidden" || Number(style.opacity) === 0))) continue;
     const rect = element.getBoundingClientRect();
     if (!rect.width || !rect.height || rect.right <= viewport.left || rect.left >= viewport.right
       || rect.bottom <= viewport.top || rect.top >= viewport.bottom) continue;
@@ -4242,6 +4245,7 @@ function applyMapTheme(map, theme) {
     [MUNICIPALITY_LINE_LAYER_ID, "line-color", colors.municipalityLine],
     [MUNICIPALITY_FIX_LINE_LAYER_ID, "line-color", colors.municipalityLine],
     ["japan-prefecture-line", "line-color", colors.municipalityLine],
+    [RIVER_FLOOD_LINE_LAYER_ID, "line-color", buildRiverFloodLineColor(colors.riverFloodLine)],
     ["weather-chart-isobar-line", "line-color", colors.weatherIsobar],
     ["weather-chart-isobar-label", "text-color", colors.weatherIsobarLabel],
     ["weather-chart-isobar-label", "text-halo-color", colors.weatherIsobarHalo],
@@ -4348,67 +4352,47 @@ function setupVolcanoMarkerImage(map) {
   map.addImage(VOLCANO_MARKER_IMAGE_ID, context.getImageData(0, 0, size, size), { sdf: true });
 }
 
-function setupEarthquakeAreaIntensityMarkerImage(map) {
-  if (map.hasImage(EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_ID)) return;
-
-  const size = 32;
+function setupEarthquakeIntensityMarkerImages(map, replace = false) {
+  const size = 64;
+  const center = size / 2;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const context = canvas.getContext("2d");
   if (!context) return;
 
-  context.fillStyle = "#ffffff";
-  const inset = 3;
-  const radius = 3;
-  const edge = size - inset;
-  context.beginPath();
-  context.moveTo(inset + radius, inset);
-  context.lineTo(edge - radius, inset);
-  context.quadraticCurveTo(edge, inset, edge, inset + radius);
-  context.lineTo(edge, edge - radius);
-  context.quadraticCurveTo(edge, edge, edge - radius, edge);
-  context.lineTo(inset + radius, edge);
-  context.quadraticCurveTo(inset, edge, inset, edge - radius);
-  context.lineTo(inset, inset + radius);
-  context.quadraticCurveTo(inset, inset, inset + radius, inset);
-  context.closePath();
-  context.fill();
-  map.addImage(
-    EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_ID,
-    context.getImageData(0, 0, size, size),
-    { sdf: true }
-  );
-}
-
-function setupEarthquakeStationIntensityMarkerImage(map, replace = false) {
   const levels = [...EARTHQUAKE_INTENSITY_LEVELS, { value: "unknown", color: "#4b5563" }];
-  for (const level of levels) {
-    const imageId = `${EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID}${level.value}`;
-    if (map.hasImage(imageId) && !replace) continue;
-    const size = 64;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const context = canvas.getContext("2d");
-    if (!context) return;
-    context.beginPath();
-    context.arc(size / 2, size / 2, 26, 0, Math.PI * 2);
-    context.fillStyle = level.color;
-    context.fill();
-    context.strokeStyle = "#f8fbff";
-    context.lineWidth = 3;
-    context.stroke();
-    if (level.value !== "unknown") {
-      context.fillStyle = getEarthquakeIntensityMarkerTextColor(level.value);
-      context.font = `600 ${level.value.length > 1 ? 30 : 38}px sans-serif`;
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText(formatEarthquakeIntensityMarkerText(level.value), size / 2, size / 2, 48);
+  const variants = [
+    { prefix: EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX, square: true, singleDigitSize: 32 },
+    { prefix: EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID, square: false, singleDigitSize: 38 }
+  ];
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.strokeStyle = "#f8fbff";
+  context.lineWidth = 3;
+  for (const { prefix, square, singleDigitSize } of variants) {
+    for (const level of levels) {
+      const imageId = `${prefix}${level.value}`;
+      const exists = map.hasImage(imageId);
+      if (exists && !replace) continue;
+
+      context.clearRect(0, 0, size, size);
+      context.beginPath();
+      if (!square) context.arc(center, center, 26, 0, Math.PI * 2);
+      else if (typeof context.roundRect === "function") context.roundRect(6, 6, 52, 52, 6);
+      else context.rect(6, 6, 52, 52);
+      context.fillStyle = level.color;
+      context.fill();
+      context.stroke();
+      if (level.value !== "unknown") {
+        context.fillStyle = getEarthquakeIntensityMarkerTextColor(level.value);
+        context.font = `600 ${level.value.length > 1 ? 30 : singleDigitSize}px sans-serif`;
+        context.fillText(formatEarthquakeIntensityMarkerText(level.value), center, center, 48);
+      }
+      const image = context.getImageData(0, 0, size, size);
+      if (exists) map.updateImage(imageId, image);
+      else map.addImage(imageId, image);
     }
-    const image = context.getImageData(0, 0, size, size);
-    if (map.hasImage(imageId)) map.updateImage(imageId, image);
-    else map.addImage(imageId, image);
   }
 }
 
@@ -4757,6 +4741,10 @@ function addWeatherFrontSymbolLayer(map, options) {
   map.addLayer(layer);
 }
 
+function buildRiverFloodLineColor(baseColor) {
+  return ["match", ["get", "level"], 5, "#111111", 4, "#a900d6", 3, "#ef3340", 2, "#f4d000", baseColor];
+}
+
 function updateRiverFloodLayer(map, mode, data = {}) {
   const source = map?.getSource(RIVER_FLOOD_SOURCE_ID);
   if (!source?.setData) return;
@@ -4784,25 +4772,10 @@ function updateWarningMunicipalityPaint(map, mode, data = {}) {
   const cache = getWarningFeatureStateCache(map);
   const displayGeneration = ++cache.displayGeneration;
 
-  if (activeAreas.length === 0) {
-    void updateWarningFeatureStates(map, activeAreas, warningView).then((applied) => {
-      if (!applied || getWarningFeatureStateCache(map).displayGeneration !== displayGeneration) return;
-      setWarningOverlayVisibility(map, null);
-      cache.visibleChannel = null;
-      setWarningHatchVisibility(map, false);
-    });
-    return;
-  }
-
-  if (!cache.visibleChannel) {
-    setWarningOverlayVisibility(map, warningView);
-    cache.visibleChannel = warningView;
-  }
-
-  void updateWarningFeatureStates(map, activeAreas, warningView).then((applied) => {
-    if (!applied || getWarningFeatureStateCache(map).displayGeneration !== displayGeneration) return;
-    setWarningOverlayVisibility(map, warningView);
-    cache.visibleChannel = warningView;
+  void updateWarningFeatureStates(map, activeAreas, warningView, { atomic: true }).then((applied) => {
+    if (!applied || cache.displayGeneration !== displayGeneration) return;
+    cache.visibleChannel = activeAreas.length ? warningView : null;
+    setWarningOverlayVisibility(map, cache.visibleChannel);
     setWarningHatchVisibility(
       map,
       warningView === "status" && activeAreas.some((area) => area.level === "emergency")
@@ -4921,7 +4894,7 @@ function invalidateWarningFeatureStateUpdate(map) {
   cache.generations.early += 1;
 }
 
-async function updateWarningFeatureStates(map, activeAreas, warningView = "status") {
+async function updateWarningFeatureStates(map, activeAreas, warningView = "status", { atomic = false } = {}) {
   if (!map?.getSource(MUNICIPALITY_SOURCE_ID)) return false;
   const cache = getWarningFeatureStateCache(map);
   const channel = warningView === "early" ? "early" : "status";
@@ -4931,24 +4904,29 @@ async function updateWarningFeatureStates(map, activeAreas, warningView = "statu
 
   try {
     const { operations } = planWarningFeatureStateChanges(currentLevels, activeAreas);
-    const result = await runWarningFeatureStateOperations(operations, {
-      budgetMs: 7,
-      maxPerFrame: getWarningFeatureStateBatchLimit(),
-      yieldFrame: waitForMapUpdateTurn,
-      isCurrent: () => cache.generations[channel] === generation,
-      apply: (operation) => {
-        const feature = municipalityStateTarget(operation.areaCode, warningGeometryFixCodeSet.has(operation.areaCode));
-        if (operation.type === "remove") {
-          map.removeFeatureState(feature, stateKey);
-          currentLevels.delete(operation.areaCode);
-          return;
-        }
-        map.setFeatureState(feature, { [stateKey]: operation.level });
-        currentLevels.set(operation.areaCode, operation.level);
+    const apply = (operation) => {
+      const feature = municipalityStateTarget(operation.areaCode, warningGeometryFixCodeSet.has(operation.areaCode));
+      if (operation.type === "remove") {
+        map.removeFeatureState(feature, stateKey);
+        currentLevels.delete(operation.areaCode);
+        return;
       }
-    });
-    if (!result.applied || cache.generations[channel] !== generation) return false;
-    map.triggerRepaint();
+      map.setFeatureState(feature, { [stateKey]: operation.level });
+      currentLevels.set(operation.areaCode, operation.level);
+    };
+    if (atomic) {
+      // MapLibre consumes queued feature-state changes on the next render.
+      operations.forEach(apply);
+    } else {
+      const result = await runWarningFeatureStateOperations(operations, {
+        budgetMs: 7,
+        maxPerFrame: getWarningFeatureStateBatchLimit(),
+        yieldFrame: waitForMapUpdateTurn,
+        isCurrent: () => cache.generations[channel] === generation,
+        apply
+      });
+      if (!result.applied || cache.generations[channel] !== generation) return false;
+    }
     return true;
   } catch (error) {
     console.warn("[MeteoScope] warning municipality state update failed", error);
@@ -5974,7 +5952,7 @@ function createEarthquakeFeatures(data, now = Date.now()) {
           radius: EARTHQUAKE_STATION_RADIUS,
           strokeWidth: EARTHQUAKE_STATION_STROKE_WIDTH,
           sortKey: rank,
-          intensityKey: getStationIntensityKey(station.intensity),
+          intensityKey: getEarthquakeIntensityMarkerKey(station.intensity),
           popup: buildHistoricalEarthquakeStationPopup(station, eventDetail.event.hypocenter)
         }
       }];
@@ -6040,7 +6018,7 @@ function createEarthquakeFeatures(data, now = Date.now()) {
         radius: EARTHQUAKE_STATION_RADIUS,
         strokeWidth: EARTHQUAKE_STATION_STROKE_WIDTH,
         sortKey: getEarthquakeIntensityRank(station.intensity),
-        intensityKey: getStationIntensityKey(station.intensity),
+        intensityKey: getEarthquakeIntensityMarkerKey(station.intensity),
         popup: buildEarthquakeStationPopup(station, earthquake)
       }
     }];
@@ -6102,16 +6080,13 @@ function createEarthquakeAreaIntensityMarkers(features) {
     );
     const current = markersByArea.get(areaKey);
     if (current && current.anchorArea >= anchor.area) continue;
-    const intensityText = formatEarthquakeIntensityMarkerText(intensity);
     markersByArea.set(areaKey, {
       feature: {
         type: "Feature",
         geometry: { type: "Point", coordinates: anchor.coordinates },
         properties: {
-          color: getEarthquakeIntensityColor(intensity),
           markerType: "earthquake-area-intensity",
-          intensityText,
-          textColor: getEarthquakeIntensityMarkerTextColor(intensity),
+          intensityKey: getEarthquakeIntensityMarkerKey(intensity),
           sortKey: getEarthquakeIntensityRank(intensity),
           popup: buildEarthquakeAreaPopup(feature.properties)
         }
@@ -6182,7 +6157,7 @@ function getPolygonRingCentroid(ring) {
   };
 }
 
-function getStationIntensityKey(value) {
+function getEarthquakeIntensityMarkerKey(value) {
   const key = String(value ?? "");
   return EARTHQUAKE_INTENSITY_LEVELS.some((level) => level.value === key) ? key : "unknown";
 }
