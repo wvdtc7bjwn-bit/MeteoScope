@@ -8,7 +8,6 @@
     .map-left-controls,
     .map-locate-button,
     .map-community-report-button,
-    .map-world-typhoon-target-button,
     .map-weather-distribution-toggle,
     .map-kikikuru-tabs
   ) {
@@ -593,8 +592,7 @@
   }
 
   .mobile-dock-typhoon > .mobile-dock-loading-status,
-  .mobile-dock-volcano > .mobile-dock-loading-status,
-  .mobile-dock-world-time-control.is-empty > .mobile-dock-loading-status {
+.mobile-dock-volcano > .mobile-dock-loading-status {
     place-self: center;
   }
 
@@ -972,14 +970,10 @@
     padding-bottom: 5px;
   }
 
-  .mobile-dock-typhoon-page,
+  .mobile-dock-typhoon-summary,
   .mobile-dock-earthquake-summary-page:is([data-mobile-earthquake-summary="tsunami"], .mobile-dock-tide) {
     grid-template-rows: var(--mobile-dock-summary-heading-height) minmax(0, 1fr);
     gap: 3px;
-  }
-
-  .mobile-dock-typhoon-page {
-    padding: 1px 18px 4px;
   }
 
   .mobile-dock-earthquake-summary-page:is([data-mobile-earthquake-summary="tsunami"], .mobile-dock-tide) {
@@ -1013,7 +1007,7 @@
 
   .mobile-dock-summary-dots button:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 3px; }
 
-  .mobile-dock-typhoon-page-heading > span,
+  .mobile-dock-typhoon-heading > span,
   .mobile-dock-tsunami-heading,
   .mobile-tide-heading {
     display: grid;
@@ -1544,118 +1538,14 @@
     border: 1px solid var(--line);
     border-radius: 8px;
   }
-
-  .mobile-dock-typhoon-carousel { position: relative; height: 100%; min-height: 0; }
-  .mobile-dock-typhoon-viewport { position: relative; height: 100%; overflow: hidden; margin-inline: -18px; }
-  .mobile-dock-typhoon-track {
-    display: flex;
-    width: 200%;
-    height: 100%;
-    transform: translate3d(calc(var(--mobile-typhoon-summary-position, 0%) + var(--mobile-summary-drag-x, 0px)), 0, 0);
-    transition: transform 360ms cubic-bezier(.22, 1, .36, 1);
-    contain: layout paint style;
-  }
-  .is-horizontal-swiping .mobile-dock-typhoon-track { transition: none; }
-  .mobile-dock-typhoon-page {
-    flex: 0 0 50%;
-    width: 50%;
+  .mobile-dock-typhoon-summary {
     height: 100%;
     min-width: 0;
-    box-sizing: border-box;
     display: grid;
   }
-  .mobile-dock-typhoon-page-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 700; }
-  .mobile-dock-typhoon-page-heading .mobile-dock-typhoon-switch { font-size: 10px; line-height: 1.1; min-height: 22px; }
-  .mobile-dock-typhoon-page-heading > small { font-size: 10px; font-weight: 500; }
-  .mobile-dock-typhoon-page .mobile-dock-typhoon { height: 100%; min-height: 0; padding: 0; }
-  .mobile-dock-typhoon-page .mobile-dock-typhoon-world { grid-template-rows: 24px minmax(0, 1fr); gap: 4px; }
-  @media (prefers-reduced-motion: reduce) { .mobile-dock-typhoon-track { transition: none; } }
-
-  .mobile-dock-world-model-toggles {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .mobile-dock-world-model-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 3px;
-    min-width: 0;
-    min-height: 24px;
-    padding: 2px;
-    border: 1px solid rgba(199, 224, 248, .2);
-    border-radius: 999px;
-    color: rgba(211, 228, 244, .68);
-    font: inherit;
-    background: rgba(255, 255, 255, .035);
-    cursor: pointer;
-    touch-action: manipulation;
-  }
-
-  .mobile-dock-world-model-toggle > span {
-    font-size: clamp(9px, 2.35vw, 11px);
-    font-weight: 700;
-    line-height: 1.1;
-    white-space: nowrap;
-  }
-
-  .mobile-dock-world-model-toggle > i {
-    order: -1;
-    flex: 0 0 5px;
-    width: 5px;
-    height: 5px;
-    box-sizing: border-box;
-    border: 1px solid currentColor;
-    border-radius: 50%;
-  }
-
-  .mobile-dock-world-model-toggle[aria-pressed="true"] {
-    border-color: var(--world-model-color, #38bdf8);
-    color: var(--world-model-color, #38bdf8);
-    background: rgba(39, 154, 219, .14);
-  }
-
-  .mobile-dock-world-model-toggle[aria-pressed="true"] > i {
-    border-color: var(--world-model-color, #38bdf8);
-    background: var(--world-model-color, #38bdf8);
-  }
-
-  .mobile-dock-world-model-toggle:focus-visible {
-    outline: 2px solid var(--accent, #7dd3fc);
-    outline-offset: 2px;
-  }
-
-  .mobile-dock-world-time-control {
-    position: relative;
-    min-width: 0;
-    display: grid;
-    height: 100%;
-    min-height: 0;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .mobile-dock-world-time-control.is-empty {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 12px;
-  }
-
-  .mobile-dock-world-time-control .weather-time-timeline {
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    margin: 0;
-  }
-
-  @media (max-width: 360px) {
-    .mobile-dock-world-model-toggle > i { display: none; }
-  }
+  .mobile-dock-typhoon-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 700; }
+  .mobile-dock-typhoon-heading .mobile-dock-typhoon-switch { font-size: 10px; line-height: 1.1; min-height: 22px; }
+  .mobile-dock-typhoon-summary .mobile-dock-typhoon { height: 100%; min-height: 0; padding: 0; }
 
   .mobile-dock-empty-message {
     align-self: center;
@@ -2278,14 +2168,6 @@
   }
 
   .map-community-report-button {
-    bottom: max(
-      calc(var(--mobile-sidebar-visible-height, 48dvh) + 70px),
-      calc(max(0px, env(safe-area-inset-bottom)) + 220px)
-    );
-  }
-
-  :is(.map-world-typhoon-target-button) {
-    right: 17px;
     bottom: max(
       calc(var(--mobile-sidebar-visible-height, 48dvh) + 70px),
       calc(max(0px, env(safe-area-inset-bottom)) + 220px)

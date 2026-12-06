@@ -200,7 +200,7 @@ export function updateLeftPanel(tab, state = {}, { onRequestLocation, tsunamiInu
           ? getWeatherDistributionLabel(state.weatherDistributionMode)
           : (tab.id === "radar" && state.lightningEnabled
           ? "雷"
-          : (tab.id === "typhoon" && state.data?.worldForecastMode ? "海外モデル資料" : tab.label))))));
+          : tab.label)))));
   document.querySelector("#sidebar .current-panel")?.classList.toggle("is-amedas", tab.id === "amedas");
   setText("mode-label", modeLabel);
   document.getElementById("mode-label")?.classList.toggle("mode-label-warning", tab.id === "warnings");
@@ -1215,182 +1215,6 @@ export function setupTyphoonSelector({ onChange }) {
   document.getElementById("mobile-context-dock")?.addEventListener("click", handleClick);
 }
 
-export function setupTyphoonForecastModeControls({ onChange, onModelToggle, onTimeChange }) {
-  const root = document.getElementById("mobile-context-dock");
-  if (!root) return;
-  let modeCommitTimer = 0;
-  const selectMode = (mode) => {
-    if (!["jma", "world"].includes(mode)) return;
-    const changed = root.dataset.mobileTyphoonSummaryPage !== mode;
-    applyMobileTyphoonSummaryPage(root, mode);
-    if (!changed) return;
-    window.clearTimeout(modeCommitTimer);
-    modeCommitTimer = window.setTimeout(() => {
-      modeCommitTimer = 0;
-      if (root.dataset.tab === "typhoon" && root.dataset.mobileTyphoonSummaryPage === mode) onChange?.(mode);
-    }, 360);
-  };
-  root.addEventListener("keydown", (event) => {
-    if (root.dataset.tab !== "typhoon") return;
-    if (event.target instanceof Element && event.target.closest("[data-mobile-dock-control]")) return;
-    if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    selectMode(event.key === "ArrowRight" ? "world" : "jma");
-  });
-  root.addEventListener("click", (event) => {
-    if (!(event.target instanceof Element)) return;
-    const modelToggle = event.target.closest("[data-world-typhoon-model-toggle]");
-    if (modelToggle) {
-      event.stopPropagation();
-      onModelToggle?.(modelToggle.dataset.worldTyphoonModelToggle);
-      return;
-    }
-    const button = event.target.closest("[data-typhoon-forecast-mode]");
-    if (!button) return;
-    event.stopPropagation();
-    selectMode(button.dataset.typhoonForecastMode);
-  });
-  root.addEventListener("mobile-dock-horizontal-swipe", (event) => {
-    if (root.dataset.tab !== "typhoon") return;
-    const deltaX = Number(event.detail?.deltaX) || 0;
-    const velocityX = Number(event.detail?.velocityX) || 0;
-    if (Math.abs(deltaX) < 36 && Math.abs(velocityX) < 0.35) {
-      applyMobileTyphoonSummaryPage(root, root.dataset.mobileTyphoonSummaryPage);
-      return;
-    }
-    const direction = Math.abs(velocityX) >= 0.35 ? velocityX : deltaX;
-    const buttons = [...root.querySelectorAll("[data-typhoon-forecast-mode]")];
-    const activeIndex = Math.max(0, buttons.findIndex((button) => button.getAttribute("aria-pressed") === "true"));
-    const nextIndex = direction < 0
-      ? Math.min(buttons.length - 1, activeIndex + 1)
-      : Math.max(0, activeIndex - 1);
-    const nextButton = buttons[nextIndex];
-    if (!nextButton || nextIndex === activeIndex) return;
-    selectMode(nextButton.dataset.typhoonForecastMode);
-  });
-  let activeTimeSlider = null;
-  let activeTimeValue = null;
-  let activeTimeStartX = null;
-  let activeTimeStartValue = null;
-  let activeTimePointerX = null;
-  let activeTimePreviewFrame = 0;
-  const isWorldTimeSlider = (target) => (
-    target instanceof HTMLInputElement
-    && target.matches("[data-world-typhoon-time-slider]")
-  );
-  const updateTimeReadout = (slider, validTime) => {
-    const page = slider.closest(".mobile-dock-typhoon-page");
-    const dateElement = page?.querySelector("[data-world-typhoon-time-date]");
-    const timeElement = page?.querySelector("[data-world-typhoon-time]");
-    const fullTime = formatWorldForecastTime(validTime);
-    if (dateElement) {
-      dateElement.dateTime = validTime;
-      dateElement.textContent = compactWeatherDateLabel(fullTime);
-    }
-    if (timeElement) {
-      timeElement.textContent = compactWeatherTimeLabel(fullTime);
-      timeElement.title = fullTime;
-    }
-    slider.setAttribute("aria-valuetext", fullTime);
-  };
-  const updateTimePresentation = (slider, value, { updateTimeline = true } = {}) => {
-    const times = parseJsonArray(slider.dataset.worldTyphoonTimes);
-    const index = clampIndex(value, times.length);
-    const validTime = times[index];
-    if (!validTime) return "";
-    const timeline = slider.closest(".weather-time-timeline");
-    if (updateTimeline) updateWeatherTimelinePosition(timeline, index);
-    syncWeatherTimelineActiveTick(timeline, index);
-    updateTimeReadout(slider, validTime);
-    return validTime;
-  };
-  const previewTimeSlider = (slider, clientX) => {
-    const fractionalIndex = getWeatherTimelineDragIndex(
-      slider,
-      activeTimeStartX,
-      activeTimeStartValue,
-      clientX
-    );
-    if (!Number.isFinite(fractionalIndex)) return;
-    const value = Math.round(fractionalIndex);
-    slider.value = String(value);
-    if (value !== activeTimeValue) {
-      updateTimePresentation(slider, value, { updateTimeline: false });
-    }
-    activeTimeValue = value;
-    updateWeatherTimelineFractionalPosition(slider, fractionalIndex);
-    const previewTime = interpolateWeatherTimelineTime(
-      parseJsonArray(slider.dataset.worldTyphoonTimes),
-      fractionalIndex
-    );
-    if (previewTime) {
-      updateTimeReadout(slider, previewTime);
-      onTimeChange?.(previewTime);
-    }
-  };
-  const scheduleTimeSliderPreview = (slider, clientX) => {
-    activeTimePointerX = clientX;
-    if (activeTimePreviewFrame) return;
-    activeTimePreviewFrame = requestAnimationFrame(() => {
-      activeTimePreviewFrame = 0;
-      if (!activeTimeSlider || activeTimeSlider !== slider) return;
-      previewTimeSlider(slider, activeTimePointerX);
-    });
-  };
-  root.addEventListener("selectstart", (event) => {
-    if (event.target instanceof Element && event.target.closest(".mobile-dock-world-time-control")) {
-      event.preventDefault();
-    }
-  });
-  root.addEventListener("pointerdown", (event) => {
-    if (!isWorldTimeSlider(event.target)) return;
-    activeTimeSlider = event.target;
-    activeTimeValue = Number(activeTimeSlider.value) || 0;
-    activeTimeStartX = event.clientX;
-    activeTimeStartValue = activeTimeValue;
-    activeTimePointerX = event.clientX;
-    event.preventDefault();
-    event.stopPropagation();
-    activeTimeSlider.setPointerCapture?.(event.pointerId);
-    beginWeatherTimelineDrag(activeTimeSlider);
-  });
-  root.addEventListener("pointermove", (event) => {
-    if (!activeTimeSlider) return;
-    event.preventDefault();
-    event.stopPropagation();
-    scheduleTimeSliderPreview(activeTimeSlider, event.clientX);
-  });
-  const finishTimeSlider = (event, updateFromPointer = true) => {
-    if (!activeTimeSlider) return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (activeTimePreviewFrame) {
-      cancelAnimationFrame(activeTimePreviewFrame);
-      activeTimePreviewFrame = 0;
-    }
-    if (updateFromPointer) previewTimeSlider(activeTimeSlider, event.clientX);
-    const slider = activeTimeSlider;
-    const value = activeTimeValue;
-    const validTime = updateTimePresentation(slider, value);
-    finishWeatherTimelineDrag(slider, value);
-    slider.releasePointerCapture?.(event.pointerId);
-    activeTimeSlider = null;
-    activeTimeValue = null;
-    activeTimeStartX = null;
-    activeTimeStartValue = null;
-    activeTimePointerX = null;
-    if (validTime) onTimeChange?.(validTime);
-  };
-  root.addEventListener("pointerup", (event) => finishTimeSlider(event));
-  root.addEventListener("pointercancel", (event) => finishTimeSlider(event, false));
-  root.addEventListener("input", (event) => {
-    if (!isWorldTimeSlider(event.target) || event.target === activeTimeSlider) return;
-    const validTime = updateTimePresentation(event.target, Number(event.target.value));
-    if (validTime) onTimeChange?.(validTime);
-  });
-}
-
 export function setupEarthquakeSelector({
   onChange,
   onRecentScopeChange,
@@ -1824,26 +1648,6 @@ function buildDescription(tab, state) {
     return localizeText("都道府県ごとに、市区町村の注意報・警報・危険警報・特別警報を表示しています。");
   }
   if (tab.id === "typhoon") {
-    if (state.data?.worldForecastMode) {
-      const enabledLabels = (state.data?.worldForecastLayers ?? [])
-        .map((layer) => layer.modelInfo?.shortLabel)
-        .filter(Boolean);
-      const modelLabel = enabledLabels.join("・") || "海外モデル資料";
-      const isEnglish = getCurrentLanguage() === "en";
-      if (["idle", "loading"].includes(state.data?.worldForecastStatus)) {
-        return isEnglish
-          ? `Loading ${modelLabel} forecasts.`
-          : `${modelLabel}の予想を取得中です。`;
-      }
-      if (state.data?.worldForecastStatus === "error") {
-        return isEnglish
-          ? `${modelLabel} forecasts could not be loaded.`
-          : `${modelLabel}の予想を取得できませんでした。`;
-      }
-      return isEnglish
-        ? `${modelLabel} track distributions and tropical-disturbance candidates that may develop into typhoons. This is not an official JMA typhoon track forecast.`
-        : `${modelLabel}の計算結果です。大きな誤差があり得ます。防災行動は気象庁の情報を基に判断してください。`;
-    }
     if (state.status === "loading") return "台風データを取得中です。";
     if (state.status === "error") return "台風データを取得できませんでした。";
     if (state.data?.isPastTelegram) return "提供された過去実電文の台風解析・予報情報を表示しています。";
@@ -1889,7 +1693,6 @@ function buildDescription(tab, state) {
 
 function buildPanelTitle(tab, state) {
   if (tab.id !== "typhoon") return tab.title;
-  if (state.data?.worldForecastMode) return "海外モデル資料";
   if (state.status === "loading") return "台風データ取得中";
   const name = state.data?.details?.name;
   return name && name !== "未取得" ? name : "台風名 未取得";
@@ -2037,14 +1840,10 @@ function renderLegend(tabId, amedasMetricId, warningView = "status", data = null
   const root = document.getElementById("legend-list");
   if (!root) return;
   const items = buildLegendItems(tabId, amedasMetricId, warningView, data);
-  const isCountryForecast = tabId === "typhoon" && data?.worldForecastMode;
   const isWeatherChart = tabId === "radar" && data?.weatherChartEnabled;
-  const isWeatherDistribution = tabId === "radar" && Boolean(data?.weatherDistributionMode);
   const title = document.querySelector("#legend-toggle span");
   if (title) {
-    title.textContent = isCountryForecast
-      ? localizeText("海外モデル資料の凡例")
-      : (isWeatherChart ? localizeText("天気図の凡例") : (isWeatherDistribution ? localizeText("凡例") : localizeText("凡例")));
+    title.textContent = localizeText(isWeatherChart ? "天気図の凡例" : "凡例");
   }
 
   if (tabId === "amedas" && amedasMetricId === "precipitation") {
@@ -2054,9 +1853,7 @@ function renderLegend(tabId, amedasMetricId, warningView = "status", data = null
 
   const unit = getMapLegendUnit(tabId, amedasMetricId, data);
 
-  root.innerHTML = `${tsunamiInundationVisible ? renderTsunamiInundationLegend() : ""}${isCountryForecast
-    ? '<p class="legend-world-typhoon-note">線と点の色は各モデルボタンの色に対応します</p>'
-    : ""}${renderMapLegendItems(items, unit)}`;
+  root.innerHTML = `${tsunamiInundationVisible ? renderTsunamiInundationLegend() : ""}${renderMapLegendItems(items, unit)}`;
 }
 
 function renderMapLegendItems(items, unit = "") {
@@ -2172,15 +1969,6 @@ if (tabId === "warnings" && warningView === "early") {
       ["レベル4 氾濫危険警報", "", "#a900d6"],
       ["レベル3 氾濫警報", "", "#ef3340"],
       ["レベル2 氾濫注意報", "", "#f4d000"]
-    ];
-  }
-  if (tabId === "typhoon" && data?.worldForecastMode) {
-    return [
-      ["選択時刻の予想位置", "legend-world-typhoon-time"],
-      ["基準メンバーの進路", "legend-world-typhoon-control"],
-      ["各予想メンバーの進路", "legend-world-typhoon-member"],
-      ["台風に発達する可能性のある候補", "legend-world-typhoon-genesis"],
-      ["予報開始時の解析位置", "legend-world-typhoon-center"]
     ];
   }
   if (tabId === "earthquake") {
@@ -2612,7 +2400,6 @@ function renderTyphoonSelector(tab, state) {
   const typhoons = state.data?.typhoons ?? [];
   const shouldShow = tab.id === "typhoon"
     && state.status === "ok"
-    && state.data?.forecastMode !== "world"
     && typhoons.length > 0;
   root.hidden = !shouldShow;
   if (!shouldShow) {
@@ -2801,7 +2588,7 @@ function renderMobileContextDock(tab, state, context = {}) {
   root.dataset.tab = tab.id;
   const showAmedasChart = tab.id === "amedas" && Boolean(state.selectedAmedasStationId && state.amedasSummaryChartVisible);
   root.classList.toggle("has-amedas-chart", showAmedasChart);
-  const focusSelector = ["radar", "typhoon"].includes(tab.id) ? getMobileWeatherFocusSelector(root) : "";
+  const focusSelector = tab.id === "radar" ? getMobileWeatherFocusSelector(root) : "";
   const markup = buildMobileContextDockContent(tab, state, context);
   const radarSwitch = tab.id === "radar" ? updateRadarMobileDock(root, markup) : null;
   if (!radarSwitch) root.innerHTML = markup;
@@ -2811,11 +2598,8 @@ function renderMobileContextDock(tab, state, context = {}) {
     applyMobileEarthquakeSummaryPage(root, { animate: false });
   } else {
     delete root.dataset.mobileEarthquakeSummaryPage;
-    if (!root.querySelector(".mobile-dock-typhoon-track")) root.style.removeProperty("--mobile-summary-drag-x");
+    root.style.removeProperty("--mobile-summary-drag-x");
   }
-  const typhoonCarousel = root.querySelector(".mobile-dock-typhoon-carousel");
-  if (typhoonCarousel) applyMobileTyphoonSummaryPage(root, typhoonCarousel.dataset.typhoonMode);
-  else delete root.dataset.mobileTyphoonSummaryPage;
   if (focusSelector) root.querySelector(focusSelector)?.focus({ preventScroll: true });
   if (radarSwitch) {
     if (!radarSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(radarSwitch);
@@ -3416,35 +3200,19 @@ function formatTideAxisTime(value, includeDate = false) {
 }
 
 function buildTyphoonMobileContextMarkup(data = {}, status = "ok") {
-  const mode = data.forecastMode === "world" ? "world" : "jma";
   const isEnglish = getCurrentLanguage() === "en";
-  const pages = [["jma", isEnglish ? "JMA" : "気象庁"], ["world", isEnglish ? "Global models" : "海外モデル"]];
   return `
-    <div class="mobile-dock-typhoon-carousel" data-typhoon-mode="${mode}" role="group" aria-roledescription="${isEnglish ? "carousel" : "カルーセル"}" aria-label="${isEnglish ? "Typhoon information" : "台風情報"}">
-      <div class="mobile-dock-typhoon-viewport">
-        <div class="mobile-dock-typhoon-track">
-          ${pages.map(([id, label]) => `
-            <section class="mobile-dock-typhoon-page" data-typhoon-page="${id}" aria-label="${label}" aria-hidden="${id !== mode}"${id !== mode ? " inert" : ""}>
-              <header class="mobile-dock-typhoon-page-heading"><span>${label}</span>${buildTyphoonMobilePageStatus(data, id)}</header>
-              ${buildTyphoonMobilePageMarkup({ ...data, forecastMode: id }, status)}
-            </section>
-          `).join("")}
-        </div>
-      </div>
-    </div>
-    <div class="mobile-dock-typhoon-dots mobile-dock-summary-dots" role="group" aria-label="${isEnglish ? "Display source" : "表示元"}">
-      ${pages.map(([id, label]) => `<button type="button" class="${id === mode ? "active" : ""}" data-mobile-dock-control data-typhoon-forecast-mode="${id}" aria-pressed="${id === mode}" aria-label="${label}"></button>`).join("")}
-    </div>
+    <section class="mobile-dock-typhoon-summary" aria-label="${isEnglish ? "Typhoon information" : "台風情報"}">
+      <header class="mobile-dock-typhoon-heading">
+        <span>${isEnglish ? "JMA" : "気象庁"}</span>
+        ${buildTyphoonMobileSelector(data)}
+      </header>
+      ${buildTyphoonMobilePageMarkup(data, status)}
+    </section>
   `;
 }
 
-function buildTyphoonMobilePageStatus(data, mode) {
-  if (mode === "world") {
-    const time = data.worldForecastTime ?? data.worldForecastTimes?.[0];
-    if (!time) return "";
-    const fullTime = formatWorldForecastTime(time);
-    return `<div class="mobile-weather-readout"><time datetime="${escapeHtml(time)}" data-world-typhoon-time-date>${escapeHtml(compactWeatherDateLabel(fullTime))}</time><strong data-world-typhoon-time title="${escapeHtml(fullTime)}">${escapeHtml(compactWeatherTimeLabel(fullTime))}</strong><span>${getCurrentLanguage() === "en" ? "JST" : "日本時間"}</span></div>`;
-  }
+function buildTyphoonMobileSelector(data) {
   const typhoons = data.typhoons ?? [];
   if (typhoons.length < 2 || data.hasTyphoon === false) return "";
   const { activeIndex } = getActiveTyphoonSelection(typhoons, data.selectedTyphoonId);
@@ -3454,109 +3222,7 @@ function buildTyphoonMobilePageStatus(data, mode) {
   return `<button type="button" class="mobile-dock-typhoon-switch" data-mobile-dock-control data-typhoon-id="${escapeHtml(String(next.id ?? `typhoon-${nextIndex}`))}" aria-label="${escapeHtml(`次の台風 ${nextName} に切り替え`)}">${activeIndex + 1}/${typhoons.length} <span aria-hidden="true">›</span></button>`;
 }
 
-function applyMobileTyphoonSummaryPage(root, mode) {
-  if (!root || !["jma", "world"].includes(mode)) return;
-  root.dataset.mobileTyphoonSummaryPage = mode;
-  root.style.setProperty("--mobile-typhoon-summary-position", mode === "world" ? "-50%" : "0%");
-  root.style.setProperty("--mobile-summary-drag-x", "0px");
-  root.querySelectorAll("[data-typhoon-page]").forEach((page) => {
-    const active = page.dataset.typhoonPage === mode;
-    page.setAttribute("aria-hidden", String(!active));
-    page.inert = !active;
-  });
-  root.querySelectorAll("[data-typhoon-forecast-mode]").forEach((button) => {
-    const active = button.dataset.typhoonForecastMode === mode;
-    button.classList.toggle("active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-}
-
-function buildTyphoonMobilePageMarkup(data = {}, status = "ok") {
-  const isEnglish = getCurrentLanguage() === "en";
-  const forecastMode = data.forecastMode === "world" ? "world" : "jma";
-  if (forecastMode === "world") {
-    const worldStatus = data.worldForecastStatus ?? "idle";
-    const modelStates = data.worldForecastModelStates ?? [];
-    const enabledModels = modelStates.filter((model) => model.enabled);
-    const worldLoading = enabledModels.length > 0 && ["idle", "loading"].includes(worldStatus);
-    const title = enabledModels.length === 0
-      ? "表示モデルを選択"
-      : (worldLoading
-      ? "海外モデル資料を取得中"
-      : (worldStatus === "error" ? "海外モデル資料を取得できません" : "海外モデル資料"));
-    const modelToggles = modelStates.map((model) => {
-      const modelLabel = model.modelInfo?.shortLabel ?? model.id;
-      return `
-        <button
-          type="button"
-          class="mobile-dock-world-model-toggle"
-          data-mobile-dock-control
-          data-world-typhoon-model-toggle="${escapeHtml(model.id)}"
-          style="--world-model-color: ${escapeHtml(model.modelInfo?.color ?? "#38bdf8")}"
-          aria-pressed="${model.enabled}"
-          aria-label="${escapeHtml(isEnglish
-            ? `${model.enabled ? "Hide" : "Show"} ${model.modelInfo?.label ?? modelLabel}`
-            : `${model.modelInfo?.label ?? modelLabel}を${model.enabled ? "オフ" : "オン"}にする`)}"
-        >
-          <span>${escapeHtml(modelLabel)}</span>
-          <i aria-hidden="true"></i>
-        </button>
-      `;
-    }).join("");
-    const forecastTimes = data.worldForecastTimes ?? [];
-    const selectedForecastTime = data.worldForecastTime ?? forecastTimes[0] ?? "";
-    const selectedForecastIndex = Math.max(0, forecastTimes.indexOf(selectedForecastTime));
-    const timelineFrames = forecastTimes.map((time) => ({
-      title: formatWorldForecastTime(time),
-      isCurrent: time === forecastTimes.reduce((nearest, candidate) => (
-        Math.abs(Date.parse(candidate) - Date.now()) < Math.abs(Date.parse(nearest) - Date.now())
-          ? candidate
-          : nearest
-      ), forecastTimes[0] ?? "")
-    }));
-    const timelineMarkup = forecastTimes.length > 0
-      ? buildWeatherTimeTimelineMarkup(
-        timelineFrames,
-        selectedForecastIndex,
-        (item) => compactWeatherTimeLabel(item.title),
-        `<input
-          type="range"
-          class="weather-time-range mobile-dock-range-input"
-          min="0"
-          max="${Math.max(0, forecastTimes.length - 1)}"
-          step="1"
-          value="${selectedForecastIndex}"
-          data-mobile-dock-control
-          data-world-typhoon-time-slider
-          data-world-typhoon-times="${escapeHtml(JSON.stringify(forecastTimes))}"
-          aria-label="海外モデル資料の予報時刻"
-          aria-valuetext="${escapeHtml(formatWorldForecastTime(selectedForecastTime))}"
-        >`,
-        { compact: true }
-      )
-      : "";
-    const timeControl = forecastTimes.length > 0 ? `
-      <div class="mobile-dock-world-time-control mobile-weather-timeline-axis">
-        ${timelineMarkup}
-      </div>
-    ` : `
-      <div class="mobile-dock-world-time-control is-empty" aria-busy="${worldLoading}">
-        ${worldLoading
-          ? buildMobileDockLoadingStatus("海外モデル資料を読み込み中")
-          : `<span>${escapeHtml(localizeText(worldStatus === "error" ? "海外モデル資料を取得できません" : "予報時刻はありません"))}</span>`}
-      </div>
-    `;
-    return `
-      <div class="mobile-dock-content mobile-dock-typhoon mobile-dock-typhoon-world" aria-busy="${worldLoading}">
-
-        <div class="mobile-dock-world-model-toggles" role="group" aria-label="${escapeHtml(`${title}・${enabledModels.length}モデル`)}">
-          ${modelToggles}
-        </div>
-        ${timeControl}
-      </div>
-    `;
-  }
-
+function buildTyphoonMobilePageMarkup(data, status) {
   const typhoons = data.typhoons ?? [];
   if (status === "loading" && !typhoons.length) {
     return `<div class="mobile-dock-content mobile-dock-typhoon" aria-busy="true">${buildMobileDockLoadingStatus("台風情報を読み込み中")}</div>`;
@@ -3602,29 +3268,6 @@ function buildTyphoonMobilePageMarkup(data = {}, status = "ok") {
       </div>
     </div>
   `;
-}
-
-function formatWorldForecastTime(value, language = getCurrentLanguage()) {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "";
-  return new Intl.DateTimeFormat(language === "en" ? "en-US" : "ja-JP", {
-    timeZone: "Asia/Tokyo",
-    month: "numeric",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23"
-  }).format(date);
-}
-
-function getWorldForecastMaxStep(system) {
-  return Math.max(
-    0,
-    ...(system?.controlPoints ?? []).map((point) => Number(point.stepHours) || 0),
-    ...(system?.members ?? []).flatMap((member) =>
-      (member.points ?? []).map((point) => Number(point.stepHours) || 0)
-    )
-  );
 }
 
 function normalizeSummaryValue(value) {
@@ -4805,17 +4448,6 @@ function updateWeatherTimelineFractionalPosition(slider, fractionalIndex) {
   if (!timeline || !Number.isFinite(fractionalIndex)) return;
   const frameWidth = getWeatherTimelineStep(timeline);
   timeline.style.setProperty("--weather-time-shift", `${-(fractionalIndex * frameWidth)}px`);
-}
-
-function interpolateWeatherTimelineTime(times, fractionalIndex) {
-  if (!Array.isArray(times) || !times.length || !Number.isFinite(fractionalIndex)) return "";
-  const lowerIndex = Math.max(0, Math.min(times.length - 1, Math.floor(fractionalIndex)));
-  const upperIndex = Math.max(0, Math.min(times.length - 1, Math.ceil(fractionalIndex)));
-  const lowerTime = Date.parse(times[lowerIndex] ?? "");
-  const upperTime = Date.parse(times[upperIndex] ?? "");
-  if (!Number.isFinite(lowerTime) || !Number.isFinite(upperTime)) return "";
-  const ratio = fractionalIndex - lowerIndex;
-  return new Date(lowerTime + (upperTime - lowerTime) * ratio).toISOString();
 }
 
 function finishWeatherTimelineDrag(slider, value) {
@@ -6093,114 +5725,6 @@ function getAmedasLevels(metricId) {
   return getAmedasDisplayLevels(metricId) ?? [];
 }
 
-function buildWorldTyphoonModelDetails(layer) {
-  const isEnglish = getCurrentLanguage() === "en";
-  const worldModel = layer.id;
-  const isNoaaModel = worldModel === "gefs" || worldModel === "gefs-mean";
-  const isDeterministicModel = worldModel === "ifs-hres" || worldModel === "aifs-single";
-  const modelLabel = layer.modelInfo?.label
-    ?? (isNoaaModel ? "NOAA/NCEP GEFS" : "ECMWF");
-  const modelColor = layer.modelInfo?.color ?? "#38bdf8";
-  if (["idle", "loading"].includes(layer.status)) {
-    return `
-      <section class="typhoon-world-model-detail" style="--world-model-color: ${escapeHtml(modelColor)}">
-        <header class="typhoon-world-model-header">
-          <i aria-hidden="true"></i>
-          <h3>${escapeHtml(modelLabel)}</h3>
-        </header>
-        <div class="typhoon-empty"><strong>${isEnglish ? "Loading global forecast..." : "海外モデル資料を取得中です。"}</strong></div>
-      </section>
-    `;
-  }
-  if (layer.status === "error") {
-    return `
-      <section class="typhoon-world-model-detail" style="--world-model-color: ${escapeHtml(modelColor)}">
-        <header class="typhoon-world-model-header">
-          <i aria-hidden="true"></i>
-          <h3>${escapeHtml(modelLabel)}</h3>
-        </header>
-        <div class="typhoon-empty">
-          <strong>${isEnglish ? "Global forecast is unavailable." : "海外モデル資料を取得できませんでした。"}</strong>
-          <span>${escapeHtml(layer.error ?? "")}</span>
-        </div>
-      </section>
-    `;
-  }
-
-  const system = layer.system;
-  if (!system) {
-    return `
-      <section class="typhoon-world-model-detail" style="--world-model-color: ${escapeHtml(modelColor)}">
-        <header class="typhoon-world-model-header">
-          <i aria-hidden="true"></i>
-          <h3>${escapeHtml(modelLabel)}</h3>
-        </header>
-        <div class="typhoon-empty"><strong>${isEnglish ? "No matching global forecast track is available." : "対象となる海外モデル資料進路はありません。"}</strong></div>
-      </section>
-    `;
-  }
-
-  const source = layer.source ?? {};
-  const maxStep = getWorldForecastMaxStep(system);
-  const sourceUrl = source.url ?? (isNoaaModel
-    ? "https://www.emc.ncep.noaa.gov/emc/pages/numerical_forecast_systems/gefs.php"
-    : "https://www.ecmwf.int/en/forecasts/datasets/open-data");
-  const licenseUrl = source.licenseUrl ?? (isNoaaModel
-    ? "https://registry.opendata.aws/noaa-gefs/"
-    : "https://creativecommons.org/licenses/by/4.0/");
-  const termsUrl = source.termsUrl ?? (isNoaaModel
-    ? "https://www.weather.gov/disclaimer"
-    : "https://apps.ecmwf.int/datasets/licences/general/");
-  const forecastExplanation = isDeterministicModel
-    ? (isEnglish
-      ? "A reference track from one numerical forecast. This is not an official JMA typhoon track forecast."
-      : "数値予報モデルの計算結果を示す参考資料です。誤差が大きい場合があります。防災行動は気象庁の情報を基に判断してください。")
-    : (isEnglish
-      ? "Reference information showing numerical forecast spread. This is not an official JMA typhoon track forecast."
-      : "数値予報モデルの計算結果を示す参考資料です。誤差が大きい場合があります。防災行動は気象庁の情報を基に判断してください。");
-  const mapSystems = layer.systems ?? [];
-  const mapSystemCount = mapSystems.filter((mapSystem) =>
-    (mapSystem.members ?? []).some((member) => member.coordinates?.length >= 2)
-    || mapSystem.controlCoordinates?.length >= 2
-  ).length;
-  const mapTrackCount = mapSystems.reduce((total, mapSystem) => {
-    const hasControlTrack = mapSystem.controlCoordinates?.length >= 2;
-    const memberTracks = (mapSystem.members ?? []).filter((member) =>
-      member.coordinates?.length >= 2
-      && !(Number(member.id) === 0 && hasControlTrack)
-    ).length;
-    return total + memberTracks + (hasControlTrack ? 1 : 0);
-  }, 0);
-
-  return `
-    <section class="typhoon-world-model-detail" style="--world-model-color: ${escapeHtml(modelColor)}">
-      <header class="typhoon-world-model-header">
-        <i aria-hidden="true"></i>
-        <h3>${escapeHtml(modelLabel)}</h3>
-        <span>${isEnglish
-          ? (isDeterministicModel ? "Deterministic" : "Ensemble")
-          : (isDeterministicModel ? "単一予報" : "アンサンブル")}</span>
-      </header>
-      <dl class="typhoon-world-summary">
-        <div><dt>${isEnglish ? "Target" : "対象"}</dt><dd>${escapeHtml(system.name)}</dd></div>
-        <div><dt>${isEnglish ? "Base time" : "基準時刻"}</dt><dd>${escapeHtml(formatWorldForecastTime(system.forecastBaseTime, isEnglish ? "en" : "ja"))}</dd></div>
-        <div><dt>${isEnglish ? "Forecast range" : "予報期間"}</dt><dd>${escapeHtml(isEnglish ? `${Math.ceil(maxStep / 24)} days` : `${Math.ceil(maxStep / 24)}日`)}</dd></div>
-        ${system.kind !== "genesis" ? `<div><dt>${isEnglish ? "Members" : "メンバー"}</dt><dd>${escapeHtml(isEnglish ? `${system.memberCount}` : `${system.memberCount}本`)}</dd></div>` : ""}
-        <div><dt>${isEnglish ? "On map" : "地図に表示"}</dt><dd>${escapeHtml(isEnglish ? `${mapSystemCount} systems / ${mapTrackCount} tracks` : `${mapSystemCount}系統 / ${mapTrackCount}本`)}</dd></div>
-      </dl>
-      <footer class="typhoon-world-attribution">
-        <p><strong>${isEnglish ? "Reference" : "参考情報"}</strong>${escapeHtml(forecastExplanation)}</p>
-        <p><strong>${isEnglish ? "Source" : "出典"}</strong>${escapeHtml(source.attribution ?? modelLabel)}${isEnglish ? " (processed)" : "（加工済み）"}</p>
-        <div>
-          <a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">${isEnglish ? "Data" : "データ"}</a>
-          <a href="${escapeHtml(licenseUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.license ?? (isEnglish ? "License" : "利用条件"))}</a>
-          <a href="${escapeHtml(termsUrl)}" target="_blank" rel="noopener noreferrer">${isEnglish ? "Terms" : "利用条件"}</a>
-        </div>
-      </footer>
-    </section>
-  `;
-}
-
 function renderTyphoonDetails(tab, state) {
   const root = document.getElementById("typhoon-detail-grid");
   if (!root) return;
@@ -6210,15 +5734,6 @@ function renderTyphoonDetails(tab, state) {
   if (!isTyphoon) {
     setSocialSharePayload("typhoon", null);
     root.innerHTML = "";
-    return;
-  }
-
-  if (state.data?.worldForecastMode) {
-    setSocialSharePayload("typhoon", null);
-    const layers = state.data?.worldForecastLayers ?? [];
-    root.innerHTML = layers.length
-      ? layers.map(buildWorldTyphoonModelDetails).join("")
-      : `<div class="typhoon-empty"><strong>表示する海外モデル資料モデルを選択してください。</strong></div>`;
     return;
   }
 

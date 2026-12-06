@@ -1,6 +1,5 @@
 // Public products used by MeteoScope. A question selects a fixed adapter, never a URL.
 export const WARNING_CHAT_DATA_PRODUCTS = Object.freeze({
-  models: {label:"海外モデルの台風予測", match:/ECMWF|\bIFS\b|\bAIFS\b|\bGEFS\b|NOAA|海外モデル|アンサンブル/iu},
   amedas: {label:"アメダス観測", match:/アメダス|観測(?:気温|雨量|風速)|(?:現在|今)の(?:気温|雨量|降水量|風速|風)|湿度|積雪|気圧|全国.*(?:暑|寒|気温)|AMeDAS|current temperature|humidity|snow depth/iu},
   typhoon: {label:"台風情報", match:/台風|熱帯低気圧|typhoon|tropical cyclone/iu},
   volcano: {label:"火山情報", match:/火山|噴火|降灰|桜島|阿蘇山|新燃岳|volcano|eruption|ashfall/iu},

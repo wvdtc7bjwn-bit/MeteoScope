@@ -36,6 +36,10 @@ export function isMunicipalEvacuationQuestion(question, history = []) {
 
 export function excludedWarningChatSubject(question, history = []) {
   if (isMunicipalEvacuationQuestion(question, history)) return "municipal-evacuation";
+  if (/台風|熱帯低気圧|typhoon|tropical cyclone/iu.test(question)
+    && (/海外モデル|各国予想|\b(?:ECMWF|AIFS|IFS|GEFS|NOAA)\b|\b(?:global|overseas) models?\b/iu.test(question))) {
+    return "typhoon-models";
+  }
   if (/天気図|等圧線|前線の(?:位置|状況)|weather chart|isobar/iu.test(question)) return "weather-chart";
   if (/高層(?:観測|気象)|エマグラム|ラジオゾンデ|上空.*(?:気温|湿度|風)|upper.air|emagram|radiosonde/iu.test(question)) return "upper-air";
   if (/緊急地震速報|\bEEW\b|PLUM|レベル法|単独点|1点検知|earthquake early warning/iu.test(question)) return "eew";

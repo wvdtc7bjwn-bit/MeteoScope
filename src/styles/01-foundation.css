@@ -1781,16 +1781,3 @@ html[data-theme="light"] .settings-filter-empty {
   letter-spacing: 0.08em;
 }
 
-.world-typhoon-target-modal {
-  z-index: 1240;
-}
-
-.world-typhoon-target-panel {
-  width: min(520px, calc(100vw - 28px));
-  max-height: min(92dvh, 800px);
-  padding: 0;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
