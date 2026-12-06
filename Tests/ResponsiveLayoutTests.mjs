@@ -1084,7 +1084,10 @@ assert.match(
   styles,
   /Segmented controls sit directly on the map[\s\S]*?\.mobile-dock-action-row,[\s\S]*?\.mobile-dock-chip-grid,[\s\S]*?\.amedas-ranking-toggle[\s\S]*?backdrop-filter:\s*none;[\s\S]*?\.mobile-dock-segmented::before,[^{}]*\{\s*backdrop-filter:\s*none;/
 );
-assert.match(styles, /html\[data-theme\] \.mobile-dock-content \.mobile-dock-segmented\s*\{\s*box-shadow:\s*none;/);
+assert.match(
+  styles,
+  /:is\(#mobile-context-dock, #sidebar\) :is\(\.mobile-dock-segmented,[^{}]*\)\s*\{[^}]*--glisse-selection-well:\s*var\(--panel-segmented-selection\);[^}]*background:\s*var\(--panel-segmented-track\);[^}]*box-shadow:\s*none;/
+);
 assert.match(
   styles,
   /html\[data-theme="light"\] :is\(\.radar-action-button, \.mobile-dock-action, \.mobile-dock-chip\):disabled:not\(\.active\):not\(\[aria-selected="true"\]\):not\(\[aria-pressed="true"\]\)\s*\{/

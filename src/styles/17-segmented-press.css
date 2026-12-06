@@ -1,5 +1,15 @@
 /* Scale the lens after its translation so its center never drifts while pressed.
    Share the press state across all sliding controls, including dynamic docks. */
+:root {
+  --panel-segmented-track: var(--glass-shell-static-background);
+  --panel-segmented-selection: rgb(255 255 255 / 0.1);
+}
+
+html[data-theme="light"] {
+  --panel-segmented-track: rgb(252 252 252 / 0.5);
+  --panel-segmented-selection: rgb(255 255 255 / 0.8);
+}
+
 :where(#main-tabs, .mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
   --segmented-slide-duration: 340ms;
   --segmented-slide-easing: cubic-bezier(0.25, 0.15, 0.25, 1);
@@ -48,16 +58,20 @@ html[data-theme="light"]:is([data-surface-appearance="translucent"], [data-surfa
   --glisse-selection-edge: rgb(43 63 88 / 0.28);
 }
 
-#mobile-context-dock .mobile-dock-segmented {
-  --glisse-selection-well: var(--dock-switch-selection-fill, rgb(255 255 255 / 0.1));
-}
-
-html[data-theme="light"] #mobile-context-dock {
-  --dock-switch-selection-fill: rgb(255 255 255 / 0.8);
-}
-
-html[data-theme] .mobile-dock-content .mobile-dock-segmented {
+:is(#mobile-context-dock, #sidebar) :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
+  --glisse-label: var(--segmented-label);
+  --glisse-selection-well: var(--panel-segmented-selection);
+  background: var(--panel-segmented-track);
   box-shadow: none;
+}
+
+html[data-theme="light"] :is(#mobile-context-dock, #sidebar) :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider) {
+  --glisse-selected-label: var(--segmented-active-label);
+}
+
+:is(#mobile-context-dock, #sidebar) :is(.mobile-dock-segmented, .amedas-chart-period-toggle, .amedas-ranking-slider)
+  > button:not(:disabled, .active, [aria-selected="true"], [aria-pressed="true"], [data-tab-travel-highlight]) {
+  color: var(--glisse-label);
 }
 
 #main-tabs::before {
