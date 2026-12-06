@@ -24,13 +24,32 @@
 
 画像を選ぶと、横画面の全体を拡大できます。
 
-| 実況天気図 | ひまわりの全球表示 |
-| --- | --- |
-| [![日本付近の前線と高気圧・低気圧を表示した実況天気図](docs/images/landscape/surface-chart.png)](docs/images/landscape/surface-chart.png) | [![ひまわりのカラー画像を地球儀に表示し、左下に観測時刻を表示](docs/images/landscape/himawari-globe.jpg)](docs/images/landscape/himawari-globe.jpg) |
-
-| 天気分布予報 | 警報・注意報 |
-| --- | --- |
-| [![晴れ・曇り・雨などの予報を日本地図に色分けした天気分布](docs/images/landscape/weather-distribution.png)](docs/images/landscape/weather-distribution.png) | [![九州周辺の警報・注意報の発表地域を色分けした地図](docs/images/landscape/warnings.png)](docs/images/landscape/warnings.png) |
+<table>
+  <tr>
+    <th scope="col" align="center">実況天気図</th>
+    <th scope="col" align="center">ひまわりの全球表示</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="docs/images/landscape/surface-chart.png"><img src="docs/images/landscape/surface-chart.png" width="360" alt="日本付近の前線と高気圧・低気圧を表示した実況天気図"></a>
+    </td>
+    <td align="center">
+      <a href="docs/images/landscape/himawari-globe.jpg"><img src="docs/images/landscape/himawari-globe.jpg" width="360" alt="ひまわりのカラー画像を地球儀に表示し、左下に観測時刻を表示"></a>
+    </td>
+  </tr>
+  <tr>
+    <th scope="col" align="center">天気分布予報</th>
+    <th scope="col" align="center">警報・注意報</th>
+  </tr>
+  <tr>
+    <td align="center">
+      <a href="docs/images/landscape/weather-distribution.png"><img src="docs/images/landscape/weather-distribution.png" width="360" alt="晴れ・曇り・雨などの予報を日本地図に色分けした天気分布"></a>
+    </td>
+    <td align="center">
+      <a href="docs/images/landscape/warnings.png"><img src="docs/images/landscape/warnings.png" width="360" alt="九州周辺の警報・注意報の発表地域を色分けした地図"></a>
+    </td>
+  </tr>
+</table>
 
 ## 地震・津波を地図で見る
 
