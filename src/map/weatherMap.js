@@ -3567,7 +3567,12 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function pickSimulationEpicenter(onPick) { return simulationOverlay.pick(onPick); }
   function cancelSimulationEpicenterPick() { simulationOverlay.cancelPick(); }
 
-  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
+  async function enableGlassRefraction(surfaces, isEnabled) {
+    const { setupMapGlassRefraction } = await import("./mapGlassRefraction.js");
+    return setupMapGlassRefraction(map, surfaces, isEnabled);
+  }
+
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
 }
 
 function normalizeTerrainOpacity(value) {
