@@ -2,17 +2,17 @@
 
 ## スマートフォンの横画面
 
-2026年12月6日に、MeteoScopeの標準の背景設定とダークモードで撮影しました。スマートフォン横画面は932 × 430 CSS pxのタッチ操作環境で、画像は1864 × 860 pxです。未ログインで位置情報はオフです。
+2026年12月6日に、MeteoScopeの標準の背景設定とダークモードで撮影しました。スマートフォンの横画面を収録しており、画像サイズは1864 × 860 pxまたは2796 × 1290 pxです。位置情報はオフです。
 
 | 画面 | 内容 |
 | --- | --- |
 | [雨雲レーダー](landscape/radar.jpg) | 西日本を拡大した観測画像と、観測・予測の時間軸。 |
-| [実況天気図](landscape/surface-chart.jpg) | 日本付近の前線、等圧線、高気圧・低気圧。 |
+| [実況天気図](landscape/surface-chart.png) | 起動時の地図位置で、日本付近の前線、等圧線、高気圧・低気圧を最新の実況から表示。 |
 | [ひまわりの全球表示](landscape/himawari-globe.jpg) | ひまわりのカラー再現画像を地球儀に表示。 |
-| [天気分布予報](landscape/weather-distribution.jpg) | 晴れ・曇り・雨などの予報地域を地図上に色分け。 |
-| [警報・注意報](landscape/warnings.jpg) | 撮影時点で警報・注意報が発表されている地域を表示。 |
-| [過去の地震と各地の震度](landscape/earthquake-intensity.jpg) | 震源と観測点ごとの震度を地図に表示。要約パネルで最大震度や長周期地震動の最大階級を確認できます。 |
-| [津波の警報と観測](landscape/tsunami-observations.jpg) | 警報区分で色分けした海岸線と、観測点ごとの津波の高さを表示。 |
+| [天気分布予報](landscape/weather-distribution.png) | 起動時の地図位置で、撮影時刻に最も近い予報の晴れ・曇り・雨などを色分け。 |
+| [警報・注意報](landscape/warnings.png) | 九州周辺の警報・注意報の発表地域を色分け。 |
+| [過去の地震と各地の震度](landscape/earthquake-intensity.png) | 震源と細分区域ごとの最大震度を地図に表示。要約パネルで最大震度や長周期地震動の最大階級を確認できます。 |
+| [津波の警報と観測](landscape/tsunami-observations.jpg) | 日本海側の警報区分で色分けした海岸線と、複数の観測点の津波の高さを表示。 |
 | [アメダス](landscape/amedas.jpg) | 東京周辺の気温と、東京観測点の気温グラフ。 |
 | [週間天気予報](landscape/weekly-weather.jpg) | 東京地方の週間天気と最高・最低気温。 |
 | [防災マップ](landscape/disaster-map.jpg) | 東京都千代田区を選んだ自治体ハザードマップの検索結果。 |
