@@ -26,23 +26,23 @@
 
 | 実況天気図 | ひまわりの全球表示 |
 | --- | --- |
-| [![日本付近の前線と高気圧・低気圧を表示した実況天気図](docs/images/landscape/surface-chart.jpg)](docs/images/landscape/surface-chart.jpg) | [![ひまわりのカラー画像を地球儀に表示し、左下に観測時刻を表示](docs/images/landscape/himawari-globe.jpg)](docs/images/landscape/himawari-globe.jpg) |
+| [![日本付近の前線と高気圧・低気圧を表示した実況天気図](docs/images/landscape/surface-chart.png)](docs/images/landscape/surface-chart.png) | [![ひまわりのカラー画像を地球儀に表示し、左下に観測時刻を表示](docs/images/landscape/himawari-globe.jpg)](docs/images/landscape/himawari-globe.jpg) |
 
 | 天気分布予報 | 警報・注意報 |
 | --- | --- |
-| [![晴れ・曇り・雨などの予報を日本地図に色分けした天気分布](docs/images/landscape/weather-distribution.jpg)](docs/images/landscape/weather-distribution.jpg) | [![警報・注意報の発表地域を色分けした地図と警報タブ](docs/images/landscape/warnings.jpg)](docs/images/landscape/warnings.jpg) |
+| [![晴れ・曇り・雨などの予報を日本地図に色分けした天気分布](docs/images/landscape/weather-distribution.png)](docs/images/landscape/weather-distribution.png) | [![九州周辺の警報・注意報の発表地域を色分けした地図](docs/images/landscape/warnings.png)](docs/images/landscape/warnings.png) |
 
 ## 地震・津波を地図で見る
 
 ### 過去の地震と各地の震度
 
-[![スマホ横画面の震度分布。地図に震源と観測点ごとの震度、要約パネルに最大震度と長周期地震動の最大階級を表示](docs/images/landscape/earthquake-intensity.jpg)](docs/images/landscape/earthquake-intensity.jpg)
+[![スマホ横画面の震度分布。地図に震源と細分区域ごとの最大震度、要約パネルに最大震度と長周期地震動の最大階級を表示](docs/images/landscape/earthquake-intensity.png)](docs/images/landscape/earthquake-intensity.png)
 
 「過去の地震」では、期間や最大震度を指定して検索できます。結果を選ぶと地図で震源や各地の震度を確認でき、拡大すると観測点ごとの震度が表示されます。要約パネルには地震の規模と深さに加え、発表がある場合は長周期地震動の最大階級も表示します。「過去の地震」はアーリーアクセスで利用できます。
 
 ### 津波の警報と観測
 
-[![スマホ横画面の津波情報。海岸線を警報区分で色分けし、観測点に津波の高さを表示](docs/images/landscape/tsunami-observations.jpg)](docs/images/landscape/tsunami-observations.jpg)
+[![スマホ横画面の津波情報。日本海側の海岸線を警報区分で色分けし、観測点に津波の高さを表示](docs/images/landscape/tsunami-observations.jpg)](docs/images/landscape/tsunami-observations.jpg)
 
 津波警報・注意報の発表区域を海岸線の色で示し、観測点ごとの津波の高さを地図で確認できます。画像は気象庁の過去の発表資料をもとにした表示例です。[気象庁の発表資料](https://www.jma.go.jp/jma/press/2401/01a/kaisetsu202401011810.pdf#page=4)
 
