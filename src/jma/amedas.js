@@ -75,6 +75,7 @@ async function fetchAmedasObservations() {
       ? `${snowMapTime.slice(0, 4)}/${snowMapTime.slice(4, 6)}/${snowMapTime.slice(6, 8)} ${snowMapTime.slice(8, 10)}:00`
       : null,
     mapTime,
+    snowMapTime: snowObservations ? snowMapTime : null,
     points: buildAmedasPoints(observations, stations, snowObservations, mapTime)
   };
 }

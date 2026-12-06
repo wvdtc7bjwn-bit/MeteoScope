@@ -458,14 +458,14 @@ assert.equal(
   "要約バーの既定表示は警戒度を優先し、同じ警戒度では新しい発表を選ぶ"
 );
 
-const [config, map, app, panel, style, volcanoParser, longPressHint, viteConfig] = await Promise.all([
+const [config, map, app, panel, style, volcanoParser, doubleTapHint, viteConfig] = await Promise.all([
   readFile(new URL("../src/config.js", import.meta.url), "utf8"),
   readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8"),
   readFile(new URL("../src/app.js", import.meta.url), "utf8"),
   Promise.all([readFile(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8"), readFile(new URL("../src/ui/panels/volcanoPanel.js", import.meta.url), "utf8")]).then((parts) => parts.join("\n")),
   readStylesheet(new URL("../src/style.css", import.meta.url)),
   readFile(new URL("../src/jma/volcanoXml.js", import.meta.url), "utf8"),
-  readFile(new URL("../src/ui/earthquakeLongPressHint.js", import.meta.url), "utf8"),
+  readFile(new URL("../src/ui/earthquakeDoubleTapHint.js", import.meta.url), "utf8"),
   readFile(new URL("../vite.config.js", import.meta.url), "utf8")
 ]);
 assert.match(config, /volcano\/data\/info\/900\.json/);
@@ -522,14 +522,14 @@ assert.match(map, /volcanoCode: String\(report\.volcanoCode/);
 assert.match(map, /layerID === "sample-volcano-hit" \|\| feature\?\.properties\?\.markerType === "ashfall"/);
 assert.match(map, /mapInfoElement\.dataset\.variant = variant/);
 assert.match(style, /\.map-info-popup\s*\{[^}]*z-index: 410;/);
-assert.match(app, /setupLongPressButton[\s\S]*data-tab="earthquake"/);
-assert.match(app, /setupEarthquakeLongPressHint\(earthquakeTabButton\)/);
-assert.match(app, /earthquakeLongPressHint\.showFirstRun\(\)/);
-assert.match(longPressHint, /meteoscope-earthquake-long-press-hint-v4/);
-assert.match(longPressHint, /document\.querySelector\("\.warning-modal:not\(\[hidden\]\)"\)/);
-assert.match(longPressHint, /classList\.contains\("app-initializing"\)/);
-assert.match(longPressHint, /地震ボタンを長押し/);
-assert.match(style, /\.earthquake-long-press-hint\s*\{/);
+assert.match(app, /onEarthquakeModeChange: \(\) => \{\s*earthquakeDoubleTapHint\.dismiss\(\);\s*toggleEarthquakeContentMode\(\);/);
+assert.match(app, /setupEarthquakeDoubleTapHint\(earthquakeTabButton\)/);
+assert.match(app, /earthquakeDoubleTapHint\.showFirstRun\(\)/);
+assert.match(doubleTapHint, /meteoscope-earthquake-double-tap-hint-v1/);
+assert.match(doubleTapHint, /document\.querySelector\("\.warning-modal:not\(\[hidden\]\)"\)/);
+assert.match(doubleTapHint, /classList\.contains\("app-initializing"\)/);
+assert.match(doubleTapHint, /地震・火山ボタンを素早く2回タップ/);
+assert.match(style, /\.earthquake-double-tap-hint\s*\{/);
 assert.match(app, /classList\.toggle\("is-volcano-mode", earthquakeContentMode === "volcano"\)/);
 assert.match(app, /selectedVolcanoCode = volcanoCode/);
 assert.match(app, /selectedVolcanoBulletinId = String\(bulletinId/);
@@ -570,7 +570,8 @@ assert.doesNotMatch(panel, /mobileDock\?\.addEventListener\("input", handleFilte
 assert.match(panel, /function previewVolcanoAshForecast|const previewVolcanoAshForecast/);
 assert.match(panel, /mobileDock\?\.addEventListener\("input", \(event\) => \{[\s\S]*?previewVolcanoAshForecast\(target\)/);
 assert.match(panel, /mobileVolcanoAshSliderDragging[\s\S]*?state\.earthquakeContentMode === "volcano"/);
-assert.match(panel, /const updateVolcanoAshSliderFromPointer = \(\{ slider, thumbInset \}, clientX\) =>/);
+assert.match(panel, /setProperty\("--glass-range-drag-fraction", fraction\);\s*const nextValue = Math.round\(fraction \* Number\(slider.max\)\);/);
+assert.match(panel, /finishVolcanoAshForecastDrag[\s\S]*?removeProperty\("--glass-range-drag-fraction"\)/);
 assert.match(panel, /slider\.value = String\(nextValue\);\s*slider\.dispatchEvent\(new Event\("input", \{ bubbles: true \}\)\);/);
 assert.match(panel, /const previewVolcanoAshForecast = \(slider\) => \{[\s\S]*?syncGlassRangeProgress\(slider\)/);
 assert.match(panel, /mobileDock\?\.addEventListener\("pointermove", \(event\) => \{[\s\S]*?updateVolcanoAshSliderFromPointer/);
@@ -583,6 +584,7 @@ assert.match(app, /function updateCurrentView[\s\S]*?scheduleMapRender\(tab\.id,
 assert.match(style, /\.volcano-ash-timeline\s*\{[\s\S]*?height:\s*34px;/);
 assert.match(style, /\.volcano-ash-timeline-labels,\s*\.volcano-ash-timeline-rail\s*\{[\s\S]*?justify-content:\s*space-between;/);
 assert.match(panel, /glassRangeMarkup\(\s*`<input class="volcano-ash-slider"/);
+assert.match(style, /\.glass-range-thumb\s*\{[^}]*var\(--glass-range-drag-fraction, var\(--glass-range-fraction, 0\)\)/);
 assert.match(style, /\.volcano-ash-timeline-labels,\s*\.volcano-ash-timeline-rail\s*\{[^}]*inset-inline:\s*var\(--glass-range-thumb-inset\)/);
 assert.match(style, /\.volcano-ash-timeline\s*\{[^}]*--glass-range-thumb-inset:\s*22px;/);
 assert.doesNotMatch(style, /\.volcano-ash-timeline-rail i\.active/);

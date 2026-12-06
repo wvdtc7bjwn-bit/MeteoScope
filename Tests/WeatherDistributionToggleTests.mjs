@@ -20,7 +20,6 @@ assert.match(app, /snowfall-distribution/);
 assert.match(distribution, /snowfall:\s*\{\s*element: "s3",\s*label: "降雪量",\s*usesForecastPeriod: true/s);
 assert.match(app, /syncWeatherDistributionToggle/);
 assert.match(app, /visible: tab\?\.id === "radar" && Boolean\(weatherDistributionMode\)/);
-assert.match(panel, /data-radar-overlay="weather-distribution" aria-label="天気分布予報"[^\n]+weatherDistributionEnabled \? " disabled" : ""/);
 assert.doesNotMatch(panel, /data-weather-distribution-picker/);
 assert.match(panel, /const isWeatherDistribution = Boolean\(weatherDistributionMode\);/);
 assert.match(panel, /state\.weatherDistribution \?\? state\.data\?\.weatherDistribution/);
@@ -61,7 +60,7 @@ class Node {
   getBoundingClientRect() { return { left: this.offsetLeft, width: this.offsetWidth }; }
   hasPointerCapture() { return false; }
   setPointerCapture() {}
-  click() { if (!this.disabled) this.parent.parent.emit("click", { target: this, isTrusted: false }); }
+  click() { if (!this.disabled) (this.parent.parent ?? this.parent).emit("click", { target: this, isTrusted: false }); }
   emit(name, properties) {
     const event = { type: name, pointerId: 1, pointerType: "touch", button: 0, isTrusted: true,
       preventDefault() {}, stopPropagation() {}, stopImmediatePropagation() { this.stopped = true; }, ...properties };
@@ -184,8 +183,10 @@ for (const trailing of [false, true]) {
   assert.equal(end.contentOpacity, 1);
 }
 
-function sliderFixture(selected = "weather-distribution") {
-  const root = new Node("root"), segment = new Node("segment", root), doc = new Node("document"), win = new Node("window");
+function sliderFixture(selected = "weather-distribution", inDetailPanel = false) {
+  const dock = new Node("root"), doc = new Node("document"), win = new Node("window");
+  const segment = new Node("segment", inDetailPanel ? null : dock);
+  const root = inDetailPanel ? segment : dock;
   const frames = new Map(); let sequence = 0;
   const changed = [];
   win.requestAnimationFrame = fn => { frames.set(++sequence, fn); return sequence; };
@@ -197,14 +198,14 @@ function sliderFixture(selected = "weather-distribution") {
     button.setAttribute("aria-pressed", String(button.disabled)); button.classList.toggle("active", button.disabled);
     return button;
   });
-  doc.getElementById = id => id === "mobile-context-dock" ? root : null;
+  doc.getElementById = id => id === (inDetailPanel ? "radar-overlay-tabs" : "mobile-context-dock") ? root : null;
   const ctx = vm.createContext({ Element: Node, window: win, document: doc,
     createSegmentDrag,
     syncMobileDockSegmentIndicators() {}, syncMobileDockSegmentIndicator() {},
     isSegmentButtonActive: button => button.classList.contains("active") });
   vm.runInContext(panel.slice(panel.indexOf("function setupSegmentedControls(root)"), panel.indexOf("export function setupMobileDockSegmentedControls")), ctx);
   vm.runInContext(panel.slice(panel.indexOf("export function setupRadarOverlayToggle("), panel.indexOf("export function setupWeatherChartControls(")).replace("export function", "function"), ctx);
-  ctx.setupSegmentedControls(root);
+  if (!inDetailPanel) ctx.setupSegmentedControls(root);
   ctx.setupRadarOverlayToggle({ onChange: mode => changed.push(mode) });
   const send = (name, x, source = segment.buttons[1]) => root.emit(name, { target: source, clientX: x });
   return { buttons: segment.buttons, segment, changed, send };
@@ -217,6 +218,9 @@ for (const [x, mode] of [[50, "radar"], [250, "weather-chart"], [350, "satellite
 const entry = sliderFixture("radar");
 entry.send("pointerdown", 150); entry.send("pointerup", 150); entry.send("click", 150);
 assert.deepEqual(entry.changed, ["weather-distribution"], "a tap switches from rain radar once");
+const detail = sliderFixture("radar", true);
+detail.send("pointerdown", 150); detail.send("pointermove", 450); detail.send("pointerup", 450); detail.send("click", 450);
+assert.deepEqual(detail.changed, ["lightning"], "the detail panel uses the same drag and overlay selection handler");
 const tap = sliderFixture();
 tap.send("pointerdown", 150, tap.segment); tap.send("pointerup", 150, tap.segment); tap.send("click", 150, tap.segment);
 assert.deepEqual(tap.changed, [], "tapping the selected distribution leaves the current overlay alone");

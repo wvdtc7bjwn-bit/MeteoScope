@@ -6,6 +6,7 @@ import { yieldAfterPaint } from "../src/scheduling.js";
 import { CUSTOMIZATION_DEFAULTS } from "../src/preferences/customization.js";
 import { setupTsunamiObservationBarImages } from "../src/map/tsunamiObservationBars.js";
 import { supportsAmedasObservationBars } from "../src/map/amedasObservationBars.js";
+import { createViewportFocus } from "../src/map/focusViewport.js";
 
 const keys = ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout", "document"];
 const originals = keys.map((key) => Object.getOwnPropertyDescriptor(globalThis, key));
@@ -75,7 +76,7 @@ const context = vm.createContext({
   tabControls: { setActiveButton: noop },
   isRainRadarActive: () => false,
   syncEewWaveAnimation: noop, focusEewOnce: noop,
-  ...Object.fromEntries(["syncTyphoonRadarOverlayButton", "renderCommunityReportLayerToggle",
+  ...Object.fromEntries(["syncAmedasRadarOverlayButton", "syncTyphoonRadarOverlayButton", "renderCommunityReportLayerToggle",
     "syncSkiResortUi",
     "syncEarlyWarningRefreshTimer", "invalidateScheduledMapRender", "invalidateScheduledPanelRender",
     "syncSimulationButton",
@@ -246,6 +247,30 @@ assert.equal(worldZoom.at(-1), true, 'Re-rendering a distant report keeps the lo
 renderCtx.renderData('earthquake', recent);
 assert.equal(worldZoom.at(-1), false, 'Selecting a domestic earthquake restores the usual limit');
 console.log('Earthquake source retention and invalidation tests passed');
+
+const historyFocus = [];
+let drawerBottom = 500;
+const historyViewportFocus = createViewportFocus({
+  padding: () => ({ bottom: drawerBottom }),
+  refocus: coordinates => historyFocus.push(coordinates)
+});
+renderCtx.viewportFocus = historyViewportFocus;
+const historyDetail = { earthquakeMapView: 'history', historicalEarthquakeDetailVisible: true };
+const historicalEpicenter = [[141, 38]];
+historyViewportFocus.remember(historicalEpicenter, { followViewport: true });
+renderCtx.renderData('earthquake', historyDetail);
+drawerBottom = 180;
+assert.equal(historyViewportFocus.refresh(), true, 'Closing the drawer refocuses the selected historical earthquake');
+assert.deepEqual(historyFocus, [historicalEpicenter]);
+renderCtx.renderData('earthquake', { earthquakeMapView: 'history' });
+drawerBottom = 500;
+assert.equal(historyViewportFocus.refresh(), false, 'Returning to search results clears the saved focus');
+historyViewportFocus.remember(historicalEpicenter, { followViewport: true });
+renderCtx.renderData('earthquake', historyDetail);
+renderCtx.renderData('earthquake', recent);
+drawerBottom = 180;
+assert.equal(historyViewportFocus.refresh(), false, 'Switching to recent earthquakes cannot refocus an archived event');
+console.log('Historical earthquake focus follows the detail drawer and clears on return to results');
 
 const partsCtx = vm.createContext({});
 const partsStart = mapSource.indexOf("const earthquakeCollectionPartsCache =");
