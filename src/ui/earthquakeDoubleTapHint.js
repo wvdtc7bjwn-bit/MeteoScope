@@ -1,8 +1,8 @@
-const STORAGE_KEY = "meteoscope-earthquake-long-press-hint-v4";
+const STORAGE_KEY = "meteoscope-earthquake-double-tap-hint-v1";
 const SHOW_DELAY_MS = 700;
 const AUTO_DISMISS_MS = 15000;
 
-export function setupEarthquakeLongPressHint(button) {
+export function setupEarthquakeDoubleTapHint(button) {
   if (!button) {
     return {
       showFirstRun() {},
@@ -99,13 +99,13 @@ export function setupEarthquakeLongPressHint(button) {
     if (hint || hasBeenShown()) return;
     rememberShown();
     hint = document.createElement("aside");
-    hint.className = "earthquake-long-press-hint";
+    hint.className = "earthquake-double-tap-hint";
     hint.setAttribute("role", "status");
-    hint.setAttribute("aria-label", "地震ボタンを長押しすると火山情報へ切り替えられます");
+    hint.setAttribute("aria-label", "地震・火山ボタンを素早く2回タップして切り替えます");
     hint.innerHTML = `
       <div>
-        <strong>地震ボタンを長押し</strong>
-        <span>火山情報へ切り替えられます</span>
+        <strong>地震・火山ボタンを素早く2回タップ</strong>
+        <span>地震と火山を切り替えられます</span>
       </div>
       <button type="button" aria-label="案内を閉じる">×</button>
     `;

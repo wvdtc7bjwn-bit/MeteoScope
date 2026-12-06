@@ -64,6 +64,12 @@ html:not([data-surface-appearance="opaque"], [data-surface-appearance="transluce
   --ui-standard-shell-filter: var(--ui-standard-reading-filter, none);
 }
 
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+  html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) :is(#main-tabs, #mobile-context-dock) {
+    --ui-standard-shell-filter: var(--ui-panel-refraction,) var(--ui-standard-filter);
+  }
+}
+
 /* A document uses the same tint as the dock, with Glisse Modal's softer
    backdrop so map labels don't compete with the text inside the panel. */
 html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) :is(
@@ -122,6 +128,18 @@ html[data-theme="light"]:is([data-surface-appearance="translucent"], [data-surfa
   --ui-card-rgb: 255, 255, 255;
 }
 
+html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaque"])
+  :is(.earthquake-archive-search, .earthquake-distribution-controls) {
+  --earthquake-search-tint: rgb(var(--ui-card-rgb));
+  --earthquake-search-opacity: var(--ui-surface-alpha);
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  html:root :is(.earthquake-archive-search, .earthquake-distribution-controls) {
+    --earthquake-search-opacity: 1;
+  }
+}
+
 /* Blur only the outer surfaces, not their text, buttons or nested cards.
    Keep the denser fallback above for browsers without backdrop filtering. */
 @supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
@@ -138,7 +156,7 @@ html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaqu
   #sidebar, #main-tabs, #mobile-context-dock, #clock, #map-legend, #map-layer-toggle, #map-utility-actions, #map-attribution,
   .map-utility-menu-toggle, .map-locate-button, .map-community-report-button, .map-weather-distribution-toggle, .weather-distribution-toggle-choices,
   .warning-modal-panel, .hypocenter-date-wheel-sheet, .temperature-estimation-terms-panel,
-  .map-info-popup, .maplibregl-popup-content, .earthquake-long-press-hint, .remote-notice-ticker
+  .map-info-popup, .maplibregl-popup-content, .earthquake-double-tap-hint, .remote-notice-ticker
 ) {
   background: var(--ui-surface-fill) !important;
   backdrop-filter: var(--ui-surface-filter) !important;

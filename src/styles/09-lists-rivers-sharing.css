@@ -1496,8 +1496,7 @@ html[data-theme="light"] .social-share-preview-shell {
   }
 
   .earthquake-distribution-range-controls input {
-    height: 36px;
-    font-size: 12px;
+    --earthquake-search-date-height: 36px;
   }
 }
 

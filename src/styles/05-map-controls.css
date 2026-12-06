@@ -1030,7 +1030,7 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   text-shadow: 0 0 8px rgba(81, 196, 255, 0.16);
 }
 
-.earthquake-long-press-hint {
+.earthquake-double-tap-hint {
   --hint-arrow-offset: 50%;
   position: fixed;
   z-index: 760;
@@ -1049,12 +1049,12 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   transition: opacity 160ms ease, transform 160ms ease;
 }
 
-.earthquake-long-press-hint.is-visible {
+.earthquake-double-tap-hint.is-visible {
   opacity: 1;
   transform: translateY(0);
 }
 
-.earthquake-long-press-hint::after {
+.earthquake-double-tap-hint::after {
   content: "";
   position: absolute;
   width: 10px;
@@ -1064,37 +1064,37 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   background: rgba(10, 27, 51, 0.96);
 }
 
-.earthquake-long-press-hint[data-placement="above"]::after {
+.earthquake-double-tap-hint[data-placement="above"]::after {
   bottom: -6px;
   left: var(--hint-arrow-offset);
   transform: translateX(-50%) rotate(45deg);
 }
 
-.earthquake-long-press-hint[data-placement="side"]::after {
+.earthquake-double-tap-hint[data-placement="side"]::after {
   top: var(--hint-arrow-offset);
   left: -6px;
   transform: translateY(-50%) rotate(135deg);
 }
 
-.earthquake-long-press-hint div {
+.earthquake-double-tap-hint div {
   display: grid;
   flex: 1 1 auto;
   gap: 2px;
   min-width: 0;
 }
 
-.earthquake-long-press-hint strong {
+.earthquake-double-tap-hint strong {
   font-size: 13px;
   line-height: 1.35;
 }
 
-.earthquake-long-press-hint span {
+.earthquake-double-tap-hint span {
   color: rgba(226, 236, 249, 0.74);
   font-size: 11px;
   line-height: 1.4;
 }
 
-.earthquake-long-press-hint button {
+.earthquake-double-tap-hint button {
   appearance: none;
   display: grid;
   flex: 0 0 24px;
@@ -1112,23 +1112,23 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   cursor: pointer;
 }
 
-html[data-theme="light"] .earthquake-long-press-hint {
+html[data-theme="light"] .earthquake-double-tap-hint {
   color: #193149;
   border-color: rgba(70, 110, 143, 0.28);
   background: rgba(247, 251, 255, 0.97);
   box-shadow: 0 12px 28px rgba(28, 52, 76, 0.2);
 }
 
-html[data-theme="light"] .earthquake-long-press-hint::after {
+html[data-theme="light"] .earthquake-double-tap-hint::after {
   border-color: rgba(70, 110, 143, 0.28);
   background: rgba(247, 251, 255, 0.97);
 }
 
-html[data-theme="light"] .earthquake-long-press-hint span {
+html[data-theme="light"] .earthquake-double-tap-hint span {
   color: rgba(36, 64, 91, 0.7);
 }
 
-html[data-theme="light"] .earthquake-long-press-hint button {
+html[data-theme="light"] .earthquake-double-tap-hint button {
   color: rgba(25, 49, 73, 0.8);
   background: rgba(42, 91, 132, 0.08);
 }
@@ -1226,11 +1226,6 @@ html[data-theme="light"] .earthquake-long-press-hint button {
   font-weight: 600;
   border-radius: 4px;
 }
-:is(#earthquake-layer-toggle, #map-layer-toggle, #weather-distribution-toggle) .weather-distribution-toggle-choices button.active {
-  color: #ffffff;
-  box-shadow: none;
-  background: rgba(76, 151, 191, 0.2);
-}
 html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weather-distribution-toggle) .weather-distribution-toggle-choices::before {
   color: #4b6278;
 }
@@ -1240,11 +1235,6 @@ html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weath
 html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weather-distribution-toggle) .weather-distribution-toggle-choices button {
   color: #263d54;
   border-bottom-color: rgba(70, 95, 118, 0.17);
-}
-html[data-theme="light"] :is(#earthquake-layer-toggle, #map-layer-toggle, #weather-distribution-toggle) .weather-distribution-toggle-choices button.active {
-  color: #075a83;
-  background: rgba(39, 139, 190, 0.13);
-  box-shadow: none;
 }
 html[data-theme="light"] #weather-distribution-toggle .weather-distribution-toggle-choices[data-layer-picker-kind="single"] button:not([role="switch"])::after {
   border-color: #91a7ba;
@@ -1292,7 +1282,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
 
 .weather-distribution-toggle-choices {
   display: grid;
-  grid-auto-rows: minmax(44px, auto);
+  grid-auto-rows: max-content;
   grid-template-columns: 1fr;
   flex: 0 1 auto;
   align-items: stretch;
@@ -1337,6 +1327,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
   align-items: center;
   justify-content: space-between;
   min-width: 0;
+  min-height: 44px;
   padding: 0 7px;
   border: 0;
   border-bottom: 1px solid rgba(197, 220, 240, 0.1);
@@ -1363,12 +1354,6 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
   border: 1px solid rgba(188, 213, 234, 0.28);
   border-radius: 50%;
   background: transparent;
-}
-
-.weather-distribution-toggle-choices button.active {
-  color: #eef8ff;
-  background: rgba(104, 151, 186, 0.12);
-  box-shadow: inset 2px 0 0 rgba(118, 209, 246, 0.9);
 }
 
 .weather-distribution-toggle-choices[data-layer-picker-kind="single"] button.active:not([role="switch"])::after {
@@ -2575,16 +2560,6 @@ html[data-theme="light"] .map-utility-label { color: #293f52; }
     padding: 7px 10px;
     border-radius: 9px;
     font-size: 12px;
-  }
-
-  .map-kikikuru-tabs.radar-overlay-tabs {
-    grid-template-columns: auto;
-    width: max-content;
-  }
-
-  .map-kikikuru-tabs.radar-overlay-tabs .kikikuru-layer-button {
-    min-width: 72px;
-    padding-inline: 13px;
   }
 
   .map-left-controls {

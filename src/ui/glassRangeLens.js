@@ -1,4 +1,5 @@
 import { createLens } from "../vendor/glisse/lens.ts";
+import { fitSelectionRim } from "../vendor/glisse/selection.ts";
 
 // Keep the boundary between the two rail colors legible under the small lens.
 const optics = { strength: 0.38, dispersion: 0.2, depth: 2, dome: 5, splay: 0.5, paintsLight: true };
@@ -8,6 +9,7 @@ export function showGlassRangeLens(surface, lift) {
   const base = surface.querySelector(".glass-range-bed");
   const magnified = surface.querySelector(".glass-range-magnified");
   const view = surface.ownerDocument.defaultView;
+  if (surface.querySelector("[data-glass-range-rim]")) fitSelectionRim(thumb);
   const lens = createLens(thumb, magnified, optics, base);
   let frame = 0;
   let amount = lift;

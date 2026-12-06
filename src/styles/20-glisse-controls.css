@@ -201,7 +201,7 @@ html[data-theme="light"] {
 .glass-range-thumb {
   position: absolute;
   top: 50%;
-  left: calc(var(--glass-range-thumb-inset) + (100% - 2 * var(--glass-range-thumb-inset)) * var(--glass-range-fraction, 0));
+  left: calc(var(--glass-range-thumb-inset) + (100% - 2 * var(--glass-range-thumb-inset)) * var(--glass-range-drag-fraction, var(--glass-range-fraction, 0)));
   width: var(--glass-range-thumb-width, 38px);
   height: var(--glass-range-thumb-height, 24px);
   border-radius: 999px;
@@ -209,7 +209,7 @@ html[data-theme="light"] {
   scale: calc(.64 + .36 * var(--glass-range-lift, 0));
   transform: scale(var(--glass-thumb-pull-x, 1), var(--glass-thumb-pull-y, 1));
   background: var(--glass-thumb-face);
-  background: color-mix(in srgb, var(--glass-thumb-face), rgb(255 255 255 / .27) calc(var(--glass-range-lift, 0) * 100%));
+  background: color-mix(in srgb, var(--glass-thumb-face), var(--glass-range-raised-face, rgb(255 255 255 / .27)) calc(var(--glass-range-lift, 0) * 100%));
   box-shadow: var(--glass-thumb-shadow);
   transition: left 110ms ease-out, box-shadow 140ms ease;
   pointer-events: none;

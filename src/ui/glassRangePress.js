@@ -27,7 +27,7 @@ function createRangeThumb(surface) {
     surface.style.setProperty("--glass-range-lift", lift);
     updateLens();
   });
-  // Refit the mask in the same frame as the position set by the native range.
+  // Keep keyboard and native range changes in sync with the lens as well.
   surface.addEventListener("input", updateLens);
 
   return {
@@ -48,7 +48,9 @@ function createRangeThumb(surface) {
       });
     },
     move(dx, dy) {
-      if (held) pull.move(dx, dy);
+      if (!held) return;
+      pull.move(dx, dy);
+      updateLens();
     },
     release() {
       held = false;
@@ -60,34 +62,22 @@ function createRangeThumb(surface) {
 
 export function beginGlassRangePress(input, event) {
   const surface = input.parentElement;
-  const view = surface.ownerDocument.defaultView;
   const thumb = surface.querySelector(".glass-range-thumb");
   const thumbBox = thumb.getBoundingClientRect();
   if (!thumbBox.width || !thumbBox.height) return null;
-  let frame = 0;
   const startX = event.clientX;
   const startY = event.clientY;
-  let latestX = event.clientX;
-  let latestY = event.clientY;
   if (!thumbs.has(surface)) thumbs.set(surface, createRangeThumb(surface));
   const motion = thumbs.get(surface);
   motion.press(event.pointerType, thumbBox);
-
-  function paint() {
-    frame = 0;
-    motion.move(latestX - startX, latestY - startY);
-  }
 
   surface.dataset.glassRangeDragging = "";
   return {
     id: event.pointerId,
     move(x, y) {
-      latestX = x;
-      latestY = y;
-      if (!frame) frame = view.requestAnimationFrame(paint);
+      motion.move(x - startX, y - startY);
     },
     release() {
-      view.cancelAnimationFrame(frame);
       delete surface.dataset.glassRangeDragging;
       motion.release();
     }

@@ -78,6 +78,7 @@ import {
 import {
   HYPOCENTER_DEPTH_STOPS,
   HYPOCENTER_UNKNOWN_DEPTH_COLOR,
+  getHypocenterDepthColor,
   getHypocenterDepthStopPercentage
 } from "../map/hypocenterDepthStyle.js";
 import { buildEarthquakeDistributionAnalysis, buildPlateProfilePath } from "../earthquakeDistributionAnalysis.js";
@@ -214,7 +215,7 @@ export function updateLeftPanel(tab, state = {}, { onRequestLocation, tsunamiInu
   setPanelTimeVisible(tab.id !== "radar" && tab.id !== "typhoon" && tab.id !== "earthquake");
   renderCurrentLocationCard(warningStatus);
   setWarningSocialSharePayload(tab, state, warningView);
-  renderRadarOverlayTabs(tab, state.weatherChartEnabled, state.weatherChartStatus, state.weatherChart ?? state.data?.weatherChart);
+  renderRadarOverlayTabs(tab, state);
   renderKikikuruLayerTabs(tab, warningView, activeKikikuruLayer);
   renderWarningViewTabs(tab, warningView);
   renderAmedasSubTabs(tab, amedasMetric.id);
@@ -1033,7 +1034,9 @@ export function setupRadarOverlayToggle({ onChange, onSatelliteProductNext, onSa
     if (!button.disabled) onChange?.(button.dataset.radarOverlay);
   };
 
-  document.getElementById("radar-overlay-tabs")?.addEventListener("click", handleClick);
+  const detailTabs = document.getElementById("radar-overlay-tabs");
+  setupSegmentedControls(detailTabs);
+  detailTabs?.addEventListener("click", handleClick);
   document.getElementById("mobile-context-dock")?.addEventListener("click", handleClick);
 }
 export function setupWeatherChartControls({
@@ -1420,7 +1423,7 @@ export function setupEarthquakeSelector({
     const rangePresetButton = event.target.closest("[data-earthquake-distribution-range-preset]");
     if (rangePresetButton) {
       event.preventDefault();
-      const controls = rangePresetButton.closest(".earthquake-distribution-range-controls");
+      const controls = rangePresetButton.closest(".earthquake-distribution-controls");
       const startInput = controls?.querySelector('[data-earthquake-distribution-range-date="startDate"]');
       const endInput = controls?.querySelector('[data-earthquake-distribution-range-date="endDate"]');
       if (startInput instanceof HTMLInputElement) {
@@ -1441,7 +1444,7 @@ export function setupEarthquakeSelector({
     if (rangeSearchButton) {
       event.preventDefault();
       const draft = validateDistributionRangeDraft(
-        rangeSearchButton.closest(".earthquake-distribution-range-controls")
+        rangeSearchButton.closest(".earthquake-distribution-controls")
       );
       if (!draft.valid) return;
       onDistributionFilterChange?.({
@@ -1509,7 +1512,7 @@ export function setupEarthquakeSelector({
       return;
     }
     if (target instanceof HTMLInputElement && target.dataset.earthquakeDistributionRangeDate) {
-      const controls = target.closest(".earthquake-distribution-range-controls");
+      const controls = target.closest(".earthquake-distribution-controls");
       controls?.querySelectorAll("[data-earthquake-distribution-range-preset]").forEach((button) => {
         button.classList.remove("active");
         button.setAttribute("aria-pressed", "false");
@@ -1563,14 +1566,11 @@ export function setupEarthquakeSelector({
   };
 
   let volcanoAshDrag = null;
-  const updateVolcanoAshSliderFromPointer = ({ slider, thumbInset }, clientX) => {
-    const rect = slider.getBoundingClientRect();
-    const trackStart = rect.left + thumbInset;
-    const trackWidth = Math.max(1, rect.width - 2 * thumbInset);
-    const ratio = Math.min(1, Math.max(0, (clientX - trackStart) / trackWidth));
-    const min = Number(slider.min) || 0;
-    const max = Number(slider.max) || min;
-    const nextValue = Math.round(min + ratio * (max - min));
+  const updateVolcanoAshSliderFromPointer = ({ slider, track, grabOffset }, clientX) => {
+    const fraction = Math.min(1, Math.max(0, (clientX - grabOffset - track.left) / track.width));
+    // Follow the pointer between ticks while keeping forecast changes on the available time slots.
+    slider.parentElement.style.setProperty("--glass-range-drag-fraction", fraction);
+    const nextValue = Math.round(fraction * Number(slider.max));
     if (Number(slider.value) === nextValue) return;
     slider.value = String(nextValue);
     slider.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1580,9 +1580,16 @@ export function setupEarthquakeSelector({
     const target = event.target;
     if (!event.isPrimary || event.button !== 0 || !(target instanceof HTMLInputElement)
       || target.dataset.volcanoAshForecastIndex === undefined) return;
-    const thumbInset = parseFloat(getComputedStyle(target).getPropertyValue("--glass-range-thumb-inset"));
-    volcanoAshDrag = { slider: target, thumbInset, pointerId: event.pointerId };
+    const surface = target.parentElement;
+    const track = surface.querySelector(".volcano-ash-timeline-rail").getBoundingClientRect();
+    if (track.width <= 0) return;
+    const thumb = surface.querySelector(".glass-range-thumb").getBoundingClientRect();
+    const grabOffset = event.clientX >= thumb.left && event.clientX <= thumb.right
+      ? event.clientX - (thumb.left + thumb.width / 2)
+      : 0;
+    volcanoAshDrag = { slider: target, track, grabOffset, pointerId: event.pointerId };
     mobileVolcanoAshSliderDragging = true;
+    target.focus({ preventScroll: true });
     target.setPointerCapture?.(event.pointerId);
     updateVolcanoAshSliderFromPointer(volcanoAshDrag, event.clientX);
     event.preventDefault();
@@ -1602,6 +1609,7 @@ export function setupEarthquakeSelector({
   const finishVolcanoAshForecastDrag = (event) => {
     if (volcanoAshDrag?.pointerId !== event.pointerId) return;
     if (event.type === "pointerup") updateVolcanoAshSliderFromPointer(volcanoAshDrag, event.clientX);
+    volcanoAshDrag.slider.parentElement.style.removeProperty("--glass-range-drag-fraction");
     volcanoAshDrag = null;
     mobileVolcanoAshSliderDragging = false;
     event.preventDefault();
@@ -2093,11 +2101,20 @@ function renderKikikuruLayerTabs() {
   root.innerHTML = "";
 }
 
-function renderRadarOverlayTabs() {
+function renderRadarOverlayTabs(tab, state) {
   const root = document.getElementById("radar-overlay-tabs");
   if (!root) return;
-  root.hidden = true;
-  root.innerHTML = "";
+  root.hidden = tab.id !== "radar";
+  if (root.hidden) return;
+
+  const selected = getActiveRadarOverlay(state);
+  if (!root.firstElementChild) {
+    root.innerHTML = buildRadarOverlayButtons(selected);
+    initializeMobileDockSegmentIndicators(root);
+    return;
+  }
+  syncRadarOverlayButtons(root, selected);
+  if (!root.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(root);
 }
 function renderAmedasSubTabs(tab, activeMetricId) {
   const root = document.getElementById("amedas-sub-tabs");
@@ -2627,15 +2644,19 @@ function updateRadarMobileDock(root, markup) {
 
   // Loading and time changes only need to replace the timeline. Keeping the
   // mode controls mounted preserves the CSS transition and its glass lens.
-  for (const button of modeSwitch.querySelectorAll("button[data-radar-overlay]")) {
+  syncRadarOverlayButtons(modeSwitch, selected);
+  current.setAttribute("aria-busy", next.getAttribute("aria-busy"));
+  timeline.replaceWith(nextTimeline);
+  return modeSwitch;
+}
+
+function syncRadarOverlayButtons(root, selected) {
+  for (const button of root.querySelectorAll("button[data-radar-overlay]")) {
     const active = button.dataset.radarOverlay === selected;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
     button.disabled = active;
   }
-  current.setAttribute("aria-busy", next.getAttribute("aria-busy"));
-  timeline.replaceWith(nextTimeline);
-  return modeSwitch;
 }
 
 function fitWorldEarthquakeHeadline(root) {
@@ -4045,18 +4066,42 @@ function buildKikikuruMobileLayerSwitch(activeKikikuruLayer) {
     </div>
   `;
 }
+function getActiveRadarOverlay(state) {
+  if (state.weatherChartEnabled) return "weather-chart";
+  if ((state.weatherChartSatellite ?? state.data?.weatherChartSatellite)?.enabled) return "satellite";
+  if (state.lightningEnabled) return "lightning";
+  if (state.weatherDistributionMode ?? state.data?.weatherDistributionMode) return "weather-distribution";
+  return "radar";
+}
+
+function buildRadarOverlayButtons(selected) {
+  const overlays = [
+    ["radar", "雨雲", "雨雲レーダー"],
+    ["weather-distribution", "天気分布", "天気分布予報"],
+    ["weather-chart", "天気図"],
+    ["satellite", "衛星"],
+    ["lightning", "雷"]
+  ];
+  return overlays.map(([id, label, fullLabel]) => {
+    const active = id === selected;
+    const accessibleLabel = fullLabel ? ` aria-label="${escapeHtml(localizeText(fullLabel))}"` : "";
+    return `<button type="button" class="mobile-dock-action${active ? " active" : ""}" data-mobile-dock-control data-radar-overlay="${id}"${accessibleLabel} aria-pressed="${active}"${active ? " disabled" : ""}>${escapeHtml(localizeText(label))}</button>`;
+  }).join("");
+}
+
 function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
-  const weatherChartEnabled = Boolean(state.weatherChartEnabled);
-  const lightningEnabled = Boolean(state.lightningEnabled);
+  const selected = getActiveRadarOverlay(state);
+  const isChartMode = selected === "weather-chart";
+  const isSatelliteMode = selected === "satellite";
+  const isLightningMode = selected === "lightning";
+  const isDistributionMode = selected === "weather-distribution";
   const satellite = state.weatherChartSatellite ?? state.data?.weatherChartSatellite ?? {};
-  const satelliteEnabled = Boolean(satellite.enabled);
   const weatherDistributionMode = state.weatherDistributionMode ?? state.data?.weatherDistributionMode ?? null;
-  const weatherDistributionEnabled = Boolean(weatherDistributionMode);
-  const weatherChartLoading = weatherChartEnabled && state.weatherChartStatus === "loading";
-  const satelliteLoading = satelliteEnabled && satellite.status === "loading";
-  const lightningLoading = lightningEnabled && state.lightningStatus === "loading";
-  const weatherDistributionLoading = weatherDistributionEnabled && state.weatherDistributionStatus === "loading";
-  const radarLoading = !weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled && status === "loading";
+  const weatherChartLoading = isChartMode && state.weatherChartStatus === "loading";
+  const satelliteLoading = isSatelliteMode && satellite.status === "loading";
+  const lightningLoading = isLightningMode && state.lightningStatus === "loading";
+  const weatherDistributionLoading = isDistributionMode && state.weatherDistributionStatus === "loading";
+  const radarLoading = selected === "radar" && status === "loading";
   const loadingLabel = weatherChartLoading
     ? "天気図を読み込み中"
     : (satelliteLoading ? "読み込み中" : (lightningLoading ? "雷情報を読み込み中" : (weatherDistributionLoading
@@ -4107,10 +4152,6 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
     timeLabel: compactWeatherTimeLabel(item?.observedAt, true)
   }));
 
-  const isChartMode = weatherChartEnabled;
-  const isSatelliteMode = satelliteEnabled;
-  const isLightningMode = lightningEnabled;
-  const isDistributionMode = weatherDistributionEnabled;
   const distributionFrameMeta = distributionFrames.map((item) => ({
     title: item?.label ?? "--",
     meta: "予報"
@@ -4157,12 +4198,8 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
 
   return `
     <div class="mobile-dock-content mobile-dock-radar" aria-busy="${Boolean(loadingLabel)}">
-      <div class="mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented">
-        <button type="button" class="mobile-dock-action${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="radar" aria-label="雨雲レーダー" aria-pressed="${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? "true" : "false"}"${!weatherChartEnabled && !satelliteEnabled && !lightningEnabled && !weatherDistributionEnabled ? " disabled" : ""}>雨雲</button>
-        <button type="button" class="mobile-dock-action${weatherDistributionEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="weather-distribution" aria-label="天気分布予報" aria-pressed="${weatherDistributionEnabled ? "true" : "false"}"${weatherDistributionEnabled ? " disabled" : ""}>天気分布</button>
-        <button type="button" class="mobile-dock-action${weatherChartEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="weather-chart" aria-pressed="${weatherChartEnabled ? "true" : "false"}"${weatherChartEnabled ? " disabled" : ""}>天気図</button>
-        <button type="button" class="mobile-dock-action${isSatelliteMode ? " active" : ""}" data-mobile-dock-control data-radar-overlay="satellite" aria-pressed="${isSatelliteMode ? "true" : "false"}"${isSatelliteMode ? " disabled" : ""}>衛星</button>
-        <button type="button" class="mobile-dock-action${lightningEnabled ? " active" : ""}" data-mobile-dock-control data-radar-overlay="lightning" aria-pressed="${lightningEnabled ? "true" : "false"}"${lightningEnabled ? " disabled" : ""}>雷</button>
+      <div class="mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented" role="group" aria-label="表示レイヤー">
+        ${buildRadarOverlayButtons(selected)}
       </div>
       <div class="mobile-dock-weather-timeline mobile-weather-timeline-axis${loadingLabel ? " is-loading" : ""}" aria-busy="${loadingLabel ? "true" : "false"}">
         ${toolbar}
@@ -6093,7 +6130,7 @@ function buildVolcanoMobileContextMarkup(state) {
       localizeText("火山情報"),
       state.status === "error" ? localizeText("火山情報を取得できませんでした。")
         : getCurrentLanguage() === "en" ? "No recent bulletins" : "直近の発表はありません",
-      getCurrentLanguage() === "en" ? "Press and hold for earthquakes" : "長押しで地震へ"
+      localizeText("素早く2回タップで地震へ")
     );
   }
   const level = Math.max(0, Math.min(5, Number(report.level) || 0));
@@ -6155,7 +6192,7 @@ function buildVolcanoMobileContextMarkup(state) {
               ${forecasts.map((item, index) => `<time class="${index === forecastIndex ? "active" : ""}" datetime="${escapeHtml(item.startTime)}">${index % Math.max(1, Math.ceil((forecasts.length - 1) / 5)) === 0 || index === forecasts.length - 1 ? escapeHtml(formatVolcanoForecastTime(item.startTime, false)) : ""}</time>`).join("")}
             </div>
             ${glassRangeMarkup(
-              `<input class="volcano-ash-slider" type="range" min="0" max="${forecasts.length - 1}" step="1" value="${forecastIndex}" data-mobile-dock-control data-volcano-ash-forecast-index data-volcano-ash-forecast-times="${escapeHtml(JSON.stringify(forecastTimes))}" aria-label="${escapeHtml(localizeText(`${forecastLabel}の予測時間`))}" aria-valuetext="${escapeHtml(forecastTime)}">`,
+              `<input class="volcano-ash-slider" type="range" min="0" max="${forecasts.length - 1}" step="1" value="${forecastIndex}" data-mobile-dock-control data-volcano-ash-forecast-index data-glass-range-rim data-volcano-ash-forecast-times="${escapeHtml(JSON.stringify(forecastTimes))}" aria-label="${escapeHtml(localizeText(`${forecastLabel}の予測時間`))}" aria-valuetext="${escapeHtml(forecastTime)}">`,
               {
                 fraction: forecastIndex / (forecasts.length - 1),
                 track: `<span class="volcano-ash-timeline-rail">${forecasts.map(() => "<i></i>").join("")}</span>`
@@ -6416,7 +6453,7 @@ function buildEarthquakeDistributionMarkup(data) {
         </div>`;
   return `
     <section class="earthquake-distribution-panel" aria-label="震央分布の条件">
-      <div class="earthquake-distribution-controls">
+      <div class="earthquake-distribution-controls" data-range-loading="${loading ? "true" : "false"}">
         <div class="earthquake-distribution-section-head">
           <h3>表示期間</h3>
           <div class="earthquake-distribution-range-mode mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented" role="group" aria-label="震央分布の期間">
@@ -6438,6 +6475,12 @@ function buildEarthquakeDistributionMarkup(data) {
           ${buildDistributionSelect("maxDepth", "深さ", filters.maxDepth, HYPOCENTER_DISTRIBUTION_DEPTH_OPTIONS)}
         </div>
         ${buildDistributionAreaControls(hasArea, areaDrawing)}
+        ${rangeEnabled ? `
+          <button type="button" class="earthquake-distribution-range-search" data-earthquake-distribution-range-search
+            ${!rangeStartDate || !rangeEndDate || rangeExceeded || loading ? "disabled" : ""}
+            aria-busy="${loading ? "true" : "false"}">${loading ? "取得中…" : "この期間で検索"}</button>
+          <p class="earthquake-distribution-range-error" data-earthquake-distribution-range-error role="alert"
+            ${rangeExceeded ? "" : "hidden"}>${escapeHtml(HYPOCENTER_DISTRIBUTION_RANGE_TOO_LONG_MESSAGE)}</p>` : ""}
       </div>
       ${statusMarkup}
       ${buildEarthquakeDepthLegend()}
@@ -6474,23 +6517,10 @@ function buildDistributionRangeControls(
     return `<button type="button" class="${active ? "active" : ""}" data-earthquake-distribution-range-preset="${days}" data-range-start-date="${escapeHtml(presetStartDate)}" data-range-end-date="${escapeHtml(endDate)}" aria-pressed="${active ? "true" : "false"}" ${rangeLoading ? "disabled" : ""}>${days}日</button>`;
   }).join("");
   return `
-    <div class="earthquake-distribution-range-controls" data-range-loading="${rangeLoading ? "true" : "false"}">
+    <div class="earthquake-distribution-range-controls">
       <div class="earthquake-distribution-range-presets" role="group" aria-label="期間のプリセット">${presets}<span>最大${HYPOCENTER_DISTRIBUTION_MAX_RANGE_DAYS}日</span></div>
-      <label><span>開始日</span><input type="date" data-earthquake-distribution-range-date="startDate" value="${escapeHtml(startDate)}" aria-invalid="${rangeExceeded ? "true" : "false"}" ${rangeLoading ? "disabled" : ""}></label>
-      <label><span>終了日</span><input type="date" data-earthquake-distribution-range-date="endDate" value="${escapeHtml(endDate)}" aria-invalid="${rangeExceeded ? "true" : "false"}" ${rangeLoading ? "disabled" : ""}></label>
-      <button
-        type="button"
-        class="earthquake-distribution-range-search"
-        data-earthquake-distribution-range-search
-        ${!startDate || !endDate || rangeExceeded || rangeLoading ? "disabled" : ""}
-        aria-busy="${rangeLoading ? "true" : "false"}"
-      >${rangeLoading ? "取得中…" : "この期間で検索"}</button>
-      <p
-        class="earthquake-distribution-range-error"
-        data-earthquake-distribution-range-error
-        role="alert"
-        ${rangeExceeded ? "" : "hidden"}
-      >${escapeHtml(HYPOCENTER_DISTRIBUTION_RANGE_TOO_LONG_MESSAGE)}</p>
+      <label><span>開始日</span><input type="date" data-earthquake-distribution-range-date="startDate" value="${escapeHtml(startDate)}" aria-invalid="${rangeExceeded}" ${rangeLoading ? "disabled" : ""}></label>
+      <label><span>終了日</span><input type="date" data-earthquake-distribution-range-date="endDate" value="${escapeHtml(endDate)}" aria-invalid="${rangeExceeded}" ${rangeLoading ? "disabled" : ""}></label>
     </div>
   `;
 }
@@ -6512,7 +6542,7 @@ function buildDistributionAreaControls(hasArea, areaDrawing, scope = "distributi
         >${areaDrawing ? "範囲選択を中止" : hasArea ? "囲み直す" : "囲って検索"}</button>
         ${hasArea ? `<button type="button" class="earthquake-distribution-area-clear" data-earthquake-${scope}-area-clear>範囲解除</button>` : ""}
       </div>
-      ${areaDrawing || !isDistribution ? `<p>${help}</p>` : ""}
+      <p>${help}</p>
     </div>
   `;
 }
@@ -6772,7 +6802,11 @@ function buildEarthquakeCrossSection(crossSection, plateDataStatus, plateSource)
   const bottom = 24;
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
-  const plateProfiles = crossSection.plateProfiles ?? [];
+  const plateColors = ["gold", "violet", "teal"];
+  const plateProfiles = (crossSection.plateProfiles ?? []).map((profile, index) => ({
+    ...profile,
+    colorStyle: `--earthquake-plate-profile-color:var(--earthquake-chart-plate-${plateColors[index % plateColors.length]})`
+  }));
   const maximumDepth = Math.max(
     10,
     ...crossSection.points.map((point) => point.depthKm),
@@ -6791,8 +6825,7 @@ function buildEarthquakeCrossSection(crossSection, plateDataStatus, plateSource)
     const depth = Math.round(maximumDepth * ratio);
     return `<line x1="${left}" y1="${y}" x2="${width - right}" y2="${y}" class="earthquake-chart-grid"></line><text x="${left - 5}" y="${y + 3}" text-anchor="end" class="earthquake-chart-axis-text">${depth}</text>`;
   }).join("");
-  const plateMarkup = plateProfiles.map((profile, index) => {
-    const color = ["#ffcf57", "#b278ff", "#5ad8b2"][index % 3];
+  const plateMarkup = plateProfiles.map((profile) => {
     const coordinates = profile.points.map((point) => ({
       x: left + ((point.distanceKm - crossSection.minDistanceKm) / xRange) * plotWidth,
       y: top + (point.depthKm / maximumDepth) * plotHeight
@@ -6800,21 +6833,26 @@ function buildEarthquakeCrossSection(crossSection, plateDataStatus, plateSource)
     const path = buildPlateProfilePath(coordinates);
     const origin = profile.points.find((point) => point.depthKm === 0);
     const originMarkup = origin
-      ? `<circle cx="${left + ((origin.distanceKm - crossSection.minDistanceKm) / xRange) * plotWidth}" cy="${top}" r="3.4" class="earthquake-analysis-plate-origin" style="stroke:${color}"><title>${escapeHtml(profile.plate)}の0km収束境界</title></circle>`
+      ? `<circle cx="${left + ((origin.distanceKm - crossSection.minDistanceKm) / xRange) * plotWidth}" cy="${top}" r="3.4" class="earthquake-analysis-plate-origin"><title>${escapeHtml(profile.plate)}の0km収束境界</title></circle>`
       : "";
-    return `<path d="${path}" class="earthquake-analysis-plate-line" style="stroke:${color}"><title>${escapeHtml(profile.plate)}（${escapeHtml(modelLabel)}）</title></path>${originMarkup}`;
+    return `<g style="${profile.colorStyle}"><path d="${path}" class="earthquake-analysis-plate-line"><title>${escapeHtml(profile.plate)}（${escapeHtml(modelLabel)}）</title></path>${originMarkup}</g>`;
   }).join("");
   const usesProjectedPlateProfile = crossSection.plateProfileMethod === "nearby-projection";
   const plateLegend = plateProfiles.length
-    ? `<p class="earthquake-analysis-plate-legend"><span>${usesProjectedPlateProfile ? "破線：近傍の等深線を断面方向に投影・丸印：0km収束境界" : "破線：プレート面（等深線の交点を補間）・丸印：0km収束境界"}</span>${plateProfiles.map((profile, index) => `<span><i style="background:${["#ffcf57", "#b278ff", "#5ad8b2"][index % 3]}"></i>${escapeHtml(profile.plate)}</span>`).join("")}</p>`
+    ? `<p class="earthquake-analysis-plate-legend"><span>${usesProjectedPlateProfile ? "破線：近傍の等深線を断面方向に投影・丸印：0km収束境界" : "破線：プレート面（等深線の交点を補間）・丸印：0km収束境界"}</span>${plateProfiles.map((profile) => `<span style="${profile.colorStyle}"><i></i>${escapeHtml(profile.plate)}</span>`).join("")}</p>`
     : crossSection.plateProfileStatus === "shallow-inland"
       ? '<p class="earthquake-analysis-plate-legend">内陸の浅い地震群のため、離れたプレート面の投影を省略しています。</p>'
       : plateDataStatus === "loading"
       ? '<p class="earthquake-analysis-plate-legend">プレート面データを読み込み中です。</p>'
       : '<p class="earthquake-analysis-plate-legend">この断面ではプレート面との交点を確認できません。</p>';
+  const pointMarkup = coordinates.map((point) => `
+    <circle cx="${point.x}" cy="${point.y}" r="${point.radius}" fill="${getHypocenterDepthColor(point.depthKm)}" class="earthquake-analysis-section-point">
+      <title>深さ ${Math.round(point.depthKm)}km${point.magnitude === null ? "" : `・M${point.magnitude.toFixed(1)}`}</title>
+    </circle>
+  `).join("");
   return `
     <div class="earthquake-analysis-subhead"><strong>深さ断面（km）</strong><span>横断 約${Math.round(crossSection.spanKm)}km</span></div>
-    <svg class="earthquake-distribution-chart earthquake-analysis-section-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="選択地震とプレート面の深さ断面">${grids}<text x="${left}" y="11" class="earthquake-chart-axis-text">浅い</text>${plateMarkup}${coordinates.map((point) => `<circle cx="${point.x}" cy="${point.y}" r="${point.radius}" class="earthquake-analysis-section-point"><title>深さ ${Math.round(point.depthKm)}km${point.magnitude === null ? "" : `・M${point.magnitude.toFixed(1)}`}</title></circle>`).join("")}</svg>
+    <svg class="earthquake-distribution-chart earthquake-analysis-section-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="選択地震とプレート面の深さ断面">${grids}<text x="${left}" y="11" class="earthquake-chart-axis-text">浅い</text>${plateMarkup}${pointMarkup}</svg>
     ${plateLegend}
     <p class="earthquake-analysis-plate-legend">等深線：${escapeHtml(modelLabel)}</p>
   `;
