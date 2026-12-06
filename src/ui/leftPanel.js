@@ -2802,7 +2802,9 @@ function renderMobileContextDock(tab, state, context = {}) {
   const showAmedasChart = tab.id === "amedas" && Boolean(state.selectedAmedasStationId && state.amedasSummaryChartVisible);
   root.classList.toggle("has-amedas-chart", showAmedasChart);
   const focusSelector = ["radar", "typhoon"].includes(tab.id) ? getMobileWeatherFocusSelector(root) : "";
-  root.innerHTML = buildMobileContextDockContent(tab, state, context);
+  const markup = buildMobileContextDockContent(tab, state, context);
+  const radarSwitch = tab.id === "radar" ? updateRadarMobileDock(root, markup) : null;
+  if (!radarSwitch) root.innerHTML = markup;
   const summaryChart = root.querySelector("#amedas-summary-chart");
   if (summaryChart) renderAmedasDailyChart(tab, state, context.amedasMetric ?? getAmedasMetric(state.amedasMetric), summaryChart, { compact: true });
   if (root.querySelector(".mobile-dock-earthquake-summary-track")) {
@@ -2815,13 +2817,41 @@ function renderMobileContextDock(tab, state, context = {}) {
   if (typhoonCarousel) applyMobileTyphoonSummaryPage(root, typhoonCarousel.dataset.typhoonMode);
   else delete root.dataset.mobileTyphoonSummaryPage;
   if (focusSelector) root.querySelector(focusSelector)?.focus({ preventScroll: true });
-  initializeMobileDockSegmentIndicators(root);
+  if (radarSwitch) {
+    if (!radarSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(radarSwitch);
+  } else initializeMobileDockSegmentIndicators(root);
   fitWorldEarthquakeHeadline(root);
   if (previousSwitchRow) {
     animateMobileDockSwitchSlot(root.querySelector(switchRowSelector), previousSlot, {
       width: previousWidth, opacity: previousOpacity, frames: previousFrames, time: previousTime
     });
   }
+}
+
+function updateRadarMobileDock(root, markup) {
+  const current = root.querySelector(":scope > .mobile-dock-radar");
+  const modeSwitch = current?.querySelector(".mobile-dock-mode-switch");
+  const timeline = current?.querySelector(".mobile-dock-weather-timeline");
+  if (!modeSwitch || !timeline) return null;
+
+  const template = root.ownerDocument.createElement("template");
+  template.innerHTML = markup;
+  const next = template.content.firstElementChild;
+  const nextTimeline = next?.querySelector(".mobile-dock-weather-timeline");
+  const selected = next?.querySelector('.mobile-dock-mode-switch button[aria-pressed="true"]')?.dataset.radarOverlay;
+  if (!nextTimeline || !selected) return null;
+
+  // Loading and time changes only need to replace the timeline. Keeping the
+  // mode controls mounted preserves the CSS transition and its glass lens.
+  for (const button of modeSwitch.querySelectorAll("button[data-radar-overlay]")) {
+    const active = button.dataset.radarOverlay === selected;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+    button.disabled = active;
+  }
+  current.setAttribute("aria-busy", next.getAttribute("aria-busy"));
+  timeline.replaceWith(nextTimeline);
+  return modeSwitch;
 }
 
 function fitWorldEarthquakeHeadline(root) {

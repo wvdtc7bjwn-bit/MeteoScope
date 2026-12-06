@@ -3882,7 +3882,10 @@ if (layerId === "river") {
 
     const requestId = ++weatherChartRequestId;
     weatherChartRequestExtendedHistory = extendedHistory;
-    const request = fetchWeatherChart({ extendedHistory })
+    const request = fetchWeatherChart({
+      extendedHistory,
+      beforeParse: () => waitForSegmentedArrival()?.then(yieldAfterPaint)
+    })
       .then((data) => {
         if (requestId !== weatherChartRequestId) return weatherChartRequest ?? weatherChartData;
         activeWeatherChartFrameIndex = Number.isInteger(data.activeFrameIndex) ? data.activeFrameIndex : 0;

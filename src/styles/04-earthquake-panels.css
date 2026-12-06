@@ -771,7 +771,8 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 .amedas-sub-tabs.mobile-dock-segmented .amedas-sub-button {
   min-height: 34px;
   padding: 6px 4px;
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 800;
   white-space: nowrap;
 }
 

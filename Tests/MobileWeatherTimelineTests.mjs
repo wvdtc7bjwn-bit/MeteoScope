@@ -68,6 +68,32 @@ for (const markup of [japanSatellite, loadingSatellite]) {
   assert.match(markup, /class="mobile-weather-toolbar is-satellite"[^>]*>\s*<div class="mobile-weather-readout">[^]*?<\/div>\s*<div class="mobile-weather-satellite-options"/);
 }
 
+vm.runInContext(panel.slice(panel.indexOf("function updateRadarMobileDock("), panel.indexOf("function fitWorldEarthquakeHeadline(")), context);
+const selectionButtons = ["radar", "weather-chart"].map(radarOverlay => ({
+  dataset: { radarOverlay },
+  classList: { toggle(name, value) { assert.equal(name, "active"); this.active = value; } },
+  setAttribute(name, value) { this[name] = value; }
+}));
+const stableSwitch = { querySelectorAll: () => selectionButtons };
+const oldTimeline = { replaceWith(next) { this.replacement = next; } };
+const busyTimeline = {};
+const radarDock = {
+  querySelector: selector => selector === ".mobile-dock-mode-switch" ? stableSwitch : oldTimeline,
+  setAttribute(name, value) { this[name] = value; }
+};
+const nextDock = {
+  querySelector: selector => selector === ".mobile-dock-weather-timeline" ? busyTimeline : selectionButtons[1],
+  getAttribute: () => "true"
+};
+const contextDock = {
+  querySelector: () => radarDock,
+  ownerDocument: { createElement: () => ({ content: { firstElementChild: nextDock } }) }
+};
+assert.equal(context.updateRadarMobileDock(contextDock, "loading markup"), stableSwitch);
+assert.equal(oldTimeline.replacement, busyTimeline);
+assert.equal(radarDock["aria-busy"], "true");
+assert.deepEqual(selectionButtons.map(button => [button.disabled, button["aria-pressed"]]), [[false, "false"], [true, "true"]]);
+
 // Taps choose a visible tick, while drag motion retains the existing direction.
 vm.runInContext(panel.slice(panel.indexOf("function selectWeatherTimelineFrameAtPointer("), panel.indexOf("function getWeatherTimelineDragIndex(")), context);
 context.getWeatherTimelineStep = () => 30;
