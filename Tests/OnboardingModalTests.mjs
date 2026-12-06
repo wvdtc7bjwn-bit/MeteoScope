@@ -7,6 +7,7 @@ import { SETTINGS_CATEGORIES } from "../src/ui/settingsNavigation.js";
 
 const topics = ONBOARDING_TOPICS;
 assert.deepEqual(topics.map(topic => topic.id), ["map", "details", "account", "notifications", "areas"]);
+assert.match(buildOnboardingTopicMarkup(topics[0]), /地震・火山ボタンを素早く2回タップ/);
 for (const topic of topics) {
   const markup = buildOnboardingTopicMarkup(topic);
   assert.match(markup, new RegExp(`/guide/${topic.id}\\.ja\\.webp`));

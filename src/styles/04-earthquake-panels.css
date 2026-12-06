@@ -434,14 +434,24 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
   color: var(--text);
 }
 
-.earthquake-archive-search {
+.earthquake-archive-search,
+.earthquake-distribution-controls {
+  --earthquake-search-date-height: var(--select-height);
+  --earthquake-search-tint: var(--ui-standard-card);
+  --earthquake-search-opacity: 0.66;
+  --muted: var(--ui-standard-muted);
+  --select-surface: color-mix(in srgb, var(--earthquake-search-tint), var(--text) 7%);
+  --select-text: var(--text);
+  --select-border: var(--glass-border);
+  --earthquake-search-accent: #3b86d1;
+  --earthquake-search-action: color-mix(in srgb, var(--select-surface), var(--earthquake-search-accent) var(--earthquake-search-accent-weight, 52%));
   display: grid;
   gap: 9px;
   margin-bottom: 10px;
   padding: 11px;
-  border: 1px solid rgba(137, 170, 220, 0.18);
+  border: 1px solid var(--glass-border-soft);
   border-radius: 14px;
-  background: rgba(8, 18, 34, 0.52);
+  background: color-mix(in srgb, var(--earthquake-search-tint) calc(var(--earthquake-search-opacity) * 100%), transparent);
 }
 
 .earthquake-archive-head,
@@ -453,14 +463,15 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
 }
 
 .earthquake-archive-head > div { display: grid; gap: 1px; }
-.earthquake-archive-head strong { color: #edf7ff; font-size: 13px; }
+.earthquake-archive-head strong { color: var(--text); font-size: 13px; }
 .earthquake-archive-head span,
-.earthquake-archive-search p,
+.earthquake-archive-search > p { color: var(--muted); font-size: 9px; line-height: 1.45; }
 .earthquake-archive-list-note { color: rgba(216, 230, 247, 0.62); font-size: 9px; line-height: 1.45; }
-.earthquake-archive-head a { color: #78c9fa; font-size: 10px; font-weight: 850; text-decoration: none; }
+.earthquake-archive-head a { color: var(--segmented-active-label); font-size: 10px; font-weight: 850; text-decoration: none; }
 
-.earthquake-archive-date-grid,
-.earthquake-archive-filter-grid {
+.earthquake-archive-filter-grid,
+.earthquake-distribution-filters,
+.earthquake-distribution-range-controls {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
@@ -470,19 +481,21 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.earthquake-archive-search label {
+:is(.earthquake-archive-search, .earthquake-distribution-controls) label {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
-  color: rgba(216, 230, 247, 0.68);
-  font-size: 9px;
-  font-weight: 800;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
-.earthquake-archive-search :is(input) {
-  box-sizing: border-box;
+:is(.earthquake-archive-search, .earthquake-distribution-controls) input:not([type="hidden"]) {
   width: 100%;
   min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   height: var(--select-height);
   min-height: var(--select-height);
   padding: 0 12px;
@@ -497,34 +510,43 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
   line-height: 1.5;
 }
 
-.earthquake-archive-search input:enabled:hover:not(:focus-visible) {
+:is(.earthquake-archive-search, .earthquake-distribution-controls) input:enabled:hover:not(:focus-visible) {
   border-color: var(--select-hover-border);
 }
 
-.earthquake-archive-search input:focus-visible {
+:is(.earthquake-archive-search, .earthquake-distribution-controls) input:focus-visible {
   border-color: var(--select-focus);
   outline: 2px solid var(--select-focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-.earthquake-archive-search :is(select) {
-  width: 100%;
-  min-width: 0;
+:is(.earthquake-archive-search, .earthquake-distribution-controls) input[type="date"] {
+  height: var(--earthquake-search-date-height, var(--select-height));
+  min-height: var(--earthquake-search-date-height, var(--select-height));
 }
 
-.earthquake-archive-search-button {
+.earthquake-archive-search-button,
+.earthquake-distribution-range-search {
   min-height: 38px;
-  border: 1px solid rgba(83, 184, 239, 0.42);
+  border: 1px solid color-mix(in srgb, var(--glass-border), var(--earthquake-search-accent) 42%);
   border-radius: 10px;
-  background: rgba(38, 137, 201, 0.24);
-  color: #a8e5ff;
+  background: var(--earthquake-search-action);
+  color: var(--text);
   font: inherit;
-  font-size: 11px;
-  font-weight: 900;
+  font-size: 12px;
+  font-weight: 850;
   cursor: pointer;
 }
 
-.earthquake-archive-search-button:disabled { cursor: wait; opacity: 0.62; }
+:is(.earthquake-archive-search-button, .earthquake-distribution-range-search):enabled:hover {
+  background: color-mix(in srgb, var(--earthquake-search-action), var(--text) 8%);
+}
+:is(.earthquake-archive-search, .earthquake-distribution-controls)
+  :is(.earthquake-archive-search-button, .earthquake-distribution-range-search, .earthquake-distribution-area-actions button, .earthquake-distribution-range-presets button, .earthquake-distribution-date-step):focus-visible {
+  outline: 2px solid var(--select-focus);
+  outline-offset: 2px;
+}
+:is(.earthquake-archive-search-button, .earthquake-distribution-range-search):disabled { cursor: not-allowed; opacity: 0.55; }
 .earthquake-archive-list-more {
   width: 100%;
   min-height: 38px;
@@ -540,7 +562,7 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
 }
 .earthquake-archive-list-more:hover { background: rgba(38, 137, 201, 0.22); }
 .earthquake-archive-list-more:focus-visible { outline: 2px solid #78c9fa; outline-offset: 2px; }
-.earthquake-archive-search p,
+.earthquake-archive-search > p,
 .earthquake-archive-list-note { margin: 0; }
 .earthquake-archive-result-head { margin: 3px 2px 8px; }
 .earthquake-archive-result-head strong { color: #edf7ff; font-size: 18px; }
@@ -627,11 +649,6 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 .earthquake-archive-list-note { padding: 9px 2px 2px; text-align: center; }
 .earthquake-archive-source { grid-column: 1 / -1; display: block; padding: 8px 12px 0; color: var(--muted); font-size: 11px; text-align: left; }
 
-.earthquake-distribution-controls {
-  display: grid;
-  gap: 9px;
-}
-
 .earthquake-distribution-section-head {
   display: flex;
   flex-wrap: wrap;
@@ -651,29 +668,6 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
   flex: 0 1 168px;
   width: auto;
   margin: 0;
-}
-
-.earthquake-distribution-filters {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
-}
-
-.earthquake-distribution-filters label,
-.earthquake-distribution-controls .earthquake-distribution-range-controls label {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.earthquake-distribution-filters select {
-  width: 100%;
-  min-width: 0;
-  min-height: 38px;
-  font-size: 14px;
 }
 
 .earthquake-distribution-date-control {
@@ -709,6 +703,14 @@ html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 .earthquake-distribution-date-step:disabled {
   cursor: default;
   opacity: 0.38;
+}
+
+.earthquake-distribution-controls .earthquake-distribution-date-step {
+  height: var(--select-height);
+  border-color: var(--select-border);
+  border-radius: var(--select-radius);
+  color: var(--select-text);
+  background: var(--select-surface);
 }
 
 .earthquake-distribution-date-input {
@@ -958,6 +960,12 @@ p.earthquake-distribution-result {
 
 .earthquake-distribution-analytics,
 .earthquake-distribution-analysis {
+  --earthquake-chart-surface: var(--ui-standard-card);
+  --earthquake-chart-label: #d6dfeb;
+  --earthquake-chart-accent: #86c4fc;
+  --earthquake-chart-plate-gold: #e4bd70;
+  --earthquake-chart-plate-violet: #c7a8ef;
+  --earthquake-chart-plate-teal: #74d6c0;
   display: grid;
   gap: 8px;
   padding-top: 12px;
@@ -1006,13 +1014,13 @@ p.earthquake-distribution-result {
 .earthquake-analysis-section-chart { margin-top: -6px; }
 
 .earthquake-analysis-section-point {
-  fill: rgba(91, 201, 246, 0.82);
-  stroke: rgba(236, 249, 255, 0.92);
+  stroke: color-mix(in srgb, var(--earthquake-chart-label) 80%, var(--earthquake-chart-surface));
   stroke-width: 1;
 }
 
 .earthquake-analysis-plate-line {
   fill: none;
+  stroke: var(--earthquake-plate-profile-color);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.5;
@@ -1020,7 +1028,8 @@ p.earthquake-distribution-result {
 }
 
 .earthquake-analysis-plate-origin {
-  fill: #0b1d31;
+  fill: var(--earthquake-chart-surface);
+  stroke: var(--earthquake-plate-profile-color);
   stroke-width: 2;
 }
 
@@ -1044,6 +1053,7 @@ p.earthquake-distribution-result {
   width: 12px;
   height: 2px;
   border-radius: 999px;
+  background: var(--earthquake-plate-profile-color);
 }
 
 .earthquake-analysis-section-empty {
@@ -1091,30 +1101,33 @@ p.earthquake-distribution-result {
   height: auto;
   margin-top: 2px;
   overflow: visible;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--earthquake-chart-surface) 88%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--earthquake-chart-label) 14%, transparent);
 }
 
 .earthquake-chart-grid {
-  stroke: rgba(151, 180, 214, 0.16);
+  stroke: color-mix(in srgb, var(--earthquake-chart-label) 22%, transparent);
   stroke-width: 1;
 }
 
 .earthquake-chart-axis-text {
-  fill: var(--muted);
+  fill: var(--earthquake-chart-label);
   font-family: inherit;
   font-size: 9px;
   font-weight: 550;
 }
 .earthquake-chart-line {
   fill: none;
-  stroke: #55baf0;
+  stroke: var(--earthquake-chart-accent);
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.6;
+  stroke-width: 1.8;
 }
 .earthquake-chart-point {
-  fill: #78d2ff;
-  stroke: rgba(8, 17, 31, 0.8);
-  stroke-width: 1;
+  fill: var(--earthquake-chart-accent);
+  stroke: var(--earthquake-chart-surface);
+  stroke-width: 0.7;
 }
 
 .earthquake-distribution-chart-caption {

@@ -89,7 +89,6 @@ assert.match(appSource, /refreshActiveLightning\(\{ force: true \}\)/);
 assert.match(appSource, /lightningRefreshTimer = window\.setInterval/);
 assert.match(lightningSource, /ttlMs: 0/);
 assert.match(lightningSource, /cache: "no-store"/);
-assert.match(panelSource, /data-radar-overlay="lightning"/);
 assert.match(panelSource, /data-mobile-lightning-slider/);
 assert.match(panelSource, /timeLabel: compactWeatherTimeLabel\(item\?\.label\)/);
 assert.match(

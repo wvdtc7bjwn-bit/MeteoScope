@@ -8,6 +8,7 @@ const GLISSE_HOLD_MS = 150;
 const ARRIVAL_CLEANUP_MS = 240;
 const MAX_PULL_GROWTH = 8;
 const EXTRA_TRAVEL_MS_PER_SEGMENT = 38;
+const MAIN_TAB_TRAVEL_EXTRA_MS = 36;
 
 export function readSegmentIndicatorOffset(style, vertical = false) {
   const [x, y] = style.translate?.match(/calc\([^)]*\)|\S+/g) ?? [];
@@ -293,7 +294,8 @@ export function setupSegmentedPressFeedback(doc = document) {
     const indicator = from >= 0 && destination >= 0 && steps > 1
       ? view.getComputedStyle(element, indicatorPseudo(element)) : null;
     const duration = parseFloat(indicator?.getPropertyValue("--segmented-slide-duration"))
-      + EXTRA_TRAVEL_MS_PER_SEGMENT * (steps - 1);
+      + EXTRA_TRAVEL_MS_PER_SEGMENT * (steps - 1)
+      + (element.id === "main-tabs" ? MAIN_TAB_TRAVEL_EXTRA_MS : 0);
     const origin = indicator?.translate;
     press = {
       element, scope, index, kind, reduceMotion, travelling: duration > 0,

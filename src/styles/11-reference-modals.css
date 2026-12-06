@@ -754,10 +754,15 @@ html[data-theme="light"] .local-eew-test-controls small { color: #8a4b08; }
 
 /* Terrain is shared by the active map-layer picker. */
 #map-layer-toggle-choices button[hidden] { display: none !important; }
+#amedas-radar-overlay-status {
+  margin: 3px 8px 5px;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+}
 #typhoon-radar-overlay-button:disabled { opacity: .55; cursor: wait; }
 html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices::before { color: #4b6278; }
 html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices button { color: #263d54; }
-html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices button.active { color: #075a83; background: rgba(39,139,190,.13); }
 
 /* Shared modal presentation. Feature layouts and semantic state colors stay local. */
 .warning-modal {

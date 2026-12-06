@@ -1851,10 +1851,7 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 }
 
 .earthquake-distribution-range-controls {
-  display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px;
 }
 
 .earthquake-distribution-range-presets {
@@ -1873,20 +1870,14 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 
 .earthquake-distribution-range-presets button {
   min-height: 34px;
-  border: 1px solid rgba(137, 170, 220, 0.2);
+  border: 1px solid var(--select-border);
   border-radius: 8px;
-  color: rgba(219, 232, 247, 0.72);
-  background: rgba(20, 40, 64, 0.7);
+  color: var(--select-text);
+  background: var(--select-surface);
   font: inherit;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-}
-
-.earthquake-distribution-range-presets button.active {
-  border-color: rgba(79, 193, 244, 0.52);
-  color: #effaff;
-  background: rgba(24, 129, 185, 0.42);
 }
 
 .earthquake-distribution-range-presets button:disabled {
@@ -1895,30 +1886,8 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 }
 
 .earthquake-distribution-range-controls label {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  min-width: 0;
   max-width: 100%;
   overflow: hidden;
-}
-
-.earthquake-distribution-range-controls input {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  height: 34px;
-  padding: 0 7px;
-  border: 1px solid rgba(137, 170, 220, 0.24);
-  border-radius: 9px;
-  box-sizing: border-box;
-  color: #eef6ff;
-  background: #14243a;
-  color-scheme: dark;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 750;
 }
 
 .earthquake-distribution-range-controls input[aria-invalid="true"] {
@@ -1935,12 +1904,12 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
       inline-size: 100%;
       min-inline-size: 0;
       max-inline-size: 100%;
-      block-size: 34px;
-      min-block-size: 34px;
+      block-size: var(--earthquake-search-date-height, 34px);
+      min-block-size: var(--earthquake-search-date-height, 34px);
       overflow: hidden;
       padding-block: 0;
       padding-inline: 6px;
-      line-height: 32px;
+      line-height: calc(var(--earthquake-search-date-height, 34px) - 2px);
       text-align: center;
     }
 
@@ -1964,31 +1933,14 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
     :is(.earthquake-distribution-range-controls input[type="date"], .earthquake-distribution-date-input[type="date"])::-webkit-datetime-edit-year-field,
     :is(.earthquake-distribution-range-controls input[type="date"], .earthquake-distribution-date-input[type="date"])::-webkit-datetime-edit-month-field,
     :is(.earthquake-distribution-range-controls input[type="date"], .earthquake-distribution-date-input[type="date"])::-webkit-datetime-edit-day-field {
-      line-height: 32px;
+      line-height: calc(var(--earthquake-search-date-height, 34px) - 2px);
     }
   }
 }
 
-.earthquake-distribution-range-search {
-  grid-column: 1 / -1;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid rgba(93, 196, 244, 0.48);
-  border-radius: 9px;
-  color: #f2fbff;
-  background: #167fb4;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 850;
-  cursor: pointer;
-}
-
-.earthquake-distribution-range-search:disabled {
-  cursor: not-allowed;
-  opacity: 0.46;
-}
-
-.earthquake-distribution-range-controls p.earthquake-distribution-range-error {
+.earthquake-distribution-controls .earthquake-distribution-range-error {
+  margin: 0;
+  font-size: 11px;
   color: #ff9a9a;
 }
 
@@ -1998,17 +1950,12 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 
 .earthquake-distribution-area-actions {
   display: flex;
-  grid-column: 1 / -1;
   gap: 7px;
-}
-
-.earthquake-distribution-area-controls {
-  margin-top: 10px;
 }
 
 .earthquake-distribution-area-controls p {
   margin: 7px 0 0;
-  color: rgba(207, 224, 243, 0.62);
+  color: var(--muted);
   font-size: 10px;
   line-height: 1.45;
 }
@@ -2020,75 +1967,33 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
   flex: 1 1 0;
   min-height: 36px;
   padding: 0 14px;
-  border: 1px solid rgba(93, 196, 244, 0.42);
+  border: 1px solid var(--select-border);
   border-radius: 9px;
-  color: #f2fbff;
-  background: #167fb4;
+  color: var(--select-text);
+  background: var(--select-surface);
   font: inherit;
   font-size: 12px;
   font-weight: 850;
-}
-
-.earthquake-distribution-area-search.is-drawing {
-  border-color: rgba(116, 207, 247, 0.72);
-  color: #ffffff;
-  background: #125f89;
-  box-shadow: inset 0 0 0 1px rgba(204, 239, 255, 0.18);
-}
-
-.earthquake-distribution-area-actions .earthquake-distribution-area-clear {
-  border-color: rgba(137, 170, 220, 0.24);
-  color: rgba(222, 235, 249, 0.78);
-  background: rgba(27, 48, 72, 0.76);
-}
-
-.earthquake-distribution-controls .earthquake-distribution-area-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 10px;
-  margin: 0;
-}
-
-.earthquake-distribution-area-scope {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.earthquake-distribution-controls .earthquake-distribution-area-actions {
-  flex-wrap: wrap;
-}
-
-.earthquake-distribution-controls .earthquake-distribution-area-actions button {
-  flex: 0 0 auto;
-  padding-inline: 10px;
-  border-color: var(--line);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text);
-  font-weight: 650;
   cursor: pointer;
 }
 
-.earthquake-distribution-controls .earthquake-distribution-area-actions button:is(.is-drawing, :hover, :focus-visible) {
-  border-color: var(--segmented-active-label);
-  color: var(--segmented-active-label);
+.earthquake-distribution-area-search:not(.is-drawing):hover { border-color: var(--select-hover-border); }
+
+.earthquake-distribution-range-presets button.active,
+.earthquake-distribution-area-search.is-drawing {
+  border-color: var(--select-focus);
+  background: color-mix(in srgb, var(--select-surface), var(--select-focus) 14%);
 }
 
-.earthquake-distribution-controls .earthquake-distribution-area-controls p {
-  flex-basis: 100%;
-  margin: 0;
+.earthquake-distribution-area-actions .earthquake-distribution-area-clear {
+  color: var(--muted);
+}
+
+.earthquake-distribution-area-scope {
+  display: block;
+  margin-bottom: 5px;
   color: var(--muted);
   font-size: 11px;
-}
-
-.earthquake-distribution-range-controls p {
-  grid-column: 1 / -1;
-  margin: 0;
-  color: rgba(207, 224, 243, 0.62);
-  font-size: 10px;
-  line-height: 1.45;
 }
 
 .hypocenter-area-draw-overlay {
@@ -2103,7 +2008,7 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 
 .hypocenter-area-draw-overlay polygon {
   fill: rgba(36, 183, 242, 0.15);
-  stroke: #43c8ff;
+  stroke: var(--hypocenter-area-line, currentColor);
   stroke-width: 2.5;
   stroke-linejoin: round;
   stroke-dasharray: 8 5;
@@ -2425,7 +2330,10 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 }
 
 .volcano-ash-timeline {
-  --glass-thumb-face: #b8efff;
+  --volcano-ash-thumb-tint: #b8efff;
+  --glass-thumb-face: color-mix(in srgb, var(--volcano-ash-thumb-tint) 75%, var(--panel-segmented-selection));
+  --glass-range-raised-face: rgb(255 255 255 / .12);
+  --glass-thumb-lift: 0 2px 7px rgb(0 0 0 / .24);
   --glass-range-thumb-inset: 22px;
   --glass-range-thumb-width: 34px;
   --glass-range-thumb-height: 20px;
@@ -2495,8 +2403,12 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 }
 
 .volcano-ash-timeline [data-glass-range-dragging] { --glass-range-cursor: grabbing; }
+.volcano-ash-timeline .glass-range-thumb::after { content: ""; }
 .volcano-ash-slider { -webkit-user-drag: none; }
-html[data-theme="light"] .volcano-ash-timeline { --glass-thumb-face: #167997; }
+html[data-theme="light"] .volcano-ash-timeline {
+  --volcano-ash-thumb-tint: #167997;
+  --glass-range-raised-face: rgb(255 255 255 / .25);
+}
 
 html[data-theme="light"] .volcano-selected-header h2 { color: #0c2b47; }
 

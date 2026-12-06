@@ -9,3 +9,10 @@ export const RAIN_RADAR_ZOOM_LEVELS = Object.freeze([
   { id: "z6", z: 8, minzoom: 6, maxzoom: 8, tileSize: 128 },
   { id: "z10", z: 10, minzoom: 8, maxzoom: 22, tileSize: 128 }
 ]);
+
+// Keep z6 lightning activity cells even at the map's minimum zoom (1.5).
+// MapLibre rounds 1.5 + log2(512 / 32) to 6, so x/y match the fixed z6 URL.
+export const LIGHTNING_RADAR_ZOOM_LEVELS = Object.freeze([
+  { id: "z6", z: 6, minzoom: 1.5, maxzoom: 6, tileSize: 32 },
+  { id: "z8", z: 8, minzoom: 6, maxzoom: 22, tileSize: 128 }
+]);

@@ -234,7 +234,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /iPad and comparable touch tablets in landscape retain the shared dock's[\s\S]*?@media \(min-width: 768px\) and \(max-width: 1366px\) and \(orientation: landscape\) and \(hover: none\) and \(pointer: coarse\)\s*\{[\s\S]*?\.earthquake-distribution-date-navigation\.compact\s*\{[\s\S]*?grid-template-columns:\s*52px\s+minmax\(0,\s*1fr\)\s+52px;[\s\S]*?\.earthquake-distribution-range-controls input\s*\{[\s\S]*?height:\s*36px;/
+  /iPad and comparable touch tablets in landscape retain the shared dock's[\s\S]*?@media \(min-width: 768px\) and \(max-width: 1366px\) and \(orientation: landscape\) and \(hover: none\) and \(pointer: coarse\)\s*\{[\s\S]*?\.earthquake-distribution-date-navigation\.compact\s*\{[\s\S]*?grid-template-columns:\s*52px\s+minmax\(0,\s*1fr\)\s+52px;[\s\S]*?\.earthquake-distribution-range-controls input\s*\{[\s\S]*?--earthquake-search-date-height:\s*36px;/
 );
 assert.match(
   styles,
@@ -411,11 +411,15 @@ assert.doesNotMatch(
 );
 assert.match(
   styles,
-  /\.earthquake-distribution-range-controls label\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\);[\s\S]*?min-width:\s*0;[\s\S]*?max-width:\s*100%;[\s\S]*?overflow:\s*hidden;/
+  /:is\(\.earthquake-archive-search, \.earthquake-distribution-controls\) label\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);[^}]*min-width:\s*0;/
 );
 assert.match(
   styles,
-  /\.earthquake-distribution-range-controls input\s*\{[\s\S]*?width:\s*100%;[\s\S]*?min-width:\s*0;[\s\S]*?max-width:\s*100%;[\s\S]*?box-sizing:\s*border-box;/
+  /\.earthquake-distribution-range-controls label\s*\{[^}]*max-width:\s*100%;[^}]*overflow:\s*hidden;/
+);
+assert.match(
+  styles,
+  /:is\(\.earthquake-archive-search, \.earthquake-distribution-controls\) input:not\(\[type="hidden"\]\)\s*\{[^}]*width:\s*100%;[^}]*min-width:\s*0;[^}]*max-width:\s*100%;[^}]*box-sizing:\s*border-box;/
 );
 assert.match(
   styles,
@@ -423,7 +427,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /earthquake-distribution-date-input\[type="date"\][\s\S]*?block-size:\s*34px;[\s\S]*?min-block-size:\s*34px;[\s\S]*?padding-block:\s*0;[\s\S]*?line-height:\s*32px;[\s\S]*?text-align:\s*center;/
+  /earthquake-distribution-date-input\[type="date"\][\s\S]*?block-size:\s*var\(--earthquake-search-date-height, 34px\);[\s\S]*?min-block-size:\s*var\(--earthquake-search-date-height, 34px\);[\s\S]*?padding-block:\s*0;[\s\S]*?line-height:\s*calc\(var\(--earthquake-search-date-height, 34px\) - 2px\);[\s\S]*?text-align:\s*center;/
 );
 assert.match(
   styles,
@@ -443,7 +447,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /::-webkit-datetime-edit-year-field,[\s\S]*?::-webkit-datetime-edit-month-field,[\s\S]*?::-webkit-datetime-edit-day-field\s*\{[\s\S]*?line-height:\s*32px;/
+  /::-webkit-datetime-edit-year-field,[\s\S]*?::-webkit-datetime-edit-month-field,[\s\S]*?::-webkit-datetime-edit-day-field\s*\{[\s\S]*?line-height:\s*calc\(var\(--earthquake-search-date-height, 34px\) - 2px\);/
 );
 
 assert.match(index, /width=device-width/);
@@ -884,7 +888,6 @@ assert.match(panel, /data-mobile-weather-date/);
 assert.match(panel, /data-mobile-weather-frames=/);
 assert.match(panel, /class="mobile-dock-weather-timeline mobile-weather-timeline-axis\$\{loadingLabel \? " is-loading" : ""\}"/);
 assert.match(panel, /const loadingLabel = weatherChartLoading[\s\S]*?"天気図を読み込み中"[\s\S]*?"雷情報を読み込み中"[\s\S]*?"雨雲レーダーを読み込み中"/);
-assert.match(panel, />天気図<\/button>[\s\S]*?>雷<\/button>/);
 assert.match(panel, /function buildMobileDockLoadingStatus\(label\)[\s\S]*?class="mobile-dock-loading-status" role="status" aria-live="polite"/);
 for (const loadingLabel of [
   "AMeDAS観測値を読み込み中",
@@ -962,7 +965,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /html\[data-theme="light"\] \.volcano-ash-timeline\s*\{\s*--glass-thumb-face:\s*#167997;/
+  /html\[data-theme="light"\] \.volcano-ash-timeline\s*\{\s*--volcano-ash-thumb-tint:\s*#167997;/
 );
 assert.match(
   styles,

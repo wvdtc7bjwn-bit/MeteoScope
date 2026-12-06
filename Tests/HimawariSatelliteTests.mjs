@@ -101,7 +101,6 @@ assert.match(appSource, /onSatelliteSeek: index => \{ stopWeatherChartSatelliteP
 assert.match(appSource, /Himawari satellite auto refresh failed/);
 assert.match(appSource, /toggleWeatherChartSatelliteLayer/);
 assert.match(appSource, /findRadarObservationFrameIndexAtTime\(radarFrames, frame\?\.timestamp, area === "jp" \? 5 \* 60 \* 1000 : 0\)/);
-assert.match(panelSource, /data-radar-overlay="satellite"/);
 assert.match(panelSource, /data-mobile-weather-satellite-slider/);
 assert.doesNotMatch(panelSource, /satelliteActive/);
 assert.match(mapSource, /updateWeatherChartSatelliteLayer\(map, mode, data\);[\s\S]*?updateWeatherChartLayer\(map, mode, data\);/);

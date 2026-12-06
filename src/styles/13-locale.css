@@ -37,8 +37,6 @@ html[lang="en"] .legend-weather-chart-typhoon::before { content: "T"; }
 html:not([lang="en"]) :is(.weather-bulletin-original-note, .weather-bulletin-english-link) { display: none; }
 html[lang="en"] .disaster-map-page-shell.is-loading::after { content: "Loading…"; }
 html[lang="en"] .disaster-map-page-shell.is-error::after { content: "Could not display"; }
-html[data-theme="light"] .earthquake-archive-search label > span,
-body[data-theme="light"] .earthquake-archive-search label > span { color: #36516b; }
 @media (max-width: 380px) {
   html[lang="en"] #amedas-sub-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 16px; }
 }

@@ -1051,31 +1051,6 @@ h2 {
   background: rgba(13, 23, 39, 0.78);
 }
 
-.map-kikikuru-tabs.radar-overlay-tabs {
-  grid-template-columns: auto;
-  width: max-content;
-  min-width: 0;
-  align-items: center;
-  column-gap: 0;
-}
-
-.map-kikikuru-tabs.radar-overlay-tabs .kikikuru-layer-button {
-  min-width: 76px;
-  padding-inline: 14px;
-}
-
-.radar-overlay-tabs .kikikuru-layer-button.loading {
-  color: #bfe9ff;
-}
-
-.radar-overlay-meta {
-  color: rgba(220, 232, 247, 0.78);
-  font-size: 12px;
-  font-weight: 800;
-  line-height: 1;
-  white-space: nowrap;
-}
-
 .warning-detail-list {
   display: grid;
   gap: 0;

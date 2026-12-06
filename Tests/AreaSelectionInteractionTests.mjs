@@ -9,6 +9,7 @@ let panEnabled = true;
 let canvasParentAppends = 0;
 const context = vm.createContext({
   hypocenterAreaOverlay: null, hypocenterAreaCleanup: null,
+  hypocenterAreaPolygon: [[0, 0], [1, 0], [1, 1]],
   document: { createElementNS() {
     const element = { handlers: {}, classList: { add() {} }, append(child) { this.child = child; }, setAttribute(name,value) { (this.attributes ??= {})[name] = value; },
       addEventListener(name, fn, options) { this.handlers[name] = fn; (this.listenerOptions ??= {})[name] = options; },
@@ -23,7 +24,7 @@ const context = vm.createContext({
     dragPan: { isEnabled: () => panEnabled, enable() { panEnabled = true; }, disable() { panEnabled = false; } },
     unproject: ([x,y]) => ({ lng: x, lat: y }) },
   simplifyScreenPolygon: points => points,
-  setHypocenterAreaSelection() {}
+  setHypocenterAreaSelection(polygon) { context.hypocenterAreaPolygon = JSON.parse(JSON.stringify(polygon)); }
 });
 vm.runInContext(source.slice(start,end), context);
 function begin() {
@@ -34,6 +35,7 @@ function send(type, id, x=20, y=30, button=0, pointerType="mouse") {
   overlay.handlers[type]({ pointerId:id, pointerType, clientX:x, clientY:y, offsetX:999, offsetY:999, button, preventDefault() {} });
 }
 begin();
+assert.deepEqual(context.hypocenterAreaPolygon, [], 'starting a new stroke clears the previous map outline');
 send('pointerdown',1); send('pointermove',1,40,30);
 send('pointerdown',2,90,90); send('pointermove',2,95,95); send('pointercancel',2);
 assert.equal(overlay.removed,undefined); assert.equal(panEnabled,false);
@@ -124,12 +126,16 @@ const searches = [];
 const controller = vm.createContext({
   activeTab: 'earthquake', earthquakeView: 'distribution',
   earthquakeDistributionAreaDrawing: false, earthquakeDistribution3DEnabled: true,
+  earthquakeDistributionFilters: { areaPolygon: [] },
   weatherMap: {
     startHypocenterAreaSelection(callback) { complete = callback; return true; },
     cancelHypocenterAreaDrawing() { complete = undefined; }
   },
   saveOptionalLayerVisibility() {}, updateCurrentView() {},
-  updateEarthquakeDistributionFilters(filters) { searches.push(filters); },
+  updateEarthquakeDistributionFilters(filters) {
+    searches.push(filters);
+    controller.earthquakeDistributionFilters = filters;
+  },
   TABS: [{ id: 'earthquake' }], latestDataByTab: {},
   CustomEvent: class { constructor(type, options) { this.detail = options.detail; } },
   window: { dispatchEvent(event) { drawerStates.push(event.detail); } }
@@ -143,13 +149,35 @@ assert.deepEqual(drawerStates, ['peek', 'full']);
 assert.equal(searches.length, 1);
 assert.equal(controller.earthquakeDistributionAreaDrawing, false);
 controller.startEarthquakeDistributionAreaSearch();
+assert.equal(searches.length, 2);
+assert.equal(controller.earthquakeDistributionFilters.areaPolygon.length, 0, 'redrawing clears the old filter immediately');
 complete([]);
 assert.equal(drawerStates.at(-1), 'full');
-assert.equal(searches.length, 1, 'invalid selection must not replace the previous filter');
+assert.equal(searches.length, 2, 'invalid selection leaves the filter cleared');
 controller.startEarthquakeDistributionAreaSearch();
 controller.earthquakeView = 'history';
 const transitionCount = drawerStates.length;
 complete([[130, 30], [131, 30], [131, 31]]);
-assert.equal(searches.length, 1);
+assert.equal(searches.length, 2);
 assert.equal(drawerStates.length, transitionCount, 'late completion must not reopen another view');
 console.log('Distribution area search: drawer transitions, invalid selection and stale completion passed.');
+
+const archiveStart = appSource.indexOf('  function cancelEarthquakeArchiveAreaDrawing()');
+const archiveSearches = [];
+const archive = vm.createContext({
+  earlyAccessEnabled: true, activeTab: 'earthquake', earthquakeView: 'history',
+  earthquakeArchiveAreaDrawing: false, earthquakeArchiveFilters: { areaPolygon: areaFilter },
+  weatherMap: controller.weatherMap, window: controller.window, CustomEvent: controller.CustomEvent,
+  refreshEarthquakeArchive(filters) {
+    archiveSearches.push(JSON.parse(JSON.stringify(filters)));
+    archive.earthquakeArchiveFilters = filters;
+  }
+});
+vm.runInContext(appSource.slice(archiveStart, controllerStart), archive);
+archive.startEarthquakeArchiveAreaSearch({ minMagnitude: 3 });
+assert.deepEqual(archiveSearches, [{ areaPolygon: [], minMagnitude: 3 }]);
+const replacementArea = [[140, 38], [141, 38], [141, 39]];
+complete(replacementArea);
+assert.deepEqual(archiveSearches.at(-1), { areaPolygon: replacementArea, minMagnitude: 3, nearby: null });
+assert.equal(archive.earthquakeArchiveAreaDrawing, false);
+console.log('Archive area search: clear the old area and preserve other filters when redrawing.');
