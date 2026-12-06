@@ -5,6 +5,7 @@ import vm from "node:vm";
 import { yieldAfterPaint } from "../src/scheduling.js";
 import { CUSTOMIZATION_DEFAULTS } from "../src/preferences/customization.js";
 import { setupTsunamiObservationBarImages } from "../src/map/tsunamiObservationBars.js";
+import { supportsAmedasObservationBars } from "../src/map/amedasObservationBars.js";
 
 const keys = ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout", "document"];
 const originals = keys.map((key) => Object.getOwnPropertyDescriptor(globalThis, key));
@@ -187,7 +188,13 @@ const worldZoom = [];
 const renderCtx = vm.createContext({
   setupTsunamiObservationBarImages,
   customization: CUSTOMIZATION_DEFAULTS, syncMapInformation: noop,
-  map: { getSource: id => id === "shapes" ? shapeSource : sampleSource, getLayer: () => true, setLayoutProperty: (...args) => visibility.push(args) },
+  amedasBarLayer: { sync: () => false }, amedasFeatures: [], supportsAmedasObservationBars,
+  map: {
+    getSource: id => id === "shapes" ? shapeSource : sampleSource,
+    getLayer: () => true,
+    getLayoutProperty: (id, property) => visibility.findLast(([layer, key]) => layer === id && key === property)?.[2],
+    setLayoutProperty: (...args) => visibility.push(args)
+  },
   viewportFocus: { clear() {} }, EARTHQUAKE_SHAPE_SOURCE_ID: 'shapes', EARTHQUAKE_SHAPE_LAYERS: new Set(['sample-fill']),
   SAMPLE_SOURCE_ID: 'samples', SAMPLE_LAYERS: ['sample-fill'],
   HYPOCENTER_AREA_FILL_LAYER_ID: 'area-fill', HYPOCENTER_AREA_LINE_LAYER_ID: 'area-line',
