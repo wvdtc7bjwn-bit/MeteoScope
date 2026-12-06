@@ -60,7 +60,7 @@ import { applyLongPeriodColors } from "./earthquake/longPeriodGroundMotion.js";
 import { startClock } from "./ui/time.js";
 import { createCurrentLocationWeather } from "./ui/currentLocationWeather.js";
 import { setupClockDisplayMode } from "./ui/clockDisplayMode.js";
-import { fetchRadarTimes, findLatestRadarObservationIndex, findRadarObservationFrameIndexAtTime } from "./jma/radar.js";
+import { fetchRadarTimes, findAmedasRadarFrame, findLatestRadarObservationIndex, findRadarObservationFrameIndexAtTime } from "./jma/radar.js";
 import { selectTyphoonRadarFrame } from "./typhoonRadarOverlay.js";
 import { fetchLightningTimes, findLatestLightningObservationIndex } from "./jma/lightning.js";
 import { activateNearestWeatherDistributionFrame, activateWeatherDistributionFrame, fetchWeatherDistribution, getWeatherDistributionLabel, isWeatherDistributionMode } from "./jma/weatherDistribution.js";
@@ -120,7 +120,7 @@ import { openCommunityReportModal, setupCommunityReportModal } from "./ui/commun
 import { yieldToMainThread, yieldAfterPaint } from "./scheduling.js";
 import { waitForSegmentedArrival } from "./ui/segmentedPress.js";
 import { setupLongPressButton } from "./ui/longPressButton.js";
-import { setupEarthquakeLongPressHint } from "./ui/earthquakeLongPressHint.js";
+import { setupEarthquakeDoubleTapHint } from "./ui/earthquakeDoubleTapHint.js";
 import { setupMapUtilityMenu } from "./ui/mapUtilityMenu.js";
 import { setupClockShortcut } from "./ui/clockShortcut.js";
 import { getSocialSharePayload } from "./socialShareState.js";
@@ -457,6 +457,9 @@ export function createWeatherApp() {
   const weatherDistributionLoadedAtByMode = new Map();
   const weatherDistributionRequestsByMode = new Map();
   let weatherDistributionPlayTimer = null;
+  let amedasRadarOverlayEnabled = loadOptionalLayerVisibility("amedas-radar");
+  let amedasRadarOverlayLoading = false;
+  let amedasRadarOverlayLastAttempt = 0;
   let typhoonRadarOverlayEnabled = loadOptionalLayerVisibility("typhoon-radar");
   let typhoonRadarOverlayStatus = "idle";
   const adminNoticePush = createAdminNoticePush({
@@ -897,6 +900,7 @@ export function createWeatherApp() {
     if (customization.startup.tab === "previous") storeCustomizationValue(LAST_TAB_KEY, activeTab);
     if (activeTab !== "amedas") jmaTemperatureController.update({ enabled: false });
     syncSimulationButton();
+    syncAmedasRadarOverlayButton();
     syncTyphoonRadarOverlayButton();
     renderCommunityReportLayerToggle();
     weatherMap?.setCommunityReportsVisible(communityReportsVisible && isRainRadarActive());
@@ -1289,6 +1293,52 @@ if (layerId === "river") {
     focusSelectedTyphoon();
   }
 
+  function syncAmedasRadarOverlayButton(displayData) {
+    const button = document.getElementById("amedas-radar-overlay-button");
+    const status = document.getElementById("amedas-radar-overlay-status");
+    const visible = activeTab === "amedas";
+    const isEnglish = getCurrentLanguage() === "en";
+    button.hidden = !visible;
+    button.setAttribute("aria-checked", String(amedasRadarOverlayEnabled));
+    status.hidden = !visible || !amedasRadarOverlayEnabled || !displayData || Boolean(displayData.radarTileUrl);
+    const message = status.hidden ? "" : amedasRadarOverlayLoading
+      ? (isEnglish ? "Loading radar…" : "雨雲を読み込み中…")
+      : (isEnglish ? "Radar is unavailable for this observation time." : "この観測時刻の雨雲データはありません。");
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  async function refreshRadarOverlayFrames() {
+    const radarData = await loadTabData("radar");
+    latestDataByTab.radar = mergeRefreshedData("radar", latestDataByTab.radar, radarData);
+    tabDataLoadedAt.radar = Date.now();
+  }
+
+  async function refreshAmedasRadarOverlay(tab, displayData) {
+    if (!amedasRadarOverlayEnabled || !displayData.observationMapTime || displayData.radarTileUrl
+      || amedasRadarOverlayLoading || isTabDataFresh("radar")
+      || Date.now() - amedasRadarOverlayLastAttempt < TAB_DATA_TTL_MS.radar) return;
+
+    amedasRadarOverlayLoading = true;
+    amedasRadarOverlayLastAttempt = Date.now();
+    try {
+      await refreshRadarOverlayFrames();
+    } catch (error) {
+      console.warn("[MeteoScope] AMeDAS observation radar overlay failed", error);
+    } finally {
+      amedasRadarOverlayLoading = false;
+    }
+    if (activeTab === tab.id && amedasRadarOverlayEnabled) {
+      updateCurrentView(tab, latestDataByTab.amedas ?? {}, { deferPanel: true });
+    }
+  }
+
+  function toggleAmedasRadarOverlay() {
+    if (activeTab !== "amedas") return;
+    amedasRadarOverlayEnabled = !amedasRadarOverlayEnabled;
+    saveOptionalLayerVisibility("amedas-radar", amedasRadarOverlayEnabled);
+    updateCurrentView(TABS.find((tab) => tab.id === "amedas"), latestDataByTab.amedas ?? {});
+  }
+
   function getTyphoonRadarOverlaySelection(selectedTyphoon) {
     if (!typhoonRadarOverlayEnabled || !selectedTyphoon?.updatedAt) return null;
     return selectTyphoonRadarFrame(
@@ -1346,20 +1396,17 @@ if (layerId === "river") {
     button.hidden = !visible;
     document.getElementById("map-layer-toggle")?.classList.toggle("has-typhoon-radar", visible);
     button.disabled = overlay.status === "loading";
-    button.classList.toggle("active", overlay.visible);
     button.classList.toggle("is-loading", overlay.status === "loading");
     button.classList.toggle("is-unavailable", overlay.status === "unavailable");
-    button.setAttribute("aria-pressed", String(Boolean(overlay.enabled)));
-    button.setAttribute("aria-label", label);
+    button.setAttribute("aria-description", label);
+    button.setAttribute("aria-checked", String(overlay.enabled));
     button.title = label;
     button.dataset.radarTime = overlay.frameTime;
   }
 
   async function refreshTyphoonRadarOverlayData() {
     try {
-      const radarData = await loadTabData("radar");
-      latestDataByTab.radar = mergeRefreshedData("radar", latestDataByTab.radar, radarData);
-      tabDataLoadedAt.radar = Date.now();
+      await refreshRadarOverlayFrames();
       const selectedTyphoon = (latestDataByTab.typhoon?.typhoons ?? []).find((typhoon) =>
         String(typhoon.id) === String(activeTyphoonId)
       ) ?? latestDataByTab.typhoon?.typhoons?.[0];
@@ -1631,7 +1678,7 @@ if (layerId === "river") {
     button?.setAttribute("aria-label", earthquakeContentMode === "volcano" ? "火山情報" : "地震情報");
     button?.setAttribute(
       "aria-description",
-      earthquakeContentMode === "volcano" ? "長押しで地震情報へ切り替え" : "長押しで火山情報へ切り替え"
+      earthquakeContentMode === "volcano" ? "素早く2回タップで地震情報へ切り替え" : "素早く2回タップで火山情報へ切り替え"
     );
     weatherMap?.setActiveFaultVisible(earthquakeContentMode === "earthquake" && earthquakeActiveFaultVisible);
     weatherMap?.setPlateBoundaryVisible(earthquakeContentMode === "earthquake" && earthquakePlateBoundaryVisible);
@@ -2079,7 +2126,11 @@ if (layerId === "river") {
     });
     if (!started) return;
     earthquakeArchiveAreaDrawing = true;
-    updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
+    if (searchFilters.areaPolygon?.length) {
+      void refreshEarthquakeArchive({ ...searchFilters, areaPolygon: [] });
+    } else {
+      updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
+    }
     window.dispatchEvent(new CustomEvent("sidebar-drawer-state", { detail: "peek" }));
   }
 
@@ -2105,7 +2156,11 @@ if (layerId === "river") {
     });
     if (!started) return;
     earthquakeDistributionAreaDrawing = true;
-    updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
+    if (earthquakeDistributionFilters.areaPolygon?.length) {
+      updateEarthquakeDistributionFilters({ areaPolygon: [] });
+    } else {
+      updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
+    }
     window.dispatchEvent(new CustomEvent("sidebar-drawer-state", { detail: "peek" }));
   }
 
@@ -2436,6 +2491,10 @@ if (layerId === "river") {
     // but do not rebuild or replace the panel belonging to the active tab.
     if (!tab || tab.id !== activeTab) return;
     const displayData = buildDisplayData(tab, data);
+    if (tab.id === "amedas") {
+      void refreshAmedasRadarOverlay(tab, displayData);
+      syncAmedasRadarOverlayButton(displayData);
+    }
     syncTyphoonRadarOverlayButton(tab.id === "typhoon" ? displayData : null);
     if (tab.id === "radar") {
       displayData.weatherChartEnabled = weatherChartEnabled;
@@ -2570,9 +2629,15 @@ if (layerId === "river") {
 
   function buildDisplayData(tab, data = {}) {
     if (tab.id === "amedas") {
+      const observationMapTime = activeAmedasMetric === "snow" ? data.snowMapTime : data.mapTime;
+      const radarFrame = amedasRadarOverlayEnabled
+        ? findAmedasRadarFrame(latestDataByTab.radar?.frames ?? [], observationMapTime)
+        : null;
       return {
         ...applyAmedasPrecipitationPeriod(data, activeAmedasPrecipitationPeriod),
         latestTime: activeAmedasMetric === "snow" ? (data.snowLatestTime ?? "未取得") : data.latestTime,
+        observationMapTime,
+        radarTileUrl: radarFrame?.radarTileUrl ?? null,
         activeMetric: activeAmedasMetric
       };
     }
@@ -4780,12 +4845,13 @@ if (layerId === "river") {
       if (earlyAccessEnabled) eewClient?.start();
       syncEewWaveAnimation();
     });
-    tabControls = setupTabs({ onChange: selectTab, tabs: TABS });
     const earthquakeTabButton = document.querySelector('.tab-button[data-tab="earthquake"]');
-    const earthquakeLongPressHint = setupEarthquakeLongPressHint(earthquakeTabButton);
-    setupLongPressButton(earthquakeTabButton, {
-      onLongPress: () => {
-        earthquakeLongPressHint.dismiss();
+    const earthquakeDoubleTapHint = setupEarthquakeDoubleTapHint(earthquakeTabButton);
+    tabControls = setupTabs({
+      tabs: TABS,
+      onChange: selectTab,
+      onEarthquakeModeChange: () => {
+        earthquakeDoubleTapHint.dismiss();
         toggleEarthquakeContentMode();
       }
     });
@@ -4845,6 +4911,7 @@ if (layerId === "river") {
       onListExpansion: () => refreshWarningsView()
     });
     setupTyphoonSelector({ onChange: selectTyphoon });
+    document.getElementById("amedas-radar-overlay-button")?.addEventListener("click", toggleAmedasRadarOverlay);
     document.getElementById("typhoon-radar-overlay-button")
       ?.addEventListener("click", () => void toggleTyphoonRadarOverlay());
     setupEarthquakeSelector({
@@ -5036,7 +5103,7 @@ if (layerId === "river") {
       });
       void refreshEarlyAccess();
       onboarding.showFirstRun();
-      earthquakeLongPressHint.showFirstRun();
+      earthquakeDoubleTapHint.showFirstRun();
     };
     const legalConsent = setupLegalConsentModal({ onAccepted: startUserServices });
     setupSettingsModal({

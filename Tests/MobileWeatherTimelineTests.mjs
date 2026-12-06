@@ -14,7 +14,7 @@ const context = vm.createContext({ escapeHtml, localizeText: text => text, rende
   getWeatherDistributionLabel: () => "天気分布", buildMobileDockLoadingStatus: () => '<span>読み込み中</span>', parseJsonArray: text => JSON.parse(text || "[]") });
 vm.runInContext(panel.slice(panel.indexOf("function compactWeatherTimeLabel("), panel.indexOf("function syncWeatherTimelineActiveTick(")), context);
 vm.runInContext(panel.slice(panel.indexOf("function buildWeatherTimeTimelineMarkup("), panel.indexOf("function renderWeatherTimeTimeline(")), context);
-vm.runInContext(panel.slice(panel.indexOf("function buildRadarMobileContextMarkup("), panel.indexOf("function updateMobileRadarSliderProgress(")), context);
+vm.runInContext(panel.slice(panel.indexOf("function getActiveRadarOverlay("), panel.indexOf("function updateMobileRadarSliderProgress(")), context);
 const frames = [{ label: "2026/11/20 23:50" }, { label: "2026/11/21 00:00", isForecast: true }];
 const modes = [
   { radarPlaying: true },
@@ -23,8 +23,12 @@ const modes = [
   { weatherChartEnabled: true, weatherChartStatus: "ok", weatherChartPlaying: true, weatherChart: { frames: frames.map((frame, i) => ({ latestTime: frame.label, chartKind: i ? "forecast" : "analysis" })), activeFrameIndex: 1 } },
   { weatherChartSatellite: { enabled: true, status: "ok", frames: frames.map(frame => ({ observedAt: frame.label })), activeFrameIndex: 1, playing: true } }
 ];
-for (const state of modes) {
+const expectedModes = ["radar", "lightning", "weather-distribution", "weather-chart", "satellite"];
+for (const [index, state] of modes.entries()) {
   const markup = context.buildRadarMobileContextMarkup(frames, 1, "ok", state);
+  assert.equal(markup.match(/data-radar-overlay="([^"]+)"[^>]*aria-pressed="true" disabled/)?.[1], expectedModes[index]);
+  assert.deepEqual([...markup.matchAll(/data-radar-overlay="([^"]+)"/g)].map(match => match[1]),
+    ["radar", "weather-distribution", "weather-chart", "satellite", "lightning"]);
   assert.match(markup, /data-mobile-weather-date>11\/21</);
   assert.match(markup, /data-mobile-weather-time[^>]*>00:00</);
   assert.match(markup, /aria-valuetext="2026\/11\/21 00:00 · /);
@@ -33,6 +37,7 @@ for (const state of modes) {
   assert.match(markup, /data-mobile-weather-kind>/);
   assert.doesNotMatch(markup, /data-mobile-weather-tap-controls/);
 }
+assert.match(context.buildRadarOverlayButtons("weather-distribution"), /data-radar-overlay="weather-distribution" aria-label="天気分布予報" aria-pressed="true" disabled/);
 for (const state of [{}, { weatherChartSatellite: { enabled: true, status: "loading", frames: [] } }]) {
   const markup = context.buildRadarMobileContextMarkup([], 0, "loading", state);
   assert.equal((markup.match(/class="mobile-weather-control"[^>]* disabled/g) || []).length, 4);

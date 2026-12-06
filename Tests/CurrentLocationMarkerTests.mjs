@@ -99,6 +99,12 @@ async function testPlatformWiring() {
   assert.match(app, /setupLongPressButton\(document\.getElementById\("locate-button"\)/);
   assert.match(map, /setCurrentLocationVisible/);
   assert.match(map, /CURRENT_LOCATION_LAYER_IDS/);
+  assert.match(map, /const CURRENT_LOCATION_PITCH_PAINT = \{\s*"circle-pitch-alignment": "map",\s*"circle-pitch-scale": "map"/);
+  for (const id of ["current-location-halo", "current-location-dot"]) {
+    const layerStart = map.indexOf(`id: "${id}"`);
+    const layerEnd = map.indexOf("});", layerStart);
+    assert.match(map.slice(layerStart, layerEnd), /\.\.\.CURRENT_LOCATION_PITCH_PAINT/);
+  }
 }
 
 await testShortPress();

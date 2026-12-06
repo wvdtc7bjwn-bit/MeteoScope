@@ -1,6 +1,6 @@
 import { normalizeCustomization, cameraDuration } from "../preferences/customization.js";
 import { createMapInformationController } from "./mapInformation.js";
-import { RAIN_RADAR_ZOOM_LEVELS } from "./radarRasterLevels.js";
+import { LIGHTNING_RADAR_ZOOM_LEVELS, RAIN_RADAR_ZOOM_LEVELS } from "./radarRasterLevels.js";
 import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
 import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, createAmedasWindArrowImage, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
 import { AMEDAS_BAR_LABEL_LAYER_ID, AMEDAS_BAR_LAYER_ID, createAmedasObservationBarLayer, supportsAmedasObservationBars } from "./amedasObservationBars.js";
@@ -358,6 +358,10 @@ const MUNICIPALITY_FIX_SOURCE_ID = "jma-weather-warning-municipality-fixes";
 const PREFECTURE_SOURCE_ID = "japan-prefectures";
 const CURRENT_LOCATION_SOURCE_ID = "current-location";
 const CURRENT_LOCATION_LAYER_IDS = ["current-location-halo", "current-location-dot"];
+const CURRENT_LOCATION_PITCH_PAINT = {
+  "circle-pitch-alignment": "map",
+  "circle-pitch-scale": "map"
+};
 const COMMUNITY_REPORT_SOURCE_ID = "community-weather-reports";
 const COMMUNITY_REPORT_LAYERS = [
   "community-report-cluster",
@@ -403,6 +407,7 @@ const MAP_THEME_COLORS = {
     municipalityFill: "#3c3d40",
     municipalityLine: "#848a94",
     riverFloodLine: "#7998ad",
+    hypocenterAreaLine: "#f4f7fb",
     weatherIsobar: "rgba(246, 250, 255, 0.78)",
     weatherIsobarLabel: "rgba(246, 250, 255, 0.86)",
     weatherIsobarHalo: "rgba(5, 9, 20, 0.82)",
@@ -429,6 +434,7 @@ const MAP_THEME_COLORS = {
     municipalityFill: "#f8fafc",
     municipalityLine: "#788797",
     riverFloodLine: "#6087a0",
+    hypocenterAreaLine: "#23354a",
     weatherIsobar: "rgba(48, 66, 85, 0.82)",
     weatherIsobarLabel: "rgba(37, 55, 74, 0.92)",
     weatherIsobarHalo: "rgba(247, 251, 255, 0.9)",
@@ -1288,7 +1294,10 @@ export function createWeatherMap(elementId, options = {}) {
       mode === "radar" && satellite?.enabled && (satellite.area ?? "fd") === "fd",
       worldEarthquakeView || isDistantEarthquakeReport(recentEarthquake)
     );
-    if (mode !== "earthquake" || !["recent", "world"].includes(earthquakeMapView)
+    const followsEarthquakeFocus = ["recent", "world"].includes(earthquakeMapView)
+      || (earthquakeMapView === "history" && data?.historicalEarthquakeDetailVisible === true);
+    const leftEarthquakeHistory = previousView === "history" && earthquakeMapView !== "history";
+    if (mode !== "earthquake" || !followsEarthquakeFocus || leftEarthquakeHistory
       || data?.earthquakeContentMode === "volcano") viewportFocus.clear();
     if (mode === "earthquake" && data?.historicalEarthquakeDetailVisible === true) {
       hideMapInfo("earthquake-distribution");
@@ -1737,7 +1746,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       type: "line",
       source: HYPOCENTER_AREA_SOURCE_ID,
       paint: {
-        "line-color": "#43c8ff",
+        "line-color": MAP_THEME_COLORS[activeTheme].hypocenterAreaLine,
         "line-width": 2.5,
         "line-dasharray": [1.5, 1]
       }
@@ -2373,6 +2382,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       source: CURRENT_LOCATION_SOURCE_ID,
       layout: { visibility: currentLocationVisible ? "visible" : "none" },
       paint: {
+        ...CURRENT_LOCATION_PITCH_PAINT,
         "circle-radius": 17,
         "circle-color": "rgba(86, 183, 242, 0.18)",
         "circle-stroke-color": "rgba(216, 230, 247, 0.5)",
@@ -2386,6 +2396,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       source: CURRENT_LOCATION_SOURCE_ID,
       layout: { visibility: currentLocationVisible ? "visible" : "none" },
       paint: {
+        ...CURRENT_LOCATION_PITCH_PAINT,
         "circle-radius": 6,
         "circle-color": "#56b7f2",
         "circle-stroke-color": "#f8fbff",
@@ -3206,6 +3217,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function startHypocenterAreaSelection(onComplete) {
     if (!map) return false;
     cancelHypocenterAreaDrawing();
+    if (hypocenterAreaPolygon.length) setHypocenterAreaSelection([]);
     // Native wheel/touch zoom listeners live on the canvas container. Events
     // from this overlay must bubble there, just like events from the map canvas.
     const container = map.getCanvasContainer();
@@ -4147,6 +4159,7 @@ function applyMapTheme(map, theme) {
     [MUNICIPALITY_FIX_LINE_LAYER_ID, "line-color", colors.municipalityLine],
     ["japan-prefecture-line", "line-color", colors.municipalityLine],
     [RIVER_FLOOD_LINE_LAYER_ID, "line-color", buildRiverFloodLineColor(colors.riverFloodLine)],
+    [HYPOCENTER_AREA_LINE_LAYER_ID, "line-color", colors.hypocenterAreaLine],
     ["weather-chart-isobar-line", "line-color", colors.weatherIsobar],
     ["weather-chart-isobar-label", "text-color", colors.weatherIsobarLabel],
     ["weather-chart-isobar-label", "text-halo-color", colors.weatherIsobarHalo],
@@ -4182,7 +4195,9 @@ function applyMapTheme(map, theme) {
   if (map.getLayer("sample-volcano")) {
     map.setLayoutProperty("sample-volcano", "icon-size", buildVolcanoIconSizeExpression(theme));
   }
-  map.getContainer().dataset.theme = theme;
+  const container = map.getContainer();
+  container.dataset.theme = theme;
+  container.style.setProperty("--hypocenter-area-line", colors.hypocenterAreaLine);
   map.triggerRepaint();
 }
 
@@ -4872,7 +4887,8 @@ function updateRadarLayer(map, mode, data = {}) {
     && !data?.weatherDistributionMode;
   const typhoonBulletinRadarVisible = mode === "typhoon"
     && data?.typhoonRadarOverlay?.visible === true;
-  const shouldShow = (radarTabVisible || typhoonBulletinRadarVisible)
+  const amedasObservationRadarVisible = mode === "amedas" && Boolean(data?.radarTileUrl);
+  const shouldShow = (radarTabVisible || typhoonBulletinRadarVisible || amedasObservationRadarVisible)
     && Boolean(data?.radarTileUrl);
   let renderer = rainRadarRenderers.get(map);
   if (!renderer && shouldShow) {
@@ -4887,7 +4903,7 @@ function updateRadarLayer(map, mode, data = {}) {
     visible: shouldShow,
     tileUrl: data?.radarTileUrl,
     nextTileUrl: radarTabVisible ? data?.radarNextTileUrl : null,
-    opacity: typhoonBulletinRadarVisible ? 0.78 : 0.9
+    opacity: amedasObservationRadarVisible ? 0.62 : (typhoonBulletinRadarVisible ? 0.78 : 0.9)
   });
 }
 
@@ -5028,7 +5044,8 @@ function updateLightningLayer(map, mode, data = {}) {
     tileUrl: data?.lightningTileUrl,
     sourcePrefix: LIGHTNING_SOURCE_PREFIX,
     layerPrefix: LIGHTNING_LAYER_PREFIX,
-    opacity: 0.92
+    opacity: 0.92,
+    zoomLevels: LIGHTNING_RADAR_ZOOM_LEVELS
   });
 }
 
@@ -5115,7 +5132,7 @@ function updateNowcastRasterLayer(map, {
   zoomLevels = RADAR_ZOOM_LEVELS
 }) {
   if (!shouldShow || !tileUrl) {
-    setNowcastRasterVisible(map, layerPrefix, false);
+    setNowcastRasterVisible(map, layerPrefix, false, zoomLevels);
     return;
   }
 
@@ -5124,11 +5141,11 @@ function updateNowcastRasterLayer(map, {
   const expectedTileUrl = getRadarTileUrl(tileUrl, firstLevel);
   const currentSource = map.getSource(sourceId);
   if (currentSource && currentSource.tiles?.[0] === expectedTileUrl) {
-    setNowcastRasterVisible(map, layerPrefix, true);
+    setNowcastRasterVisible(map, layerPrefix, true, zoomLevels);
     return;
   }
 
-  removeNowcastRasterLayer(map, sourcePrefix, layerPrefix);
+  removeNowcastRasterLayer(map, sourcePrefix, layerPrefix, zoomLevels);
   zoomLevels.forEach((level) => {
     const { z, minzoom, maxzoom } = level;
     const levelSourceId = getNowcastSourceId(sourcePrefix, level.id);
@@ -5157,8 +5174,8 @@ function updateNowcastRasterLayer(map, {
   });
 }
 
-function setNowcastRasterVisible(map, layerPrefix, isVisible) {
-  RADAR_ZOOM_LEVELS.forEach(({ id }) => {
+function setNowcastRasterVisible(map, layerPrefix, isVisible, zoomLevels = RADAR_ZOOM_LEVELS) {
+  zoomLevels.forEach(({ id }) => {
     const layerId = getNowcastLayerId(layerPrefix, id);
     if (map?.getLayer(layerId)) {
       map.setLayoutProperty(layerId, "visibility", isVisible ? "visible" : "none");
@@ -5166,12 +5183,10 @@ function setNowcastRasterVisible(map, layerPrefix, isVisible) {
   });
 }
 
-function removeNowcastRasterLayer(map, sourcePrefix, layerPrefix) {
-  [...RADAR_ZOOM_LEVELS].reverse().forEach(({ id }) => {
+function removeNowcastRasterLayer(map, sourcePrefix, layerPrefix, zoomLevels) {
+  [...zoomLevels].reverse().forEach(({ id }) => {
     const layerId = getNowcastLayerId(layerPrefix, id);
     if (map.getLayer(layerId)) map.removeLayer(layerId);
-  });
-  [...RADAR_ZOOM_LEVELS].reverse().forEach(({ id }) => {
     const sourceId = getNowcastSourceId(sourcePrefix, id);
     if (map.getSource(sourceId)) map.removeSource(sourceId);
   });
