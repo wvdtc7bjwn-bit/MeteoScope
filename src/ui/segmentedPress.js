@@ -293,7 +293,9 @@ export function setupSegmentedPressFeedback(doc = document) {
     const steps = Math.abs(destination - from);
     const indicator = from >= 0 && destination >= 0 && steps > 1
       ? view.getComputedStyle(element, indicatorPseudo(element)) : null;
-    const duration = parseFloat(indicator?.getPropertyValue("--segmented-slide-duration"))
+    const slideDuration = indicator?.getPropertyValue("--segmented-slide-duration").trim() ?? "";
+    const millisecondsPerUnit = slideDuration.endsWith("s") && !slideDuration.endsWith("ms") ? 1000 : 1;
+    const duration = parseFloat(slideDuration) * millisecondsPerUnit
       + EXTRA_TRAVEL_MS_PER_SEGMENT * (steps - 1)
       + (element.id === "main-tabs" ? MAIN_TAB_TRAVEL_EXTRA_MS : 0);
     const origin = indicator?.translate;
