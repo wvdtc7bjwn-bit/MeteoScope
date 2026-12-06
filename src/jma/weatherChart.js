@@ -1,4 +1,5 @@
 import { JMA_ENDPOINTS } from "../config.js";
+import { yieldToMainThread } from "../scheduling.js";
 import { fetchText, parseJmaTime } from "./jmaClient.js";
 
 const WEATHER_CHART_TTL_MS = 10 * 60 * 1000;
@@ -23,11 +24,11 @@ const EMPTY_FEATURE_COLLECTION = Object.freeze({
 export async function fetchWeatherChart(options = {}) {
   const extendedHistory = Boolean(options.extendedHistory);
   const feedXml = await fetchWeatherChartFeedText();
-  const feedDoc = parseXml(feedXml);
+  const feedDoc = await parseWeatherChartDocument(feedXml, options.beforeParse);
   const entries = findWeatherChartEntries(feedDoc, { extendedHistory });
   if (!entries.length) throw new Error("Weather chart XML entry not found");
 
-  const frames = (await mapWithConcurrency(entries, WEATHER_CHART_FETCH_CONCURRENCY, (entry) => fetchWeatherChartFrame(entry).catch((error) => {
+  const frames = (await mapWithConcurrency(entries, WEATHER_CHART_FETCH_CONCURRENCY, (entry) => fetchWeatherChartFrame(entry, options.beforeParse).catch((error) => {
     console.warn("[MeteoScope] weather chart frame load failed", entry.url, error);
     return null;
   })))
@@ -79,9 +80,18 @@ export function activateWeatherChartFrame(weatherChart, index = 0) {
   };
 }
 
-async function fetchWeatherChartFrame(entry) {
+async function parseWeatherChartDocument(xml, beforeParse) {
+  // Cached frame requests can finish together. Leave a turn between decodes
+  // so a new press is seen before starting the next piece of XML work.
+  await yieldToMainThread();
+  const pending = beforeParse?.();
+  if (pending) await pending;
+  return parseXml(xml);
+}
+
+async function fetchWeatherChartFrame(entry, beforeParse) {
   const chartXml = await fetchText(entry.url, { ttlMs: WEATHER_CHART_TTL_MS });
-  const chartDoc = parseXml(chartXml);
+  const chartDoc = await parseWeatherChartDocument(chartXml, beforeParse);
   const parsed = parseWeatherChartXml(chartDoc);
   return {
     ...parsed,

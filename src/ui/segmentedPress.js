@@ -202,7 +202,13 @@ export function setupSegmentedPressFeedback(doc = document) {
         }
         highlightTravelButton(motion, motion.buttons[closest]);
       }
-      motion.lens?.paintTravel(indicator, offset);
+      try {
+        motion.lens?.paintTravel(indicator, offset);
+      } catch {
+        // The CSS indicator can finish the slide if a filter repaint fails.
+        motion.lens?.destroy();
+        motion.lens = null;
+      }
       motion.frame = view.requestAnimationFrame(paintTravel);
     };
     paintTravel();
