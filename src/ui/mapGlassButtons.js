@@ -1,5 +1,5 @@
 import { alongRimMap, GLASS } from "../vendor/glisse/button.ts";
-import { createBackdropLens, fitBackdropLens, shapeOf } from "../vendor/glisse/lens.ts";
+import { boxUnits, createBackdropLens, fitBackdropLens, shapeOf } from "../vendor/glisse/lens.ts";
 import { setupGlassButtonPull } from "./glassButtonPull.js";
 
 const glassSelector = "[data-map-glass-control]";
@@ -25,27 +25,32 @@ function rimImage(shape, shine, density) {
   return image;
 }
 
-export function setupMapGlassButtons() {
+export function setupMapGlassButtons(weatherMap) {
   const controls = [...document.querySelectorAll(glassSelector)];
   if (!controls.length) return;
   controls.forEach(setupGlassButtonPull);
   const css = document.documentElement;
   const reduction = matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more)");
   const refracts = /Chrom(?:e|ium)\//.test(navigator.userAgent);
+  const refractsMap = boxUnits();
   const fitted = new WeakMap();
-  const panels = refracts ? [...document.querySelectorAll("#main-tabs, #mobile-context-dock")] : [];
+  const panels = refracts || refractsMap ? [...document.querySelectorAll("#main-tabs, #mobile-context-dock")] : [];
   const panelLenses = new Map();
   let frame = 0;
   let panelFitTimer;
+  let refreshMapRefraction;
+
+  const glassEnabled = () => !document.hidden && !reduction.matches && css.dataset.surfaceAppearance !== "opaque";
+  const panelEnabled = () => glassEnabled() && css.dataset.surfaceAppearance !== "translucent";
+  // An expanded menu uses its own frost. Fit the rim when its circular trigger settles.
+  const controlEnabled = (control) => (control.tagName !== "SECTION" || control.classList.contains("collapsed")) &&
+    !control.getAnimations?.().some((motion) => ["width", "max-height", "border-radius"].includes(motion.transitionProperty));
 
   const paint = () => {
     frame = 0;
-    if (document.hidden || reduction.matches || css.dataset.surfaceAppearance === "opaque") return;
+    if (!glassEnabled()) return;
     for (const control of controls) {
-      // The expanded panel has its own frost. Fit the optical rim once the
-      // circular trigger has returned to its final size.
-      if (control.tagName === "SECTION" && !control.classList.contains("collapsed")) continue;
-      if (control.getAnimations?.().some((motion) => ["width", "max-height", "border-radius"].includes(motion.transitionProperty))) continue;
+      if (!controlEnabled(control)) continue;
       const style = getComputedStyle(control);
       const shape = shapeOf(control, style);
       if (!shape) continue;
@@ -74,10 +79,9 @@ export function setupMapGlassButtons() {
   };
 
   function schedulePanelFit() {
-    if (!panels.length) return;
+    if (!refracts || !panels.length) return;
     clearTimeout(panelFitTimer);
-    const appearance = css.dataset.surfaceAppearance;
-    if (document.hidden || reduction.matches || appearance === "opaque" || appearance === "translucent") return;
+    if (!panelEnabled()) return;
 
     // Refitting the two larger displacement maps can wait until the layout settles.
     panelFitTimer = setTimeout(() => {
@@ -98,6 +102,7 @@ export function setupMapGlassButtons() {
   const refresh = () => {
     schedule();
     schedulePanelFit();
+    refreshMapRefraction?.();
   };
   const observer = new MutationObserver(refresh);
   observer.observe(css, { attributes: true, attributeFilter: ["data-theme", "data-surface-appearance", "style"] });
@@ -105,6 +110,7 @@ export function setupMapGlassButtons() {
     const resize = new ResizeObserver((entries) => {
       if (entries.some(({ target }) => panels.includes(target))) schedulePanelFit();
       if (entries.some(({ target }) => !panels.includes(target))) schedule();
+      refreshMapRefraction?.();
     });
     controls.forEach((control) => resize.observe(control));
     panels.forEach((panel) => resize.observe(panel));
@@ -113,5 +119,14 @@ export function setupMapGlassButtons() {
   reduction.addEventListener?.("change", refresh);
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("resize", schedulePanelFit);
+  if (refractsMap) {
+    const surfaces = [
+      ...controls.map((element) => ({ element, optics: mapButtonOptics, isEnabled: () => controlEnabled(element) })),
+      ...panels.map((element) => ({ element, optics: panelOptics, isEnabled: panelEnabled }))
+    ];
+    void weatherMap.enableGlassRefraction(surfaces, glassEnabled).then((invalidate) => {
+      refreshMapRefraction = invalidate;
+    }).catch((error) => console.warn("[MeteoScope] WebKit map glass unavailable", error));
+  }
   refresh();
 }

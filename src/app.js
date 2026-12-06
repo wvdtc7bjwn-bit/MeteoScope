@@ -4702,7 +4702,7 @@ if (layerId === "river") {
     }
     requestAnimationFrame(() => weatherMap?.resize());
     const prepareMapGlass = () => {
-      void import("./ui/mapGlassButtons.js").then(({ setupMapGlassButtons }) => setupMapGlassButtons()).catch((error) => {
+      void import("./ui/mapGlassButtons.js").then(({ setupMapGlassButtons }) => setupMapGlassButtons(weatherMap)).catch((error) => {
         console.warn("[MeteoScope] map glass unavailable", error);
       });
     };
