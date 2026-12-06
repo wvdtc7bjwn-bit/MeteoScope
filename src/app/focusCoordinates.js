@@ -45,25 +45,6 @@ function collectTyphoonStormWarningShapeCoordinates(shape) {
   ];
 }
 
-function buildWorldTyphoonFocusCoordinates(displayData = {}) {
-  const hasSelectedTargets = (displayData.selectedWorldForecastTargetKeys ?? []).length > 0;
-  return (displayData.worldForecastLayers ?? []).flatMap((layer) => {
-    const primarySystemId = String(layer.system?.id ?? "");
-    const positions = hasSelectedTargets || !primarySystemId
-      ? (layer.forecastPositions ?? [])
-      : (layer.forecastPositions ?? []).filter(({ system }) => (
-        String(system?.id ?? "") === primarySystemId
-      ));
-    return positions
-      .map(({ position }) => position?.coordinates)
-      .filter((point) => (
-        Array.isArray(point)
-        && point.length === 2
-        && point.every((value) => Number.isFinite(value))
-      ));
-  });
-}
-
 // Include nearby painted areas, with a limit on how far an area can expand
 // the viewport beyond the observations and epicenter.
 const EARTHQUAKE_AREA_FOCUS_MARGIN_KM = 50;
@@ -174,7 +155,6 @@ function expandCircleBounds(center, radiusKm) {
 
 export {
   buildTyphoonFocusCoordinates,
-  buildWorldTyphoonFocusCoordinates,
   buildEarthquakeFocusCoordinates,
   buildTsunamiFocusCoordinates
 };

@@ -630,32 +630,6 @@ html[data-theme="light"] .warning-modal-close:is(:hover, :focus-visible) {
   background: rgba(255, 255, 255, 0.92);
 }
 
-html[data-theme="light"] .world-typhoon-target-options {
-  border-color: rgba(67, 101, 139, 0.2);
-  color: #17304d;
-  background: rgba(245, 249, 253, 0.38);
-}
-
-html[data-theme="light"] .world-typhoon-target-option {
-  border-bottom-color: rgba(67, 101, 139, 0.14);
-  color: #17304d;
-}
-
-html[data-theme="light"] .world-typhoon-target-option:is(:hover, :focus-visible) {
-  background: transparent;
-}
-
-html[data-theme="light"] .world-typhoon-target-option.is-selected {
-  background: transparent;
-}
-
-html[data-theme="light"] :is(
-  .world-typhoon-target-group h3,
-  .world-typhoon-target-option-copy small
-) {
-  color: #58718a;
-}
-
 html[data-theme="light"] .warning-modal-head span {
   color: #55708c;
 }
@@ -975,7 +949,7 @@ html[data-theme="light"] #map-attribution {
   background: rgba(247, 251, 255, 0.78);
 }
 
-html[data-theme="light"] :is(.map-legend, .map-locate-button, .map-community-report-button, .map-world-typhoon-target-button, .map-kikikuru-tabs) {
+html[data-theme="light"] :is(.map-legend, .map-locate-button, .map-community-report-button, .map-kikikuru-tabs) {
   border-color: rgba(67, 91, 118, 0.2);
   color: #1b2d43;
   background: rgba(250, 253, 255, 0.8);
@@ -986,7 +960,7 @@ html[data-theme="light"] .map-locate-button::before {
   background: #243d58;
 }
 
-html[data-theme="light"] :is(.map-community-report-button, .map-world-typhoon-target-button)::before {
+html[data-theme="light"] :is(.map-community-report-button)::before {
   background: #243d58;
 }
 
@@ -994,10 +968,6 @@ html[data-theme="light"] .legend-item {
   border-color: rgba(65, 89, 116, 0.12);
   color: #2c4056;
   background: rgba(226, 235, 244, 0.74);
-}
-
-html[data-theme="light"] .legend-world-typhoon-note {
-  color: #536b84;
 }
 
 html[data-theme="light"] #main-tabs {

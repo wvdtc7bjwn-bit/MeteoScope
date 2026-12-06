@@ -64,7 +64,6 @@ const cases = new Map([
     "Observations are preliminary and may include anomalies caused by equipment or communication conditions."
   ],
   ["収録90日間の日別総地震回数", "Daily earthquake count for 90 recorded days"],
-  ["各国予想・6モデル・発達候補30件", "Global forecasts · 6 models · 30 development candidates"],
   ["伊豆諸島北部", "Northern Izu Islands"],
   ["管理者", "Administrator"],
   ["会津", "Aizu"],
