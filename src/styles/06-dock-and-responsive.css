@@ -933,7 +933,6 @@
 
   .mobile-dock-earthquake-summary-viewport {
     position: relative;
-    top: 3.1667px;
     width: calc(100% + 36px);
     min-width: 0;
     height: 99px;
@@ -996,7 +995,7 @@
   .mobile-context-dock > .mobile-dock-summary-dots {
     position: absolute;
     right: 84px;
-    bottom: 11px;
+    bottom: 3px;
     display: flex;
     gap: 3px;
     pointer-events: auto;
