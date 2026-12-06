@@ -3,6 +3,7 @@ import { createMapInformationController } from "./mapInformation.js";
 import { RAIN_RADAR_ZOOM_LEVELS } from "./radarRasterLevels.js";
 import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
 import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, createAmedasWindArrowImage, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
+import { AMEDAS_BAR_LABEL_LAYER_ID, AMEDAS_BAR_LAYER_ID, createAmedasObservationBarLayer, supportsAmedasObservationBars } from "./amedasObservationBars.js";
 import { getObservationColorScheme } from "../preferences/observationColors.js";
 import { getSkiResortFeatureAt, SKI_RESORT_MAX_ZOOM, syncSkiResortLayer } from "./skiResortLayer.js";
 import { HIMAWARI_AREAS, HIMAWARI_SUBSATELLITE_POINT } from "../jma/himawariSatellite.js";
@@ -174,8 +175,8 @@ const TIDE_STATION_HIT_LAYER_ID = "sample-tide-station-hit";
 const WORLD_EARTHQUAKE_SELECTION_LAYER_ID = "sample-world-earthquake-selection";
 const TSUNAMI_OBSERVATION_LAYERS = [TSUNAMI_POINT_LAYER_ID, TSUNAMI_OBSERVATION_BAR_LAYER_ID];
 const COASTAL_OBSERVATION_LAYERS = [TIDE_STATION_HIT_LAYER_ID, ...TSUNAMI_OBSERVATION_LAYERS];
-const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", TSUNAMI_COAST_LINE_LAYER_ID, "sample-line-dashed", "sample-circle", WORLD_EARTHQUAKE_SELECTION_LAYER_ID, ...COASTAL_OBSERVATION_LAYERS, "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label", "sample-label"];
-const AMEDAS_INTERACTIVE_LAYERS = ["sample-circle", "sample-wind-arrow", AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, "sample-amedas-value", "sample-label"];
+const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", TSUNAMI_COAST_LINE_LAYER_ID, "sample-line-dashed", "sample-circle", WORLD_EARTHQUAKE_SELECTION_LAYER_ID, ...COASTAL_OBSERVATION_LAYERS, "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label"];
+const AMEDAS_INTERACTIVE_LAYERS = ["sample-circle", "sample-wind-arrow", AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, "sample-amedas-value", "sample-label", AMEDAS_BAR_LAYER_ID, AMEDAS_BAR_LABEL_LAYER_ID];
 const AMEDAS_VALUE_FILTER = ["all",
   ["==", ["geometry-type"], "Point"],
   ["==", ["get", "markerType"], "amedas"],
@@ -489,6 +490,8 @@ export function createWeatherMap(elementId, options = {}) {
     onCapabilityChange: () => setEmergencyEarthquakeWarnings(eewMapEvents)
   });
   let sampleDataMode = null;
+  const amedasBarLayer = createAmedasObservationBarLayer();
+  let amedasFeatures = EMPTY_GEOJSON.features;
   let recentEarthquakeCollectionCache = null;
   let worldEarthquakeColorTimer = 0;
   let worldEarthquakeNextColorChange = 0;
@@ -603,6 +606,9 @@ export function createWeatherMap(elementId, options = {}) {
     });
     map.on("move", satelliteSky.render);
     map.on("resize", satelliteSky.render);
+    map.on("pitch", syncAmedasCameraPresentation);
+    map.on("zoom", syncAmedasCameraPresentation);
+    map.on("zoomend", syncAmedasCameraPresentation);
     map.touchZoomRotate.enableRotation();
     map.on("movestart", event => {
       baseMapTiles?.cancelPrefetch();
@@ -1337,6 +1343,7 @@ export function createWeatherMap(elementId, options = {}) {
         setGeoJsonSourceData(map.getSource(EARTHQUAKE_SHAPE_SOURCE_ID), parts.shapes);
         setGeoJsonSourceData(source, parts.points);
       } else {
+        amedasFeatures = collection.features;
         setupAmedasValueMarkerImages(map, collection.features);
         setGeoJsonSourceData(source, collection);
       }
@@ -2039,6 +2046,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       }
     });
 
+    amedasBarLayer.setup(map, SAMPLE_SOURCE_ID);
     map.addLayer({
       id: AMEDAS_DOT_LAYER_ID,
       type: "circle",
@@ -2322,22 +2330,21 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       }
     });
 
-    AMEDAS_INTERACTIVE_LAYERS.forEach((layerId) => {
-      map.on("mouseenter", layerId, () => {
-        if (activeMode === "amedas") map.getCanvas().style.cursor = "pointer";
-      });
-      map.on("mouseleave", layerId, () => {
-        if (activeMode === "amedas") map.getCanvas().style.cursor = "";
-      });
-      map.on("click", layerId, (event) => {
-        if (activeMode !== "amedas" || !isAmedasMarkerLayerActive(map, layerId)) return;
-        if (skiResortsVisible && getSkiResortFeatureAt(map, event.point)) return;
-        const stationId = event.features?.[0]?.properties?.stationId;
-        if (!stationId) return;
-        window.dispatchEvent(new CustomEvent("amedas-station-select", {
-          detail: { stationId }
-        }));
-      });
+    map.on("mouseenter", AMEDAS_INTERACTIVE_LAYERS, () => {
+      if (activeMode === "amedas") map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", AMEDAS_INTERACTIVE_LAYERS, () => {
+      if (activeMode === "amedas") map.getCanvas().style.cursor = "";
+    });
+    map.on("click", AMEDAS_INTERACTIVE_LAYERS, (event) => {
+      if (activeMode !== "amedas" || (skiResortsVisible && getSkiResortFeatureAt(map, event.point))) return;
+      const station = event.features?.find((feature) =>
+        feature.properties?.stationId && isAmedasMarkerLayerActive(map, feature.layer.id)
+      );
+      if (!station) return;
+      window.dispatchEvent(new CustomEvent("amedas-station-select", {
+        detail: { stationId: station.properties.stationId }
+      }));
     });
 
     addWeatherChartLayers(map);
@@ -3426,12 +3433,36 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       && !(activeMode === "earthquake" && activeEews.length > 0);
     SAMPLE_LAYERS.forEach((layerId) => {
       if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility",
-        visible && (layerId !== "sample-label" || activeMode !== "amedas" || customization.information.stationNames)
-          && (!EARTHQUAKE_SHAPE_LAYERS.has(layerId) || activeMode === "earthquake") ? "visible" : "none");
+        visible && (!EARTHQUAKE_SHAPE_LAYERS.has(layerId) || activeMode === "earthquake") ? "visible" : "none");
     });
-    syncAmedasValueMarkerVisibility(map, visible && activeMode === "amedas", customization.information.stationValues);
+    syncSamplePointPresentation(visible);
     syncTsunamiCoastBlink();
     syncMapInformation();
+  }
+
+  function syncAmedasCameraPresentation(event) {
+    if (activeMode === "amedas" && sampleDataMode === "amedas"
+      && supportsAmedasObservationBars(lastRenderedData?.activeMetric)) {
+      syncSamplePointPresentation(true, event.type === "zoomend");
+    }
+  }
+
+  function syncSamplePointPresentation(visible, settleWidth = true) {
+    const amedasVisible = visible && activeMode === "amedas";
+    const { stationNames, stationValues, markerScale } = customization.information;
+    const barsVisible = amedasBarLayer.sync(map, amedasFeatures, {
+      eligible: amedasVisible && supportsAmedasObservationBars(lastRenderedData?.activeMetric),
+      stationNames,
+      stationValues,
+      markerScale,
+      settleWidth
+    });
+    syncAmedasValueMarkerVisibility(map, amedasVisible && !barsVisible, stationValues);
+    const showLabels = visible && (!amedasVisible || (stationNames && !barsVisible));
+    const labelVisibility = showLabels ? "visible" : "none";
+    if (map.getLayer("sample-label") && map.getLayoutProperty("sample-label", "visibility") !== labelVisibility) {
+      map.setLayoutProperty("sample-label", "visibility", labelVisibility);
+    }
   }
 
   function syncEewVisibility() {
@@ -5543,6 +5574,7 @@ function setGeoJsonSourceData(source, data) {
 
 function createAmedasFeatures(data) {
   const metric = AMEDAS_METRICS.find((item) => item.id === data?.activeMetric) ?? AMEDAS_METRICS[0];
+  const usesBars = supportsAmedasObservationBars(metric.id);
   return (data?.points ?? []).flatMap((point) => {
     const value = point.values?.[metric.id];
     if (!Number.isFinite(value)) return [];
@@ -5573,6 +5605,7 @@ function createAmedasFeatures(data) {
         amedasValueLabel: isWind ? "" : valueLabel,
         amedasMarkerImage: isWind ? "" : getAmedasValueMarkerId(valueLabel, color, textColor),
         amedasTextColor: textColor,
+        ...(usesBars ? { amedasBarValue: value, amedasBarUnit: metric.unit } : {}),
         popup: buildAmedasPopup(point, metric, value, data?.latestTime)
       }
     }];
