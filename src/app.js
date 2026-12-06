@@ -7,7 +7,6 @@ import { getAutoTemperatureFallbackReason, selectAutoTemperature } from "./locat
 import { loadTemperatureEstimationEnabled, saveTemperatureEstimationEnabled } from "./location/temperatureEstimationPolicy.js";
 import {
   buildTyphoonFocusCoordinates,
-  buildWorldTyphoonFocusCoordinates,
   buildEarthquakeFocusCoordinates,
   buildTsunamiFocusCoordinates
 } from "./app/focusCoordinates.js";
@@ -31,10 +30,10 @@ import {
 import { createEewAutoFocus } from "./eew/eewAutoFocus.js";
 import { loadEarthquakeHistoryRecentEnabled, saveEarthquakeHistoryRecentEnabled } from "./preferences/earthquakeHistory.js";
 import { fetchRecentEarthquakeDetail } from "./jma/earthquakeRecent.js";
-import { AMEDAS_METRICS, AUTO_REFRESH_INTERVAL_MS, AUTO_REFRESH_RESUME_THROTTLE_MS, EARTHQUAKE_REFRESH_INTERVAL_MS, KIKIKURU_LAYER_OPTIONS, MAP_DATA_ENDPOINTS, TABS, WORLD_TYPHOON_DATA_REFRESH_INTERVAL_MS } from "./config.js";
+import { AMEDAS_METRICS, AUTO_REFRESH_INTERVAL_MS, AUTO_REFRESH_RESUME_THROTTLE_MS, EARTHQUAKE_REFRESH_INTERVAL_MS, KIKIKURU_LAYER_OPTIONS, MAP_DATA_ENDPOINTS, TABS } from "./config.js";
 import { createWeatherMap } from "./map/weatherMap.js";
 import { setupTabs } from "./ui/tabs.js";
-import { setupAmedasDailyChartToggle, setupAmedasSummaryControls, setupAmedasPrecipitationPeriods, setupAmedasRankingToggle, setupAmedasSubTabs, setupEarthquakeSelector, setupKikikuruLayerToggles, setupMobileDockSegmentedControls, setupMobileEarthquakeSummarySwipe, showMobileEarthquakeSummaryPage, setupMobileWeatherTimelineControls, setupRadarControls, setupRadarOverlayToggle, setupTideObservationControls, setupTyphoonForecastModeControls, setupTyphoonSelector, setupWarningAreaSelection, setupWeatherChartControls, updateLeftPanel } from "./ui/leftPanel.js";
+import { setupAmedasDailyChartToggle, setupAmedasSummaryControls, setupAmedasPrecipitationPeriods, setupAmedasRankingToggle, setupAmedasSubTabs, setupEarthquakeSelector, setupKikikuruLayerToggles, setupMobileDockSegmentedControls, setupMobileEarthquakeSummarySwipe, showMobileEarthquakeSummaryPage, setupMobileWeatherTimelineControls, setupRadarControls, setupRadarOverlayToggle, setupTideObservationControls, setupTyphoonSelector, setupWarningAreaSelection, setupWeatherChartControls, updateLeftPanel } from "./ui/leftPanel.js";
 import { applyAmedasPrecipitationPeriod, normalizeAmedasPrecipitationPeriod } from "./amedasPrecipitationPeriod.js";
 import { fetchWorldEarthquakes, WORLD_EARTHQUAKE_REFRESH_MS } from "./earthquake/worldEarthquakes.js";
 import { closeLegendToggle, setupLegendToggle } from "./ui/legendToggle.js";
@@ -69,14 +68,6 @@ import { fetchAmedasChartSeries, fetchAmedasLatestTime } from "./jma/amedas.js";
 import { loadAmedasChartDisplay, saveAmedasChartDisplay } from "./preferences/amedasChart.js";
 import { fetchEarlyWarningData, fetchWarningDetails, fetchWarningMap } from "./jma/warnings.js";
 import { fetchTyphoonList } from "./jma/typhoon.js";
-import {
-  buildWorldTyphoonTimeline,
-  fetchWorldTyphoonForecast,
-  formatWorldTyphoonSystemLabel,
-  getWorldTyphoonModel,
-  selectWorldTyphoonForecastPositions,
-  selectWorldTyphoonSystem
-} from "./worldTyphoon.js";
 import {
   EARTHQUAKE_HISTORY_INITIAL_VISIBLE_COUNT,
   EARTHQUAKE_HISTORY_LOAD_MORE_COUNT,
@@ -126,7 +117,6 @@ import { createMapStartupRecovery } from "./mapStartupRecovery.js";
 import { fetchEarlyAccessActiveFaultSegments, validateEarlyAccess } from "./ui/earlyAccess.js";
 import { CommunityReportClient } from "./domain/communityReportClient.js";
 import { openCommunityReportModal, setupCommunityReportModal } from "./ui/communityReportModal.js";
-import { setupWorldTyphoonTargetModal, updateWorldTyphoonTargetPicker } from "./ui/worldTyphoonTargetModal.js";
 import { yieldToMainThread, yieldAfterPaint } from "./scheduling.js";
 import { waitForSegmentedArrival } from "./ui/segmentedPress.js";
 import { setupLongPressButton } from "./ui/longPressButton.js";
@@ -300,43 +290,6 @@ export function createWeatherApp() {
   let activeWarningView = "status";
   let activeKikikuruLayer = KIKIKURU_LAYER_OPTIONS[0]?.id ?? "land";
   let activeTyphoonId = "";
-  let activeTyphoonForecastMode = "jma";
-  let activeWorldTyphoonTargetKeys = [];
-  let activeWorldTyphoonForecastTime = "";
-  let worldTyphoonPositionFrame = 0;
-  let worldTyphoonPositionTimer = 0;
-  let worldTyphoonPositionLastUpdate = 0;
-  const worldTyphoonModelIds = [
-    "ecmwf",
-    "ifs-hres",
-    "aifs-ens",
-    "aifs-single",
-    "gefs"
-  ];
-  const activeWorldTyphoonModels = {
-    ecmwf: true,
-    "ifs-hres": true,
-    "aifs-ens": true,
-    "aifs-single": true,
-    gefs: true,
-    "gefs-mean": true
-  };
-  const worldTyphoonForecasts = {
-    ecmwf: { status: "idle", data: null, error: "", loadedAt: 0 },
-    "ifs-hres": { status: "idle", data: null, error: "", loadedAt: 0 },
-    "aifs-ens": { status: "idle", data: null, error: "", loadedAt: 0 },
-    "aifs-single": { status: "idle", data: null, error: "", loadedAt: 0 },
-    gefs: { status: "idle", data: null, error: "", loadedAt: 0 },
-    "gefs-mean": { status: "idle", data: null, error: "", loadedAt: 0 }
-  };
-  const worldTyphoonForecastRequests = {
-    ecmwf: null,
-    "ifs-hres": null,
-    "aifs-ens": null,
-    "aifs-single": null,
-    gefs: null,
-    "gefs-mean": null
-  };
   let activeEarthquakeId = "";
   let collapsedEarthquakeId = "";
   let earthquakeHistoryVisibleCount = EARTHQUAKE_HISTORY_INITIAL_VISIBLE_COUNT;
@@ -1355,9 +1308,7 @@ if (layerId === "river") {
       enabled: typhoonRadarOverlayEnabled,
       status,
       available: Boolean(selection),
-      visible: activeTyphoonForecastMode === "jma"
-        && typhoonRadarOverlayEnabled
-        && Boolean(selection),
+      visible: typhoonRadarOverlayEnabled && Boolean(selection),
       targetTime: selectedTyphoon?.updatedAt ?? "",
       frameTime: selection?.frame?.label ?? "",
       radarTileUrl: selection?.frame?.radarTileUrl ?? null
@@ -1377,7 +1328,6 @@ if (layerId === "river") {
       ?? buildTyphoonRadarOverlayState(selectedTyphoon);
     const isEnglish = getCurrentLanguage() === "en";
     const visible = activeTab === "typhoon"
-      && activeTyphoonForecastMode === "jma"
       && Boolean(selectedTyphoon);
     const label = overlay.status === "loading"
       ? (isEnglish ? "Loading radar for the bulletin time" : "発表時刻の雨雲レーダを読み込み中")
@@ -1423,7 +1373,7 @@ if (layerId === "river") {
   }
 
   async function toggleTyphoonRadarOverlay() {
-    if (activeTab !== "typhoon" || activeTyphoonForecastMode !== "jma") return;
+    if (activeTab !== "typhoon") return;
     const tab = TABS.find((item) => item.id === "typhoon");
     if (typhoonRadarOverlayEnabled) {
       typhoonRadarOverlayEnabled = false;
@@ -1470,169 +1420,6 @@ if (layerId === "river") {
     } catch (error) {
       console.warn(`[MeteoScope] ${tab.id} background refresh failed`, error);
     }
-  }
-
-  function selectTyphoonForecastMode(mode) {
-    const nextMode = mode === "world" ? "world" : "jma";
-    if (nextMode === activeTyphoonForecastMode) return;
-    activeTyphoonForecastMode = nextMode;
-    if (activeTab !== "typhoon") return;
-    const tab = TABS.find((item) => item.id === "typhoon");
-    updateCurrentView(tab, latestDataByTab.typhoon ?? {});
-    if (nextMode === "world") {
-      worldTyphoonModelIds
-        .filter((modelId) => activeWorldTyphoonModels[modelId])
-        .forEach((modelId) => void ensureWorldTyphoonForecast({ model: modelId }));
-      return;
-    }
-    focusSelectedTyphoon();
-  }
-
-  function toggleWorldTyphoonModel(model) {
-    const modelId = worldTyphoonModelIds.includes(model) ? model : "ecmwf";
-    activeWorldTyphoonModels[modelId] = !activeWorldTyphoonModels[modelId];
-    if (activeTab !== "typhoon" || activeTyphoonForecastMode !== "world") return;
-    const tab = TABS.find((item) => item.id === "typhoon");
-    updateCurrentView(tab, latestDataByTab.typhoon ?? {});
-    if (activeWorldTyphoonModels[modelId]) {
-      void ensureWorldTyphoonForecast({ model: modelId });
-      return;
-    }
-    focusSelectedTyphoon();
-  }
-
-  function selectWorldTyphoonForecastTime(validTime) {
-    if (!Number.isFinite(Date.parse(validTime ?? ""))) return;
-    activeWorldTyphoonForecastTime = validTime;
-    if (activeTab !== "typhoon" || activeTyphoonForecastMode !== "world") return;
-    if (worldTyphoonPositionFrame || worldTyphoonPositionTimer) return;
-    worldTyphoonPositionFrame = requestAnimationFrame(() => {
-      worldTyphoonPositionFrame = 0;
-      const elapsed = performance.now() - worldTyphoonPositionLastUpdate;
-      const delay = Math.max(0, 40 - elapsed);
-      worldTyphoonPositionTimer = window.setTimeout(() => {
-        worldTyphoonPositionTimer = 0;
-        if (activeTab !== "typhoon" || activeTyphoonForecastMode !== "world") return;
-        worldTyphoonPositionLastUpdate = performance.now();
-        const displayData = buildTyphoonDisplayData(
-          latestDataByTab.typhoon ?? {},
-          { interpolateWorldTime: true }
-        );
-        weatherMap?.updateWorldTyphoonForecastPositions(displayData);
-      }, delay);
-    });
-  }
-
-  function selectWorldTyphoonTarget(targetKey) {
-    const nextKey = String(targetKey ?? "all");
-    const nextKeys = nextKey === "all"
-      ? []
-      : (activeWorldTyphoonTargetKeys.includes(nextKey)
-        ? activeWorldTyphoonTargetKeys.filter((key) => key !== nextKey)
-        : [...activeWorldTyphoonTargetKeys, nextKey]);
-    if (
-      nextKeys.length === activeWorldTyphoonTargetKeys.length
-      && nextKeys.every((key, index) => key === activeWorldTyphoonTargetKeys[index])
-    ) return;
-    activeWorldTyphoonTargetKeys = nextKeys;
-    if (activeTab !== "typhoon" || activeTyphoonForecastMode !== "world") return;
-    updateCurrentView(TABS.find((item) => item.id === "typhoon"), latestDataByTab.typhoon ?? {});
-  }
-
-  function ensureWorldTyphoonForecast({
-    force = false,
-    model = "ecmwf",
-    refreshView = true
-  } = {}) {
-    const modelId = worldTyphoonModelIds.includes(model) ? model : "ecmwf";
-    const forecastState = worldTyphoonForecasts[modelId];
-    const isFresh = forecastState.loadedAt > 0
-      && Date.now() - forecastState.loadedAt < WORLD_TYPHOON_DATA_REFRESH_INTERVAL_MS;
-    if (!force && forecastState.status === "ok" && isFresh) {
-      focusSelectedTyphoon();
-      return Promise.resolve(forecastState.data);
-    }
-    if (worldTyphoonForecastRequests[modelId]) return worldTyphoonForecastRequests[modelId];
-    worldTyphoonForecasts[modelId] = { ...forecastState, status: "loading", error: "" };
-    if (
-      refreshView
-      && activeTab === "typhoon"
-      && activeTyphoonForecastMode === "world"
-      && activeWorldTyphoonModels[modelId]
-    ) {
-      updateCurrentView(TABS.find((item) => item.id === "typhoon"), latestDataByTab.typhoon ?? {});
-    }
-    worldTyphoonForecastRequests[modelId] = fetchWorldTyphoonForecast(modelId)
-      .then((data) => {
-        worldTyphoonForecasts[modelId] = {
-          status: "ok",
-          data,
-          error: "",
-          loadedAt: Date.now()
-        };
-        if (
-          refreshView
-          && activeTab === "typhoon"
-          && activeTyphoonForecastMode === "world"
-          && activeWorldTyphoonModels[modelId]
-        ) {
-          updateCurrentView(TABS.find((item) => item.id === "typhoon"), latestDataByTab.typhoon ?? {});
-          focusSelectedTyphoon();
-        }
-        return data;
-      })
-      .catch((error) => {
-        console.warn(`[MeteoScope] ${getWorldTyphoonModel(modelId).label} world typhoon forecast load failed`, error);
-        worldTyphoonForecasts[modelId] = {
-          status: forecastState.data ? "ok" : "error",
-          data: forecastState.data,
-          error: error?.message ?? "各国予想を取得できませんでした",
-          loadedAt: forecastState.loadedAt ?? 0
-        };
-        if (
-          refreshView
-          && activeTab === "typhoon"
-          && activeTyphoonForecastMode === "world"
-          && activeWorldTyphoonModels[modelId]
-        ) {
-          updateCurrentView(TABS.find((item) => item.id === "typhoon"), latestDataByTab.typhoon ?? {});
-        }
-        return null;
-      })
-      .finally(() => {
-        worldTyphoonForecastRequests[modelId] = null;
-      });
-    return worldTyphoonForecastRequests[modelId];
-  }
-
-  function refreshActiveWorldTyphoonForecasts() {
-    if (activeTab !== "typhoon" || activeTyphoonForecastMode !== "world") {
-      return Promise.resolve([]);
-    }
-    const now = Date.now();
-    const staleModelIds = worldTyphoonModelIds.filter((modelId) => {
-      if (!activeWorldTyphoonModels[modelId]) return false;
-      const forecastState = worldTyphoonForecasts[modelId];
-      return forecastState.status !== "ok"
-        || forecastState.loadedAt <= 0
-        || now - forecastState.loadedAt >= WORLD_TYPHOON_DATA_REFRESH_INTERVAL_MS;
-    });
-    if (!staleModelIds.length) return Promise.resolve([]);
-
-    return Promise.all(
-      staleModelIds.map((modelId) => ensureWorldTyphoonForecast({
-        model: modelId,
-        refreshView: false
-      }))
-    ).then((results) => {
-      if (activeTab === "typhoon" && activeTyphoonForecastMode === "world") {
-        updateCurrentView(
-          TABS.find((item) => item.id === "typhoon"),
-          latestDataByTab.typhoon ?? {}
-        );
-      }
-      return results;
-    });
   }
 
   function selectEarthquake(earthquakeId) {
@@ -2462,19 +2249,7 @@ if (layerId === "river") {
     updateCurrentView(tab, latestDataByTab.earthquake ?? {});
   }
 
-  function focusSelectedTyphoon({ includeWorldForecast = false } = {}) {
-    if (activeTyphoonForecastMode === "world") {
-      if (!includeWorldForecast) return;
-      const displayData = buildTyphoonDisplayData(latestDataByTab.typhoon ?? {});
-      const worldCoordinates = buildWorldTyphoonFocusCoordinates(displayData);
-      if (worldCoordinates.length) {
-        weatherMap?.fitToCoordinates(worldCoordinates, {
-          maxZoom: 6.2,
-          duration: 900
-        });
-        return;
-      }
-    }
+  function focusSelectedTyphoon() {
     const typhoons = latestDataByTab.typhoon?.typhoons ?? [];
     const selected = typhoons.find((typhoon) => String(typhoon.id) === String(activeTyphoonId)) ?? typhoons[0];
     const coordinates = buildTyphoonFocusCoordinates(selected);
@@ -2552,7 +2327,7 @@ if (layerId === "river") {
       await yieldAfterPaint();
       if (generation !== tabAutoFocusGeneration || activeTab !== tabId) return;
       if (tabId === "typhoon") {
-        focusSelectedTyphoon({ includeWorldForecast: true });
+        focusSelectedTyphoon();
       } else if (earthquakeContentMode === "earthquake"
         && earthquakeView === "recent"
         && !earthquakeNearbySearchActive
@@ -2661,11 +2436,6 @@ if (layerId === "river") {
     // but do not rebuild or replace the panel belonging to the active tab.
     if (!tab || tab.id !== activeTab) return;
     const displayData = buildDisplayData(tab, data);
-    updateWorldTyphoonTargetPicker({
-      visible: tab.id === "typhoon" && Boolean(displayData.worldForecastMode),
-      options: displayData.worldForecastTargets,
-      selectedKeys: displayData.selectedWorldForecastTargetKeys
-    });
     syncTyphoonRadarOverlayButton(tab.id === "typhoon" ? displayData : null);
     if (tab.id === "radar") {
       displayData.weatherChartEnabled = weatherChartEnabled;
@@ -2868,7 +2638,7 @@ if (layerId === "river") {
     };
   }
 
-  function buildTyphoonDisplayData(data = {}, { interpolateWorldTime = false } = {}) {
+  function buildTyphoonDisplayData(data = {}) {
     const typhoons = (data.typhoons ?? []).map(localizeTyphoonForDisplay);
     let selected = null;
     if (!typhoons.length) {
@@ -2880,10 +2650,9 @@ if (layerId === "river") {
     }
 
     const typhoonRadarOverlay = buildTyphoonRadarOverlayState(selected);
-    const base = {
+    return {
       ...data,
       typhoons,
-      forecastMode: activeTyphoonForecastMode,
       selectedTyphoonId: activeTyphoonId,
       selectedTyphoon: selected,
       details: selected?.details ?? data.details,
@@ -2893,119 +2662,6 @@ if (layerId === "river") {
       radarTileUrl: typhoonRadarOverlay.visible
         ? typhoonRadarOverlay.radarTileUrl
         : null
-    };
-    if (activeTyphoonForecastMode !== "world") return base;
-    const worldForecastModelStates = worldTyphoonModelIds.map((modelId) => {
-      const forecastState = worldTyphoonForecasts[modelId];
-      return {
-        id: modelId,
-        enabled: Boolean(activeWorldTyphoonModels[modelId]),
-        modelInfo: getWorldTyphoonModel(modelId),
-        status: forecastState.status,
-        error: forecastState.error,
-        source: forecastState.data?.source ?? null,
-        baseTime: forecastState.data?.forecastBaseTime ?? "",
-        systems: forecastState.data?.systems ?? [],
-        candidates: [],
-        system: selectWorldTyphoonSystem(forecastState.data, selected)
-      };
-    });
-    const worldForecastTargets = worldForecastModelStates
-      .filter((layer) => layer.enabled)
-      .flatMap((layer) => {
-        return layer.systems
-          .map((system) => ({
-            key: `${layer.id}::${system.id}`,
-            modelId: layer.id,
-            modelLabel: layer.modelInfo?.label ?? layer.id,
-            modelColor: layer.modelInfo?.color ?? "#56b7f2",
-            systemId: String(system.id),
-            name: formatWorldTyphoonSystemLabel(system),
-            kind: system.kind,
-            memberCount: system.memberCount
-          }));
-      });
-    const availableWorldForecastTargetKeys = new Set(worldForecastTargets.map((target) => target.key));
-    activeWorldTyphoonTargetKeys = activeWorldTyphoonTargetKeys.filter((key) => (
-      availableWorldForecastTargetKeys.has(key)
-    ));
-    const selectedWorldForecastTargets = worldForecastTargets.filter((target) => (
-      activeWorldTyphoonTargetKeys.includes(target.key)
-    ));
-    const selectedWorldForecastTargetKeys = new Set(activeWorldTyphoonTargetKeys);
-    const selectedWorldForecastModelIds = new Set(selectedWorldForecastTargets.map((target) => target.modelId));
-    const enabledWorldForecastLayers = worldForecastModelStates
-      .filter((layer) => (
-        layer.enabled
-        && (!selectedWorldForecastTargets.length || selectedWorldForecastModelIds.has(layer.id))
-      ))
-      .map((layer) => {
-        const systems = selectedWorldForecastTargets.length
-          ? layer.systems.filter((system) => selectedWorldForecastTargetKeys.has(`${layer.id}::${system.id}`))
-          : layer.systems;
-        return {
-          ...layer,
-          systems,
-          timelineSystems: systems,
-          system: systems.find((system) => system.id === layer.system?.id) ?? systems[0] ?? null
-        };
-      });
-    const worldForecastTimes = buildWorldTyphoonTimeline(enabledWorldForecastLayers);
-    const requestedForecastTime = Date.parse(activeWorldTyphoonForecastTime || "") || Date.now();
-    const nearestWorldForecastTime = worldForecastTimes.reduce((nearest, time) => (
-      Math.abs(Date.parse(time) - requestedForecastTime)
-        < Math.abs(Date.parse(nearest) - requestedForecastTime)
-        ? time
-        : nearest
-    ), worldForecastTimes[0] ?? "");
-    const earliestWorldForecastTime = Date.parse(worldForecastTimes[0] ?? "");
-    const latestWorldForecastTime = Date.parse(worldForecastTimes.at(-1) ?? "");
-    const canInterpolateWorldTime = interpolateWorldTime
-      && Number.isFinite(requestedForecastTime)
-      && requestedForecastTime >= earliestWorldForecastTime
-      && requestedForecastTime <= latestWorldForecastTime;
-    const worldForecastTime = canInterpolateWorldTime
-      ? new Date(requestedForecastTime).toISOString()
-      : nearestWorldForecastTime;
-    if (!interpolateWorldTime && worldForecastTime) {
-      activeWorldTyphoonForecastTime = worldForecastTime;
-    }
-    const worldForecastLayers = enabledWorldForecastLayers.map((layer) => ({
-      ...layer,
-      forecastPositions: layer.timelineSystems.flatMap((system) =>
-        selectWorldTyphoonForecastPositions(system, worldForecastTime)
-          .map((forecastPosition) => ({ system, ...forecastPosition }))
-      )
-    }));
-    const readyLayers = worldForecastLayers.filter((layer) => layer.status === "ok");
-    const firstLayer = worldForecastLayers[0] ?? null;
-    const worldForecastStatus = worldForecastLayers.length === 0
-      ? "idle"
-      : (worldForecastLayers.some((layer) => ["idle", "loading"].includes(layer.status))
-        ? "loading"
-        : (readyLayers.length > 0 ? "ok" : "error"));
-
-    return {
-      ...base,
-      hasTyphoon: readyLayers.some((layer) => Boolean(layer.system)),
-      worldForecastMode: true,
-      worldForecastModelStates,
-      worldForecastTargets,
-      selectedWorldForecastTargetKeys: activeWorldTyphoonTargetKeys,
-      worldForecastLayers,
-      worldForecastTimes,
-      worldForecastTime,
-      worldForecastStatus,
-      worldForecastError: worldForecastLayers
-        .filter((layer) => layer.status === "error" && layer.error)
-        .map((layer) => layer.error)
-        .join(" / "),
-      worldForecastModel: firstLayer?.id ?? "",
-      worldForecastModelInfo: firstLayer?.modelInfo ?? null,
-      worldForecastSource: firstLayer?.source ?? null,
-      worldForecastBaseTime: firstLayer?.baseTime ?? "",
-      worldForecastCandidates: firstLayer?.candidates ?? [],
-      worldForecastSystem: firstLayer?.system ?? null
     };
   }
 
@@ -4129,7 +3785,6 @@ if (layerId === "river") {
       }
       updateCurrentView(tab, latestDataByTab[tab.id]);
       if (communityReportsVisible && isRainRadarActive()) await refreshCommunityReports();
-      if (tab.id === "typhoon") await refreshActiveWorldTyphoonForecasts();
       if (tab.id === "warnings") await refreshRiverFloodData({ force });
     } catch (error) {
       console.warn(`[MeteoScope] ${tab.id} auto refresh failed`, error);
@@ -5190,12 +4845,6 @@ if (layerId === "river") {
       onListExpansion: () => refreshWarningsView()
     });
     setupTyphoonSelector({ onChange: selectTyphoon });
-    setupTyphoonForecastModeControls({
-      onChange: selectTyphoonForecastMode,
-      onModelToggle: toggleWorldTyphoonModel,
-      onTimeChange: selectWorldTyphoonForecastTime
-    });
-    setupWorldTyphoonTargetModal({ onSelect: selectWorldTyphoonTarget });
     document.getElementById("typhoon-radar-overlay-button")
       ?.addEventListener("click", () => void toggleTyphoonRadarOverlay());
     setupEarthquakeSelector({

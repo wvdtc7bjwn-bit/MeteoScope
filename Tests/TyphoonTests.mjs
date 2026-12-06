@@ -7,19 +7,9 @@ import {
   formatTyphoonTransitionStatus,
   getTyphoonSystemType,
   getTyphoonTransitionStatus,
-  normalizeTyphoon
+  normalizeTyphoon,
+  NO_TYPHOON_MESSAGE
 } from "../src/jma/typhoon.js";
-import {
-  buildEnsembleMeanSystem,
-  buildWorldTyphoonTimeline,
-  formatWorldTyphoonSystemLabel,
-  getWorldTyphoonModel,
-  isWorldTyphoonControlMember,
-  selectWorldTyphoonForecastPosition,
-  selectWorldTyphoonForecastPositions,
-  selectWorldTyphoonGenesisSystems,
-  selectWorldTyphoonSystem
-} from "../src/worldTyphoon.js";
 import {
   splitLineAtAntimeridian,
   splitPolygonRingAtAntimeridian,
@@ -267,16 +257,6 @@ assert.equal(
   null
 );
 
-const worldTyphoonModelColors = [
-  "ecmwf",
-  "ifs-hres",
-  "aifs-ens",
-  "aifs-single",
-  "gefs",
-  "gefs-mean"
-].map((modelId) => getWorldTyphoonModel(modelId).color);
-assert.equal(new Set(worldTyphoonModelColors).size, worldTyphoonModelColors.length);
-
 assert.equal(
   formatTyphoonTransitionStatus(getTyphoonTransitionStatus({ jp: "温帯低気圧" }), "2609"),
   "台風9号は温帯低気圧に変わりました"
@@ -407,154 +387,6 @@ assert.equal(jmaExtratropicalForecast.forecastCircles[0].details.systemType, "�
 assert.equal(jmaExtratropicalForecast.forecastCircles[0].details.maxWind, "35 m/s");
 assert.equal(jmaExtratropicalForecast.forecastCircles[0].details.maxGust, "50 m/s");
 
-const selectedWorldSystem = selectWorldTyphoonSystem({
-  systems: [
-    { id: "far", name: "FAR", kind: "named", memberCount: 51, observedCenter: [-60, 20] },
-    { id: "near", name: "NEAR", kind: "named", memberCount: 51, observedCenter: [141, 34] }
-  ]
-}, { center: [140, 35] });
-assert.equal(selectedWorldSystem?.id, "near");
-
-const selectedGenesisSystems = selectWorldTyphoonGenesisSystems({
-  systems: [
-    {
-      id: "candidate-short",
-      kind: "genesis",
-      memberCount: 20,
-      observedCenter: [132, 12],
-      members: [{ points: [{ stepHours: 24 }] }]
-    },
-    {
-      id: "candidate-strong",
-      kind: "genesis",
-      memberCount: 35,
-      observedCenter: [140, 15],
-      members: [{ points: [{ stepHours: 72 }] }]
-    },
-    {
-      id: "below-threshold",
-      kind: "genesis",
-      memberCount: 19,
-      observedCenter: [145, 18],
-      members: [{ points: [{ stepHours: 96 }] }]
-    },
-    { id: "named-system", kind: "named", memberCount: 51, observedCenter: [141, 34] }
-  ]
-});
-assert.deepEqual(
-  selectedGenesisSystems.map((system) => system.id),
-  ["candidate-strong", "candidate-short"]
-);
-assert.equal(getWorldTyphoonModel("gefs").label, "NOAA/NCEP GEFS");
-assert.equal(getWorldTyphoonModel("ifs-hres").label, "ECMWF IFS HRES");
-assert.equal(getWorldTyphoonModel("aifs-ens").label, "ECMWF AIFS ENS");
-assert.equal(getWorldTyphoonModel("aifs-single").label, "ECMWF AIFS Single");
-assert.equal(getWorldTyphoonModel("gefs-mean").label, "NOAA/NCEP GEFS Ensemble Mean");
-assert.equal(
-  formatWorldTyphoonSystemLabel({ id: "17W", name: "CHAN-HOM" }),
-  "17W · CHAN-HOM"
-);
-assert.equal(
-  formatWorldTyphoonSystemLabel({ id: "70W", name: "70W" }),
-  "70W"
-);
-const meanSystem = buildEnsembleMeanSystem({
-  id: "mean-test",
-  memberCount: 2,
-  members: [
-    { points: [
-      { coordinates: [179, 10], stepHours: 0, pressureHpa: 1000, windMs: 10 },
-      { coordinates: [178, 12], stepHours: 6, pressureHpa: 990, windMs: 15 }
-    ] },
-    { points: [
-      { coordinates: [-179, 12], stepHours: 0, pressureHpa: 998, windMs: 12 },
-      { coordinates: [-178, 14], stepHours: 6, pressureHpa: 988, windMs: 17 }
-    ] }
-  ]
-});
-assert.equal(Math.abs(meanSystem.observedCenter[0]), 180);
-assert.deepEqual(meanSystem.controlPoints.map((point) => point.coordinates[1]), [11, 13]);
-assert.deepEqual(meanSystem.controlPoints.map((point) => point.pressureHpa), [999, 989]);
-const timelineSystem = {
-  forecastBaseTime: "2026-07-25T00:00:00.000Z",
-  controlPoints: [
-    { coordinates: [140, 20], stepHours: 0, pressureHpa: 1000, windMs: 12 },
-    { coordinates: [142, 22], stepHours: 6, pressureHpa: 992, windMs: 18 }
-  ]
-};
-assert.deepEqual(
-  buildWorldTyphoonTimeline([{ timelineSystems: [timelineSystem] }]),
-  ["2026-07-25T00:00:00.000Z", "2026-07-25T06:00:00.000Z"]
-);
-assert.deepEqual(
-  selectWorldTyphoonForecastPosition(timelineSystem, "2026-07-25T06:00:00.000Z"),
-  {
-    coordinates: [142, 22],
-    stepHours: 6,
-    pressureHpa: 992,
-    windMs: 18,
-    validTime: "2026-07-25T06:00:00.000Z"
-  }
-);
-assert.equal(selectWorldTyphoonForecastPosition(timelineSystem, "2026-07-25T03:00:00.000Z"), null);
-assert.equal(
-  selectWorldTyphoonForecastPosition(timelineSystem, "2026-07-25T12:00:00.000Z"),
-  null
-);
-const ensemblePositions = selectWorldTyphoonForecastPositions({
-  ...timelineSystem,
-  members: [
-    { id: 0, points: timelineSystem.controlPoints },
-    { id: 1, points: [
-      { coordinates: [140.5, 20.5], stepHours: 0 },
-      { coordinates: [142.5, 22.5], stepHours: 6 }
-    ] },
-    { id: 2, points: [
-      { coordinates: [139.5, 19.5], stepHours: 0 },
-      { coordinates: [141.5, 21.5], stepHours: 6 }
-    ] }
-  ]
-}, "2026-07-25T06:00:00.000Z");
-assert.equal(ensemblePositions.length, 3);
-assert.deepEqual(
-  ensemblePositions.map(({ trackType, memberId }) => [trackType, memberId]),
-  [["control", 0], ["member", 1], ["member", 2]]
-);
-assert.deepEqual(
-  ensemblePositions.map(({ memberIndex }) => memberIndex),
-  [null, 1, 2]
-);
-assert.deepEqual(
-  ensemblePositions.map(({ position }) => position.coordinates),
-  [[142, 22], [142.5, 22.5], [141.5, 21.5]]
-);
-const nonZeroControlSystem = {
-  forecastBaseTime: "2026-07-25T00:00:00.000Z",
-  controlPoints: timelineSystem.controlPoints,
-  controlCoordinates: timelineSystem.controlPoints.map((point) => point.coordinates),
-  members: [
-    {
-      id: 1,
-      points: timelineSystem.controlPoints,
-      coordinates: timelineSystem.controlPoints.map((point) => point.coordinates)
-    },
-    {
-      id: 2,
-      points: [
-        { coordinates: [140.5, 20.5], stepHours: 0 },
-        { coordinates: [142.5, 22.5], stepHours: 6 }
-      ],
-      coordinates: [[140.5, 20.5], [142.5, 22.5]]
-    }
-  ]
-};
-assert.equal(isWorldTyphoonControlMember(nonZeroControlSystem, nonZeroControlSystem.members[0]), true);
-assert.equal(isWorldTyphoonControlMember(nonZeroControlSystem, nonZeroControlSystem.members[1]), false);
-assert.deepEqual(
-  selectWorldTyphoonForecastPositions(nonZeroControlSystem, "2026-07-25T06:00:00.000Z")
-    .map(({ trackType, memberId }) => [trackType, memberId]),
-  [["control", 0], ["member", 2]]
-);
 assert.deepEqual(
   splitLineAtAntimeridian([[170, 10], [-170, 20]]),
   [
@@ -568,82 +400,15 @@ const [
   panelSource,
   mapSource,
   styleSource,
-  targetModalSource,
-  indexSource,
-  worldSource,
-  configSource,
-  workflowSource,
-  noaaScriptSource,
-  ledgerSource
+  indexSource
 ] = await Promise.all([
   Promise.all([readFile(new URL("../src/app.js", import.meta.url), "utf8"), readFile(new URL("../src/app/focusCoordinates.js", import.meta.url), "utf8")]).then((parts) => parts.join("\n")),
   readFile(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8"),
   Promise.all([readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8"), readFile(new URL("../src/map/typhoonFeatures.js", import.meta.url), "utf8")]).then((parts) => parts.join("\n")),
   readStylesheet(new URL("../src/style.css", import.meta.url)),
-  readFile(new URL("../src/ui/worldTyphoonTargetModal.js", import.meta.url), "utf8"),
-  readFile(new URL("../index.html", import.meta.url), "utf8"),
-  readFile(new URL("../src/worldTyphoon.js", import.meta.url), "utf8"),
-  readFile(new URL("../src/config.js", import.meta.url), "utf8"),
-  readFile(new URL("../.github/workflows/world-typhoon-data.yml", import.meta.url), "utf8"),
-  readFile(new URL("../scripts/update-noaa-gefs-tropical-cyclones.py", import.meta.url), "utf8"),
-  readFile(new URL("../DATA_SOURCES.md", import.meta.url), "utf8")
+  readFile(new URL("../index.html", import.meta.url), "utf8")
 ]);
 
-const genesisSystem = { ...timelineSystem, id: "70W", name: "70W", kind: "genesis" };
-const namedSystem = { ...timelineSystem, id: "17W", name: "CHAN-HOM", kind: "named" };
-const worldTrackContext = vm.createContext({
-  activeTyphoonForecastMode: "world",
-  activeTyphoonId: "",
-  activeWorldTyphoonForecastTime: "2026-07-25T06:00:00.000Z",
-  activeWorldTyphoonTargetKeys: [],
-  activeWorldTyphoonModels: { ecmwf: true },
-  worldTyphoonModelIds: ["ecmwf"],
-  worldTyphoonForecasts: { ecmwf: { status: "ok", data: { systems: [genesisSystem, namedSystem] } } },
-  buildTyphoonRadarOverlayState: () => ({ visible: false }),
-  buildWorldTyphoonTimeline,
-  formatWorldTyphoonSystemLabel,
-  getWorldTyphoonModel,
-  selectWorldTyphoonForecastPositions,
-  selectWorldTyphoonSystem
-});
-vm.runInContext(appSource.slice(
-  appSource.indexOf("  function buildTyphoonDisplayData("),
-  appSource.indexOf("  function buildEarthquakeDisplayData(")
-), worldTrackContext);
-const [worldTrackLayer] = worldTrackContext.buildTyphoonDisplayData().worldForecastLayers;
-assert.deepEqual(Array.from(worldTrackLayer.forecastPositions, ({ system, position }) => [system.id, position.coordinates]),
-  [["70W", [142, 22]], ["17W", [142, 22]]], "named storms and development candidates both get a marker at the selected forecast time");
-worldTrackContext.activeWorldTyphoonForecastTime = "2026-07-25T03:00:00.000Z";
-const [worldTrackGap] = worldTrackContext.buildTyphoonDisplayData({}, { interpolateWorldTime: true }).worldForecastLayers;
-assert.equal(worldTrackGap.forecastPositions.length, 0, "missing forecast times do not create markers");
-
-assert.match(appSource, /setupTyphoonForecastModeControls/);
-assert.match(panelSource, /\["jma", isEnglish \? "JMA" : "気象庁"\]/);
-assert.match(panelSource, /\["world", isEnglish \? "Global models" : "海外モデル"\]/);
-assert.match(panelSource, /mobile-dock-typhoon-dots/);
-assert.match(panelSource, /data-world-typhoon-model-toggle=/);
-assert.match(panelSource, /--world-model-color:/);
-assert.match(panelSource, /data-world-typhoon-time-slider/);
-assert.match(panelSource, /海外モデル資料の予報時刻/);
-assert.match(panelSource, /interpolateWeatherTimelineTime/);
-assert.match(panelSource, /選択時刻の予想位置/);
-assert.match(panelSource, /基準メンバーの進路/);
-assert.match(panelSource, /各予想メンバーの進路/);
-assert.match(panelSource, /線と点の色は各モデルボタンの色に対応します/);
-assert.match(styleSource, /grid-template-columns:\s*repeat\(6/);
-assert.match(appSource, /activeWorldTyphoonModels/);
-assert.match(configSource, /WORLD_TYPHOON_DATA_REFRESH_INTERVAL_MS\s*=\s*15\s*\*\s*60\s*\*\s*1000/);
-assert.match(appSource, /WORLD_TYPHOON_DATA_REFRESH_INTERVAL_MS/);
-assert.match(appSource, /function refreshActiveWorldTyphoonForecasts\(\)/);
-assert.match(appSource, /if \(tab\.id === "typhoon"\) await refreshActiveWorldTyphoonForecasts\(\);/);
-assert.match(appSource, /loadedAt:\s*Date\.now\(\)/);
-assert.match(worldSource, /cache:\s*"no-store"/);
-assert.doesNotMatch(worldSource, /import\.meta\.env\?\.DEV\s*\?\s*"\/data\/world-typhoon-forecast/);
-assert.match(
-  appSource,
-  /function focusSelectedTyphoon\(\{ includeWorldForecast = false \} = \{\}\)[\s\S]*?if \(!includeWorldForecast\) return;[\s\S]*?buildWorldTyphoonFocusCoordinates\(displayData\)/
-);
-assert.match(appSource, /function buildWorldTyphoonFocusCoordinates\(displayData = \{\}\)/);
 assert.match(appSource, /function buildTyphoonFocusCoordinates\(typhoon\)[\s\S]*?typhoon\.strongWindRadius[\s\S]*?typhoon\.stormRadius[\s\S]*?stormWarningGroups[\s\S]*?collectTyphoonStormWarningShapeCoordinates/);
 assert.match(mapSource, /function buildTyphoonForecastCirclePopup\(typhoon, circle\)[\s\S]*?\["種別", details\.systemType\][\s\S]*?\["最大風速", details\.maxWind\][\s\S]*?\["最大瞬間風速", details\.maxGust\]/);
 assert.match(mapSource, /function buildTyphoonPopup\(typhoon, label\)[\s\S]*?const systemTypeRow = details\.systemType[\s\S]*?種別:/,
@@ -651,13 +416,11 @@ assert.match(mapSource, /function buildTyphoonPopup\(typhoon, label\)[\s\S]*?con
 assert.match(panelSource, /function getTyphoonStatusPresentation\(transitionStatus, systemType\)[\s\S]*?return type \? \{ label: "種別", text: type \} : null/u,
   "番号bの熱帯低気圧にも種別を表示する");
 const mobileTyphoonSummaryStart = panelSource.indexOf("function buildTyphoonMobilePageMarkup");
-const mobileTyphoonSummaryEnd = panelSource.indexOf("\r\n\r\nfunction ", mobileTyphoonSummaryStart + 1);
+const mobileTyphoonSummaryEnd = panelSource.indexOf("function normalizeSummaryValue", mobileTyphoonSummaryStart);
 const mobileTyphoonSummarySource = panelSource.slice(mobileTyphoonSummaryStart, mobileTyphoonSummaryEnd);
 assert.match(mobileTyphoonSummarySource, /if \(transitionStatus\)\s*\{\s*return `[^\n]*mobile-dock-empty-message[^\n]*localizeText\(transitionStatus\)/u);
 assert.doesNotMatch(mobileTyphoonSummarySource, /systemType|種別/u,
   "要約バーには台風・熱帯低気圧の種別を表示しない");
-assert.match(mapSource, /function updateTyphoonLayers\(mode, data\)[\s\S]*?lastTyphoonForecastMode !== nextTyphoonForecastMode[\s\S]*?hideMapInfo\("typhoon"\)/,
-  "気象庁と海外モデル資料を切り替えたとき、前モードの地図カードを閉じる");
 assert.match(appSource, /function collectTyphoonFocusCircleCoordinates\(circles = \[\]\)/);
 assert.match(appSource, /function collectTyphoonStormWarningShapeCoordinates\(shape\)/);
 assert.match(
@@ -684,46 +447,18 @@ assert.match(mapSource, /typhoon-wind-area-line[\s\S]*?\["geometry-type"\], "Lin
   "風域の輪郭は元の円周を日付変更線で分割した実際の線分として描く");
 assert.match(mapSource, /function createTyphoonFeatures\(data\)[\s\S]*?return features\.flatMap\(\(feature\) => \{[\s\S]*?createWorldLineFeatures\(feature\.geometry\.coordinates/u,
   "実況・予報経路と予報域・警戒域の境界線を日付変更線で分割する");
-assert.match(appSource, /hasSelectedTargets[\s\S]*?primarySystemId[\s\S]*?layer\.forecastPositions/);
-assert.doesNotMatch(appSource, /getWorldTyphoonFocusCoordinates/);
-assert.match(appSource, /updateWorldTyphoonForecastPositions/);
-assert.match(appSource, /interpolateWorldTime:\s*true/);
-assert.match(appSource, /forecastPositions:/);
-assert.match(appSource, /systems:\s*forecastState\.data\?\.systems\s*\?\?\s*\[\]/);
-assert.match(appSource, /const worldForecastTargets = worldForecastModelStates/);
-assert.match(appSource, /selectedWorldForecastTargetKeys:\s*activeWorldTyphoonTargetKeys/);
-assert.match(appSource, /timelineSystems:\s*systems/);
-assert.match(appSource, /selectedWorldForecastTargetKeys\.has\(`/);
-assert.match(targetModalSource, /selectedKeys:\s*\[\]/);
-assert.match(targetModalSource, /selectedKeys\.includes\(option\.key\)/);
-assert.match(targetModalSource, /data-world-typhoon-target-key/);
-assert.match(targetModalSource, /\"対象選択\"/);
-assert.match(targetModalSource, /\"海外モデル資料\"/);
-assert.match(targetModalSource, /\"すべての対象を表示\"/);
-assert.doesNotMatch(targetModalSource, /縺|繧|蜷|蟇|雎|譛|鬚|莠|逋|蜿/);
-assert.match(indexSource, /id="world-typhoon-target-button"/);
-assert.match(indexSource, /id="typhoon-radar-overlay-button"/);
-assert.match(indexSource, /id="world-typhoon-target-modal"/);
-assert.match(styleSource, /\.map-world-typhoon-target-button/);
 assert.match(indexSource, /id="map-layer-toggle-choices"[\s\S]*?id="typhoon-radar-overlay-button"/);
 assert.match(styleSource, /#map-layer-toggle-choices button\[hidden\]\s*\{\s*display:\s*none !important;/);
 assert.match(appSource, /function toggleTyphoonRadarOverlay\(\)/);
 assert.match(appSource, /typhoonRadarOverlayStatus/);
 assert.match(mapSource, /typhoonBulletinRadarVisible/);
-assert.match(mapSource, /worldForecastLayers/);
-assert.match(mapSource, /WORLD_TYPHOON_MODELS/);
 assert.match(mapSource, /renderWorldCopies:\s*true/);
-assert.match(mapSource, /systems\.flatMap\(\(system\)\s*=>\s*createWorldTyphoonFeatures/);
-assert.doesNotMatch(mapSource, /candidate\.members\s*\?\?\s*\[\]\)\.slice\(0,\s*3\)/);
 assert.match(mapSource, /type:\s*"MultiLineString"/);
 assert.match(mapSource, /forecastCenter:\s*formatTyphoonForecastCenter\(circle\.center\)/);
 assert.match(mapSource, /function parseTyphoonForecastCenter\(value\)/);
 assert.match(mapSource, /function positionMapInfoConnector\(cardRect\)/);
 assert.match(styleSource, /\.map-info-connector\s*\{/);
 assert.match(panelSource, /mobile-dock-horizontal-swipe/);
-assert.match(panelSource, /地図に表示/);
-assert.match(panelSource, /<dl class="typhoon-world-summary">/);
-assert.doesNotMatch(panelSource, /<table class="typhoon-world-candidate-list">/);
 assert.match(panelSource, /<section class="typhoon-analysis-panel" aria-label="台風の解析値">/);
 assert.match(panelSource, /class="typhoon-analysis-primary"/);
 assert.match(panelSource, /class="typhoon-analysis-classification" aria-label="台風の大きさと強さ"/);
@@ -753,45 +488,34 @@ assert.match(panelSource, /\$\{positionMarkup\}\s*<dl class="typhoon-analysis-mo
 assert.match(styleSource, /\.typhoon-analysis-position\s*,\s*\.typhoon-analysis-movement/);
 assert.match(styleSource, /\.typhoon-analysis-primary[\s\S]*grid-template-columns:\s*repeat\(3/);
 assert.match(styleSource, /\.typhoon-analysis-classification\s*\{[\s\S]*display:\s*flex/);
-assert.match(panelSource, /Forecast range/);
-assert.match(
-  panelSource,
-  /track distributions and tropical-disturbance candidates that may develop into typhoons/
-);
-assert.match(panelSource, /Loading \$\{modelLabel\} forecasts/);
 assert.match(appSource, /function localizeTyphoonForDisplay/);
-assert.doesNotMatch(panelSource, /<aside class="typhoon-world-attribution">/);
-assert.match(mapSource, /typhoon-world-ensemble/);
-assert.match(mapSource, /typhoon-world-control/);
-assert.doesNotMatch(mapSource, /id:\s*"typhoon-world-genesis-center"/);
-assert.doesNotMatch(mapSource, /id:\s*"typhoon-world-center"/);
-assert.match(mapSource, /WORLD_TYPHOON_POSITION_SOURCE_ID/);
-assert.match(mapSource, /typhoon-world-forecast-member-position/);
-assert.match(mapSource, /typhoon-world-forecast-position-halo/);
-assert.match(mapSource, /typhoon-world-forecast-position/);
-assert.match(mapSource, /typhoon-world-forecast-position-anchor/);
-assert.doesNotMatch(mapSource, /typhoon-world-forecast-time-label/);
-assert.match(mapSource, /markerRadius:\s*style\.positionRadius/);
-assert.match(styleSource, /var\(--world-model-color/);
-assert.match(mapSource, /modelId:\s*layer\.modelInfo\?\.id/);
-assert.match(mapSource, /style\.palette\[paletteIndex\]/);
-assert.match(mapSource, /positionRadius:\s*11/);
-assert.match(mapSource, /代表進路・加工済み/);
-assert.match(mapSource, /layer\.forecastPositions/);
-assert.ok(
-  panelSource.indexOf('if (tabId === "typhoon" && data?.worldForecastMode)')
-    < panelSource.indexOf("function renderRadarControls")
-);
-assert.match(mapSource, /熱帯擾乱の発達候補/);
-assert.doesNotMatch(appSource, /point\.stepHours\s*<=\s*120/);
-assert.doesNotMatch(mapSource.slice(mapSource.indexOf("function buildWorldGenesisPopup"), mapSource.indexOf("function formatTyphoonForecastCenter")), /発生確率|genesisProbability/);
-assert.match(workflowSource, /world-forecast-data/);
-assert.match(workflowSource, /world-typhoon-forecast-gefs\.json/);
-assert.match(workflowSource, /world-typhoon-forecast-ifs-hres\.json/);
-assert.match(workflowSource, /world-typhoon-forecast-aifs-ens\.json/);
-assert.match(workflowSource, /world-typhoon-forecast-aifs-single\.json/);
-assert.match(noaaScriptSource, /NOAA\/NCEP Global Ensemble Forecast System/);
-assert.match(ledgerSource, /Creative Commons Attribution 4\.0 International/);
-assert.match(ledgerSource, /NOAA\/NCEP GEFS/);
 
-console.log("Typhoon JMA compatibility and ECMWF/NOAA world-forecast tests passed.");
+const mobileSummary = vm.createContext({
+  getCurrentLanguage: () => "ja",
+  localizeText: (text) => text,
+  escapeHtml: (text) => text,
+  formatTyphoonSummaryName,
+  getTyphoonClassificationItems: () => [],
+  buildMobileDockLoadingStatus: (text) => text,
+  NO_TYPHOON_MESSAGE
+});
+vm.runInContext(
+  panelSource.slice(panelSource.indexOf("function buildTyphoonMobileContextMarkup"), panelSource.indexOf("function buildEarthquakeMobileContextMarkup"))
+    + panelSource.slice(panelSource.indexOf("function getActiveTyphoonSelection"), panelSource.indexOf("\n}", panelSource.indexOf("function getActiveTyphoonSelection")) + 2),
+  mobileSummary
+);
+const renderSummary = mobileSummary.buildTyphoonMobileContextMarkup;
+assert.match(renderSummary({}, "loading"), /気象庁[\s\S]*台風情報を読み込み中/);
+assert.match(renderSummary({}, "ok"), /現在、台風情報は発表されていません/);
+const twoStorms = renderSummary({
+  typhoons: [
+    { id: "TC2609", name: "台風第9号", details: { pressure: "980 hPa" } },
+    { id: "TC2610", name: "台風第10号", details: { pressure: "970 hPa" } }
+  ],
+  selectedTyphoonId: "TC2610"
+}, "ok");
+assert.match(twoStorms, /data-typhoon-id="TC2609"[\s\S]*2\/2/);
+assert.match(twoStorms, /台風10号[\s\S]*970 hPa/);
+assert.doesNotMatch(twoStorms, /carousel|data-typhoon-forecast-mode|海外モデル/);
+
+console.log("JMA typhoon compatibility tests passed.");

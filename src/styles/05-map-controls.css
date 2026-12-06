@@ -100,14 +100,6 @@
   white-space: nowrap;
 }
 
-.legend-world-typhoon-note {
-  margin: 0 2px 2px;
-  color: #a9bed8;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.35;
-}
-
 .legend-tsunami-inundation {
   display: grid;
   gap: 5px;
@@ -343,40 +335,6 @@ html[data-theme="light"] .legend-weather-chart-isobar {
 .legend-typhoon-strong {
   background: rgba(255, 235, 26, 0.55);
   border-color: #ffeb1a;
-}
-
-.legend-world-typhoon-control {
-  width: 24px;
-  height: 4px;
-  background: #008c54;
-  border: 0;
-  border-radius: 999px;
-}
-
-.legend-world-typhoon-member {
-  width: 24px;
-  height: 4px;
-  background: linear-gradient(135deg, #22b892 0 48%, #ec5ca8 52% 100%);
-  border: 0;
-  border-radius: 999px;
-}
-
-.legend-world-typhoon-genesis {
-  background: #ffad45;
-  border: 2px solid #fff;
-  border-radius: 50%;
-}
-
-.legend-world-typhoon-center {
-  background: #ffffff;
-  border: 3px solid #008c54;
-  border-radius: 50%;
-}
-
-.legend-world-typhoon-time {
-  background: #68d5ff;
-  border: 2px solid #ffffff;
-  border-radius: 50%;
 }
 
 .legend-typhoon-warning-area,
@@ -749,12 +707,11 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   cursor: pointer;
 }
 
-.map-info-popup:has(.typhoon-forecast-popup-card, .typhoon-track-popup) {
+.map-info-popup:has(.typhoon-forecast-popup-card) {
   border-radius: 6px;
 }
 
-.typhoon-forecast-popup-card,
-.typhoon-track-popup {
+.typhoon-forecast-popup-card {
   box-sizing: border-box;
   width: min(clamp(232px, 32vw, 264px), calc(100vw - 24px));
   max-width: 100%;
@@ -762,46 +719,6 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   font-variant-numeric: tabular-nums;
   line-break: strict;
   overflow-wrap: anywhere;
-}
-
-.typhoon-track-popup {
-  display: grid;
-  gap: 2px;
-  padding: 10px 12px;
-  font-size: 13px;
-  line-height: 1.4;
-}
-
-.typhoon-track-popup-title {
-  margin: 0 0 2px;
-  font-size: 16px;
-  line-height: 1.3;
-  text-wrap: balance;
-}
-
-.typhoon-track-popup-source {
-  display: grid;
-  gap: 2px;
-  margin-top: 4px;
-  padding-top: 5px;
-  border-top: 1px solid var(--glass-divider);
-}
-
-.typhoon-track-popup-source small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.typhoon-track-popup-attribution {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1px 8px;
-}
-
-.typhoon-track-popup-attribution > span {
-  flex: 0 0 auto;
-  max-width: 100%;
-  text-wrap: pretty;
 }
 
 .typhoon-forecast-popup-card {
@@ -1221,9 +1138,7 @@ html[data-theme="light"] .earthquake-long-press-hint button {
 .map-legend,
 .map-locate-button,
 .map-community-report-button,
-.map-weather-distribution-toggle,
-
-.map-world-typhoon-target-button {
+.map-weather-distribution-toggle {
   position: absolute;
   z-index: 450;
   color: #d8e6f7;
@@ -1522,50 +1437,8 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
     inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-:is(.map-world-typhoon-target-button) {
-  right: 9px;
-  bottom: 82px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(7, 14, 27, 0.78);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  cursor: pointer;
-  touch-action: manipulation;
-  -webkit-touch-callout: none;
-}
-
-.map-world-typhoon-target-button:not([data-selected-count="0"])::after {
-  content: attr(data-selected-count);
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  display: grid;
-  place-items: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  border-radius: 999px;
-  color: #fff;
-  background: #168fc8;
-  box-shadow: 0 2px 7px rgba(7, 50, 79, 0.28);
-  font-size: 9px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.map-world-typhoon-target-button:not([data-selected-count="0"])::before {
-  transform: translate(-3px, 2px);
-}
-
 .map-community-report-button[hidden],
-.map-weather-distribution-toggle[hidden],
-
-.map-world-typhoon-target-button[hidden] {
+.map-weather-distribution-toggle[hidden] {
   display: none !important;
 }
 
@@ -1578,25 +1451,12 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
   mask: var(--community-report-icon) center / contain no-repeat;
 }
 
-.map-world-typhoon-target-button::before {
-  content: "";
-  width: 23px;
-  height: 23px;
-  background: #f8fbff;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h24l-9 10v8.2l-6 2.8V16L4 6Z'/%3E%3Cpath d='m18.2 10.8 2.2 2.2 4.2-4.2'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h24l-9 10v8.2l-6 2.8V16L4 6Z'/%3E%3Cpath d='m18.2 10.8 2.2 2.2 4.2-4.2'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-.map-community-report-button:is(:hover, :focus-visible),
-
-.map-world-typhoon-target-button:is(:hover, :focus-visible) {
+.map-community-report-button:is(:hover, :focus-visible) {
   border-color: rgba(86, 183, 242, 0.46);
   background: rgba(15, 30, 52, 0.88);
 }
 
-.map-community-report-button:focus-visible,
-
-.map-world-typhoon-target-button:focus-visible {
+.map-community-report-button:focus-visible {
   outline: 2px solid #56b7f2;
   outline-offset: 3px;
 }
@@ -2397,7 +2257,6 @@ html[data-theme="light"] .map-utility-label { color: #293f52; }
 /* Floating icon controls share a circular shape; expanded panels keep theirs. */
 .map-locate-button,
 .map-community-report-button,
-.map-world-typhoon-target-button,
 .map-weather-distribution-toggle.collapsed,
 .map-legend.collapsed {
   border-radius: 50%;
@@ -2669,11 +2528,6 @@ html[data-theme="light"] .map-utility-label { color: #293f52; }
     bottom: calc(var(--mobile-sidebar-visible-height, 34dvh) + 70px);
   }
 
-  :is(.map-world-typhoon-target-button) {
-    right: 17px;
-    bottom: calc(var(--mobile-sidebar-visible-height, 34dvh) + 70px);
-  }
-
   .tab-button {
     width: 50px;
     height: 50px;
@@ -2803,23 +2657,6 @@ html[data-theme="light"] .map-utility-label { color: #293f52; }
 
   .typhoon-detail-grid {
     grid-template-columns: 1fr;
-  }
-
-  .typhoon-world-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .typhoon-world-summary > div {
-    border-bottom: 1px solid var(--line);
-  }
-
-  .typhoon-world-summary > div:nth-child(2n) {
-    border-inline-end: 0;
-  }
-
-  .typhoon-world-summary > div:last-child {
-    grid-column: 1 / -1;
-    border-bottom: 0;
   }
 
   .tab-button {

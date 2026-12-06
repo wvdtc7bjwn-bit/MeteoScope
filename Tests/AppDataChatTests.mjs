@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import {loadWarningChatContext} from "../functions/_shared/warningChatContext.js";
 import {buildWarningChatMessages,parseWarningChatAnswer} from "../functions/_shared/warningChatAnswer.js";
 import {resolveWarningChatQuestionSelection,isMunicipalEvacuationQuestion,excludedWarningChatSubject} from "../src/ai/warningChatPolicy.js";
-import {normalizeWorldTyphoonForecast} from "../src/worldTyphoon.js";
 
 const NOW=Date.parse("2026-11-16T10:00:00+09:00"),ISSUE="2026-11-16T10:00:00+09:00";
 const catalog={offices:{"130000":{name:"東京都"}},class10s:{"130010":{parent:"130000"}},class15s:{"130011":{parent:"130010"}},class20s:{"1310100":{name:"千代田区",parent:"130011"}}};
@@ -41,7 +40,7 @@ function fetcher(extra={}) {
   };
 }
 const load=(kind,question,source=fetcher())=>loadWarningChatContext("1310100",{weatherScope:kind,question,fetcher:source,fresh:true,now:NOW});
-const cases=[["今の気温は？","amedas"],["現在の台風は？","typhoon"],["桜島の火山の警戒は？","volcano"],["雷ナウキャストはいつ？","lightning"],["東京の潮位は？","tide"],["利根川の氾濫情報は？","river"],["雨雲レーダーの時刻は？","radar"],["ECMWFの台風予測は？","models"],["千代田区のハザードマップは？","hazard"]];
+const cases=[["今の気温は？","amedas"],["現在の台風は？","typhoon"],["桜島の火山の警戒は？","volcano"],["雷ナウキャストはいつ？","lightning"],["東京の潮位は？","tide"],["利根川の氾濫情報は？","river"],["雨雲レーダーの時刻は？","radar"],["千代田区のハザードマップは？","hazard"]];
 for(const [question,kind] of cases) assert.equal(resolveWarningChatQuestionSelection({topic:"earthquake",question,language:"ja"}).weatherScope,kind);
 for(const question of ["避難指示は？","避難所はどこ？","安全な避難経路は？","Are nearby shelters open?"]) assert.equal(isMunicipalEvacuationQuestion(question),true);
 assert.equal(isMunicipalEvacuationQuestion("地震のとき身を守るには？"),false);
@@ -67,9 +66,7 @@ const unknown=await load("river","荒川の氾濫情報は？");assert.equal(unk
 for(const kind of ["simulation","geology","community"]) {
   const reference=await load(kind,"資料について教えて");assert.equal(reference.appData.availability,"reference-only");assert.ok(reference.appData.explanation);
 }
-const modelFixture={schemaVersion:1,source:{model:"IFS",license:"CC BY 4.0",attribution:"ECMWF"},systems:[]};
-assert.deepEqual(normalizeWorldTyphoonForecast(modelFixture).systems,[]);
-assert.throws(()=>normalizeWorldTyphoonForecast({...modelFixture,source:{...modelFixture.source,license:"wrong"}}));
+assert.equal(excludedWarningChatSubject("ECMWFの台風予測は？"), "typhoon-models");
 for(const context of [amedas,tropical,empty,volcano,rain,tide,river]) {
   const messages=buildWarningChatMessages({question:"取得した内容は？",language:"ja",history:[]},context);
   assert.ok(new TextEncoder().encode(JSON.stringify(messages)).length<12288);

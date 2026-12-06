@@ -951,11 +951,6 @@ html[data-theme="light"] .river-affected-cities span {
     bottom: max(76px, calc(env(safe-area-inset-bottom) + 76px));
   }
 
-  :is(.map-world-typhoon-target-button) {
-    right: 12px;
-    bottom: max(76px, calc(env(safe-area-inset-bottom) + 76px));
-  }
-
   .map-kikikuru-tabs {
     left: 64px;
     bottom: max(76px, calc(env(safe-area-inset-bottom) + 76px));
@@ -1419,11 +1414,6 @@ html[data-theme="light"] .social-share-preview-shell {
 
   .map-community-report-button {
     left: var(--shared-dock-left);
-    bottom: var(--shared-map-controls-bottom);
-  }
-
-  :is(.map-world-typhoon-target-button) {
-    right: max(12px, env(safe-area-inset-right));
     bottom: var(--shared-map-controls-bottom);
   }
 

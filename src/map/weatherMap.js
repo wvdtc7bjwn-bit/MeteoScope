@@ -83,8 +83,7 @@ import {
 } from "./geoLine.js";
 import {
   formatCommunityReportTime,
-  formatDistributionOriginTime,
-  formatWorldForecastMapTime
+  formatDistributionOriginTime
 } from "./dateFormatters.js";
 import { getVolcanoLevelColor, VOLCANO_UNKNOWN_LEVEL_COLOR } from "../volcanoLevels.js";
 import {
@@ -100,7 +99,6 @@ import {
   getVolcanoAshfallAreasForDisplay,
   VOLCANO_SMALL_CINDERS_STYLE
 } from "../volcanoAshfall.js";
-import { WORLD_TYPHOON_MODELS, isWorldTyphoonControlMember } from "../worldTyphoon.js";
 import {
   destinationPoint
 } from "../typhoonGeometry.js";
@@ -215,57 +213,6 @@ const SAMPLE_CIRCLE_STROKE_WIDTH_EXPRESSION = buildCircleZoomExpression({
   overrideProperty: "strokeWidth"
 });
 const TYPHOON_SOURCE_ID = "jma-typhoon";
-const WORLD_TYPHOON_POSITION_SOURCE_ID = "world-typhoon-position";
-const WORLD_TYPHOON_POSITION_LAYERS = [
-  "typhoon-world-forecast-member-position",
-  "typhoon-world-forecast-position-halo",
-  "typhoon-world-forecast-position",
-  "typhoon-world-forecast-position-anchor"
-];
-const WORLD_TYPHOON_MODEL_STYLES = {
-  ecmwf: {
-    palette: [WORLD_TYPHOON_MODELS.ecmwf.color],
-    control: WORLD_TYPHOON_MODELS.ecmwf.color,
-    positionRadius: 4,
-    genesisEnsemble: WORLD_TYPHOON_MODELS.ecmwf.color,
-    genesisControl: WORLD_TYPHOON_MODELS.ecmwf.color
-  },
-  "ifs-hres": {
-    palette: [WORLD_TYPHOON_MODELS["ifs-hres"].color],
-    control: WORLD_TYPHOON_MODELS["ifs-hres"].color,
-    positionRadius: 5.4,
-    genesisEnsemble: WORLD_TYPHOON_MODELS["ifs-hres"].color,
-    genesisControl: WORLD_TYPHOON_MODELS["ifs-hres"].color
-  },
-  "aifs-ens": {
-    palette: [WORLD_TYPHOON_MODELS["aifs-ens"].color],
-    control: WORLD_TYPHOON_MODELS["aifs-ens"].color,
-    positionRadius: 6.8,
-    genesisEnsemble: WORLD_TYPHOON_MODELS["aifs-ens"].color,
-    genesisControl: WORLD_TYPHOON_MODELS["aifs-ens"].color
-  },
-  "aifs-single": {
-    palette: [WORLD_TYPHOON_MODELS["aifs-single"].color],
-    control: WORLD_TYPHOON_MODELS["aifs-single"].color,
-    positionRadius: 8.2,
-    genesisEnsemble: WORLD_TYPHOON_MODELS["aifs-single"].color,
-    genesisControl: WORLD_TYPHOON_MODELS["aifs-single"].color
-  },
-  gefs: {
-    palette: [WORLD_TYPHOON_MODELS.gefs.color],
-    control: WORLD_TYPHOON_MODELS.gefs.color,
-    positionRadius: 9.6,
-    genesisEnsemble: WORLD_TYPHOON_MODELS.gefs.color,
-    genesisControl: WORLD_TYPHOON_MODELS.gefs.color
-  },
-  "gefs-mean": {
-    palette: [WORLD_TYPHOON_MODELS["gefs-mean"].color],
-    control: WORLD_TYPHOON_MODELS["gefs-mean"].color,
-    positionRadius: 11,
-    genesisEnsemble: WORLD_TYPHOON_MODELS["gefs-mean"].color,
-    genesisControl: WORLD_TYPHOON_MODELS["gefs-mean"].color
-  }
-};
 const TYPHOON_LAYERS = [
   "typhoon-wind-area-fill",
   "typhoon-wind-area-line",
@@ -277,11 +224,6 @@ const TYPHOON_LAYERS = [
   "typhoon-forecast-circle",
   "layer-typhoon-past-track",
   "typhoon-forecast-route",
-  "typhoon-world-ensemble",
-  "typhoon-world-control",
-  "typhoon-world-genesis-ensemble",
-  "typhoon-world-genesis-control",
-  ...WORLD_TYPHOON_POSITION_LAYERS,
   "typhoon-center-x",
   "typhoon-forecast-label",
   "typhoon-label"
@@ -289,8 +231,7 @@ const TYPHOON_LAYERS = [
 const TYPHOON_FORECAST_INFO_LAYERS = [
   "typhoon-forecast-circle-fill",
   "typhoon-forecast-circle",
-  "typhoon-forecast-label",
-  ...WORLD_TYPHOON_POSITION_LAYERS
+  "typhoon-forecast-label"
 ];
 const WIND_ARROW_IMAGE_ID = "amedas-wind-arrow";
 const VOLCANO_MARKER_IMAGE_ID = "volcano-filled-triangle";
@@ -583,7 +524,6 @@ export function createWeatherMap(elementId, options = {}) {
   let mapInfoLngLat = null;
   let mapInfoAnchorLngLat = null;
   let mapInfoOwner = null;
-  let lastTyphoonForecastMode = null;
   let communityReports = [];
   let communityReportsVisible = false;
   let communityReportDeleteHandler = null;
@@ -1753,10 +1693,6 @@ export function createWeatherMap(elementId, options = {}) {
       type: "geojson",
       data: createEmptyFeatureCollection()
     });
-    map.addSource(WORLD_TYPHOON_POSITION_SOURCE_ID, {
-      type: "geojson",
-      data: createEmptyFeatureCollection()
-    });
     map.addSource(CURRENT_LOCATION_SOURCE_ID, {
       type: "geojson",
       data: createEmptyFeatureCollection()
@@ -2574,164 +2510,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     });
 
     map.addLayer({
-      id: "typhoon-world-ensemble",
-      type: "line",
-      source: TYPHOON_SOURCE_ID,
-      filter: ["==", ["get", "typhoonShape"], "worldEnsemble"],
-      layout: {
-        "line-cap": "round",
-        "line-join": "round"
-      },
-      paint: {
-        "line-color": ["get", "color"],
-        "line-opacity": 0.34,
-        "line-width": 1
-      }
-    });
-
-    map.addLayer({
-      id: "typhoon-world-control",
-      type: "line",
-      source: TYPHOON_SOURCE_ID,
-      filter: ["==", ["get", "typhoonShape"], "worldControl"],
-      layout: {
-        "line-cap": "round",
-        "line-join": "round"
-      },
-      paint: {
-        "line-color": ["coalesce", ["get", "color"], "#008c54"],
-        "line-opacity": 0.34,
-        "line-width": 1
-      }
-    });
-
-    map.addLayer({
-      id: "typhoon-world-genesis-ensemble",
-      type: "line",
-      source: TYPHOON_SOURCE_ID,
-      filter: ["==", ["get", "typhoonShape"], "worldGenesisEnsemble"],
-      layout: {
-        "line-cap": "round",
-        "line-join": "round"
-      },
-      paint: {
-        "line-color": ["coalesce", ["get", "color"], "#f3a33c"],
-        "line-opacity": 0.34,
-        "line-width": 1
-      }
-    });
-
-    map.addLayer({
-      id: "typhoon-world-genesis-control",
-      type: "line",
-      source: TYPHOON_SOURCE_ID,
-      filter: ["==", ["get", "typhoonShape"], "worldGenesisControl"],
-      layout: {
-        "line-cap": "round",
-        "line-join": "round"
-      },
-      paint: {
-        "line-color": ["coalesce", ["get", "color"], "#ff8c18"],
-        "line-opacity": 0.34,
-        "line-width": 1,
-        "line-dasharray": [1.5, 1.25]
-      }
-    });
-
-    const worldForecastMarkerRadius = ["coalesce", ["get", "markerRadius"], 6];
-    const worldForecastPositionRadius = [
-      "interpolate",
-      ["linear"],
-      ["zoom"],
-      2,
-      ["*", worldForecastMarkerRadius, 0.78],
-      6,
-      worldForecastMarkerRadius,
-      9,
-      ["*", worldForecastMarkerRadius, 1.16]
-    ];
-
-    map.addLayer({
-      id: "typhoon-world-forecast-member-position",
-      type: "circle",
-      source: WORLD_TYPHOON_POSITION_SOURCE_ID,
-      filter: [
-        "all",
-        ["==", ["get", "typhoonShape"], "worldForecastPosition"],
-        ["==", ["get", "positionRole"], "member"]
-      ],
-      paint: {
-        "circle-radius": [
-          "interpolate",
-          ["linear"],
-          ["zoom"],
-          2,
-          2.4,
-          6,
-          3.4,
-          9,
-          4.2
-        ],
-        "circle-color": ["get", "color"],
-        "circle-opacity": 0.96,
-        "circle-stroke-color": "rgba(255, 255, 255, 0.96)",
-        "circle-stroke-width": 1.4
-      }
-    });
-
-    map.addLayer({
-      id: "typhoon-world-forecast-position-halo",
-      type: "circle",
-      source: WORLD_TYPHOON_POSITION_SOURCE_ID,
-      filter: [
-        "all",
-        ["==", ["get", "typhoonShape"], "worldForecastPosition"],
-        ["!=", ["get", "positionRole"], "member"]
-      ],
-      paint: {
-        "circle-radius": worldForecastPositionRadius,
-        "circle-color": "rgba(255, 255, 255, 0.04)",
-        "circle-stroke-color": "rgba(2, 5, 12, 0.96)",
-        "circle-stroke-width": 3.8
-      }
-    });
-
-    map.addLayer({
-      id: "typhoon-world-forecast-position",
-      type: "circle",
-      source: WORLD_TYPHOON_POSITION_SOURCE_ID,
-      filter: [
-        "all",
-        ["==", ["get", "typhoonShape"], "worldForecastPosition"],
-        ["!=", ["get", "positionRole"], "member"]
-      ],
-      paint: {
-        "circle-radius": worldForecastPositionRadius,
-        "circle-color": ["get", "color"],
-        "circle-opacity": 0.12,
-        "circle-stroke-color": ["get", "color"],
-        "circle-stroke-width": 2.4
-      }
-    });
-
-    map.addLayer({
-      id: "typhoon-world-forecast-position-anchor",
-      type: "circle",
-      source: WORLD_TYPHOON_POSITION_SOURCE_ID,
-      filter: [
-        "all",
-        ["==", ["get", "typhoonShape"], "worldForecastPosition"],
-        ["!=", ["get", "positionRole"], "member"]
-      ],
-      paint: {
-        "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 1.8, 7, 2.8],
-        "circle-color": "#f8fbff",
-        "circle-stroke-color": "#050505",
-        "circle-stroke-width": 1.5
-      }
-    });
-
-    map.addLayer({
       id: "typhoon-forecast-label",
       type: "symbol",
       source: TYPHOON_SOURCE_ID,
@@ -3347,16 +3125,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     const source = map?.getSource(TYPHOON_SOURCE_ID);
     if (!source?.setData) return null;
 
-    const nextTyphoonForecastMode = data?.worldForecastMode === true;
-    if (
-      mode === "typhoon"
-      && lastTyphoonForecastMode !== null
-      && lastTyphoonForecastMode !== nextTyphoonForecastMode
-    ) {
-      hideMapInfo("typhoon");
-    }
-    lastTyphoonForecastMode = nextTyphoonForecastMode;
-
     const collection = mode === "typhoon"
       ? {
         type: "FeatureCollection",
@@ -3367,26 +3135,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     setGeoJsonSourceData(source, collection);
     TYPHOON_LAYERS.forEach((layerId) => {
       if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", mode === "typhoon" ? "visible" : "none");
-    });
-    updateWorldTyphoonForecastPositions(mode === "typhoon" ? data : {});
-    return collection;
-  }
-
-  function updateWorldTyphoonForecastPositions(data = {}) {
-    const source = map?.getSource(WORLD_TYPHOON_POSITION_SOURCE_ID);
-    if (!source?.setData) return null;
-    const visible = activeMode === "typhoon" && data?.worldForecastMode === true;
-    const collection = visible
-      ? {
-        type: "FeatureCollection",
-        features: createWorldTyphoonPositionFeatures(data)
-      }
-      : createEmptyFeatureCollection();
-    source.setData(collection);
-    WORLD_TYPHOON_POSITION_LAYERS.forEach((layerId) => {
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
-      }
     });
     return collection;
   }
@@ -3776,7 +3524,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function pickSimulationEpicenter(onPick) { return simulationOverlay.pick(onPick); }
   function cancelSimulationEpicenterPick() { simulationOverlay.cancelPick(); }
 
-  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, updateWorldTyphoonForecastPositions, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview };
 }
 
 function normalizeTerrainOpacity(value) {
@@ -4046,7 +3794,7 @@ function getMapOverlayElements(sideControls = false) {
   const elements = ["clock", "map-utility-menu-toggle", "mobile-context-dock", "main-tabs", "sidebar"]
     .map((id) => document.getElementById(id));
   if (sideControls) {
-    elements.push(...(document.querySelectorAll?.(".map-left-controls, .weather-distribution-toggle-button, .weather-distribution-toggle-choices, .map-locate-button, .map-community-report-button, .map-world-typhoon-target-button") ?? []));
+    elements.push(...(document.querySelectorAll?.(".map-left-controls, .weather-distribution-toggle-button, .weather-distribution-toggle-choices, .map-locate-button, .map-community-report-button") ?? []));
   }
   return elements;
 }
@@ -5092,7 +4840,6 @@ function updateRadarLayer(map, mode, data = {}) {
     && !data?.lightningEnabled
     && !data?.weatherDistributionMode;
   const typhoonBulletinRadarVisible = mode === "typhoon"
-    && data?.forecastMode !== "world"
     && data?.typhoonRadarOverlay?.visible === true;
   const shouldShow = (radarTabVisible || typhoonBulletinRadarVisible)
     && Boolean(data?.radarTileUrl);
@@ -6428,18 +6175,6 @@ function buildEarthquakeAreaPopup({ areaName, prefecture, intensity, intensityLa
 }
 
 function createTyphoonFeatures(data) {
-  if (data?.worldForecastMode) {
-    return (data.worldForecastLayers ?? []).flatMap((layer) => {
-      const systems = layer.systems?.length
-        ? layer.systems
-        : [layer.system, ...(layer.candidates ?? [])].filter(Boolean);
-      return systems.flatMap((system) => createWorldTyphoonFeatures(
-        system,
-        layer.modelInfo,
-        layer.source
-      ));
-    });
-  }
   if (!data?.hasTyphoon) return [];
 
   return (data.typhoons ?? []).flatMap((typhoon) => {
@@ -6541,107 +6276,6 @@ function createTyphoonFeatures(data) {
   });
 }
 
-function createWorldTyphoonFeatures(
-  system,
-  modelInfo = {},
-  source = {}
-) {
-  const features = [];
-  const style = WORLD_TYPHOON_MODEL_STYLES[modelInfo.id] ?? WORLD_TYPHOON_MODEL_STYLES.ecmwf;
-  const controlColor = style.control;
-  const genesisEnsembleColor = style.genesisEnsemble;
-  const genesisControlColor = style.genesisControl;
-  const isGenesis = system?.kind === "genesis";
-  const memberShape = isGenesis ? "worldGenesisEnsemble" : "worldEnsemble";
-  const memberPopup = isGenesis
-    ? buildWorldGenesisPopup(system, modelInfo, source)
-    : null;
-  const memberLineGroups = new Map();
-  (system?.members ?? []).forEach((member) => {
-    const duplicatesControl = isWorldTyphoonControlMember(system, member);
-    if (duplicatesControl || member.coordinates?.length < 2) return;
-    const color = isGenesis ? genesisEnsembleColor : controlColor;
-    const lineGroup = memberLineGroups.get(color) ?? [];
-    lineGroup.push(...splitLineAtAntimeridian(member.coordinates));
-    memberLineGroups.set(color, lineGroup);
-  });
-  memberLineGroups.forEach((lineCoordinates, color) => {
-    if (!lineCoordinates.length) return;
-    features.push({
-      type: "Feature",
-      geometry: {
-        type: "MultiLineString",
-        coordinates: lineCoordinates
-      },
-      properties: {
-        color,
-        typhoonShape: memberShape,
-        popup: memberPopup
-          ?? buildWorldTyphoonPopup(system, "アンサンブル進路分布", modelInfo, source)
-      }
-    });
-  });
-  if (system?.controlCoordinates?.length >= 2) {
-    features.push(...createWorldLineFeatures(system.controlCoordinates, {
-      properties: {
-        color: isGenesis ? genesisControlColor : controlColor,
-        typhoonShape: isGenesis ? "worldGenesisControl" : "worldControl",
-        popup: isGenesis
-          ? buildWorldGenesisPopup(system, modelInfo, source)
-          : buildWorldTyphoonPopup(system, "コントロールメンバー", modelInfo, source)
-      }
-    }));
-  }
-  return features;
-}
-
-function createWorldTyphoonPositionFeatures(data = {}) {
-  return (data.worldForecastLayers ?? []).flatMap((layer) => {
-    const style = WORLD_TYPHOON_MODEL_STYLES[layer.modelInfo?.id]
-      ?? WORLD_TYPHOON_MODEL_STYLES.ecmwf;
-    return (layer.forecastPositions ?? []).flatMap(({
-      system,
-      position,
-      trackType = "representative",
-      memberId = null,
-      memberIndex = null
-    }) => {
-      if (!Array.isArray(position?.coordinates) || position.coordinates.length !== 2) return [];
-      const isMember = trackType === "member";
-      const paletteIndex = Number.isFinite(Number(memberIndex))
-        ? Math.abs(Number(memberIndex)) % style.palette.length
-        : 0;
-      const trackLabel = isMember ? `Member ${memberId}` : trackType;
-      const color = isMember
-        ? (system?.kind === "genesis" ? style.genesisEnsemble : style.palette[paletteIndex])
-        : (system?.kind === "genesis" ? style.genesisControl : style.control);
-      return [{
-        type: "Feature",
-        geometry: {
-          type: "Point",
-          coordinates: position.coordinates
-        },
-        properties: {
-          color,
-          positionRole: trackType,
-          memberId: Number.isFinite(Number(memberId)) ? Number(memberId) : "",
-          modelId: layer.modelInfo?.id ?? "",
-          modelLabel: layer.modelInfo?.shortLabel ?? layer.modelInfo?.label ?? "",
-          markerRadius: style.positionRadius,
-          typhoonShape: "worldForecastPosition",
-          forecastPopup: buildWorldTyphoonPositionPopup(
-            system,
-            position,
-            layer.modelInfo,
-            layer.source,
-            trackLabel
-          )
-        }
-      }];
-    });
-  });
-}
-
 function createWorldLineFeatures(coordinates, { properties }) {
   return splitLineAtAntimeridian(coordinates).map((segment) => ({
     type: "Feature",
@@ -6651,58 +6285,6 @@ function createWorldLineFeatures(coordinates, { properties }) {
     },
     properties
   }));
-}
-
-function buildWorldTyphoonPopup(system, label, modelInfo = {}, source = {}) {
-  const modelLabel = modelInfo.label ?? source.model ?? "各国予想";
-  const licenceLabel = source.license ? ` / ${source.license}` : "";
-  return `
-    <strong>${escapePopup(system.name ?? `${modelLabel} 各国予想`)}</strong><br>
-    <span>${escapePopup(label)}</span><br>
-    <small>${escapePopup(`${modelLabel}${licenceLabel}`)}（加工済み）</small>
-  `;
-}
-
-function buildWorldTyphoonPositionPopup(
-  system,
-  position,
-  modelInfo = {},
-  source = {},
-  trackLabel = ""
-) {
-  const [longitude, latitude] = position.coordinates ?? [];
-  const modelLabel = modelInfo.label ?? source.model ?? "各国予想";
-  const systemName = system?.name ?? modelLabel;
-  const title = system?.kind === "genesis" ? `熱帯擾乱の発達候補 ${systemName}` : systemName;
-  return `<section class="typhoon-track-popup">
-    <h3 class="typhoon-track-popup-title">${escapePopup(title)}</h3>
-    ${trackLabel ? `<span>${escapePopup(trackLabel)}</span>` : ""}
-    <span class="map-detail-time">${escapePopup(formatWorldForecastMapTime(position.validTime, true))}</span>
-    <span class="map-detail-keep-together">${escapePopup(formatWorldForecastCoordinates(latitude, longitude))}</span>
-    <footer class="typhoon-track-popup-source">
-      <small class="typhoon-track-popup-attribution">
-        <span>${escapePopup(modelLabel)}</span>
-        ${source.license ? `<span>${escapePopup(source.license)}</span>` : ""}
-      </small>
-      <small class="map-detail-keep-together">代表進路・加工済み</small>
-    </footer>
-  </section>`;
-}
-
-function formatWorldForecastCoordinates(latitude, longitude) {
-  if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) return "位置未取得";
-  const latitudeLabel = `${Math.abs(Number(latitude)).toFixed(1)}°${Number(latitude) >= 0 ? "N" : "S"}`;
-  const longitudeLabel = `${Math.abs(Number(longitude)).toFixed(1)}°${Number(longitude) >= 0 ? "E" : "W"}`;
-  return `${latitudeLabel} / ${longitudeLabel}`;
-}
-
-function buildWorldGenesisPopup(system, modelInfo = {}, source = {}) {
-  const modelLabel = modelInfo.label ?? source.model ?? "各国予想";
-  const licenceLabel = source.license ? ` / ${source.license}` : "";
-  return `
-    <strong>熱帯擾乱の発達候補 ${escapePopup(system.name ?? "")}</strong><br>
-    <small>台風の発生を確定する情報ではありません。${escapePopup(`${modelLabel}${licenceLabel}`)}（加工済み）</small>
-  `;
 }
 
 function parseTyphoonForecastCenter(value) {

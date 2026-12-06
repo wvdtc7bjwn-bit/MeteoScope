@@ -67,8 +67,6 @@ html[data-theme="light"] :is(.warning-modal-panel, .hypocenter-date-wheel-sheet)
   .map-locate-button,
   .map-community-report-button,
   .map-weather-distribution-toggle,
-
-  .map-world-typhoon-target-button,
   .disaster-map-open-button,
   .warning-modal-close,
   #clock,
@@ -79,8 +77,6 @@ html[data-theme="light"] :is(
   .map-locate-button,
   .map-community-report-button,
   .map-weather-distribution-toggle,
-
-  .map-world-typhoon-target-button,
   .disaster-map-open-button,
   .warning-modal-close,
   #clock,
@@ -121,8 +117,6 @@ html[data-theme="light"] :is(
     .map-locate-button,
     .map-community-report-button,
     .map-weather-distribution-toggle,
-
-    .map-world-typhoon-target-button,
     .disaster-map-open-button,
     #clock,
     #map-attribution
@@ -134,8 +128,6 @@ html[data-theme="light"] :is(
     .map-locate-button,
     .map-community-report-button,
     .map-weather-distribution-toggle,
-
-    .map-world-typhoon-target-button,
     .disaster-map-open-button,
     #clock,
     #map-attribution

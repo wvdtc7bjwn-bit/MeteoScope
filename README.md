@@ -15,10 +15,22 @@
 | [レーダー](https://meteoscope.pages.dev/?tab=radar) | 雨雲の観測と予測を時間軸でたどる。天気分布、実況天気図、ひまわり、雷にも切り替えられます。 |
 | [アメダス](https://meteoscope.pages.dev/?tab=amedas) | 気温・降水量・風速・湿度・気圧・積雪を、観測点の値とグラフで見る。 |
 | [警報](https://meteoscope.pages.dev/?tab=warnings) | 警報・注意報の対象市区町村、早期注意情報、キキクル、指定河川洪水予報を確認する。 |
-| [台風](https://meteoscope.pages.dev/?tab=typhoon) | 気象庁の進路・予報円・強風域と、ECMWFやNOAAの海外モデルを比較する。 |
+| [台風](https://meteoscope.pages.dev/?tab=typhoon) | 気象庁発表の台風の進路・予報円・強風域を確認する。 |
 | [地震](https://meteoscope.pages.dev/?tab=earthquake) | 震源、各地の震度、震央分布、津波情報と潮位を調べる。地震ボタンの長押しで火山情報を開けます。 |
 
 下部のタブで情報を切り替えます。要約パネル上端のバーを上に引くと詳細が開き、地図上の凡例ボタンで色や記号の意味を確認できます。右側のレイヤーボタンでは、地形など地図に重ねる情報を切り替えられます。
+
+## 天気と警報を地図で見る
+
+画像を選ぶと、横画面の全体を拡大できます。
+
+| 実況天気図 | ひまわりの全球表示 |
+| --- | --- |
+| [![日本付近の前線と高気圧・低気圧を表示した実況天気図](docs/images/landscape/surface-chart.jpg)](docs/images/landscape/surface-chart.jpg) | [![ひまわりのカラー画像を地球儀に表示し、左下に観測時刻を表示](docs/images/landscape/himawari-globe.jpg)](docs/images/landscape/himawari-globe.jpg) |
+
+| 天気分布予報 | 警報・注意報 |
+| --- | --- |
+| [![晴れ・曇り・雨などの予報を日本地図に色分けした天気分布](docs/images/landscape/weather-distribution.jpg)](docs/images/landscape/weather-distribution.jpg) | [![警報・注意報の発表地域を色分けした地図と警報タブ](docs/images/landscape/warnings.jpg)](docs/images/landscape/warnings.jpg) |
 
 ## 令和6年能登半島地震
 
@@ -42,9 +54,13 @@
 
 観測点を選ぶと、左下の要約パネルで気温の推移を確認できます。詳細パネルを開くと、地点の観測値やグラフ、全国ランキングを見られます。対応する地点では、気温を平年値と比較できます。
 
-ひまわりの全球表示、実況天気図、キキクル、台風の海外モデルなどの画面も掲載しています。[画面ギャラリーと撮影条件](docs/images/README.md)
+縦画面のキキクルやアメダスの詳細グラフも掲載しています。[画面ギャラリーと撮影条件](docs/images/README.md)
 
 ## 地図と一緒に使える機能
+
+| 週間天気予報 | 自治体の防災マップ |
+| --- | --- |
+| [![東京地方の週間天気予報を横画面で表示](docs/images/landscape/weekly-weather.jpg)](docs/images/landscape/weekly-weather.jpg) | [![東京都千代田区のハザードマップを探す防災マップ画面](docs/images/landscape/disaster-map.jpg)](docs/images/landscape/disaster-map.jpg) |
 
 - **週間天気予報**　地域を選ぶと、天気・気温・降水確率を一覧できます。
 - **防災マップ**　自治体のハザードマップや手元のPDF・画像を開き、目印やメモを端末に保存できます。[掲載方針](docs/municipal-hazard-maps.md)

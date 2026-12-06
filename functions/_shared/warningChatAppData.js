@@ -6,7 +6,6 @@ import {buildVolcanoBaselineReports} from "../../src/jma/volcanoXml.js";
 import {parseTideStationCatalog, buildTideObservationPoints} from "../../src/jma/tideLevel.js";
 import {weatherChatDate} from "../../src/ai/warningChatWeatherQuery.js";
 import {getMunicipalHazardLinks} from "../../src/domain/municipalHazardMaps.js";
-import {WORLD_TYPHOON_URLS, normalizeWorldTyphoonForecast} from "../../src/worldTyphoon.js";
 
 const JMA = "https://www.jma.go.jp";
 const clean = (value, length=500) => String(value ?? "").replace(/<[^>]*>/gu," ").replace(/\s+/gu," ").trim().slice(0,length);
@@ -23,7 +22,6 @@ export async function loadAppDataChatContext(areaCode, options = {}) {
   let data;
   if(kind==="amedas") data=await amedas();
   else if(kind==="typhoon") data=await typhoon();
-  else if(kind==="models") data=await models();
   else if(kind==="volcano") data=await volcano();
   else if(kind==="tide") data=await tide();
   else if(kind==="hazard") data=await hazard();
@@ -77,16 +75,6 @@ export async function loadAppDataChatContext(areaCode, options = {}) {
         forecastTimes:forecast.filter(row=>Number(row.advancedHours)>0).slice(0,8).map(row=>({advancedHours:row.advancedHours,validAt:row.validtime?.JST??row.validtime?.UTC??null}))};
     }));
     return {issuedAt:null,availability:targets.length?"available":"empty",systemCount:targets.length,scope:"気象庁が現在一覧に掲載する台風・熱帯低気圧。空の正常応答と通信失敗を区別",systems:results};
-  }
-  async function models() {
-    const model=/AIFS.*(?:ENS|アンサンブル)/iu.test(question)?"aifs-ens":/AIFS/iu.test(question)?"aifs-single":/HRES/iu.test(question)?"ifs-hres":/GEFS|NOAA/iu.test(question)?(/平均|mean/iu.test(question)?"gefs-mean":"gefs"):"ecmwf";
-    const url=WORLD_TYPHOON_URLS[model];
-    sources.push({title:`MeteoScope配信 ${model} の台風予測データ`,url});
-    const value=normalizeWorldTyphoonForecast(await fetchWarningChatJson(url,{fetcher,fresh,maxBytes:8*1024*1024}),model);
-    const systems=value.systems.slice(0,5).map(system=>({name:system.name,kind:system.kind,memberCount:system.memberCount,genesisProbability:system.genesisProbability,
-      observedCenter:system.observedCenter,points:(system.controlPoints??[]).filter((_,i)=>i%4===0).slice(0,6)}));
-    return {issuedAt:value.generatedAt??value.runTime??null,model,source:value.source,systems,
-      limitation:"気象庁の公式台風予報とは別の数値モデル出力。メンバー支持本数と発生確率は別。空間分布・全メンバーを読み込んだ比較ではなく、候補上位5系の代表点抜粋。モデルの更新日時と予報対象日時を区別し、発生・上陸・進路の確定情報として答えない"};
   }
   async function volcano() {
     const [status,catalog,warnings]=await Promise.all([json(`${JMA_BOSAI}/volcano/data/info/900.json`),json(`${JMA_BOSAI}/volcano/const/volcano_list.json`),json(`${JMA_BOSAI}/volcano/data/warning.json`)]);

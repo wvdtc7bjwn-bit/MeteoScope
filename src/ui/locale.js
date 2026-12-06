@@ -354,8 +354,6 @@ const EXACT_TRANSLATIONS = new Map(Object.entries({
   "指定河川洪水予報を読み込み中": "Loading designated river flood forecasts",
   "台風情報を読み込み中": "Loading typhoon information",
   "台風情報を取得できませんでした。": "Could not load typhoon information.",
-  "各国予想を読み込み中": "Loading global forecasts",
-  "各国予想を取得できません": "Global forecasts could not be loaded",
   "予報時刻はありません": "No forecast times available",
   "地震情報を読み込み中": "Loading earthquake information",
   "USGSの地震情報を読み込み中": "Loading USGS earthquake data",
@@ -592,10 +590,8 @@ const EXACT_TRANSLATIONS = new Map(Object.entries({
   "氾濫危険警報": "Flood danger warning",
   "氾濫特別警報": "Flood emergency warning",
   "氾濫特別警報・発生情報": "Flood emergency warning / occurrence information",
-  "各国予想": "Global models",
   "気象庁": "JMA",
   "予報時刻の位置": "Position at forecast time",
-  "熱帯擾乱の発達候補": "Potential tropical development",
   "解析位置": "Analysis position",
   "進路・風域": "Track and wind areas",
   "強風域": "Strong-wind area",
@@ -1195,15 +1191,8 @@ const DYNAMIC_UI_TRANSLATIONS = new Map(Object.entries({
   "解析": "Analysis",
   "予測": "Forecast",
   "予報": "Forecast",
-  "各国予想の凡例": "Global model legend",
-  "各国予想の予報時刻": "Global model forecast time",
-  "各予想メンバーの進路": "Track for each forecast member",
-  "基準メンバーの進路": "Control-member track",
-  "台風に発達する可能性のある候補": "Potential tropical development",
   "台風の解析値": "Typhoon analysis",
   "台風進路の表示": "Typhoon track view",
-  "予報開始時の解析位置": "Analysis position at forecast start",
-  "選択時刻の予想位置": "Forecast position at selected time",
   "予想進路中心線": "Forecast track centerline",
   "強風域 (15m/s以上)": "Strong-wind area (15 m/s or more)",
   "暴風域 (25m/s以上)": "Storm-force wind area (25 m/s or more)",
@@ -1277,8 +1266,6 @@ const DYNAMIC_UI_TRANSLATIONS = new Map(Object.entries({
   "火山活動の状況": "Volcanic activity",
   "火山情報を取得できませんでした。前回取得した情報の最新性を確認できていません。": "Could not load volcano information. The previous data may no longer be current.",
   "過去の地震履歴を読み込み中": "Loading earlier earthquakes",
-  "各国予想を取得できません": "Global forecasts unavailable",
-  "各国予想を取得中": "Loading global forecasts",
   "危険警報": "Danger warning",
   "気象庁 防災情報XML": "JMA Disaster Information XML",
   "気象庁「日々の震源リスト」": "JMA Daily Hypocenter List",
@@ -1335,7 +1322,6 @@ const DYNAMIC_UI_TRANSLATIONS = new Map(Object.entries({
   "日付を選択": "Select date",
   "発表中の指定河川洪水予報を河川区間ごとに表示しています。": "Showing active designated river flood forecasts by river section.",
   "氾濫により浸水が想定される地区": "Areas expected to flood",
-  "表示する各国予想モデルを選択してください。": "Select the global forecast models to display.",
   "表示モデルを選択": "Select models",
   "偏差 --": "Anomaly --",
   "暴風": "Storm",
@@ -1624,7 +1610,6 @@ const DYNAMIC_UI_TRANSLATIONS = new Map(Object.entries({
   "最大波の観測時刻": "Time of maximum wave",
   "過去の地震履歴を取得できませんでした。": "Could not load earlier earthquake history.",
   "解析情報": "Analysis",
-  "各国予想を取得できませんでした": "Could not load global forecasts",
   "観測地点不明": "Unknown observation site",
   "危険": "Danger",
   "気象庁防災情報XMLの地震・津波情報と、気象庁の推計震度分布を表示します。": "Displays earthquake and tsunami information from JMA Disaster Information XML and JMA estimated intensity maps.",
@@ -2245,11 +2230,6 @@ function translateCore(core) {
 
   const rankingTitleMatch = core.match(/^(.+)ランキング$/u);
   if (rankingTitleMatch) return `${translateCore(rankingTitleMatch[1])} ranking`;
-
-  const globalModelsMatch = core.match(/^各国予想・(\d+)モデル・発達候補(\d+)件$/u);
-  if (globalModelsMatch) {
-    return `Global forecasts · ${globalModelsMatch[1]} models · ${globalModelsMatch[2]} development candidates`;
-  }
 
   const issueAreaMatch = core.match(/^発表区域\s+(.+)$/u);
   if (issueAreaMatch) return `Forecast areas: ${translateOfficialPlaceNames(issueAreaMatch[1])}`;

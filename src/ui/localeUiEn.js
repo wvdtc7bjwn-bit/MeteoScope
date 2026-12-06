@@ -317,7 +317,7 @@ AIを使用していません。1日10回の制限には含まれません。|AI
 本日のAI利用枠に達しました。AIを使用しない回答は引き続き利用できます。AI回答は日本時間9時に再開します。|Today's AI allocation is exhausted. Answers that do not use AI remain available. AI answers resume at 09:00 JST.
 AIの利用状態を確認できません。AIを使用しない回答は引き続き利用できます。|AI availability could not be checked. Answers that do not use AI remain available.
 自治体の避難指示・避難所の開設状況・避難経路は回答対象外です。|Municipal evacuation orders, shelter availability and evacuation routes are excluded.
-天気予報・早期注意情報・警報、地震・津波、アメダス、台風・海外モデル、火山、潮位、指定河川洪水予報など、MeteoScopeが取得する資料について質問できます。雨雲・雷・雲画像・キキクルは配信時刻を確認できますが、このチャットでは画像から地点の雨量や危険度を読み取りません。解除時刻や安全を保証するものではありません。重要な判断は最新の公式発表で確認してください。|Ask about MeteoScope data including forecasts, early warning information, warnings, earthquakes, tsunamis, AMeDAS, typhoons, global models, volcanoes, tides and river flood bulletins. Radar, lightning, satellite and risk-map metadata provide publication times; this chat does not read local rainfall or risk from images.
+天気予報・早期注意情報・警報、地震・津波、アメダス、台風、火山、潮位、指定河川洪水予報など、MeteoScopeが取得する資料について質問できます。雨雲・雷・雲画像・キキクルは配信時刻を確認できますが、このチャットでは画像から地点の雨量や危険度を読み取りません。解除時刻や安全を保証するものではありません。重要な判断は最新の公式発表で確認してください。|Ask about MeteoScope data including forecasts, early warning information, warnings, earthquakes, tsunamis, AMeDAS, typhoons, volcanoes, tides and river flood bulletins. Radar, lightning, satellite and risk-map metadata provide publication times; this chat does not read local rainfall or risk from images.
 AIを使用する回答は1人1日10回（日本時間9時リセット）。AIを使用しない回答は回数に含まず、上限到達後も利用できます。AI回答はサービス全体の無料利用枠にも制限されます。AIを呼び出した後の失敗も上限に含みます。会話は画面を閉じると消去します。一般的な身の守り方は説明できます。河川洪水予報は配信資料の範囲で回答します。自治体の避難指示・避難所の開設状況・避難経路は回答対象外です。天気図・高層観測・緊急地震速報（EEW）も回答対象外です。地震予知や独自の津波到達予測は行いません。|Up to 10 AI-powered answers per person per day, resetting at 09:00 JST. Answers that do not use AI are not counted and remain available after the limit. AI answers also depend on the shared free allocation. Failures after an AI call still count. The conversation is cleared when closed. General protective actions and retrieved river flood bulletins are supported. Municipal evacuation orders, shelter availability and evacuation routes are excluded. Weather charts, upper-air observations and EEW are also excluded. This chat does not predict earthquakes or independently estimate tsunami arrival times.
 開発者：|Developer:
 計算コードと想定震源域の公開、およびMeteoScopeへの移植・利用許可に感謝します。|Thank you for publishing the simulation code and source-region models, and for permitting their use and adaptation in MeteoScope.
@@ -1105,22 +1105,6 @@ localhost専用・実際の発表ではありません|Localhost only · Not a r
 活動変化|Activity change
 参考情報|Reference
 （加工済み）|(processed)
-海外モデル|Global models
-海外モデル資料|Global model data
-海外モデル資料の凡例|Global model legend
-海外モデル資料の予報時刻|Global model forecast time
-海外モデル資料の対象を選択|Choose global model target
-海外モデル資料を取得できません|Global model data unavailable
-海外モデル資料を取得できませんでした。|Could not load global model data.
-海外モデル資料を取得中|Loading global model data
-海外モデル資料を取得中です。|Loading global model data.
-海外モデル資料を読み込み中|Loading global model data
-表示する海外モデル資料モデルを選択してください。|Select the global models to display.
-対象となる海外モデル資料進路はありません。|No global model tracks are available for this target.
-オンになっている全モデルを表示|Show all enabled models
-すべての対象を表示|Show all targets
-予想対象を読み込んでいます|Loading model targets
-発達候補|Development candidates
 台風の大きさと強さ|Typhoon size and intensity
 非常に強|Very strong
 猛烈|Violent
@@ -1369,7 +1353,6 @@ P2Pの最新情報を一部取得できませんでした。取得済み分を�
 本サービスは非公式の情報閲覧支援ツールです。通知は補助機能であり、到達時刻や到達そのものを保証しません。避難、安全、運行その他の重要な判断では、気象庁・自治体等の公式発表を確認してください。|This unofficial service helps users view information. Notifications are supplementary, and their delivery or timing is not guaranteed. For evacuation, safety, transport and other important decisions, check official announcements from JMA, local authorities and other official sources.
 情報の出典と加工|Data sources and processing
 出典：気象庁ホームページ・気象データ高度利用ポータルサイト。地震情報はP2P地震情報のリアルタイム配信と気象庁防災情報XMLを利用します。津波情報はP2P地震情報とWolfxを受信し、気象庁防災情報XMLで発表内容を照合・補完します。新着の内容を確認中の場合は、その旨を表示します。MeteoScopeは公開データをもとに区域照合、地図への重ね合わせ、配色変換、ランキング化を行います。表示はMeteoScopeによる加工結果であり、気象庁が作成・保証した画面ではありません。|Sources include the JMA website and its meteorological data portal. Earthquake information uses the P2P Quake live feed and JMA Disaster Information XML. Tsunami information is received from P2P Quake and Wolfx and cross-checked and supplemented with JMA XML. The app indicates when a new report is being checked. MeteoScope matches areas, overlays data on maps, applies colors and produces rankings using public data. These displays are produced by MeteoScope and are not created or guaranteed by JMA.
-台風タブの海外モデル資料にはECMWF IFS ENS、IFS HRES、AIFS ENS、AIFS SingleとNOAA/NCEP GEFSの熱帯低気圧進路データを使用し、MeteoScopeがJSONへ変換してモデル別に地図表示します。ECMWFデータは© European Centre for Medium-Range Weather Forecasts (ECMWF), Source: www.ecmwf.int、CC BY 4.0に基づく加工済みデータです。GEFSデータはNOAA/NCEPを出典とする加工済み公開データであり、NOAAによるMeteoScopeの推奨・提携を意味しません。海外モデル資料と発達候補の進路は数値予報の参考情報であり、台風発生の確定情報や気象庁の公式な台風進路予報ではありません。|The Typhoon tab uses tropical cyclone tracks from ECMWF IFS ENS, IFS HRES, AIFS ENS and AIFS Single, and from NOAA/NCEP GEFS. MeteoScope converts them to JSON and maps them by model. ECMWF data is adapted under CC BY 4.0. © European Centre for Medium-Range Weather Forecasts (ECMWF), Source: www.ecmwf.int. GEFS is adapted public data from NOAA/NCEP and does not imply NOAA endorsement or partnership. Model tracks, including possible developments, are available for reference as numerical forecasts. They do not confirm that a typhoon will form and are not official JMA track forecasts.
 衛星画像とスキー場の数値予報|Satellite imagery and ski resort model forecasts
 衛星表示は気象庁「ひまわり」の配信画像を使います。全球はひまわりから見える範囲です。トゥルーカラー再現画像の出典：|The satellite view uses JMA Himawari imagery. The full-disk view covers the area visible from Himawari. True-color imagery source: \u0020
 アメダスのスキー場レイヤーは、11月から5月まで利用できるアーリーアクセス機能です。施設の位置には|The AMeDAS ski resort layer is an early access feature available from November through May. Resort locations use adapted data from\u0020
@@ -1434,7 +1417,7 @@ export const UI_EN_TRANSLATIONS = new Map(UI_EN_ENTRIES);
 export const COMPACT_EN_TRANSLATIONS = new Map(Object.entries({
   "雨雲": "Radar", "天気分布": "Outlook", "天気図": "Charts", "雲画像": "Clouds", "衛星": "Satellite", "雷": "Lightning",
   "最近の地震": "Recent", "震央分布": "Epicenters", "過去の地震": "History",
-  "気象庁": "JMA", "海外モデル": "Global models", "発表": "Alerts", "早期": "Outlook", "キキクル": "Risk maps", "河川": "Rivers"
+  "気象庁": "JMA", "発表": "Alerts", "早期": "Outlook", "キキクル": "Risk maps", "河川": "Rivers"
 }));
 
 export const CLOCK_EN_TRANSLATIONS = new Map(Object.entries({ "今日の予報": "Today", "3時間予報": "3h forecast", "現在地・予報": "Local forecast" }));
