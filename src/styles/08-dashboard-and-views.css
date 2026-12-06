@@ -1060,23 +1060,6 @@ html[data-theme="light"] :is(.mobile-dock-typhoon-switch, .mobile-dock-typhoon-v
   -webkit-backdrop-filter: blur(18px) saturate(1.45);
 }
 
-html[data-theme="light"] .mobile-dock-world-model-toggle {
-  border-color: rgba(48, 91, 128, 0.22);
-  color: #536b83;
-  background: rgba(219, 232, 243, 0.56);
-}
-
-html[data-theme="light"] .mobile-dock-world-model-toggle[aria-pressed="true"] {
-  border-color: var(--world-model-color, #1781bd);
-  color: #123c59;
-  background: rgba(103, 200, 242, 0.28);
-  box-shadow: inset 0 -2px 0 var(--world-model-color, #1781bd);
-}
-
-html[data-theme="light"] .mobile-dock-world-time-control {
-  color: #536b83;
-}
-
 html[data-theme="light"] :is(.mobile-dock-typhoon-switch.is-static, .mobile-dock-typhoon-values em, .mobile-dock-earthquake-time, .mobile-dock-earthquake-text span) {
   color: #536b83;
 }
@@ -1085,7 +1068,7 @@ html[data-theme="light"] .mobile-dock-earthquake-empty-state {
   color: #536b83;
 }
 
-html[data-theme="light"] :is(.mobile-dock-tsunami-heading, .mobile-dock-typhoon-page-heading > span, .mobile-tide-heading) {
+html[data-theme="light"] :is(.mobile-dock-tsunami-heading, .mobile-dock-typhoon-heading > span, .mobile-tide-heading) {
   border-color: rgba(48, 91, 128, 0.22);
   color: #17324d;
   background: rgba(226, 238, 248, 0.68);
@@ -1807,18 +1790,6 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 .volcano-section-chevron { margin-inline-start: auto; color: var(--muted); font-size: 1.2rem; line-height: 1; }
 .volcano-expandable-section[open] > summary .volcano-section-chevron { transform: rotate(90deg); }
 .volcano-section-body { display: grid; gap: 12px; padding: 0 12px 12px; }
-
-html[data-theme="light"] .typhoon-world-attribution {
-  color: #38516b;
-}
-
-html[data-theme="light"] .typhoon-world-candidates {
-  border-bottom-color: rgba(48, 108, 151, 0.2);
-}
-
-html[data-theme="light"] .typhoon-world-attribution a {
-  color: #006b9e;
-}
 
 .volcano-seismic-table-wrap {
   overflow: hidden;

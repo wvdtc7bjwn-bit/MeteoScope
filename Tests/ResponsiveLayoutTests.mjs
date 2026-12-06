@@ -147,7 +147,7 @@ assert.match(
 assert.match(
   styles,
   /\.mobile-dock-radar,[\s\S]*?\.mobile-dock-typhoon,[\s\S]*?\.mobile-dock-earthquake,[\s\S]*?\.mobile-dock-earthquake-distribution\s*\{[\s\S]*?align-content:\s*start;/,
-  "radar, typhoon, and earthquake forecast switches must share one vertical alignment baseline"
+  "the radar, typhoon, and earthquake summaries must share one vertical alignment baseline"
 );
 assert.match(
   panel,
@@ -201,7 +201,7 @@ assert.match(
 );
 assert.match(
   app,
-  /function scheduleTabAutoFocus\(tabId, generation\)[\s\S]*?generation !== tabAutoFocusGeneration \|\| activeTab !== tabId[\s\S]*?focusSelectedTyphoon\(\{ includeWorldForecast: true \}\)[\s\S]*?earthquakeContentMode === "earthquake"[\s\S]*?earthquakeView === "recent"[\s\S]*?focusEewOnce\(\);\s*else if \(recentEarthquakeScope !== "world"\) focusSelectedEarthquake\(\);/,
+  /function scheduleTabAutoFocus\(tabId, generation\)[\s\S]*?generation !== tabAutoFocusGeneration \|\| activeTab !== tabId[\s\S]*?focusSelectedTyphoon\(\)[\s\S]*?earthquakeContentMode === "earthquake"[\s\S]*?earthquakeView === "recent"[\s\S]*?focusEewOnce\(\);\s*else if \(recentEarthquakeScope !== "world"\) focusSelectedEarthquake\(\);/,
   "stale tab focus callbacks must not move the map after another tab is selected"
 );
 assert.match(
@@ -575,7 +575,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.mobile-dock-typhoon-page,\s*\.mobile-dock-earthquake-summary-page:is\(\[data-mobile-earthquake-summary="tsunami"\], \.mobile-dock-tide\)\s*\{[^}]*grid-template-rows:\s*var\(--mobile-dock-summary-heading-height\) minmax\(0, 1fr\);/
+  /\.mobile-dock-typhoon-summary,\s*\.mobile-dock-earthquake-summary-page:is\(\[data-mobile-earthquake-summary="tsunami"\], \.mobile-dock-tide\)\s*\{[^}]*grid-template-rows:\s*var\(--mobile-dock-summary-heading-height\) minmax\(0, 1fr\);/
 );
 assert.match(styles, /\.mobile-context-dock\s*\{[^}]*--mobile-dock-summary-heading-height:\s*22px;/);
 assert.match(
@@ -832,7 +832,6 @@ assert.match(panel, /function updateSliderFromTimelineDrag/);
 assert.match(panel, /function getWeatherTimelineDragIndex/);
 assert.match(panel, /\(startX - clientX\) \/ frameWidth/);
 assert.match(panel, /function updateWeatherTimelineFractionalPosition/);
-assert.match(panel, /function interpolateWeatherTimelineTime/);
 assert.equal(panel.match(/function updateSliderFromTimelineDrag/g)?.length, 1);
 assert.match(
   panel,
@@ -894,7 +893,6 @@ for (const loadingLabel of [
   "キキクルを読み込み中",
   "指定河川洪水予報を読み込み中",
   "台風情報を読み込み中",
-  "海外モデル資料を読み込み中",
   "地震情報を読み込み中",
   "火山情報を読み込み中"
 ]) {
@@ -913,10 +911,6 @@ assert.match(panel, /updateMobileWeatherDate\(slider/);
 assert.match(
   styles,
   /\.mobile-dock-date\s*\{[\s\S]*?position:\s*absolute;[\s\S]*?top:\s*0;[\s\S]*?left:\s*2px;/
-);
-assert.match(
-  styles,
-  /\.mobile-dock-world-time-control \.weather-time-timeline\s*\{[\s\S]*?width:\s*100%;[\s\S]*?margin:\s*0;/
 );
 assert.match(
   styles,
@@ -996,7 +990,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.mobile-dock-typhoon-page-heading > span,\s*\.mobile-dock-tsunami-heading,\s*\.mobile-tide-heading\s*\{[^}]*width:\s*max-content;[^}]*min-width:\s*88px;[^}]*height:\s*var\(--mobile-dock-summary-heading-height, 26px\);[^}]*white-space:\s*nowrap;/
+  /\.mobile-dock-typhoon-heading > span,\s*\.mobile-dock-tsunami-heading,\s*\.mobile-tide-heading\s*\{[^}]*width:\s*max-content;[^}]*min-width:\s*88px;[^}]*height:\s*var\(--mobile-dock-summary-heading-height, 26px\);[^}]*white-space:\s*nowrap;/
 );
 assert.match(panel, /function applyMobileEarthquakeDetailPage\(page\)/);
 assert.match(

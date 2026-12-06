@@ -358,7 +358,7 @@ export function setupPanelToggle({ onLayoutChange } = {}) {
     lastHorizontalTime = event.timeStamp || performance.now();
     horizontalVelocityX = 0;
     horizontalSummarySwipeEnabled = target === mobileContextDock
-      && Boolean(mobileContextDock?.querySelector(".mobile-dock-earthquake-summary-track, .mobile-dock-typhoon-track"));
+      && Boolean(mobileContextDock?.querySelector(".mobile-dock-earthquake-summary-track"));
     startOffset = renderedOffset;
     currentOffset = startOffset;
     sidebar.style.transition = "none";
@@ -379,11 +379,8 @@ export function setupPanelToggle({ onLayoutChange } = {}) {
   }
 
   function isSummaryBoundaryDrag(distance) {
-    const page = mobileContextDock?.dataset.tab === "typhoon"
-      ? mobileContextDock.dataset.mobileTyphoonSummaryPage
-      : mobileContextDock?.dataset.mobileEarthquakeSummaryPage;
-    return (["earthquake", "jma"].includes(page) && distance > 0)
-      || (["tide", "world"].includes(page) && distance < 0);
+    const page = mobileContextDock?.dataset.mobileEarthquakeSummaryPage;
+    return (page === "earthquake" && distance > 0) || (page === "tide" && distance < 0);
   }
 
   function moveDrag(event) {

@@ -72,8 +72,10 @@ async function handleRequest(context) {
       answer: excluded === "municipal-evacuation"
         ? input.language === "en" ? "This chat does not answer municipal evacuation orders, shelter availability or evacuation routes. Please check your municipality's official information."
           : "自治体の避難指示・避難所の開設状況・避難経路については、このチャットでは回答しません。自治体の公式情報をご確認ください。"
-        : input.language === "en" ? "Weather charts, upper-air observations and EEW are excluded from this chat. Please check them in MeteoScope's respective views."
-          : "天気図・高層観測・緊急地震速報（EEW）は、このチャットでは回答対象外です。MeteoScopeの各表示でご確認ください。",
+        : excluded === "typhoon-models"
+          ? input.language === "en" ? "MeteoScope provides JMA typhoon information." : "MeteoScopeでは気象庁発表の台風情報を確認できます。"
+          : input.language === "en" ? "Weather charts, upper-air observations and EEW are excluded from this chat. Please check them in MeteoScope's respective views."
+            : "天気図・高層観測・緊急地震速報（EEW）は、このチャットでは回答対象外です。MeteoScopeの各表示でご確認ください。",
       answerKind: "unsupported", evidenceIds: [], model: null,
       context: {topic: input.topic, areaCode: input.areaCode, knowledgeOnly: true, referenceKind: "excluded", revision: `excluded-${excluded}`, sources: []}, generatedAt: new Date().toISOString()
     });

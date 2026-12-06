@@ -136,8 +136,7 @@ html[data-theme="light"]:is([data-surface-appearance="translucent"], [data-surfa
 
 html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaque"]) :is(
   #sidebar, #main-tabs, #mobile-context-dock, #clock, #map-legend, #map-layer-toggle, #map-utility-actions, #map-attribution,
-  .map-utility-menu-toggle, .map-locate-button, .map-community-report-button, .map-weather-distribution-toggle,
-  .map-world-typhoon-target-button, .weather-distribution-toggle-choices,
+  .map-utility-menu-toggle, .map-locate-button, .map-community-report-button, .map-weather-distribution-toggle, .weather-distribution-toggle-choices,
   .warning-modal-panel, .hypocenter-date-wheel-sheet, .temperature-estimation-terms-panel,
   .map-info-popup, .maplibregl-popup-content, .earthquake-long-press-hint, .remote-notice-ticker
 ) {
