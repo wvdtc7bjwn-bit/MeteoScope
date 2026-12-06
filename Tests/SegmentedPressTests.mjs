@@ -7,7 +7,7 @@ class Target {
   addEventListener(name, fn) { const listeners = this.listeners.get(name) ?? []; listeners.push(fn); this.listeners.set(name, listeners); }
   emit(name, event = {}) { for (const fn of this.listeners.get(name) ?? []) fn(event); }
 }
-function fixture({ disabled = false, active = true, id = "", width = 210, height = 30, tabIndex = 0 } = {}) {
+function fixture({ disabled = false, active = true, id = "", width = 210, height = 30, tabIndex = 0, slideDuration = "340ms" } = {}) {
   const doc = new Target(), view = new Target(), timers = new Map();
   const frames = new Map();
   let railOffset = 0;
@@ -22,7 +22,7 @@ function fixture({ disabled = false, active = true, id = "", width = 210, height
   view.getComputedStyle = (element, pseudo) => {
     assert.equal(pseudo, id === "main-tabs" ? "::after" : "::before");
     return { width: `${element.width}px`, height: `${height}px`, left: "0px", translate: `${railOffset}px`,
-      getPropertyValue: () => "340ms" };
+      getPropertyValue: () => slideDuration };
   };
   view.MutationObserver = class { constructor(fn) { this.fn = fn; observer = this; } observe() {} disconnect() { this.disconnected = true; } };
   const scope = { matches: () => false, querySelectorAll: () => [scope.current] };
@@ -184,6 +184,10 @@ const adjacentTab = fixture({ id: "main-tabs", tabIndex: 1 });
 adjacentTab.send("pointerdown");
 assert.equal(adjacentTab.scope.current.hasAttribute("data-tab-travel"), false);
 assertGlisseGrowth(adjacentTab.scope.current);
+
+const minifiedTab = fixture({ id: "main-tabs", tabIndex: 4, slideDuration: ".34s" });
+minifiedTab.send("pointerdown");
+assert.equal(minifiedTab.scope.current.style.getPropertyValue("--segmented-travel-duration"), "490ms");
 
 const dragged = fixture(); dragged.send("pointerdown"); dragged.rootClassList.add("is-dragging");
 dragged.advance(30); dragged.send("pointerup"); dragged.advance(0);
