@@ -32,21 +32,19 @@
 | --- | --- |
 | [![晴れ・曇り・雨などの予報を日本地図に色分けした天気分布](docs/images/landscape/weather-distribution.jpg)](docs/images/landscape/weather-distribution.jpg) | [![警報・注意報の発表地域を色分けした地図と警報タブ](docs/images/landscape/warnings.jpg)](docs/images/landscape/warnings.jpg) |
 
-## 令和6年能登半島地震
+## 地震・津波を地図で見る
 
-### 震度分布
+### 過去の地震と各地の震度
 
-[![スマホ横画面で表示した能登半島地震。2024年1月1日16時10分、石川県能登地方、最大震度7、M7.6、深さ16km](docs/images/landscape/noto-earthquake.jpg)](docs/images/landscape/noto-earthquake.jpg)
+[![スマホ横画面の震度分布。地図に震源と観測点ごとの震度、要約パネルに最大震度と長周期地震動の最大階級を表示](docs/images/landscape/earthquake-intensity.jpg)](docs/images/landscape/earthquake-intensity.jpg)
 
-2024年1月1日16時10分、石川県能登地方で発生したM7.6の地震です。最大震度7を観測しました。MeteoScopeの「過去の地震」でこの地震を選び、気象庁の観測点別震度を表示しています。[気象庁の解説](https://www.jma.go.jp/jma/menu/20240101_noto_jishin.html)
-
-同じ地震を見るには、「地震 → 過去の地震」で開始日と終了日を2024年1月1日、最大震度を7にして検索します。結果を選び、地図を拡大すると観測点ごとの震度が表示されます。「過去の地震」はアーリーアクセスで利用できます。
+「過去の地震」では、期間や最大震度を指定して検索できます。結果を選ぶと地図で震源や各地の震度を確認でき、拡大すると観測点ごとの震度が表示されます。要約パネルには地震の規模と深さに加え、発表がある場合は長周期地震動の最大階級も表示します。「過去の地震」はアーリーアクセスで利用できます。
 
 ### 津波の警報と観測
 
-[![スマホ横画面で再現した2024年1月1日の津波情報。石川県能登の大津波警報と輪島港の1.2m以上の観測を表示](docs/images/landscape/noto-tsunami.jpg)](docs/images/landscape/noto-tsunami.jpg)
+[![スマホ横画面の津波情報。海岸線を警報区分で色分けし、観測点に津波の高さを表示](docs/images/landscape/tsunami-observations.jpg)](docs/images/landscape/tsunami-observations.jpg)
 
-気象庁の16時22分の発表区域と、17時24分の観測速報をもとに再現した画面です。紫の海岸線は大津波警報、赤は津波警報を示します。輪島港の「1.2m以上」は当時の速報値です。[気象庁の発表資料](https://www.jma.go.jp/jma/press/2401/01a/kaisetsu202401011810.pdf#page=4)
+津波警報・注意報の発表区域を海岸線の色で示し、観測点ごとの津波の高さを地図で確認できます。画像は気象庁の過去の発表資料をもとにした表示例です。[気象庁の発表資料](https://www.jma.go.jp/jma/press/2401/01a/kaisetsu202401011810.pdf#page=4)
 
 ## 観測値の変化を読む
 

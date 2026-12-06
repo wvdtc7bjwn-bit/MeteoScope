@@ -34,7 +34,7 @@ export function setupMapGlassButtons(weatherMap) {
   const refracts = /Chrom(?:e|ium)\//.test(navigator.userAgent);
   const refractsMap = boxUnits();
   const fitted = new WeakMap();
-  const panels = refracts || refractsMap ? [...document.querySelectorAll("#main-tabs, #mobile-context-dock")] : [];
+  const panels = refracts || refractsMap ? [...document.querySelectorAll("#clock, #main-tabs, #mobile-context-dock")] : [];
   const panelLenses = new Map();
   let frame = 0;
   let panelFitTimer;
@@ -83,7 +83,7 @@ export function setupMapGlassButtons(weatherMap) {
     clearTimeout(panelFitTimer);
     if (!panelEnabled()) return;
 
-    // Refitting the two larger displacement maps can wait until the layout settles.
+    // Refitting the larger displacement maps can wait until the layout settles.
     panelFitTimer = setTimeout(() => {
       for (const panel of panels) {
         const shape = shapeOf(panel);

@@ -527,8 +527,9 @@ assert.match(panel, /class="mobile-dock-earthquake-summary-page mobile-dock-tide
 assert.match(styles, /\.mobile-dock-earthquake-summary-track\s*\{[\s\S]*?width:\s*300%;/);
 assert.match(
   styles,
-  /\.mobile-dock-earthquake-summary-viewport\s*\{[\s\S]*?top:\s*3\.1667px;[\s\S]*?width:\s*calc\(100% \+ 36px\);[\s\S]*?margin-inline:\s*-18px;/
+  /\.mobile-dock-earthquake-summary-viewport\s*\{[^}]*width:\s*calc\(100% \+ 36px\);[^}]*margin-inline:\s*-18px;/
 );
+assert.match(styles, /\.mobile-context-dock > \.mobile-dock-summary-dots\s*\{[^}]*bottom:\s*\d+px;/);
 assert.match(
   styles,
   /\.mobile-dock-earthquake-summary-page\s*\{[\s\S]*?padding-inline:\s*24px;/
