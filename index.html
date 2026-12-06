@@ -195,7 +195,7 @@
       <button class="tab-button" data-tab="amedas" aria-label="アメダス"><span class="tab-button-label">アメダス</span></button>
       <button class="tab-button" data-tab="warnings" aria-label="警報・注意報"><span class="tab-button-label">警報</span></button>
       <button class="tab-button" data-tab="typhoon" aria-label="台風情報"><span class="tab-button-label">台風</span></button>
-      <button class="tab-button" data-tab="earthquake" aria-label="地震情報"><span class="tab-button-label">地震</span></button>
+      <button class="tab-button" data-tab="earthquake" aria-label="地震情報" aria-description="素早く2回タップで火山情報へ切り替え" aria-keyshortcuts="Shift+Enter Shift+Space"><span class="tab-button-label">地震</span></button>
     </nav>
     <div id="mobile-context-dock" class="mobile-context-dock" role="button" tabindex="0" aria-label="詳細情報を開く" hidden></div>
 
@@ -224,6 +224,7 @@
         <div id="typhoon-selector" class="typhoon-selector" hidden></div>
         <div id="typhoon-detail-grid" class="typhoon-detail-grid" hidden></div>
         <div id="earthquake-list" class="earthquake-list" hidden></div>
+        <div id="radar-overlay-tabs" class="radar-overlay-tabs mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented" role="group" aria-label="表示レイヤー" hidden></div>
         <div id="radar-time-controls" class="radar-time-controls" hidden>
           <div class="radar-time-head">
             <div class="radar-time-meta">
@@ -345,11 +346,12 @@
           <button type="button" role="switch" aria-checked="false" data-satellite-layer="radar" hidden>雨雲</button>
           <button type="button" role="switch" aria-checked="false" data-satellite-layer="weather-chart" hidden>天気図</button>
           <button id="map-ski-resort-toggle" type="button" role="switch" aria-checked="false" hidden>スキー場</button>
+          <button id="amedas-radar-overlay-button" type="button" role="switch" aria-checked="false" hidden>観測時刻の雨雲</button>
+          <p id="amedas-radar-overlay-status" role="status" hidden></p>
           <button type="button" role="switch" aria-checked="false" data-community-report-layer hidden>投稿</button>
-          <button id="typhoon-radar-overlay-button" type="button" aria-label="台風情報の発表時刻の雨雲レーダを重ねる" title="台風情報の発表時刻の雨雲レーダを重ねる" aria-pressed="false" hidden>雨雲レーダー</button>
+          <button id="typhoon-radar-overlay-button" type="button" role="switch" aria-checked="false" title="台風情報の発表時刻の雨雲レーダを重ねる" hidden>雨雲レーダー</button>
         </div>
       </section>
-      <div id="radar-overlay-tabs" class="kikikuru-layer-tabs map-kikikuru-tabs radar-overlay-tabs" hidden></div>
       <div id="kikikuru-layer-tabs" class="kikikuru-layer-tabs map-kikikuru-tabs" hidden></div>
       <div class="map-left-controls">
       <section id="map-legend" class="map-legend collapsed" aria-label="凡例" data-map-glass-control>

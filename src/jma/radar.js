@@ -3,6 +3,7 @@ import { fetchJson, parseJmaTime } from "./jmaClient.js";
 
 const RADAR_TILE_ELEMENT = "hrpns";
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const OBSERVATION_LOOKBACK_HOURS = 3;
 const OBSERVATION_FRAME_COUNT = OBSERVATION_LOOKBACK_HOURS * 60 / 5 + 1;
 const FORECAST_FRAME_COUNT = 12;
@@ -123,6 +124,13 @@ export function findRadarObservationFrameIndexAtTime(frames = [], validtime, max
   return closestIndex;
 }
 
+export function findAmedasRadarFrame(frames, observationMapTime) {
+  if (!/^\d{14}$/.test(observationMapTime ?? "")) return null;
+  const radarTime = msToJmaTime(jmaTimeToMs(observationMapTime) - JST_OFFSET_MS);
+  const index = findRadarObservationFrameIndexAtTime(frames, radarTime);
+  return frames?.[index]?.radarTileUrl ? frames[index] : null;
+}
+
 function supportsRadarTile(item) {
   return !Array.isArray(item.elements) || item.elements.includes(RADAR_TILE_ELEMENT);
 }
@@ -165,7 +173,7 @@ function msToJmaTime(ms) {
 
 function formatJmaTime(value) {
   if (!value) return "取得済み";
-  const date = new Date(jmaTimeToMs(value) + 9 * 60 * 60 * 1000);
+  const date = new Date(jmaTimeToMs(value) + JST_OFFSET_MS);
   const pad = (item) => String(item).padStart(2, "0");
   return `${date.getUTCFullYear()}/${pad(date.getUTCMonth() + 1)}/${pad(date.getUTCDate())} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
 }

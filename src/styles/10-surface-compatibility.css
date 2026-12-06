@@ -12,7 +12,7 @@
   .map-utility-actions,
   .maplibregl-popup-content,
   .map-info-popup,
-  .earthquake-long-press-hint,
+  .earthquake-double-tap-hint,
   .remote-notice-ticker
 ),
 html[data-theme="light"] :is(
@@ -26,7 +26,7 @@ html[data-theme="light"] :is(
   .map-utility-actions,
   .maplibregl-popup-content,
   .map-info-popup,
-  .earthquake-long-press-hint,
+  .earthquake-double-tap-hint,
   .remote-notice-ticker
 ) {
   border-color: var(--glass-border);
@@ -172,7 +172,7 @@ html[data-theme="light"] :is(
     .hypocenter-date-wheel-sheet,
     .maplibregl-popup-content,
     .map-info-popup,
-    .earthquake-long-press-hint,
+    .earthquake-double-tap-hint,
     .remote-notice-ticker,
     .remote-notice-card
   ) {
@@ -920,12 +920,6 @@ html[data-theme="light"] .weather-distribution-toggle-choices {
 
 html[data-theme="light"] .weather-distribution-toggle-choices button {
   color: rgba(39, 64, 88, 0.76);
-}
-
-html[data-theme="light"] .weather-distribution-toggle-choices button.active {
-  color: #0b709d;
-  background: rgba(73, 171, 219, 0.15);
-  box-shadow: inset 0 0 0 1px rgba(34, 146, 200, 0.18);
 }
 
 @media (max-width: 800px) {

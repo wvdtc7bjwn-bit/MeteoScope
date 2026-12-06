@@ -1347,7 +1347,7 @@ export interface BackdropLens {
  * `backdrop-filter`, rescaled as its bend grows. Its maps are those of the
  * glass's other lenses with the same options, so cost nothing more.
  */
-export function createBackdropLens(glass: HTMLElement, options: LensOptions): BackdropLens {
+export function createBackdropLens(glass: HTMLElement, options: LensOptions, filterProperty = "--lg-filter"): BackdropLens {
   const name = `glisse-bend-${made++}`;
   let fitted: Fit | null = null;
   let built: Graph | null = null;
@@ -1361,7 +1361,7 @@ export function createBackdropLens(glass: HTMLElement, options: LensOptions): Ba
     place(built, [{ x: 0, y: 0, width, height, reach, dispersion, blur: blur * amount }], width, height, false);
     if (!built.filter.id) {
       built.filter.id = `${name}-${++version}`;
-      glass.style.setProperty("--lg-filter", `url("#${built.filter.id}")`);
+      glass.style.setProperty(filterProperty, `url("#${built.filter.id}")`);
     }
   };
   return {
@@ -1386,7 +1386,7 @@ export function createBackdropLens(glass: HTMLElement, options: LensOptions): Ba
     destroy() {
       built?.filter.remove();
       built = null;
-      glass.style.removeProperty("--lg-filter");
+      glass.style.removeProperty(filterProperty);
     },
   };
 }

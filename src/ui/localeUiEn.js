@@ -156,6 +156,7 @@ AMeDASの表示サイズ|AMeDAS marker size
 下部のタブで情報を切り替える|Switch views with the bottom tabs
 雨雲レーダーの要約パネルと下部のタブ|The radar summary panel and bottom tabs
 画面下のタブから、アメダス・警報・レーダー・台風・地震を開けます。|Use the tabs at the bottom to open AMeDAS, Warnings, Radar, Typhoon or Earthquakes.
+下部の地震・火山ボタンを素早く2回タップすると、地震と火山が切り替わります。|Double-tap the Earthquakes or Volcanoes button in the bottom bar to switch between the two views.
 雨雲レーダーでは、要約パネルの時刻を選ぶと、その時刻の雨雲を確認できます。|In Radar, select a time in the summary panel to see the radar image for that time.
 詳細と地図の見方|Details and map tools
 要約パネルを上に引き出す|Pull up the summary panel
@@ -1032,6 +1033,7 @@ V 北向き|V northward
 地図のレイヤー|Map layers
 地図のレイヤーを選択|Choose map layers
 地図のレイヤーを閉じる|Close map layers
+観測時刻の雨雲|Radar at observation time
 地震地図のレイヤー|Earthquake map layers
 地震地図のレイヤーを選択|Choose earthquake layers
 地震地図のレイヤーを閉じる|Close earthquake layers

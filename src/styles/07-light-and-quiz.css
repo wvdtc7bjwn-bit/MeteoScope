@@ -1244,67 +1244,40 @@ html[data-theme="light"] .legend-active-fault { background: #d83b24; }
 html[data-theme="light"] .legend-plate-convergent { background: #c8322b; }
 html[data-theme="light"] .legend-plate-transform { background: #7650b5; }
 html[data-theme="light"] .legend-plate-other { background: #148b7b; }
-html[data-theme="light"] .earthquake-chart-grid { stroke: rgba(56, 85, 115, 0.16); }
-html[data-theme="light"] .earthquake-chart-line { stroke: #1676ad; }
-html[data-theme="light"] .earthquake-chart-point { stroke: rgba(255, 255, 255, 0.9); }
-html[data-theme="light"] .earthquake-archive-search {
-  border-color: rgba(72, 100, 132, 0.16);
-  background: rgba(246, 250, 255, 0.9);
+html[data-theme="light"] :is(.earthquake-distribution-analytics, .earthquake-distribution-analysis) {
+  --earthquake-chart-label: #42566d;
+  --earthquake-chart-accent: #246caf;
+  --earthquake-chart-plate-gold: #8b5c12;
+  --earthquake-chart-plate-violet: #734ba9;
+  --earthquake-chart-plate-teal: #137965;
 }
-html[data-theme="light"] :is(.earthquake-archive-head strong, .earthquake-archive-result-head strong) { color: #20364e; }
-html[data-theme="light"] :is(.earthquake-archive-head span, .earthquake-archive-search p, .earthquake-archive-list-note) { color: #536b82; }
+html[data-theme="light"] :is(.earthquake-archive-search, .earthquake-distribution-controls) {
+  --earthquake-search-accent-weight: 24%;
+}
+html[data-theme="light"] .earthquake-archive-result-head strong { color: #20364e; }
+html[data-theme="light"] .earthquake-archive-list-note { color: #536b82; }
 html[data-theme="light"] .earthquake-archive-item > a { border-color: rgba(72, 100, 132, 0.14); color: #2985ba; }
 html[data-theme="light"] .earthquake-archive-item > a:is(:hover, :focus-visible) { background: rgba(101, 183, 232, 0.13); }
-html[data-theme="light"] .earthquake-archive-search-button { color: #15668f; background: rgba(101, 183, 232, 0.17); }
 html[data-theme="light"] .earthquake-nearby-search-button { border-color: rgba(63, 126, 165, 0.25); background: rgba(101, 183, 232, 0.12); color: #245875; }
 html[data-theme="light"] .earthquake-nearby-context { border-color: rgba(72, 100, 132, 0.18); color: #536b82; }
 html[data-theme="light"] .earthquake-nearby-context button { border-color: rgba(72, 100, 132, 0.22); }
 html[data-theme="light"] .earthquake-archive-list-more { color: #245875; background: rgba(101, 183, 232, 0.12); }
-html[data-theme="light"] .earthquake-analysis-section-point { fill: rgba(36, 147, 203, 0.76); stroke: rgba(255, 255, 255, 0.96); }
-html[data-theme="light"] .earthquake-analysis-plate-origin { fill: #f7fbff; }
-html[data-theme="light"] :is(.earthquake-distribution-range-controls input, .earthquake-distribution-date-input) {
-  border-color: rgba(72, 100, 132, 0.22);
-  color: #20364e;
-  background: #ffffff;
-  color-scheme: light;
-}
 html[data-theme="light"] .earthquake-distribution-range-controls input[aria-invalid="true"] {
   border-color: #c64545;
 }
-html[data-theme="light"] .earthquake-distribution-range-presets button {
-  border-color: rgba(72, 100, 132, 0.18);
-  color: #536b82;
-  background: rgba(232, 240, 247, 0.82);
-}
-html[data-theme="light"] .earthquake-distribution-range-presets button.active {
-  border-color: rgba(36, 139, 201, 0.34);
-  color: #155f87;
-  background: rgba(101, 183, 232, 0.2);
-}
-html[data-theme="light"] .earthquake-distribution-area-actions .earthquake-distribution-area-clear {
-  color: #48627a;
-  background: rgba(255, 255, 255, 0.72);
-}
-html[data-theme="light"] .earthquake-distribution-range-controls p,
 html[data-theme="light"] .mobile-dock-earthquake-distribution-range-hint { color: #60758a; }
-html[data-theme="light"] .earthquake-distribution-range-search {
-  color: #ffffff;
-  background: #1688bd;
-}
-html[data-theme="light"] .earthquake-distribution-range-controls p.earthquake-distribution-range-error {
+html[data-theme="light"] .earthquake-distribution-controls .earthquake-distribution-range-error {
   color: #a52e2e;
 }
-html[data-theme="light"] .earthquake-distribution-date-input {
-  border-color: rgba(72, 100, 132, 0.22);
-  background: #ffffff;
-  color: #20364e;
-}
-html[data-theme="light"] .earthquake-distribution-date-step {
+html[data-theme="light"] .earthquake-distribution-date-navigation.compact .earthquake-distribution-date-step {
   border-color: rgba(72, 100, 132, 0.22);
   color: #31516e;
   background: rgba(255, 255, 255, 0.64);
 }
 html[data-theme="light"] .earthquake-distribution-date-control.compact input {
+  border-color: rgba(72, 100, 132, 0.22);
+  color: #20364e;
+  color-scheme: light;
   background: rgba(255, 255, 255, 0.48);
 }
 html[data-theme="light"] .hypocenter-date-wheel-backdrop { background: rgba(36, 50, 66, 0.3); }

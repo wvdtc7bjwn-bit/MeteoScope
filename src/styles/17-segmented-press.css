@@ -38,6 +38,7 @@ html[data-theme="light"] :where(#main-tabs, .mobile-dock-segmented, .amedas-char
 
 #main-tabs {
   --tab-shell-gap: 0px;
+  --segmented-travel-easing: cubic-bezier(0.36, 0.05, 0.34, 1);
 }
 
 html:not([data-theme="light"]) #main-tabs {
@@ -145,15 +146,17 @@ html[data-theme="light"] .segmented-glisse-probe {
   backdrop-filter: var(--lg-filter, none);
 }
 
-.segmented-glisse-rim {
+.segmented-glisse-rim,
+.volcano-ash-timeline .glass-range-thumb::after {
   position: absolute;
   inset: 0;
   border-radius: inherit;
   background: var(--lg-rim) center / 100% 100% no-repeat;
-  opacity: var(--lg-lift, 0);
+  opacity: var(--lg-lift, var(--glass-range-lift, 0));
 }
 
-html[data-theme="light"] .segmented-glisse-rim {
+html[data-theme="light"] .segmented-glisse-rim,
+html[data-theme="light"] .volcano-ash-timeline .glass-range-thumb::after {
   background-image: var(--lg-rim-bright);
 }
 

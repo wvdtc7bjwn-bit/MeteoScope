@@ -427,7 +427,7 @@
     transition: none;
   }
 
-  .mobile-dock-radar .mobile-dock-mode-switch .mobile-dock-action {
+  :is(.mobile-dock-radar .mobile-dock-mode-switch, .radar-overlay-tabs) .mobile-dock-action {
     min-width: 0;
     padding-inline: 4px;
     font-size: clamp(10px, 2.7vw, 12px);
@@ -435,9 +435,22 @@
     white-space: nowrap;
   }
 
-  .mobile-dock-radar .mobile-dock-mode-switch {
+  :is(.mobile-dock-radar .mobile-dock-mode-switch, .radar-overlay-tabs) {
     gap: 3px;
     padding-inline: 4px;
+  }
+
+  .radar-overlay-tabs {
+    height: 42px;
+    margin-bottom: 10px;
+  }
+
+  .radar-overlay-tabs .mobile-dock-action {
+    height: 34px;
+  }
+
+  .radar-overlay-tabs[hidden] {
+    display: none;
   }
 
   @media (min-width: 768px) and (orientation: landscape) {

@@ -97,7 +97,7 @@ for (const id of ["main-tabs", ""]) {
   distantTab.send("pointerdown");
   assert.equal(distantTab.pressed(), false, "distant tabs move before lifting at the destination");
   assert.equal(distantTab.scope.current.hasAttribute("data-tab-travel"), true);
-  assert.equal(distantTab.scope.current.style.getPropertyValue("--segmented-travel-duration"), "454ms");
+  assert.equal(distantTab.scope.current.style.getPropertyValue("--segmented-travel-duration"), id === "main-tabs" ? "490ms" : "454ms");
   const arrival = waitForSegmentedArrival(distantTab.doc);
   assert.ok(arrival instanceof Promise);
   if (id === "main-tabs") {
@@ -182,6 +182,7 @@ assert.equal(rebuiltTravel.pressed(), false);
 
 const adjacentTab = fixture({ id: "main-tabs", tabIndex: 1 });
 adjacentTab.send("pointerdown");
+assert.equal(adjacentTab.scope.current.hasAttribute("data-tab-travel"), false);
 assertGlisseGrowth(adjacentTab.scope.current);
 
 const dragged = fixture(); dragged.send("pointerdown"); dragged.rootClassList.add("is-dragging");

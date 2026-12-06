@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { buildRadarFrames, findLatestRadarObservationIndex } from "../src/jma/radar.js";
+import { buildRadarFrames, findAmedasRadarFrame, findLatestRadarObservationIndex } from "../src/jma/radar.js";
 
 const nowcastTimes = [
   { basetime: "20260929000000", validtime: "20260929000000", elements: ["hrpns"] },
@@ -42,5 +42,15 @@ assert.match(
   /\/jmatile\/data\/rasrf\/20260929001000\/immed\/20260929020500\/surf\/rasrf\/\{z\}\/\{x\}\/\{y\}\.png$/
 );
 assert.equal(frames.at(-1), shortTermForecasts[0]);
+
+const observationAtMidnight = {
+  validtime: "20260928150000",
+  radarTileUrl: "observed-at-midnight"
+};
+assert.equal(findAmedasRadarFrame([observationAtMidnight], "20260929000000"), observationAtMidnight);
+assert.equal(findAmedasRadarFrame(frames, "20260929090500"), frames[latestObservationIndex]);
+assert.equal(findAmedasRadarFrame(frames, "20260929091000"), null, "Do not match a forecast at the same time");
+assert.equal(findAmedasRadarFrame(frames, "20260929090300"), null, "Do not substitute a nearby frame");
+assert.equal(findAmedasRadarFrame(frames, null), null);
 
 console.log("Radar forecast timeline tests passed.");
