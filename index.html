@@ -286,7 +286,6 @@
         <button id="settings-button" class="disaster-map-open-button map-settings-open-button" type="button" aria-label="設定を開く" title="設定" aria-haspopup="dialog" aria-controls="settings-modal" aria-expanded="false"><span class="map-utility-app-icon"><svg class="map-utility-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.43 12.98c.04-.32.07-.65.07-.98s-.03-.66-.08-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98L14.5 2.42A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.59-1.69.98l-2.49-1a.49.49 0 0 0-.61.22l-2 3.46a.5.5 0 0 0 .12.64l2.11 1.65c-.04.32-.08.66-.08.98s.03.66.08.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46a.5.5 0 0 0 .61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.04.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.59 1.69-.98l2.49 1c.23.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z"/></svg></span><span class="map-utility-label">設定</span></button>
       </div>
       <button id="locate-button" class="map-locate-button" type="button" aria-label="現在地へ移動。長押しで現在地マーカーを非表示" title="現在地へ移動。長押しで現在地マーカーを非表示" aria-keyshortcuts="Shift+Enter" data-map-glass-control></button>
-      <button id="world-typhoon-target-button" class="map-world-typhoon-target-button" type="button" aria-label="海外モデル資料の対象を選択" title="対象選択" aria-haspopup="dialog" aria-controls="world-typhoon-target-modal" aria-expanded="false" hidden data-map-glass-control></button>
       <button id="community-report-map-open" class="map-community-report-button" type="button" data-community-report-open aria-label="現在地の様子を投稿" title="現在地の様子を投稿" aria-haspopup="dialog" aria-controls="community-report-modal" hidden data-map-glass-control></button>
       <section id="weather-distribution-toggle" class="map-weather-distribution-toggle collapsed" aria-label="天気分布予報の種類" hidden data-map-glass-control>
         <button id="weather-distribution-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="weather-distribution-toggle-choices" aria-label="天気分布予報の種類を選択" title="天気分布予報の種類を選択"><span>天気分布予報</span></button>
@@ -1056,7 +1055,7 @@
         <header class="settings-modal-header">
           <div class="warning-chat-title-row"><h2 id="warning-chat-title">防災チャット</h2><span>AI · 先行機能</span></div>
           <div class="warning-chat-header-actions"><button id="warning-chat-info" type="button" aria-label="チャットの使い方と利用条件" aria-expanded="false" aria-controls="warning-chat-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 10v7M12 6.5v1"/></svg></button><button id="warning-chat-close" class="warning-modal-close" type="button" aria-label="チャットを閉じる">×</button>
-            <details id="warning-chat-help" name="warning-chat-tools" class="warning-chat-help warning-chat-popover" role="region" aria-label="このチャットについて" hidden><summary>このチャットについて</summary><div class="warning-chat-popover-scroll"><p class="warning-chat-meta">天気予報・早期注意情報・警報、地震・津波、アメダス、台風・海外モデル、火山、潮位、指定河川洪水予報など、MeteoScopeが取得する資料について質問できます。雨雲・雷・雲画像・キキクルは配信時刻を確認できますが、このチャットでは画像から地点の雨量や危険度を読み取りません。解除時刻や安全を保証するものではありません。重要な判断は最新の公式発表で確認してください。</p><p class="warning-chat-meta">AIを使用する回答は1人1日10回（日本時間9時リセット）。AIを使用しない回答は回数に含まず、上限到達後も利用できます。AI回答はサービス全体の無料利用枠にも制限されます。AIを呼び出した後の失敗も上限に含みます。会話は画面を閉じると消去します。一般的な身の守り方は説明できます。河川洪水予報は配信資料の範囲で回答します。自治体の避難指示・避難所の開設状況・避難経路は回答対象外です。天気図・高層観測・緊急地震速報（EEW）も回答対象外です。地震予知や独自の津波到達予測は行いません。</p><button id="warning-chat-account" type="button">アカウント設定</button><button id="warning-chat-privacy" type="button">AI送信の確認を変更</button><a href="https://www.jma.go.jp/bosai/warning/" target="_blank" rel="noopener noreferrer">気象庁の発表を確認 ↗</a><a href="privacy.html" target="_blank" rel="noopener noreferrer">プライバシーポリシー ↗</a></div></details>
+            <details id="warning-chat-help" name="warning-chat-tools" class="warning-chat-help warning-chat-popover" role="region" aria-label="このチャットについて" hidden><summary>このチャットについて</summary><div class="warning-chat-popover-scroll"><p class="warning-chat-meta">天気予報・早期注意情報・警報、地震・津波、アメダス、台風、火山、潮位、指定河川洪水予報など、MeteoScopeが取得する資料について質問できます。雨雲・雷・雲画像・キキクルは配信時刻を確認できますが、このチャットでは画像から地点の雨量や危険度を読み取りません。解除時刻や安全を保証するものではありません。重要な判断は最新の公式発表で確認してください。</p><p class="warning-chat-meta">AIを使用する回答は1人1日10回（日本時間9時リセット）。AIを使用しない回答は回数に含まず、上限到達後も利用できます。AI回答はサービス全体の無料利用枠にも制限されます。AIを呼び出した後の失敗も上限に含みます。会話は画面を閉じると消去します。一般的な身の守り方は説明できます。河川洪水予報は配信資料の範囲で回答します。自治体の避難指示・避難所の開設状況・避難経路は回答対象外です。天気図・高層観測・緊急地震速報（EEW）も回答対象外です。地震予知や独自の津波到達予測は行いません。</p><button id="warning-chat-account" type="button">アカウント設定</button><button id="warning-chat-privacy" type="button">AI送信の確認を変更</button><a href="https://www.jma.go.jp/bosai/warning/" target="_blank" rel="noopener noreferrer">気象庁の発表を確認 ↗</a><a href="privacy.html" target="_blank" rel="noopener noreferrer">プライバシーポリシー ↗</a></div></details>
           </div>
         </header>
         <div class="warning-chat-toolbar">
@@ -1219,20 +1218,6 @@
           <button class="warning-modal-close settings-modal-close" type="button" aria-label="閉じる" data-cloud-atlas-close>×</button>
         </header>
         <div id="cloud-classification-body" class="cloud-classification-body"></div>
-      </section>
-    </div>
-
-    <div id="world-typhoon-target-modal" class="warning-modal world-typhoon-target-modal" hidden>
-      <div class="warning-modal-backdrop" data-world-typhoon-target-close></div>
-      <section class="warning-modal-panel world-typhoon-target-panel" role="dialog" aria-modal="true" aria-labelledby="world-typhoon-target-title">
-        <header class="settings-modal-header">
-          <div>
-            <span class="settings-modal-kicker">海外モデル資料</span>
-            <h2 id="world-typhoon-target-title">対象選択</h2>
-          </div>
-          <button class="warning-modal-close settings-modal-close" type="button" aria-label="閉じる" data-world-typhoon-target-close>×</button>
-        </header>
-        <div id="world-typhoon-target-body" class="world-typhoon-target-body" aria-live="polite"></div>
       </section>
     </div>
 

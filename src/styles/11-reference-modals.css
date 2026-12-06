@@ -523,8 +523,7 @@ html[data-theme="light"] .cloud-atlas-term-card p { color: #475c6c; }
 /* Keep map controls free of blurred compositor halos at every viewport size. */
 html :is(#sidebar, #main-tabs, #mobile-context-dock, #map-legend, #map-utility-actions,
   .map-utility-menu-toggle, .map-locate-button, .map-community-report-button,
-  .map-weather-distribution-toggle,
-  .map-world-typhoon-target-button, #clock, #map-attribution) {
+  .map-weather-distribution-toggle, #clock, #map-attribution) {
   background: var(--glass-shell-static-background) !important;
   box-shadow: none !important;
   filter: none !important;
@@ -561,8 +560,6 @@ html[data-theme="light"] :is(
   .map-locate-button,
   .map-community-report-button,
   .map-weather-distribution-toggle,
-
-  .map-world-typhoon-target-button,
   #clock,
   #map-attribution
 ) {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildEarthquakeFocusCoordinates, buildTyphoonFocusCoordinates, buildWorldTyphoonFocusCoordinates } from "../src/app/focusCoordinates.js";
+import { buildEarthquakeFocusCoordinates, buildTyphoonFocusCoordinates } from "../src/app/focusCoordinates.js";
 import { mergeRefreshedData, mergeWarningTabData } from "../src/app/refreshedData.js";
 import { renderVolcanoList } from "../src/ui/panels/volcanoPanel.js";
 import { createTyphoonCircleFeature, createTyphoonForecastAreaFeatures } from "../src/map/typhoonFeatures.js";
@@ -13,7 +13,6 @@ assert.deepEqual(buildTyphoonFocusCoordinates(null), []);
 const focus = buildTyphoonFocusCoordinates({ center: [179, 20], strongWindRadius: 100, forecastTrack: [[-179, 21]] });
 assert.ok(focus.some(([lng]) => lng === -179));
 assert.ok(focus.every((point) => point.length === 2 && point.every(Number.isFinite)));
-assert.deepEqual(buildWorldTyphoonFocusCoordinates({ worldForecastLayers: [{ system: { id: "selected" }, forecastPositions: [{ system: { id: "other" }, position: { coordinates: [130, 25] } }, { system: { id: "selected" }, position: { coordinates: [140, 30] } }] }] }), [[140, 30]]);
 
 // A weather refresh must not discard rankings or loaded warning details.
 const rankings = { status: "ok", items: [1] };
