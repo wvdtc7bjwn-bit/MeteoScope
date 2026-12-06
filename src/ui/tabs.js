@@ -307,13 +307,19 @@ export function setupTabs({ onChange, tabs = [] }) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) cancelIndicatorDrag();
   });
-  window.addEventListener("resize", () => {
+  function scheduleIndicatorSync() {
     if (resizeFrame) return;
     resizeFrame = window.requestAnimationFrame(() => {
       resizeFrame = 0;
       syncIndicatorToActive();
     });
-  });
+  }
+
+  window.addEventListener("resize", scheduleIndicatorSync);
+  if (root && typeof ResizeObserver === "function") {
+    // The touch layout can resize the tab bar without resizing the viewport.
+    new ResizeObserver(scheduleIndicatorSync).observe(root);
+  }
 
   applyTabOrder(loadTabOrder(tabs));
   const initialTab = getActiveTabId();
