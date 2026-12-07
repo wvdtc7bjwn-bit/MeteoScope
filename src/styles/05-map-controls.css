@@ -1268,16 +1268,11 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
   -webkit-touch-callout: none;
 }
 
-.weather-distribution-toggle-button::before {
-  content: "";
-  position: absolute;
-  inset: 0;
+.map-layer-toggle-icon {
   width: 21px;
   height: 21px;
-  margin: auto;
-  background: #f8fbff;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.5 16 4l11 4.5-11 4L5 8.5Z'/%3E%3Cpath d='m5 14 11 4 11-4'/%3E%3Cpath d='m5 19.5 11 4 11-4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.5 16 4l11 4.5-11 4L5 8.5Z'/%3E%3Cpath d='m5 14 11 4 11-4'/%3E%3Cpath d='m5 19.5 11 4 11-4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  color: #f8fbff;
+  pointer-events: none;
 }
 
 .weather-distribution-toggle-choices {
@@ -1388,7 +1383,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
 }
 
 /* Use the legend's heading and close affordance when the picker expands. */
-.map-weather-distribution-toggle:not(.collapsed) .weather-distribution-toggle-button::before {
+.map-weather-distribution-toggle:not(.collapsed) .weather-distribution-toggle-button > .map-layer-toggle-icon {
   display: none;
 }
 

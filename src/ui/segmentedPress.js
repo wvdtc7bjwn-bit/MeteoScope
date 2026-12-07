@@ -34,7 +34,8 @@ const indicatorPseudo = (element) => element.id === "main-tabs" ? "::after" : ":
 const pendingTravel = new WeakMap();
 
 export function waitForSegmentedArrival(doc = document) {
-  // A second tap can start another slide before the awaiting map work resumes.
+  // Wait for the glass to settle as well as reach the destination. A second
+  // tap can start another slide before the awaiting map work resumes.
   return pendingTravel.get(doc)?.then(() => waitForSegmentedArrival(doc));
 }
 
@@ -99,17 +100,14 @@ export function setupSegmentedPressFeedback(doc = document) {
     element.removeAttribute("data-tab-travel-settling");
     for (const property of travelProperties) element.style.removeProperty(property);
   };
-  const signalArrival = () => {
-    pendingTravel.delete(doc);
-    travel.resolveArrival();
-  };
   const clearTravel = (keepLens = false) => {
     if (!travel) return;
     view.cancelAnimationFrame(travel.frame);
     if (travel.settleTimer !== undefined) view.clearTimeout(travel.settleTimer);
     unmarkTravel(travel);
     if (!keepLens) travel.lens?.destroy();
-    signalArrival();
+    pendingTravel.delete(doc);
+    travel.resolveArrival();
     travel = null;
   };
   const startTravel = (element, buttons, destinationIndex, duration, origin, lens) => {
@@ -262,7 +260,6 @@ export function setupSegmentedPressFeedback(doc = document) {
       element.setAttribute("data-tab-travel-settling", "");
       highlightTravelButton(travel, buttons[destinationIndex]);
       travel.settleTimer = view.setTimeout(clearTravel, ARRIVAL_CLEANUP_MS);
-      signalArrival();
     }
   };
   const unmarkPressed = (element) => {

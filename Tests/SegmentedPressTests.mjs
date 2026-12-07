@@ -122,12 +122,13 @@ for (const id of ["main-tabs", ""]) {
   distantTab.moveTravelTo(840);
   assert.equal(travelStyle.getPropertyValue(progress), "1.000");
   distantTab.finishTravel();
-  await arrival;
-  assert.equal(waitForSegmentedArrival(distantTab.doc), undefined, "map work can resume while the marker settles");
+  assert.ok(waitForSegmentedArrival(distantTab.doc), "map work waits until the marker finishes settling");
   assert.equal(distantTab.scope.current.hasAttribute("data-tab-travel-settling"), true);
   distantTab.send("animationend", {
     target: distantTab.scope.current, animationName: "segmented-travel-settle", pseudoElement: id === "main-tabs" ? "::after" : "::before"
   });
+  await arrival;
+  assert.equal(waitForSegmentedArrival(distantTab.doc), undefined, "map work can resume after the marker settles");
   assert.equal(distantTab.scope.current.hasAttribute("data-tab-travel-settling"), false);
   assert.equal(distantTab.scope.current.hasAttribute("data-tab-travel"), false);
   assert.equal(travelStyle.getPropertyValue(progress), undefined);

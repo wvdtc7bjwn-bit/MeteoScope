@@ -288,8 +288,13 @@
       </div>
       <button id="locate-button" class="map-locate-button" type="button" aria-label="現在地へ移動。長押しで現在地マーカーを非表示" title="現在地へ移動。長押しで現在地マーカーを非表示" aria-keyshortcuts="Shift+Enter" data-map-glass-control></button>
       <button id="community-report-map-open" class="map-community-report-button" type="button" data-community-report-open aria-label="現在地の様子を投稿" title="現在地の様子を投稿" aria-haspopup="dialog" aria-controls="community-report-modal" hidden data-map-glass-control></button>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+        <symbol id="map-layer-stack-icon" viewBox="0 0 32 32">
+          <path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 8.5 16 4l11 4.5-11 4L5 8.5Zm0 5.5 11 4 11-4m-22 5.5 11 4 11-4"/>
+        </symbol>
+      </svg>
       <section id="weather-distribution-toggle" class="map-weather-distribution-toggle collapsed" aria-label="天気分布予報の種類" hidden data-map-glass-control>
-        <button id="weather-distribution-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="weather-distribution-toggle-choices" aria-label="天気分布予報の種類を選択" title="天気分布予報の種類を選択"><span>天気分布予報</span></button>
+        <button id="weather-distribution-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="weather-distribution-toggle-choices" aria-label="天気分布予報の種類を選択" title="天気分布予報の種類を選択"><span>天気分布予報</span><svg class="map-layer-toggle-icon" aria-hidden="true" focusable="false"><use href="#map-layer-stack-icon"/></svg></button>
         <div id="weather-distribution-toggle-choices" class="weather-distribution-toggle-choices" data-layer-picker-title="天気分布予報" data-layer-picker-kind="single" aria-hidden="true" hidden>
           <button type="button" data-weather-distribution-mode="weather" aria-pressed="false">天気</button>
           <button type="button" data-weather-distribution-mode="temperature" aria-pressed="false">気温</button>
@@ -298,7 +303,7 @@
         </div>
       </section>
       <section id="earthquake-layer-toggle" class="map-weather-distribution-toggle map-earthquake-layer-toggle collapsed" aria-label="地震地図のレイヤー" hidden data-map-glass-control>
-        <button id="earthquake-layer-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="earthquake-layer-toggle-choices" aria-label="地震地図のレイヤーを選択" title="地震地図のレイヤーを選択"><span>地震レイヤー</span></button>
+        <button id="earthquake-layer-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="earthquake-layer-toggle-choices" aria-label="地震地図のレイヤーを選択" title="地震地図のレイヤーを選択"><span>地震レイヤー</span><svg class="map-layer-toggle-icon" aria-hidden="true" focusable="false"><use href="#map-layer-stack-icon"/></svg></button>
         <div id="earthquake-layer-toggle-choices" class="weather-distribution-toggle-choices" data-layer-picker-title="地震レイヤー" aria-hidden="true" hidden>
           <button type="button" role="switch" aria-checked="false" data-earthquake-map-layer="tsunamiInundation" hidden>津波浸水想定（都道府県）</button>
           <button type="button" role="switch" aria-checked="false" data-earthquake-map-layer="estimatedIntensity" hidden>推計震度</button>
@@ -340,7 +345,7 @@
         </div>
       </section>
       <section id="map-layer-toggle" class="map-weather-distribution-toggle map-common-layer-toggle collapsed" aria-label="地図のレイヤー" hidden data-map-glass-control>
-        <button id="map-layer-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="map-layer-toggle-choices" aria-label="地図のレイヤーを選択" title="地図のレイヤーを選択"><span>地図レイヤー</span></button>
+        <button id="map-layer-toggle-button" class="weather-distribution-toggle-button" type="button" aria-expanded="false" aria-controls="map-layer-toggle-choices" aria-label="地図のレイヤーを選択" title="地図のレイヤーを選択"><span>地図レイヤー</span><svg class="map-layer-toggle-icon" aria-hidden="true" focusable="false"><use href="#map-layer-stack-icon"/></svg></button>
         <div id="map-layer-toggle-choices" class="weather-distribution-toggle-choices" data-layer-picker-title="地図レイヤー" aria-hidden="true" hidden>
           <button id="map-terrain-toggle" type="button" role="switch" aria-checked="false" data-map-terrain-toggle>地形</button>
           <button type="button" role="switch" aria-checked="false" data-satellite-layer="radar" hidden>雨雲</button>
