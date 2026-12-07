@@ -354,7 +354,12 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.mobile-context-dock\[data-tab="earthquake"\]\s*\{[\s\S]*?bottom:\s*calc\(max\(0px,\s*env\(safe-area-inset-bottom\)\)\s*\+\s*76px\);[\s\S]*?padding-top:\s*10px;[\s\S]*?padding-bottom:\s*9px;/
+  /\.mobile-context-dock\[data-tab="earthquake"\]\s*\{[^}]*bottom:\s*calc\(max\(0px,\s*env\(safe-area-inset-bottom\)\)\s*\+\s*76px\);[^}]*padding-bottom:\s*9px;/
+);
+assert.match(
+  styles,
+  /\.mobile-context-dock\[data-tab="earthquake"\]:not\(:has\(>\s*\.mobile-dock-earthquake-carousel\)\)\s*\{[^}]*padding-top:\s*10px;/,
+  "the earthquake carousel must use the same top padding as the radar dock"
 );
 assert.match(
   styles,

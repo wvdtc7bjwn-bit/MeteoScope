@@ -255,8 +255,11 @@
 
   .mobile-context-dock[data-tab="earthquake"] {
     bottom: calc(max(0px, env(safe-area-inset-bottom)) + 76px);
-    padding-top: 10px;
     padding-bottom: 9px;
+  }
+
+  .mobile-context-dock[data-tab="earthquake"]:not(:has(> .mobile-dock-earthquake-carousel)) {
+    padding-top: 10px;
   }
 
   .mobile-context-dock .mobile-dock-content:not(.mobile-dock-warning):has(.mobile-dock-mode-switch) {
@@ -694,8 +697,24 @@
     padding-inline: 2px;
   }
 
-  html[lang="en"] .mobile-dock-kikikuru-slot {
-    --mobile-dock-compact-switch-width: 110px;
+  .mobile-dock-warning-head:has(> .mobile-dock-kikikuru-slot) {
+    container-type: inline-size;
+  }
+
+  .mobile-dock-kikikuru-slot {
+    --mobile-dock-compact-switch-width: calc(100cqw / 3);
+  }
+
+  .mobile-dock-warning-head:not(.is-switch-changing):has(> .mobile-dock-kikikuru-slot) .mobile-dock-action-row {
+    /* Divide the width left after both track insets and the five gaps. */
+    --warning-button-width: calc((100cqw - 30px) / 6);
+    justify-content: center;
+  }
+
+  .mobile-dock-warning-head:not(.is-switch-changing):has(> .mobile-dock-kikikuru-slot) .mobile-dock-action {
+    width: 100%;
+    max-width: var(--warning-button-width);
+    justify-self: center;
   }
 
   .mobile-dock-typhoon {
@@ -844,7 +863,6 @@
   .mobile-dock-earthquake-distribution {
     display: grid;
     grid-template-rows: 34px 50px;
-    align-content: center;
     gap: 7px;
   }
 
@@ -963,7 +981,7 @@
     display: grid;
     flex: 0 0 33.333333%;
     grid-template-rows: 34px 58px;
-    gap: 7px;
+    gap: 4px;
     padding-inline: 24px;
     width: 33.333333%;
     min-width: 0;
@@ -978,7 +996,6 @@
   .is-eew-active [data-mobile-earthquake-summary="earthquake"] {
     grid-template-rows: auto auto;
     align-content: center;
-    gap: 4px;
     padding-bottom: 5px;
   }
 
