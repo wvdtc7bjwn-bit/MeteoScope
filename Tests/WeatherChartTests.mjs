@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createPropertyExpression, latest } from "@maplibre/maplibre-gl-style-spec";
+import { DOMParser } from "@xmldom/xmldom";
 import { getPressureCenterDescriptor } from "../src/jma/weatherChart.js";
+import { findWeatherChartEntries } from "../src/jma/weatherChartFeed.js";
 import { getWeatherChartLegendItems } from "../src/ui/leftPanel.js";
 
 assert.deepEqual(
@@ -80,4 +82,53 @@ for (const [type, overviewLabel] of [
   assert.equal(labelExpression.value.evaluate({ zoom: 3 }, feature).toString(), label);
 }
 
-console.log("Weather chart pressure-center and legend labels: OK");
+const feedXml = `<feed xmlns="http://www.w3.org/2005/Atom">${[
+  ["new_VZSF50_report", "2026-12-06", "地上予想図"],
+  ["previous_VZSF50_report", "2026-12-05", "地上予想図"],
+  ["recent_VZSA5_report", "2026-12-06", "地上実況図"],
+  ["older_VZSA50_report", "2026-12-03", "地上実況図"],
+  ["expired_VZSA50_report", "2026-11-27", "地上実況図"],
+  ["other", "2026-12-07", "気象警報"]
+].map(([id, date, title]) => `<entry><id>${id}</id><title>${title}</title><updated>${date}T09:00:00Z</updated><link href="https://example.test/${id}.xml" /></entry>`).join("")}</feed>`;
+const feed = new DOMParser().parseFromString(feedXml, "application/xml");
+assert.deepEqual(findWeatherChartEntries(feed, false).map(entry => entry.id), [
+  "new_VZSF50_report", "recent_VZSA5_report", "previous_VZSF50_report"
+]);
+assert.deepEqual(findWeatherChartEntries(feed, true).map(entry => entry.id), [
+  "new_VZSF50_report", "older_VZSA50_report"
+]);
+
+const chartSource = readFileSync(new URL("../src/jma/weatherChart.js", import.meta.url), "utf8");
+const downloaded = [];
+const preparing = [];
+let rejectFirstFrame;
+const chartContext = vm.createContext({
+  WEATHER_CHART_FETCH_CONCURRENCY: 8,
+  WEATHER_CHART_TTL_MS: 0,
+  console: { warn() {} },
+  fetchWeatherChartFeedText: async () => "feed",
+  readWeatherChartEntries: async () => ["older", "latest"].map(url => ({ url })),
+  fetchText: async (url) => { downloaded.push(url); return url; },
+  prepareWeatherChartFrame: (entry, xml) => {
+    preparing.push(xml);
+    if (entry.url === "older") return new Promise((_, reject) => { rejectFirstFrame = reject; });
+    return { featureCount: 1, sourceUrl: entry.url };
+  },
+  compareWeatherChartFrames: () => 0,
+  dedupeWeatherChartFrames: frames => frames,
+  findLatestWeatherChartFrameIndex: () => 0,
+  activateWeatherChartFrame: data => data
+});
+vm.runInContext(chartSource.slice(chartSource.indexOf("export async function fetchWeatherChart("),
+  chartSource.indexOf("async function fetchWeatherChartFeedText(")).replace(/^export /, ""), chartContext);
+vm.runInContext(chartSource.slice(chartSource.indexOf("async function mapWithConcurrency("),
+  chartSource.indexOf("function dedupeWeatherChartFrames(")), chartContext);
+const chart = chartContext.fetchWeatherChart();
+await new Promise(setImmediate);
+assert.deepEqual(downloaded, ["older", "latest"], "chart XML downloads can overlap");
+assert.deepEqual(preparing, ["older"], "only one chart frame is processed at a time");
+rejectFirstFrame(new Error("bad frame"));
+assert.equal((await chart).frames[0].sourceUrl, "latest", "a failed frame does not block the remaining chart");
+assert.deepEqual(preparing, ["older", "latest"]);
+
+console.log("Weather chart pressure-center, legend labels and frame scheduling: OK");

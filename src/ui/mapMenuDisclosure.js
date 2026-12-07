@@ -45,15 +45,19 @@ export function createMapMenuDisclosure(root, toggle, content, {
   }
 
   const captureTrigger = () => {
-    const iconStyle = view.getComputedStyle(toggle, trailing ? "::before" : "::after");
+    const svg = toggle.querySelector(":scope > svg");
+    const icon = svg?.cloneNode(true) ?? doc.createElement("span");
+    if (!svg) {
+      const style = view.getComputedStyle(toggle, "::after");
+      Object.assign(icon.style, {
+        width: style.width, height: style.height, background: style.background,
+        borderRadius: style.borderRadius, boxShadow: style.boxShadow
+      });
+    }
     return {
       width: root.clientWidth, height: root.clientHeight,
       fill: view.getComputedStyle(root).backgroundColor,
-      icon: {
-        width: iconStyle.width, height: iconStyle.height,
-        background: iconStyle.background, borderRadius: iconStyle.borderRadius,
-        boxShadow: iconStyle.boxShadow, mask: iconStyle.mask, webkitMask: iconStyle.webkitMask
-      }
+      icon
     };
   };
 
@@ -67,12 +71,10 @@ export function createMapMenuDisclosure(root, toggle, content, {
 
     const surface = createElement("map-menu-morph-surface");
     const glyph = createElement("map-menu-morph-glyph");
-    const icon = doc.createElement("span");
     const body = createElement("map-menu-morph-content");
     const hit = createElement("map-menu-morph-hit");
     for (const element of [surface, glyph, hit]) element.setAttribute("aria-hidden", "true");
-    Object.assign(icon.style, trigger.icon);
-    glyph.append(icon);
+    glyph.append(trigger.icon);
     for (const element of [glyph, hit]) {
       element.style.width = `${trigger.width}px`;
       element.style.height = `${trigger.height}px`;
