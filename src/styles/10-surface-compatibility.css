@@ -909,8 +909,8 @@ html[data-theme="light"] .weather-distribution-toggle-button {
   color: #233d57;
 }
 
-html[data-theme="light"] .weather-distribution-toggle-button::before {
-  background: #243d58;
+html[data-theme="light"] .map-layer-toggle-icon {
+  color: #243d58;
 }
 
 html[data-theme="light"] .weather-distribution-toggle-choices {

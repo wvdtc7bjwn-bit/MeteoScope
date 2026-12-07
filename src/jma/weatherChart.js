@@ -1,15 +1,10 @@
 import { JMA_ENDPOINTS } from "../config.js";
-import { yieldToMainThread } from "../scheduling.js";
+import { yieldAfterPaint } from "../scheduling.js";
 import { fetchText, parseJmaTime } from "./jmaClient.js";
+import { findWeatherChartEntries } from "./weatherChartFeed.js";
 
 const WEATHER_CHART_TTL_MS = 10 * 60 * 1000;
-const WEATHER_CHART_STANDARD_LOOKBACK_MS = 48 * 60 * 60 * 1000;
-const WEATHER_CHART_EARLY_ACCESS_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
-const WEATHER_CHART_MAX_ENTRIES = 80;
-const WEATHER_CHART_EARLY_ACCESS_MAX_ENTRIES = 90;
 const WEATHER_CHART_FETCH_CONCURRENCY = 8;
-const WEATHER_CHART_CODE_PATTERN = /_VZS[AF]\d{2}_/;
-const WEATHER_CHART_TITLE_PATTERN = /地上(?:実況|予想)図|天気図/;
 const ISOBAR_MIN_COORDINATES = 4;
 const WEATHER_LINE_SMOOTH_SEGMENTS = 5;
 const WEATHER_LINE_CLOSE_DISTANCE_DEG = 0.35;
@@ -24,14 +19,23 @@ const EMPTY_FEATURE_COLLECTION = Object.freeze({
 export async function fetchWeatherChart(options = {}) {
   const extendedHistory = Boolean(options.extendedHistory);
   const feedXml = await fetchWeatherChartFeedText();
-  const feedDoc = await parseWeatherChartDocument(feedXml, options.beforeParse);
-  const entries = findWeatherChartEntries(feedDoc, { extendedHistory });
+  const entries = await readWeatherChartEntries(feedXml, extendedHistory, options.beforeParse);
   if (!entries.length) throw new Error("Weather chart XML entry not found");
 
-  const frames = (await mapWithConcurrency(entries, WEATHER_CHART_FETCH_CONCURRENCY, (entry) => fetchWeatherChartFrame(entry, options.beforeParse).catch((error) => {
-    console.warn("[MeteoScope] weather chart frame load failed", entry.url, error);
-    return null;
-  })))
+  // The network requests can overlap, but each frame's XML and geometry must
+  // leave room for a paint before the next frame starts processing.
+  let framePreparation = Promise.resolve();
+  const frames = (await mapWithConcurrency(entries, WEATHER_CHART_FETCH_CONCURRENCY, async (entry) => {
+    try {
+      const xml = await fetchText(entry.url, { ttlMs: WEATHER_CHART_TTL_MS });
+      const frame = framePreparation.then(() => prepareWeatherChartFrame(entry, xml, options.beforeParse));
+      framePreparation = frame.catch(() => {});
+      return await frame;
+    } catch (error) {
+      console.warn("[MeteoScope] weather chart frame load failed", entry.url, error);
+      return null;
+    }
+  }))
     .filter((frame) => frame?.featureCount > 0)
     .sort(compareWeatherChartFrames);
   const uniqueFrames = dedupeWeatherChartFrames(frames);
@@ -81,17 +85,14 @@ export function activateWeatherChartFrame(weatherChart, index = 0) {
 }
 
 async function parseWeatherChartDocument(xml, beforeParse) {
-  // Cached frame requests can finish together. Leave a turn between decodes
-  // so a new press is seen before starting the next piece of XML work.
-  await yieldToMainThread();
+  await yieldAfterPaint();
   const pending = beforeParse?.();
   if (pending) await pending;
   return parseXml(xml);
 }
 
-async function fetchWeatherChartFrame(entry, beforeParse) {
-  const chartXml = await fetchText(entry.url, { ttlMs: WEATHER_CHART_TTL_MS });
-  const chartDoc = await parseWeatherChartDocument(chartXml, beforeParse);
+async function prepareWeatherChartFrame(entry, xml, beforeParse) {
+  const chartDoc = await parseWeatherChartDocument(xml, beforeParse);
   const parsed = parseWeatherChartXml(chartDoc);
   return {
     ...parsed,
@@ -104,37 +105,39 @@ async function fetchWeatherChartFrame(entry, beforeParse) {
   };
 }
 
-function findWeatherChartEntries(doc, options = {}) {
-  const extendedHistory = Boolean(options.extendedHistory);
-  const entries = getElements(doc, "entry")
-    .map((entry) => {
-      const id = getText(getFirst(entry, "id"));
-      const title = getText(getFirst(entry, "title"));
-      const updated = getText(getFirst(entry, "updated"));
-      const updatedAt = parseJmaTime(updated);
-      const updatedTime = new Date(updated).getTime();
-      const link = getElements(entry, "link")
-        .map((element) => element.getAttribute("href"))
-        .find(Boolean);
-      return { id, title, updatedAt, updatedTime, url: link };
-    })
-    .filter((entry) => extendedHistory ? isEarlyAccessWeatherChartEntry(entry) : isWeatherChartEntry(entry))
-    .sort((a, b) => (Number.isFinite(b.updatedTime) ? b.updatedTime : 0) - (Number.isFinite(a.updatedTime) ? a.updatedTime : 0));
-
-  const latestUpdatedTime = entries.find((entry) => Number.isFinite(entry.updatedTime))?.updatedTime ?? Date.now();
-  const lookbackMs = extendedHistory ? WEATHER_CHART_EARLY_ACCESS_LOOKBACK_MS : WEATHER_CHART_STANDARD_LOOKBACK_MS;
-  const maxEntries = extendedHistory ? WEATHER_CHART_EARLY_ACCESS_MAX_ENTRIES : WEATHER_CHART_MAX_ENTRIES;
-  const cutoffTime = latestUpdatedTime - lookbackMs;
-  const entriesInRange = entries
-    .filter((entry) => !Number.isFinite(entry.updatedTime) || entry.updatedTime >= cutoffTime);
-  return (extendedHistory ? selectEarlyAccessWeatherChartEntries(entriesInRange) : entriesInRange)
-    .slice(0, maxEntries);
+async function readWeatherChartEntries(xml, extendedHistory, beforeParse) {
+  if (typeof Worker === "function") {
+    try {
+      return await readWeatherChartEntriesInWorker(xml, extendedHistory);
+    } catch (error) {
+      console.warn("[MeteoScope] weather chart feed worker failed", error);
+    }
+  }
+  return findWeatherChartEntries(await parseWeatherChartDocument(xml, beforeParse), extendedHistory);
 }
 
-function isWeatherChartEntry(entry) {
-  if (!entry?.url) return false;
-  const key = `${entry.id ?? ""} ${entry.title ?? ""} ${entry.url ?? ""}`;
-  return WEATHER_CHART_TITLE_PATTERN.test(entry.title ?? "") || WEATHER_CHART_CODE_PATTERN.test(key);
+function readWeatherChartEntriesInWorker(xml, extendedHistory) {
+  const worker = new Worker(new URL("./weatherChartFeed.worker.js", import.meta.url), { type: "module" });
+  return new Promise((resolve, reject) => {
+    const finish = (error, entries) => {
+      clearTimeout(timeout);
+      worker.terminate();
+      if (error) reject(error);
+      else resolve(entries);
+    };
+    const timeout = setTimeout(() => finish(new Error("Weather chart feed worker timed out")), 15000);
+    worker.onmessage = ({ data }) => {
+      const error = Array.isArray(data?.entries) ? null : new Error(data?.error || "Invalid weather chart feed response");
+      finish(error, data?.entries);
+    };
+    worker.onerror = () => finish(new Error("Weather chart feed worker failed to load"));
+    worker.onmessageerror = () => finish(new Error("Invalid weather chart feed response"));
+    try {
+      worker.postMessage({ xml, extendedHistory });
+    } catch (error) {
+      finish(error);
+    }
+  });
 }
 
 function getWeatherChartKind(entry) {
@@ -156,29 +159,6 @@ function compareWeatherChartFrames(a, b) {
   if (kindDiff !== 0) return kindDiff;
 
   return String(a?.id ?? a?.sourceUrl ?? "").localeCompare(String(b?.id ?? b?.sourceUrl ?? ""));
-}
-
-function isEarlyAccessWeatherChartEntry(entry) {
-  if (!entry?.url) return false;
-  const dataCode = getWeatherChartDataCode(entry);
-  return dataCode === "VZSA50" || dataCode === "VZSF50" || dataCode === "VZSF51";
-}
-
-function selectEarlyAccessWeatherChartEntries(entries) {
-  const latestForecastCodes = new Set();
-  return entries.filter((entry) => {
-    const dataCode = getWeatherChartDataCode(entry);
-    if (dataCode === "VZSA50") return true;
-    if (dataCode !== "VZSF50" && dataCode !== "VZSF51") return false;
-    if (latestForecastCodes.has(dataCode)) return false;
-    latestForecastCodes.add(dataCode);
-    return true;
-  });
-}
-
-function getWeatherChartDataCode(entry) {
-  const key = `${entry?.id ?? ""} ${entry?.url ?? ""}`;
-  return key.match(/_?(VZS[AF]\d{2})_?/)?.[1] ?? "";
 }
 
 async function mapWithConcurrency(items, concurrency, callback) {
