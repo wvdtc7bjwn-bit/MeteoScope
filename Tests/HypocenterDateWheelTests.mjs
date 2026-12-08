@@ -11,7 +11,9 @@ import {
 } from "../src/ui/hypocenterDateWheel.js";
 import {
   countHypocenterCoordinates,
-  groupHypocenterItemsByCoordinate
+  getHypocenterMarkerRadius,
+  groupHypocenterItemsByCoordinate,
+  normalizeHypocenterMagnitude
 } from "../src/domain/hypocenterDistribution.js";
 
 const dates = [
@@ -76,7 +78,9 @@ const popupContext = createContext({
   buildEarthquakeMapCard,
   escapePopup: escapeHtmlString,
   formatDistributionOriginTime,
+  getHypocenterMarkerRadius,
   groupHypocenterItemsByCoordinate,
+  normalizeHypocenterMagnitude,
   getEarthquakeMapView: () => "distribution",
   createTideStationFeatures: () => [],
   getHypocenterDepthColor: () => ""
@@ -87,7 +91,28 @@ for (const name of ["createEarthquakeFeatures", "getHypocenterPopupMeasurements"
 }
 const [groupMarker, singleMarker] = popupContext.createEarthquakeFeatures({ distributionItems: hypocenters });
 assert.equal(groupMarker.properties.coordinateEventCount, 2);
+assert.equal(groupMarker.properties.radius, getHypocenterMarkerRadius(4.1));
+assert.equal(singleMarker.properties.radius, getHypocenterMarkerRadius(2));
 assert.equal(singleMarker.properties.distributionCoordinateEvents, undefined);
+const denseItems = Array.from({ length: 100 }, () => hypocenters[2]);
+const [denseMarker, largeMarker, largerMarker, unknownMarker] = popupContext.createEarthquakeFeatures({
+  distributionItems: [
+    ...denseItems,
+    { latitude: 35, longitude: 138, magnitude: 7.1 },
+    { latitude: 36, longitude: 139, magnitude: 8.1 },
+    { latitude: 37, longitude: 140, magnitude: " " }
+  ],
+  distribution: { selectedSource: "jma-xml" }
+});
+assert.equal(denseMarker.properties.radius, singleMarker.properties.radius, "件数で丸を拡大しない");
+assert.equal(denseMarker.properties.coordinateEventCount, 100);
+assert.equal(denseMarker.properties.showCoordinateEventCount, true);
+assert.ok(largeMarker.properties.radius < largerMarker.properties.radius, "M7以上も丸の大きさを比較できる");
+assert.equal(unknownMarker.properties.sortKey, -10, "欠測値をM0扱いしない");
+assert.equal(groupHypocenterItemsByCoordinate([
+  { ...hypocenters[0], magnitude: null },
+  { ...hypocenters[0], magnitude: "-1.2" }
+])[0].maximumMagnitude, -1.2, "欠測値が負のマグニチュードより優先されない");
 const popup = popupContext.buildHypocenterDistributionPopup({
   place: groupMarker.properties.distributionPlace,
   coordinateEvents: JSON.parse(groupMarker.properties.distributionCoordinateEvents)

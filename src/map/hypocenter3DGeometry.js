@@ -1,3 +1,5 @@
+import { getHypocenterMarkerRadius, normalizeHypocenterMagnitude } from "../domain/hypocenterDistribution.js";
+
 export const HYPOCENTER_3D_MAX_ITEMS = 2500;
 export const HYPOCENTER_3D_VERTICAL_EXAGGERATION = 3;
 
@@ -13,14 +15,14 @@ export function normalizeHypocenter3DItems(items = [], colorForDepth) {
       || longitude < -180 || longitude > 180 || latitude < -90 || latitude > 90) return [];
 
     const depthKm = Number.isFinite(depthValue) ? Math.min(700, Math.max(0, depthValue)) : 0;
-    const magnitude = Number(item?.magnitude);
+    const magnitude = normalizeHypocenterMagnitude(item?.magnitude);
     return [{
       id: String(item?.id ?? `${longitude}-${latitude}-${depthKm}`),
       longitude,
       latitude,
       depthKm,
-      magnitude: Number.isFinite(magnitude) ? magnitude : null,
-      pointSize: Number.isFinite(magnitude) ? Math.max(7, Math.min(20, 6 + magnitude * 1.8)) : 8,
+      magnitude,
+      pointSize: getHypocenterMarkerRadius(magnitude) * 2,
       color: colorForDepth?.(Number.isFinite(depthValue) ? depthKm : null) ?? "#8b98a8",
       source: item
     }];

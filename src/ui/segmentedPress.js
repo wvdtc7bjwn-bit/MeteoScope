@@ -33,10 +33,13 @@ const visibleButtons = (element) => [...element.querySelectorAll(":scope > butto
 const indicatorPseudo = (element) => element.id === "main-tabs" ? "::after" : "::before";
 const pendingTravel = new WeakMap();
 
-export function waitForSegmentedArrival(doc = document) {
+export function waitForSegmentedArrival(doc = document, elementId) {
   // Wait for the glass to settle as well as reach the destination. A second
   // tap can start another slide before the awaiting map work resumes.
-  return pendingTravel.get(doc)?.then(() => waitForSegmentedArrival(doc));
+  const motion = pendingTravel.get(doc);
+  if (motion && (!elementId || motion.element.id === elementId)) {
+    return motion.arrival.then(() => waitForSegmentedArrival(doc, elementId));
+  }
 }
 
 const arrivalProgress = "--segmented-travel-arrival-progress";
@@ -127,7 +130,8 @@ export function setupSegmentedPressFeedback(doc = document) {
     };
     const setTravelDuration = (root) => root.style.setProperty("--segmented-travel-duration", `${duration}ms`);
     travel = motion;
-    pendingTravel.set(doc, new Promise(resolve => { motion.resolveArrival = resolve; }));
+    motion.arrival = new Promise(resolve => { motion.resolveArrival = resolve; });
+    pendingTravel.set(doc, motion);
     setTravelDuration(element);
     if (tabBar) {
       // Animate from the painted position even when a style or layout change
@@ -185,9 +189,18 @@ export function setupSegmentedPressFeedback(doc = document) {
       }
       const indicator = readIndicator(motion.element);
       const offset = readSegmentIndicatorOffset(indicator, vertical);
-      if (motion.settleTimer === undefined) {
+      const moving = motion.settleTimer === undefined;
+      if (moving) motion.center = indicatorCenter(indicator, offset);
+      // Read the lens pose before changing the indicator styles for the next paint.
+      try {
+        motion.lens?.paintTravel(indicator, offset);
+      } catch {
+        // The CSS indicator can finish the slide if a filter repaint fails.
+        motion.lens?.destroy();
+        motion.lens = null;
+      }
+      if (moving) {
         const { centers, radius } = motion;
-        motion.center = indicatorCenter(indicator, offset);
         const distance = Math.abs(motion.center - centers[destinationIndex]);
         if (distance < radius) {
           const progress = 1 - distance / radius;
@@ -200,13 +213,6 @@ export function setupSegmentedPressFeedback(doc = document) {
           if (Math.abs(motion.center - centers[next]) < Math.abs(motion.center - centers[closest])) closest = next;
         }
         highlightTravelButton(motion, motion.buttons[closest]);
-      }
-      try {
-        motion.lens?.paintTravel(indicator, offset);
-      } catch {
-        // The CSS indicator can finish the slide if a filter repaint fails.
-        motion.lens?.destroy();
-        motion.lens = null;
       }
       motion.frame = view.requestAnimationFrame(paintTravel);
     };

@@ -484,6 +484,7 @@ export function createWeatherApp() {
   let scheduledPanelRenderFrame = 0;
   let scheduledPanelRenderNextFrame = 0;
   let panelRenderGeneration = 0;
+  let pendingTabMapMode = null;
   let tabAutoFocusGeneration = 0;
   let tabAutoFocusSettled = Promise.resolve();
 
@@ -912,23 +913,33 @@ export function createWeatherApp() {
     const requestId = ++activeLoadRequestId;
     await yieldAfterPaint();
     if (requestId !== activeLoadRequestId || activeTab !== tab.id) return;
-    try {
-      if (tab.id !== "radar") {
-        stopRadarPlayback();
-        stopLightningPlayback();
-        stopWeatherChartPlayback();
-        stopWeatherChartSatellitePlayback();
-        stopWeatherDistributionPlayback();
-      }
-      weatherMap?.setMode(tab.id);
-      if (tabChanged) {
-        syncEewWaveAnimation();
-        focusEewOnce();
-      }
-      if (communityReportsVisible && isRainRadarActive()) void refreshCommunityReports();
-    } catch (error) {
-      console.warn("[MeteoScope] tab map update failed", error);
+    if (tab.id !== "radar") {
+      stopRadarPlayback();
+      stopLightningPlayback();
+      stopWeatherChartPlayback();
+      stopWeatherChartSatellitePlayback();
+      stopWeatherDistributionPlayback();
     }
+    const applyMapMode = () => {
+      if (pendingTabMapMode !== applyMapMode || requestId !== activeLoadRequestId) return;
+      pendingTabMapMode = null;
+      try {
+        weatherMap?.setMode(tab.id);
+        if (tabChanged) {
+          syncEewWaveAnimation();
+          focusEewOnce();
+        }
+        if (communityReportsVisible && isRainRadarActive()) void refreshCommunityReports();
+      } catch (error) {
+        console.warn("[MeteoScope] tab map update failed", error);
+      }
+    };
+    pendingTabMapMode = applyMapMode;
+    const liveWaves = tab.id === "earthquake" && continuedEewWaves.length;
+    const arrival = !liveWaves && waitForSegmentedArrival(document, "main-tabs");
+    // Fetch data while the tab moves. Layer activation can trigger an immediate redraw.
+    if (arrival) void arrival.then(applyMapMode);
+    else applyMapMode();
 
     const cachedData = tab.id === "earthquake" && earthquakeContentMode === "volcano"
       ? volcanoData
@@ -2491,6 +2502,8 @@ if (layerId === "river") {
     // but do not rebuild or replace the panel belonging to the active tab.
     if (!tab || tab.id !== activeTab) return;
     const displayData = buildDisplayData(tab, data);
+    const liveAlert = hasLiveMapAlert(displayData);
+    if (liveAlert) pendingTabMapMode?.();
     if (tab.id === "amedas") {
       void refreshAmedasRadarOverlay(tab, displayData);
       syncAmedasRadarOverlayButton(displayData);
@@ -2567,12 +2580,17 @@ if (layerId === "river") {
         scheduleMapRender(tab.id, displayData);
       }
     }
-    if (options.deferPanel) {
-      schedulePanelRender(tab, panelState);
+    const arrival = liveAlert ? null : waitForSegmentedArrival(document, "main-tabs") ?? null;
+    if (options.deferPanel || arrival) {
+      schedulePanelRender(tab, panelState, arrival);
     } else {
       invalidateScheduledPanelRender();
       renderLeftPanelState(tab, panelState);
     }
+  }
+
+  function hasLiveMapAlert(data) {
+    return Boolean(data?.eewEvents?.length || data?.tsunami?.isActive);
   }
 
   function invalidateScheduledMapRender() {
@@ -2588,7 +2606,8 @@ if (layerId === "river") {
     scheduledMapRenderFrame = window.requestAnimationFrame(async () => {
       scheduledMapRenderFrame = 0;
       if (generation !== mapRenderGeneration || activeTab !== tabId) return;
-      const liveAlert = displayData?.eewEvents?.length || displayData?.tsunami?.isActive;
+      const liveAlert = hasLiveMapAlert(displayData);
+      if (liveAlert) pendingTabMapMode?.();
       const arrival = !liveAlert && waitForSegmentedArrival();
       if (arrival) await arrival;
       if (generation !== mapRenderGeneration || activeTab !== tabId) return;
@@ -2613,18 +2632,22 @@ if (layerId === "river") {
     }
   }
 
-  function schedulePanelRender(tab, panelState) {
-    const generation = ++panelRenderGeneration;
-    if (scheduledPanelRenderFrame) window.cancelAnimationFrame(scheduledPanelRenderFrame);
-    if (scheduledPanelRenderNextFrame) window.cancelAnimationFrame(scheduledPanelRenderNextFrame);
-    scheduledPanelRenderFrame = window.requestAnimationFrame(() => {
-      scheduledPanelRenderFrame = 0;
-      scheduledPanelRenderNextFrame = window.requestAnimationFrame(() => {
-        scheduledPanelRenderNextFrame = 0;
-        if (generation !== panelRenderGeneration || activeTab !== tab.id) return;
-        renderLeftPanelState(tab, panelState);
+  function schedulePanelRender(tab, panelState, arrival = waitForSegmentedArrival(document, "main-tabs")) {
+    invalidateScheduledPanelRender();
+    const generation = panelRenderGeneration;
+    const queue = () => {
+      if (generation !== panelRenderGeneration || activeTab !== tab.id) return;
+      scheduledPanelRenderFrame = window.requestAnimationFrame(() => {
+        scheduledPanelRenderFrame = 0;
+        scheduledPanelRenderNextFrame = window.requestAnimationFrame(() => {
+          scheduledPanelRenderNextFrame = 0;
+          if (generation !== panelRenderGeneration || activeTab !== tab.id) return;
+          renderLeftPanelState(tab, panelState);
+        });
       });
-    });
+    };
+    if (arrival) void arrival.then(queue);
+    else queue();
   }
 
   function buildDisplayData(tab, data = {}) {
