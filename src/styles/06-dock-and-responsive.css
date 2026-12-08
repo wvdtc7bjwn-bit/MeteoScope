@@ -415,19 +415,29 @@
   }
 
   .mobile-dock-switch-slot {
+    --mobile-dock-switch-gap: 6px;
     display: flex;
     flex: 0 0 auto;
     justify-content: flex-end;
-    width: calc(var(--mobile-dock-compact-switch-width) + 6px);
+    width: calc(var(--mobile-dock-compact-switch-width) + var(--mobile-dock-switch-gap));
     overflow: hidden;
+  }
+
+  .mobile-dock-switch-slot > .mobile-dock-segmented {
+    min-width: 0;
+    max-width: max(0px, calc(100% - var(--mobile-dock-switch-gap)));
   }
 
   .mobile-dock-switch-slot[inert] {
     pointer-events: none;
   }
 
-  .mobile-dock-switch-row.is-switch-changing > .mobile-dock-segmented::before {
+  .mobile-dock-switch-row.is-switch-changing .mobile-dock-segmented::before {
     transition: none;
+  }
+
+  .mobile-dock-switch-row.is-switch-changing .mobile-dock-switch-slot .mobile-dock-action {
+    overflow: hidden;
   }
 
   :is(.mobile-dock-radar .mobile-dock-mode-switch, .radar-overlay-tabs) .mobile-dock-action {

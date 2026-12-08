@@ -59,10 +59,13 @@ const modes = [];
 const closedMapControls = [];
 const temperatureStops = [];
 const noop = () => {};
+let tabArrival;
 const context = vm.createContext({
   customization: CUSTOMIZATION_DEFAULTS,
   performance, console, TABS: [{ id: "radar" }, { id: "earthquake" }, { id: "amedas" }],
   activeTab: "radar", tabAutoFocusGeneration: 0, activeLoadRequestId: 0,
+  document: {}, pendingTabMapMode: null, continuedEewWaves: [],
+  waitForSegmentedArrival: (_doc, id) => id === "main-tabs" ? tabArrival : undefined,
   closeLegendToggle: () => closedMapControls.push([context.activeTab, "legend"]),
   closeMapLayerToggles: () => closedMapControls.push([context.activeTab, "layers"]),
   tsunamiCoastFocusPending: false, shouldAutoFocusTsunamiCoast: () => false,
@@ -103,6 +106,19 @@ assert.equal(closedMapControls.length, 4, "refreshing the current tab keeps its 
 assert.equal(context.tabAutoFocusGeneration, 2);
 pending.shift()();
 await sameTab;
+
+let finishTabArrival;
+tabArrival = new Promise(resolve => { finishTabArrival = resolve; });
+const sliding = context.selectTab("radar");
+pending.shift()();
+await sliding;
+assert.deepEqual(modes, ["amedas", "amedas"], "mode preparation waits while the main tab slides");
+const retargeted = context.selectTab("earthquake");
+pending.shift()();
+await retargeted;
+finishTabArrival();
+await new Promise(setImmediate);
+assert.deepEqual(modes, ["amedas", "amedas", "earthquake"], "only the most recent tab prepares its mode");
 assert.match(source, /function updateCurrentView\(tab, data, options = \{\}\) \{[\s\S]*?if \(!tab \|\| tab.id !== activeTab\) return;/);
 console.log("Tab responsiveness tests passed");
 
@@ -114,6 +130,7 @@ const renders2 = [];
 let mapArrival;
 const ctx2 = vm.createContext({
   mapRenderGeneration: 0, scheduledMapRenderFrame: 0, activeTab: "earthquake",
+  pendingTabMapMode: null,
   tsunamiCoastFocusPending: false,
   window: { requestAnimationFrame: cb => { frames2.push(cb); return frames2.length; }, cancelAnimationFrame: () => {} },
   waitForSegmentedArrival: () => mapArrival,
@@ -122,6 +139,8 @@ const ctx2 = vm.createContext({
 });
 const mapStart = source.indexOf("  function scheduleMapRender(tabId, displayData) {");
 const mapEnd = source.indexOf("  function invalidateScheduledPanelRender()", mapStart);
+const alertStart = source.indexOf("  function hasLiveMapAlert(");
+vm.runInContext(source.slice(alertStart, source.indexOf("  function invalidateScheduledMapRender()", alertStart)), ctx2);
 vm.runInContext(source.slice(mapStart, mapEnd), ctx2);
 ctx2.scheduleMapRender("earthquake", "old");
 const oldRender = frames2.shift()();
@@ -155,11 +174,35 @@ assert.deepEqual(renders2.at(-1), ["radar", "after-slide"]);
 mapArrival = new Promise(() => {});
 ctx2.activeTab = "earthquake";
 const liveTsunami = { tsunami: { isActive: true } };
+let liveModeApplied = false;
+ctx2.pendingTabMapMode = () => { liveModeApplied = true; };
 ctx2.scheduleMapRender("earthquake", liveTsunami);
 const urgent = frames2.shift()();
+assert.equal(liveModeApplied, true, "a live alert applies the pending map mode immediately");
 paints2.shift()();
 await urgent;
 assert.deepEqual(renders2.at(-1), ["earthquake", liveTsunami], "a live alert does not wait for the transition");
+
+const panels = [];
+const panelCtx = vm.createContext({
+  activeTab: "earthquake", document: {},
+  panelRenderGeneration: 0, scheduledPanelRenderFrame: 0, scheduledPanelRenderNextFrame: 0,
+  window: ctx2.window,
+  renderLeftPanelState: (_tab, state) => panels.push(state),
+  waitForSegmentedArrival: () => tabArrival
+});
+vm.runInContext(source.slice(mapEnd, source.indexOf("  function buildDisplayData(", mapEnd)), panelCtx);
+tabArrival = new Promise(resolve => { finishTabArrival = resolve; });
+const earthquakeTab = { id: "earthquake" };
+panelCtx.schedulePanelRender(earthquakeTab, "old");
+panelCtx.schedulePanelRender(earthquakeTab, "new");
+assert.equal(frames2.length, 0, "a normal panel rebuild waits for the main tab transition");
+finishTabArrival();
+await new Promise(setImmediate);
+assert.equal(frames2.length, 1, "only the latest panel rebuild is queued");
+frames2.shift()();
+frames2.shift()();
+assert.deepEqual(panels, ["new"]);
 
 const mapSource = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const anchorStart = mapSource.indexOf("const earthquakeAreaAnchorCache =");

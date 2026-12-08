@@ -619,6 +619,7 @@ interface Bend {
   shine: number;
   ink?: Ink;
   blur?: number;
+  dispersion?: number;
 }
 
 // A filter that leaves the content as it is but for each lens's rim, where
@@ -645,7 +646,7 @@ function graph(lenses: Bend[], box: boolean, standIn: boolean): Graph {
   }
 
   const single = lenses.length === 1;
-  const parts = lenses.map(({ maps, shine, blur, ink }, k): Part => {
+  const parts = lenses.map(({ maps, shine, blur, ink, dispersion }, k): Part => {
     // What's merged across lenses keeps a plain name when there's one lens.
     const merged = (name: string) => (single ? name : `${name}-${k}`);
     const image = (href: string, result: string) => svg("feImage", { href, preserveAspectRatio: "none", result });
@@ -670,7 +671,8 @@ function graph(lenses: Bend[], box: boolean, standIn: boolean): Graph {
     // Each colour's ray: the content displaced as far as that colour bends.
     // The first pass reads the whole content, so it's kept to the box
     // outright; what follows from it stays there.
-    const rays = CHANNELS.map((_, i): [SVGElement, SVGElement] => {
+    const split = dispersion !== 0;
+    const rays = Array.from({ length: split ? CHANNELS.length : 1 }, (_, i): [SVGElement, SVGElement] => {
       const across = svg("feDisplacementMap", {
         in: "SourceGraphic",
         in2: `across-pull-${k}`,
@@ -683,13 +685,13 @@ function graph(lenses: Bend[], box: boolean, standIn: boolean): Graph {
         in2: `down-pull-${k}`,
         xChannelSelector: "A",
         yChannelSelector: "R",
-        result: `ray-${k}-${i}`,
+        result: split ? `ray-${k}-${i}` : `bent-${k}`,
       });
       boxed.push(across);
       filter.append(across, down);
       return [across, down];
     });
-    filter.append(...(ink ? inked(k, ink) : spread(k)));
+    if (split) filter.append(...(ink ? inked(k, ink) : spread(k)));
     // The blur, laid on as far as the rim bends: from the shape map's grey.
     let soften: SVGElement | undefined;
     if (blur) {
@@ -910,7 +912,7 @@ function fit(glass: HTMLElement, options: LensOptions, sized: HTMLElement = glas
   const blur = bends ? (options.blur ?? 0) : 0;
   // The page's shine is negative on a light page.
   const ink: Ink | undefined = options.ink ? (page < 0 ? "light" : "dark") : undefined;
-  return maps ? { maps, key: `${key}|${shine}|${ink}`, shine, ink, blur, reach, dispersion, width, height } : null;
+  return maps ? { maps, key: `${key}|${shine}|${ink}|${dispersion}`, shine, ink, blur, reach, dispersion, width, height } : null;
 }
 
 /** Glass that moves over content of its own. */

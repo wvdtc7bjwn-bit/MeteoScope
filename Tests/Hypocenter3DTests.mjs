@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { getHypocenterMarkerRadius } from "../src/domain/hypocenterDistribution.js";
 import {
   HYPOCENTER_3D_MAX_ITEMS,
   HYPOCENTER_3D_VERTICAL_EXAGGERATION,
@@ -15,15 +16,19 @@ import {
 
 const normalized = normalizeHypocenter3DItems([
   { id: "valid", longitude: 140, latitude: 35, depthKm: 40, magnitude: 4.5 },
-  { id: "deep", longitude: 141, latitude: 36, depthKm: 900, magnitude: 12 },
+  { id: "deep", longitude: 141, latitude: 36, depthKm: 900, magnitude: 8.5 },
+  { id: "unknown", longitude: 142, latitude: 37, magnitude: null },
   { id: "invalid", longitude: null, latitude: 35, depthKm: 10 }
 ], (depth) => depth == null ? "#8b98a8" : "#ef362b");
 
-assert.equal(normalized.length, 2);
+assert.equal(normalized.length, 3);
 assert.equal(normalized[0].depthKm, 40);
-assert.equal(normalized[0].pointSize, 14.1);
+assert.equal(normalized[0].pointSize, getHypocenterMarkerRadius(4.5) * 2);
 assert.equal(normalized[1].depthKm, 700);
-assert.equal(normalized[1].pointSize, 20);
+assert.equal(normalized[1].pointSize, getHypocenterMarkerRadius(8.5) * 2);
+assert.ok(normalized[1].pointSize > normalized[0].pointSize);
+assert.equal(normalized[2].magnitude, null);
+assert.equal(normalized[2].pointSize, getHypocenterMarkerRadius(null) * 2);
 assert.equal(HYPOCENTER_3D_VERTICAL_EXAGGERATION, 3);
 assert.deepEqual(HYPOCENTER_DEPTH_STOPS.map((stop) => stop.depthKm), [0, 30, 100, 300, 700]);
 assert.equal(getHypocenterDepthStopPercentage(0), 0);

@@ -497,7 +497,7 @@ assert.match(
 assert.doesNotMatch(appSource, /queueWarningFullRefresh|refreshAllWarningData/);
 assert.match(
   appSource,
-  /function updateCurrentView\(tab, data, options = \{\}\)[\s\S]*?scheduleMapRender\(tab\.id, displayData\);[\s\S]*?if \(options\.deferPanel\)/
+  /function updateCurrentView\(tab, data, options = \{\}\)[\s\S]*?scheduleMapRender\(tab\.id, displayData\);[\s\S]*?if \(options\.deferPanel \|\| arrival\)/
 );
 assert.doesNotMatch(appSource, /yieldToMainThread\(tab\.id === "warnings" \? 160 : 0\)/);
 assert.match(
@@ -573,7 +573,7 @@ assert.match(
 );
 assert.match(
   appSource,
-  /function schedulePanelRender\(tab, panelState\)[\s\S]*?requestAnimationFrame\(\(\) => \{[\s\S]*?requestAnimationFrame\(\(\) => \{[\s\S]*?renderLeftPanelState\(tab, panelState\)/
+  /function schedulePanelRender\(tab, panelState,[\s\S]*?requestAnimationFrame\(\(\) => \{[\s\S]*?requestAnimationFrame\(\(\) => \{[\s\S]*?renderLeftPanelState\(tab, panelState\)/
 );
 assert.match(
   leftPanelSource,

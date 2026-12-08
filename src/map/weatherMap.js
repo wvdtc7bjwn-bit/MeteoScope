@@ -91,7 +91,11 @@ import {
   getAvailableVolcanoAshForecasts,
   getHighestPriorityVolcanoReport
 } from "../jma/volcanoXml.js";
-import { groupHypocenterItemsByCoordinate } from "../domain/hypocenterDistribution.js";
+import {
+  getHypocenterMarkerRadius,
+  groupHypocenterItemsByCoordinate,
+  normalizeHypocenterMagnitude
+} from "../domain/hypocenterDistribution.js";
 import { formatCommunityReportTemperature } from "../domain/communityReportFormatting.js";
 import { getCommunityReportAvatarURL } from "../domain/communityReportClient.js";
 import { getRecoloredEstimatedIntensityImageData } from "../jma/estimatedIntensity.js";
@@ -5783,12 +5787,9 @@ function createEarthquakeFeatures(data, now = Date.now()) {
       const longitude = Number(item.longitude);
       const latitude = Number(item.latitude);
       if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return [];
-      const magnitude = Number(item.maximumMagnitude ?? item.magnitude);
+      const magnitude = is3D ? normalizeHypocenterMagnitude(item.magnitude) : item.maximumMagnitude;
       const depth = Number(item.depthKm);
       const coordinateEventCount = Math.max(1, Number(item.coordinateEventCount) || 1);
-      const magnitudeRadius = Number.isFinite(magnitude)
-        ? Math.max(3.5, Math.min(11, 3 + magnitude * 1.2))
-        : 4;
       return [{
         type: "Feature",
         geometry: { type: "Point", coordinates: [longitude, latitude] },
@@ -5798,15 +5799,8 @@ function createEarthquakeFeatures(data, now = Date.now()) {
           strokeWidth: 0,
           markerType: "hypocenter-distribution",
           markerScaleMode: "fixed",
-          radius: is3D
-            ? 2.5
-            : Math.max(
-              magnitudeRadius,
-              coordinateEventCount > 1
-                ? Math.min(16, 6 + Math.sqrt(coordinateEventCount) * 1.65)
-                : magnitudeRadius
-            ),
-          sortKey: Number.isFinite(magnitude) ? magnitude : -10,
+          radius: is3D ? 2.5 : getHypocenterMarkerRadius(magnitude),
+          sortKey: magnitude ?? -10,
           label: "",
           coordinateEventCount,
           showCoordinateEventCount,

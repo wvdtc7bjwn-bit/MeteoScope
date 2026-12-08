@@ -1,3 +1,15 @@
+export function normalizeHypocenterMagnitude(value) {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+  const magnitude = Number(value);
+  return Number.isFinite(magnitude) ? magnitude : null;
+}
+
+export function getHypocenterMarkerRadius(magnitude) {
+  if (!Number.isFinite(magnitude)) return 2.5;
+  const scaledMagnitude = Math.max(-2, Math.min(10, magnitude)) + 2;
+  return 2.5 + scaledMagnitude * (0.65 + 0.04 * scaledMagnitude);
+}
+
 export function groupHypocenterItemsByCoordinate(items = []) {
   const groups = new Map();
 
@@ -11,15 +23,14 @@ export function groupHypocenterItemsByCoordinate(items = []) {
 
     const key = `${latitude.toFixed(4)},${longitude.toFixed(4)}`;
     const existing = groups.get(key);
+    const magnitude = normalizeHypocenterMagnitude(item.magnitude);
     if (!existing) {
       groups.set(key, {
         ...item,
         latitude,
         longitude,
         coordinateEventCount: 1,
-        maximumMagnitude: Number.isFinite(Number(item?.magnitude))
-          ? Number(item.magnitude)
-          : null
+        maximumMagnitude: magnitude
       });
       continue;
     }
@@ -27,8 +38,7 @@ export function groupHypocenterItemsByCoordinate(items = []) {
     existing.coordinateEventCount += 1;
     existing.coordinateEvents ??= [getHypocenterCardData(existing)];
     existing.coordinateEvents.push(getHypocenterCardData(item));
-    const magnitude = Number(item?.magnitude);
-    if (Number.isFinite(magnitude)) {
+    if (magnitude !== null) {
       existing.maximumMagnitude = existing.maximumMagnitude === null
         ? magnitude
         : Math.max(existing.maximumMagnitude, magnitude);

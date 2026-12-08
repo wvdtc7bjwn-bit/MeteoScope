@@ -81,6 +81,7 @@ import {
   getHypocenterDepthColor,
   getHypocenterDepthStopPercentage
 } from "../map/hypocenterDepthStyle.js";
+import { getHypocenterMarkerRadius } from "../domain/hypocenterDistribution.js";
 import { buildEarthquakeDistributionAnalysis, buildPlateProfilePath } from "../earthquakeDistributionAnalysis.js";
 import { getVolcanoLevelColor, getVolcanoWarningCategory } from "../volcanoLevels.js";
 import {
@@ -1860,8 +1861,19 @@ function renderLegend(tabId, amedasMetricId, warningView = "status", data = null
   }
 
   const unit = getMapLegendUnit(tabId, amedasMetricId, data);
+  const showMagnitudeLegend = tabId === "earthquake" && (data?.earthquakeMapView ?? data?.earthquakeView) === "distribution";
+  root.innerHTML = `${tsunamiInundationVisible ? renderTsunamiInundationLegend() : ""}${showMagnitudeLegend ? renderHypocenterMagnitudeLegend() : ""}${renderMapLegendItems(items, unit)}`;
+}
 
-  root.innerHTML = `${tsunamiInundationVisible ? renderTsunamiInundationLegend() : ""}${renderMapLegendItems(items, unit)}`;
+function renderHypocenterMagnitudeLegend() {
+  const samples = [2, 4, 6, 8].map((magnitude) => {
+    const diameter = (getHypocenterMarkerRadius(magnitude) * 2).toFixed(1);
+    return `<span><span class="legend-hypocenter-magnitude-dot" style="--legend-marker-diameter:${diameter}px" aria-hidden="true"></span>M${magnitude}</span>`;
+  }).join("");
+  return `<div class="legend-item legend-hypocenter-magnitude">
+    <span>${escapeHtml(localizeText("丸の大きさ（マグニチュード）"))}</span>
+    <div class="legend-hypocenter-magnitude-samples">${samples}</div>
+  </div>`;
 }
 
 function renderMapLegendItems(items, unit = "") {
@@ -2594,7 +2606,7 @@ function renderMobileContextDock(tab, state, context = {}) {
   const previousSlot = previousSwitchRow?.querySelector(".mobile-dock-switch-slot");
   const previousSlotStyle = previousSlot ? getComputedStyle(previousSlot) : null;
   const previousWidth = parseFloat(previousSlotStyle?.width) || 0;
-  const previousOpacity = Number(previousSlotStyle?.opacity ?? 0);
+  const previousTransform = previousSlotStyle?.transform;
   const previousMotion = previousSlot?.getAnimations?.().find((motion) => motion.id === "mobile-dock-switch-slot");
   const previousFrames = previousMotion?.effect?.getKeyframes();
   const previousTime = previousMotion?.currentTime;
@@ -2624,7 +2636,7 @@ function renderMobileContextDock(tab, state, context = {}) {
   fitWorldEarthquakeHeadline(root);
   if (previousSwitchRow) {
     animateMobileDockSwitchSlot(root.querySelector(switchRowSelector), previousSlot, {
-      width: previousWidth, opacity: previousOpacity, frames: previousFrames, time: previousTime
+      width: previousWidth, transform: previousTransform, frames: previousFrames, time: previousTime
     });
   }
 }
@@ -2678,27 +2690,38 @@ function animateMobileDockSwitchSlot(row, previousSlot, previous) {
     row.append(slot);
   }
 
-  const viewSwitch = row.querySelector(":scope > .mobile-dock-segmented");
+  const switches = [
+    row.querySelector(":scope > .mobile-dock-segmented"),
+    slot.querySelector(":scope > .mobile-dock-segmented")
+  ];
+  const syncIndicators = () => {
+    for (const control of switches) {
+      if (control?.isConnected && !control.classList.contains("is-dragging")) {
+        syncMobileDockSegmentIndicator(control);
+      }
+    }
+  };
   row.classList.add("is-switch-changing");
+  const collapsedTransform = "scaleY(0.8)";
   const sameDestination = previous.frames && Math.abs(parseFloat(previous.frames.at(-1).width) - nextWidth) < 0.5;
   const frames = sameDestination ? previous.frames : [
-    { width: `${previous.width}px`, opacity: previous.opacity },
-    { width: `${nextWidth}px`, opacity: nextSlot ? 1 : 0 }
+    { width: `${previous.width}px`, transform: previous.transform ?? collapsedTransform },
+    { width: `${nextWidth}px`, transform: nextSlot ? "none" : collapsedTransform }
   ];
   const animation = slot.animate(frames, {
-    id: "mobile-dock-switch-slot", duration: 300, easing: "cubic-bezier(0.28, 0.62, 0.32, 1)", fill: "both"
+    id: "mobile-dock-switch-slot", duration: 320, easing: "cubic-bezier(0.28, 0.24, 0.34, 1)", fill: "both"
   });
   if (sameDestination && Number.isFinite(previous.time)) animation.currentTime = previous.time;
   const refreshIndicator = () => {
     if (!slot.isConnected || animation.playState === "finished" || animation.playState === "idle") return;
-    if (!viewSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(viewSwitch);
+    syncIndicators();
     window.requestAnimationFrame(refreshIndicator);
   };
   animation.onfinish = () => {
     if (!nextSlot) slot.remove();
     animation.cancel();
     row.classList.remove("is-switch-changing");
-    if (row.isConnected && !viewSwitch.classList.contains("is-dragging")) syncMobileDockSegmentIndicator(viewSwitch);
+    syncIndicators();
   };
   refreshIndicator();
 }
