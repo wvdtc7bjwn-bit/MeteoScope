@@ -8,6 +8,8 @@ import { readSegmentIndicatorOffset } from "./segmentedPress.js";
 // rail, the lifted glass and the ink. Keep the real buttons as hit targets.
 const segmentOptics = { strength: 0.3, dispersion: 0.1, depth: 2.5, dome: 0, splay: 1, lightLifts: true };
 const tabOptics = { strength: 0.2, dispersion: 4, depth: 4, dome: 0, splay: 1, ink: true, blur: 3, lightLifts: true };
+// Solid-colour tab labels only need one set of displacement passes.
+const tabLabelOptics = { ...tabOptics, dispersion: 0 };
 const activeLenses = new WeakMap();
 const unit = (value) => Math.max(0, Math.min(1, value));
 
@@ -94,12 +96,12 @@ export function showSegmentedGlisse(root, growthX, growthY, { travelling = false
   probe.append(rim);
   root.append(probe, labels, ink);
   const light = document.documentElement.dataset.theme === "light";
-  const options = tabBar || light ? tabOptics : segmentOptics;
+  const options = tabBar ? tabLabelOptics : light ? tabOptics : segmentOptics;
   const lens = createLens(probe, ink, options, labels);
   // The upstream backdrop displacement is supported by Chromium. The
   // foreground label displacement and the drawn rim work on WebKit too.
   const bendsBackdrop = light && /Chrom(?:e|ium)\//.test(view.navigator.userAgent);
-  const backdrop = bendsBackdrop ? createBackdropLens(probe, options) : null;
+  const backdrop = bendsBackdrop ? createBackdropLens(probe, tabOptics) : null;
   let frame = 0;
   let lift = unit((initialTransform.a - 1) * width / growthX);
   let offset = getOffset(initial);

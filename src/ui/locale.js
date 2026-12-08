@@ -404,6 +404,7 @@ const EXACT_TRANSLATIONS = new Map(Object.entries({
   "日別予報": "Daily forecast",
   "最近の地震": "Recent earthquakes",
   "震央分布": "Epicenter distribution",
+  "丸の大きさ（マグニチュード）": "Circle size (magnitude)",
   "主要活断層": "Major active faults",
   "活断層": "Active faults",
   "境界": "Boundaries",

@@ -47,6 +47,7 @@ export function createHypocenter3DLayer(maplibregl, colorForDepth) {
       state.matrixUniform = bindings.matrixUniform;
       state.depthScaleUniform = bindings.depthScaleUniform;
       state.pointModeUniform = bindings.pointModeUniform;
+      rebuildVertices(state);
       uploadBuffers(state);
     },
 
@@ -141,7 +142,8 @@ export function createHypocenter3DLayer(maplibregl, colorForDepth) {
 }
 
 function rebuildVertices(state) {
-  const pixelRatio = Math.min(2, globalThis.devicePixelRatio || 1);
+  const canvas = state.map?.getCanvas();
+  const pixelRatio = canvas?.clientWidth ? canvas.width / canvas.clientWidth : globalThis.devicePixelRatio || 1;
   const lines = [];
   const points = [];
   for (const point of state.points) {
