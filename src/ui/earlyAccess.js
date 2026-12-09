@@ -31,6 +31,7 @@ export function buildEarlyAccessState(access, { localDevelopment = false, messag
     temperatureEstimationAllowed: true, message: "localhostでは先行機能を利用できます。" };
   return allowed
     ? { status: "active", active: true, label: "許可済み", temperatureEstimationAllowed: true,
+      ...(access.kyoshinAllowed === true ? { kyoshinAllowed: true } : {}),
       activeFaultSource: access.activeFaultSource === "gsj" ? "gsj" : "jshis", message: "このアカウントはアーリーアクセスを利用できます。" }
     : { status: "inactive", active: false, label: "", temperatureEstimationAllowed: false, message: message || "認証状態を確認できませんでした。" };
 }

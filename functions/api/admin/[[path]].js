@@ -4,7 +4,7 @@ import { readWarningChatOperationalMetrics } from "../../_shared/warningChatQuot
 import { readQuizOperationalMetrics } from "../../_shared/quizMaintenance.js";
 import { readCommunityReportOperationalMetrics } from "../../_shared/communityReports.js";
 import { deleteMeteoScopeAccount, listMeteoScopeAccounts, normalizeAccountID } from "../../_shared/adminManagement.js";
-import { setAccountActiveFaultSource, setAccountEarlyAccess } from "../../_shared/accountEarlyAccess.js";
+import { setAccountActiveFaultSource, setAccountEarlyAccess, setAccountKyoshin } from "../../_shared/accountEarlyAccess.js";
 import { invalidateAllQuizLeaderboardCaches } from "../../_shared/quizLeaderboardCache.js";
 import { constantTimeEqual } from "../../_shared/quizSecurity.js";
 import { requestRateLimit } from "../../_shared/requestRateLimit.js";
@@ -57,8 +57,8 @@ export async function onRequest({ request, env }) {
     if (route === "notices" && method === "GET") return await getNotices(env);
     if (route === "notices" && method === "PUT") return await putNotices(request, env);
     if (route === "accounts" && method === "GET") return await getAccounts(url, env);
-    const accountAccessRoute = route.match(/^accounts\/([^/]+)\/early-access$/u);
-    if (accountAccessRoute && method === "PUT") return await updateAccountEarlyAccess(request, env, accountAccessRoute[1]);
+    const accountAccessRoute = route.match(/^accounts\/([^/]+)\/(early-access|kyoshin)$/u);
+    if (accountAccessRoute && method === "PUT") return await updateAccountGrant(request, env, accountAccessRoute[1], accountAccessRoute[2]);
     const activeFaultRoute = route.match(/^accounts\/([^/]+)\/active-fault-source$/u);
     if (activeFaultRoute && method === "PUT") return await updateAccountActiveFaultSource(request, env, activeFaultRoute[1]);
     if (route.startsWith("accounts/") && method === "DELETE") {
@@ -253,7 +253,7 @@ async function getAccounts(url, env) {
   return json(result);
 }
 
-async function updateAccountEarlyAccess(request, env, rawAccountId) {
+async function updateAccountGrant(request, env, rawAccountId, feature) {
   let id;
   try { id = normalizeAccountID(rawAccountId); } catch { return json({ error: "アカウントIDが正しくありません。" }, { status: 400 }); }
   const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
@@ -261,7 +261,13 @@ async function updateAccountEarlyAccess(request, env, rawAccountId) {
   const db = requireDb(env);
   const account = await db.prepare("SELECT id FROM quiz_accounts WHERE id = ?1").bind(id).first();
   if (!account) return json({ error: "アカウントが見つかりません。" }, { status: 404 });
-  await setAccountEarlyAccess(db, id, payload.allowed);
+  const setGrant = feature === "kyoshin" ? setAccountKyoshin : setAccountEarlyAccess;
+  try {
+    await setGrant(db, id, payload.allowed);
+  } catch (error) {
+    if (error instanceof TypeError) return json({ error: "先行機能を許可したアカウントのみ設定できます。" }, { status: 409 });
+    throw error;
+  }
   return json({ accountId: id, allowed: payload.allowed });
 }
 

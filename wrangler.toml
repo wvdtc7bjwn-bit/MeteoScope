@@ -22,3 +22,7 @@ database_id = "c1552aac-5617-4ed0-bf69-548a44ef363e"
 [[services]]
 binding = "HYPOCENTER_ARCHIVE"
 service = "meteoscope-earthquake-realtime"
+
+[[services]]
+binding = "KYOSHIN_FEED"
+service = "meteoscope-kyoshin"

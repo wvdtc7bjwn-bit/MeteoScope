@@ -1,5 +1,6 @@
 import { normalizeCustomization, cameraDuration } from "../preferences/customization.js";
 import { createMapInformationController } from "./mapInformation.js";
+import { createKyoshinMapLayer } from "../kyoshin/layer.js";
 import { LIGHTNING_RADAR_ZOOM_LEVELS, RAIN_RADAR_ZOOM_LEVELS } from "./radarRasterLevels.js";
 import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
 import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, createAmedasWindArrowImage, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
@@ -472,6 +473,8 @@ export function createWeatherMap(elementId, options = {}) {
   let customization = normalizeCustomization(options.customization);
   const informationController = createMapInformationController();
   let map = null;
+  let renderKyoshinFrame;
+  let pendingKyoshinFrame = null;
   let showJapanOverview = !options.initialView;
   let japanOverviewLayout = "";
   let simulationCameraInteractionHandler = null;
@@ -609,6 +612,8 @@ export function createWeatherMap(elementId, options = {}) {
       attributionControl: false,
       style: createBaseStyle(activeTheme)
     });
+    renderKyoshinFrame = undefined;
+    if (pendingKyoshinFrame) setKyoshinFrame(...pendingKyoshinFrame);
     fitJapanOverview();
     map.getContainer().dataset.theme = activeTheme;
     map.on("moveend", () => {
@@ -673,6 +678,12 @@ export function createWeatherMap(elementId, options = {}) {
         pendingRender = null;
       }
     });
+  }
+
+  function setKyoshinFrame(frame, stations) {
+    pendingKyoshinFrame = frame ? [frame, stations] : null;
+    if (!renderKyoshinFrame && map && frame) renderKyoshinFrame = createKyoshinMapLayer(map);
+    renderKyoshinFrame?.(frame, stations);
   }
 
   function setMode(mode) {
@@ -3576,7 +3587,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     return setupMapGlassRefraction(map, surfaces, isEnabled);
   }
 
-  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setKyoshinFrame, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
 }
 
 function normalizeTerrainOpacity(value) {
