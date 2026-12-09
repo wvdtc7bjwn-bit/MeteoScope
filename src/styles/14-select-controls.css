@@ -60,6 +60,13 @@ html[data-theme="light"], body[data-theme="light"] {
 :root select:disabled { opacity: .55; cursor: not-allowed; }
 :root select[aria-invalid="true"] { border-color: var(--danger, #e6453a); }
 :root select :is(option, optgroup) { color: var(--select-text); background-color: var(--select-surface); }
+
+.map-earthquake-layer-toggle :is(.earthquake-plate-source, .local-eew-test-controls) > select {
+  --select-surface: var(--ui-modal-card);
+  --select-border: var(--ui-modal-divider);
+  --select-text: var(--ui-modal-foreground);
+}
+
 /* A radius choice is an inline field, not a full-width form row. */
 .earthquake-nearby-context select { width: 112px; }
 /* Keep the English topic label clear of the shared chevron. */
