@@ -1,6 +1,6 @@
 /* Glisse's button field and menu frost, on the existing map controls. */
 [data-map-glass-control] {
-  --map-glass-fill: color-mix(in srgb, var(--ui-glass-tint) 80%, transparent);
+  --map-glass-fill: var(--ui-standard-control-fill);
   --map-glass-soften: blur(0.8px);
   --map-glass-rim-shine: 0.24;
   --map-glass-edge: rgb(255 255 255 / 0.2);
