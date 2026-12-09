@@ -1,0 +1,21 @@
+name = "meteoscope-kyoshin"
+main = "src/index.js"
+compatibility_date = "2026-06-02"
+workers_dev = false
+preview_urls = false
+
+[vars]
+KYOSHIN_SOURCE_MODE = "demo"
+
+[[d1_databases]]
+binding = "NOTIFICATIONS_DB"
+database_name = "meteoscope-notifications"
+database_id = "c1552aac-5617-4ed0-bf69-548a44ef363e"
+
+[[durable_objects.bindings]]
+name = "KYOSHIN_HUB"
+class_name = "KyoshinHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["KyoshinHub"]

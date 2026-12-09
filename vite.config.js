@@ -13,6 +13,7 @@ import { onRequest as handleJmaUpperAirArchiveRequest } from "./functions/api/jm
 import { findLatestUpperAirObservation } from "./functions/api/upper-air.js";
 import { buildGfsSubsetUrl, getLatestGfsCycle, parseGfsPointProfile, normalizeGfsCoordinates } from "./functions/api/gfs-profile.js";
 import { baseMapTileManifest } from "./src/map/data/baseMapTileManifest.js";
+import { fetchStationFrame } from "./workers/kyoshin/src/feed.js";
 
 const cloudflareApiTarget = process.env.METEOSCOPE_API_TARGET || "https://meteoscope.pages.dev";
 
@@ -24,7 +25,7 @@ function isLoopbackRequest(request) {
 }
 
 export default defineConfig({
-  plugins: [inlineStartupTheme(), githubPagesContentSecurityPolicy(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi()],
+  plugins: [inlineStartupTheme(), githubPagesContentSecurityPolicy(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi(), localKyoshinApi()],
   base: process.env.GITHUB_PAGES === "true" ? "/MeteoScope/" : "/",
   server: {
     fs: { deny: [".env", ".env.*", ".dev.vars", ".dev.vars.*", ".npmrc", "*.{crt,pem,key,p12,pfx}", "**/.git/**", "**/.cache/early-access/**", "**/.private-data/**"] },
@@ -201,6 +202,48 @@ function localReadOnlyPagesApi(name, pathname, handler) {
           response.statusCode = 502;
           response.setHeader("Content-Type", "application/json; charset=utf-8");
           response.end(JSON.stringify({ error: `${name.replaceAll("-", "_")}_unavailable` }));
+        }
+      });
+    }
+  };
+}
+
+function localKyoshinApi() {
+  let stations;
+  let sampleSecond = -1;
+  let sample;
+  return {
+    name: "meteoscope-local-kyoshin-api",
+    configureServer(server) {
+      server.middlewares.use(async (request, response, next) => {
+        if (new URL(request.url ?? "/", "http://localhost").pathname !== "/api/local-kyoshin") return next();
+        response.setHeader("Cache-Control", "no-store");
+        if (!isLoopbackRequest(request) || request.headers["sec-fetch-site"] === "cross-site") {
+          response.statusCode = 403;
+          return response.end();
+        }
+        if (request.method !== "GET") {
+          response.statusCode = 405;
+          return response.end();
+        }
+        const second = Math.floor(Date.now() / 1000);
+        if (!sample || second !== sampleSecond) {
+          sampleSecond = second;
+          sample = (async () => {
+            stations ??= JSON.parse(await readFile(new URL("./src/kyoshin/stations.json", import.meta.url), "utf8"));
+            // The provider's official personal-viewing endpoint uses HTTP.
+            const feed = { mode: "gif", url: "http://www.kmoni.bosai.go.jp" };
+            const data = await fetchStationFrame(feed, stations);
+            return JSON.stringify({ type: "kyoshin", source: "kyoshin", data });
+          })();
+        }
+        try {
+          const body = await sample;
+          response.setHeader("Content-Type", "application/json; charset=utf-8");
+          response.end(body);
+        } catch {
+          response.statusCode = 503;
+          response.end();
         }
       });
     }

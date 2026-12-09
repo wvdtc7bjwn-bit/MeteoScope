@@ -142,6 +142,7 @@ assert.deepEqual(distributionChanges, ["temperature"]);
 
 const earthquakeChoices = [...index.matchAll(/<button\b[^>]*data-earthquake-(map-layer|distribution-presentation)="([^"]+)"[^>]*>/g)];
 assert.equal(earthquakeChoices.length, 6);
+assert.ok(!earthquakeChoices.some(([, , key]) => key === "kyoshin"), "Kyoshin controls are absent from public HTML");
 assert.ok(earthquakeChoices.every(([markup]) => markup.includes('role="switch"') && markup.includes('aria-checked="false"')));
 const earthquakeLayers = new Node("root");
 const earthquakeLayerChoices = new Node("choices");

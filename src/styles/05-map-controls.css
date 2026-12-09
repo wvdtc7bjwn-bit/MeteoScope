@@ -1374,6 +1374,26 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
   border-bottom: 0;
 }
 
+.kyoshin-layer-details {
+  display: grid;
+  gap: 4px;
+  padding: 0 8px 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.kyoshin-layer-details[hidden],
+.kyoshin-layer-details time[hidden] {
+  display: none;
+}
+
+.kyoshin-layer-details small { font-size: inherit; }
+.kyoshin-layer-details a { color: inherit; text-underline-offset: 2px; }
+#kyoshin-layer-status { color: var(--text); font-weight: 650; }
+#kyoshin-layer-status[data-state="stale"] { color: var(--warning); }
+html[data-theme="light"] #kyoshin-layer-status[data-state="stale"] { color: #865314; }
+
 .weather-distribution-toggle-choices[data-layer-picker-kind="single"] button:not([role="switch"])::after {
   content: "";
   box-sizing: border-box;

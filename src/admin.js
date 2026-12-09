@@ -185,7 +185,9 @@ function bindEvents() {
   elements.retryLoadButton?.addEventListener("click", () => { void refreshDashboard({ retry: true }); });
   elements.accountList?.addEventListener("click", (event) => {
     const access = event.target.closest("[data-account-early-access]");
-    if (access) { void updateAccountEarlyAccess(access.dataset.accountEarlyAccess, access); return; }
+    if (access) { void updateAccountAccess(access.dataset.accountEarlyAccess, access, "early-access"); return; }
+    const kyoshin = event.target.closest("[data-account-kyoshin]");
+    if (kyoshin) { void updateAccountAccess(kyoshin.dataset.accountKyoshin, kyoshin, "kyoshin"); return; }
     const button = event.target.closest("[data-delete-account]");
     if (button) void deleteAccount(button.dataset.deleteAccount, button);
   });
@@ -328,6 +330,10 @@ function renderAccounts() {
             <span class="admin-access-state" data-access="${account.earlyAccessAllowed ? "allowed" : "off"}">${account.earlyAccessAllowed ? "先行機能を許可中" : "先行機能は未許可"}</span>
             <button class="admin-small-button" type="button" data-account-early-access="${escapeAttribute(account.id || "")}">${account.earlyAccessAllowed ? "解除" : "許可"}</button>
           </div>
+          ${account.earlyAccessAllowed ? `<div class="admin-account-access-row">
+            <span class="admin-access-state" data-access="${account.kyoshinAllowed ? "allowed" : "off"}">${account.kyoshinAllowed ? "強震モニタを許可中" : "強震モニタは未許可"}</span>
+            <button class="admin-small-button" type="button" data-account-kyoshin="${escapeAttribute(account.id || "")}">${account.kyoshinAllowed ? "解除" : "許可"}</button>
+          </div>` : ""}
           ${account.earlyAccessAllowed ? `<label class="admin-account-fault-source">断層データの利用範囲
             <select data-account-active-fault-source="${escapeAttribute(account.id || "")}">
               <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>J-SHISのみ</option>
@@ -348,20 +354,27 @@ function renderAccounts() {
   }
 }
 
-async function updateAccountEarlyAccess(accountID, button) {
+async function updateAccountAccess(accountID, button, feature) {
   const account = currentAccounts.find((item) => item.id === accountID);
   if (!account || button.disabled) return;
-  button.disabled = true;
+  const kyoshin = feature === "kyoshin";
+  const field = kyoshin ? "kyoshinAllowed" : "earlyAccessAllowed";
+  const label = kyoshin ? "強震モニタ" : "アーリーアクセス";
+  const buttons = [...button.closest(".admin-account-access").querySelectorAll("button")];
+  buttons.forEach(control => { control.disabled = true; });
   try {
-    const result = await requestJson(`/accounts/${encodeURIComponent(accountID)}/early-access`, {
-      method: "PUT", body: { allowed: !account.earlyAccessAllowed }
+    const result = await requestJson(`/accounts/${encodeURIComponent(accountID)}/${feature}`, {
+      method: "PUT", body: { allowed: !account[field] }
     });
-    account.earlyAccessAllowed = result.allowed === true;
-    if (!account.earlyAccessAllowed) account.activeFaultSource = "jshis";
+    account[field] = result.allowed === true;
+    if (!account.earlyAccessAllowed) {
+      account.activeFaultSource = "jshis";
+      account.kyoshinAllowed = false;
+    }
     renderAccounts();
-    setMessage(elements.dashboardMessage, account.earlyAccessAllowed ? "アーリーアクセスを許可しました。" : "アーリーアクセスの許可を解除しました。", "success");
+    setMessage(elements.dashboardMessage, account[field] ? `${label}を許可しました。` : `${label}の許可を解除しました。`, "success");
   } catch (error) {
-    button.disabled = false;
+    buttons.forEach(control => { control.disabled = false; });
     setMessage(elements.dashboardMessage, error.message || "許可状態を変更できませんでした。", "error");
   }
 }
