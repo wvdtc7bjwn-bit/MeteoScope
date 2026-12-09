@@ -1,4 +1,5 @@
 import { requireD1 } from "./d1Store.js";
+import { KYOSHIN_GRANTED } from "./accountEarlyAccess.js";
 
 const ACCOUNT_PAGE_SIZE = 100;
 const MAX_ACCOUNT_OFFSET = 100_000;
@@ -12,6 +13,7 @@ export async function listMeteoScopeAccounts(db, options = {}) {
     db.prepare(
       `SELECT accounts.id, accounts.username_normalized, accounts.display_name, accounts.created_at, accounts.updated_at,
               CASE WHEN json_valid(grants.value) AND json_extract(grants.value, '$.allowed') = 1 THEN 1 ELSE 0 END AS early_access_allowed,
+              CASE WHEN (${KYOSHIN_GRANTED}) THEN 1 ELSE 0 END AS kyoshin_allowed,
               CASE WHEN json_valid(grants.value) AND json_extract(grants.value, '$.allowed') = 1
                      AND json_extract(grants.value, '$.activeFaultSource') = 'gsj' THEN 'gsj' ELSE 'jshis' END AS active_fault_source
        FROM quiz_accounts accounts
@@ -92,6 +94,7 @@ function publicAccount(account) {
     createdAt: account?.created_at || null,
     updatedAt: account?.updated_at || null,
     earlyAccessAllowed: Number(account?.early_access_allowed) === 1,
+    kyoshinAllowed: Number(account?.kyoshin_allowed) === 1,
     activeFaultSource: Number(account?.early_access_allowed) === 1 && account?.active_fault_source === "gsj" ? "gsj" : "jshis"
   };
 }

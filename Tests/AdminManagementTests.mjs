@@ -37,6 +37,7 @@ const listDb = {
               created_at: "2026-07-18T00:00:00.000Z",
               updated_at: "2026-07-18T01:00:00.000Z",
               early_access_allowed: 1,
+              kyoshin_allowed: 1,
               active_fault_source: "gsj"
             }] };
           }
@@ -57,11 +58,13 @@ assert.deepEqual(accountPage.accounts[0], {
   createdAt: "2026-07-17T00:00:00.000Z",
   updatedAt: "2026-07-17T01:00:00.000Z",
   earlyAccessAllowed: false,
+  kyoshinAllowed: false,
   activeFaultSource: "jshis"
 });
 assert.equal("password_hash" in accountPage.accounts[0], false);
 assert.equal(accountPage.accounts[1].activeFaultSource, "gsj");
 assert.equal(accountPage.accounts[1].earlyAccessAllowed, true);
+assert.equal(accountPage.accounts[1].kyoshinAllowed, true);
 assert.equal(accountPage.nextOffset, null);
 
 const accountDeleteStatements = [];
@@ -180,7 +183,7 @@ assert.match(adminRoute, /METEOSCOPE_ADMIN_SERVICE_TOKEN/u);
 assert.match(adminRoute, /route\.startsWith\("accounts\/"\) && method === "DELETE"/u);
 assert.match(adminRoute, /route\.startsWith\("push\/broadcasts\/"\) && method === "DELETE"/u);
 assert.match(adminRoute, /listAdminPushBroadcasts\(env, 50\)/u);
-assert.match(adminRoute, /setAccountEarlyAccess\(db, id, payload.allowed\)/u);
+assert.match(adminRoute, /feature === "kyoshin" \? setAccountKyoshin : setAccountEarlyAccess/u);
 assert.match(adminRoute, /setAccountActiveFaultSource\(db, id, payload.source\)/u);
 assert.match(adminPage, /id="admin-account-list"/u);
 assert.match(adminPage, /id="free-tier-monitoring"/u);

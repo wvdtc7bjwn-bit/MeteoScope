@@ -115,7 +115,7 @@ const access = vm.createContext({
   earthquakeContentMode: "earthquake", earthquakeView: "recent", earthquakeSummaryPage: "earthquake",
   recentEarthquakeScope: "japan", earthquakeNearbySearchActive: false,
   idleWorldEarthquakeState, worldEarthquakeState: idleWorldEarthquakeState, worldEarthquakeRequest: null,
-  selectedWorldEarthquakeId: "", simulationController: null, weatherMap: null,
+  selectedWorldEarthquakeId: "", simulationController: null, weatherMap: null, kyoshinControl: null,
   WORLD_EARTHQUAKE_REFRESH_MS: 60_000, TABS: [{ id: "earthquake" }], latestDataByTab: {},
   document: { hidden: false, documentElement: { dataset: {} }, dispatchEvent() {} },
   hasTemperatureEstimationAccess: () => true, syncSkiResortUi() {}, syncEewEarlyAccess() {}, applyActiveFaultDataSource() {},

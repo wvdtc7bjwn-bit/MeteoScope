@@ -64,7 +64,7 @@ const context = vm.createContext({
   customization: CUSTOMIZATION_DEFAULTS,
   performance, console, TABS: [{ id: "radar" }, { id: "earthquake" }, { id: "amedas" }],
   activeTab: "radar", tabAutoFocusGeneration: 0, activeLoadRequestId: 0,
-  document: {}, pendingTabMapMode: null, continuedEewWaves: [],
+  document: {}, pendingTabMapMode: null, continuedEewWaves: [], kyoshinControl: null,
   waitForSegmentedArrival: (_doc, id) => id === "main-tabs" ? tabArrival : undefined,
   closeLegendToggle: () => closedMapControls.push([context.activeTab, "legend"]),
   closeMapLayerToggles: () => closedMapControls.push([context.activeTab, "layers"]),
