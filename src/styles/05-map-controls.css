@@ -288,6 +288,9 @@ html[data-theme="light"] .legend-weather-chart-isobar {
   .legend-weather-chart-stationary-front,
   .legend-weather-chart-occluded-front
 ) {
+  --weather-front-cold: #315fff;
+  --weather-front-warm: #ff3b30;
+  --weather-front-occluded: #b579ff;
   position: relative;
   width: 36px;
   height: 18px;
@@ -297,64 +300,65 @@ html[data-theme="light"] .legend-weather-chart-isobar {
 }
 
 .legend-weather-chart-cold-front {
-  background: linear-gradient(#416eff, #416eff) center 9px / 100% 3px no-repeat;
+  background: linear-gradient(var(--weather-front-cold), var(--weather-front-cold)) center 9px / 100% 3px no-repeat;
 }
 
 .legend-weather-chart-warm-front {
-  background: linear-gradient(#c76a61, #c76a61) center 9px / 100% 3px no-repeat;
+  background: linear-gradient(var(--weather-front-warm), var(--weather-front-warm)) center 9px / 100% 3px no-repeat;
 }
 
 .legend-weather-chart-stationary-front {
-  background: linear-gradient(90deg, #416eff 0 50%, #c76a61 50%) center 9px / 100% 3px no-repeat;
+  background: linear-gradient(90deg, var(--weather-front-warm) 0 50%, var(--weather-front-cold) 50%) center 9px / 100% 3px no-repeat;
 }
 
 .legend-weather-chart-occluded-front {
-  background: linear-gradient(#b579ff, #b579ff) center 9px / 100% 3px no-repeat;
+  background: linear-gradient(var(--weather-front-occluded), var(--weather-front-occluded)) center 9px / 100% 3px no-repeat;
 }
 
 .legend-weather-chart-cold-front::before,
-.legend-weather-chart-stationary-front::before {
+.legend-weather-chart-stationary-front::after,
+.legend-weather-chart-occluded-front::after {
   position: absolute;
   top: 9px;
-  left: 7px;
-  width: 12px;
-  height: 8px;
+  left: 10px;
+  width: 16px;
+  height: 9px;
   content: "";
-  background: #3f6dff;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: var(--weather-front-cold);
+  clip-path: polygon(0 0, 100% 0, 80% 20%, 65% 47%, 55% 80%, 50% 100%, 45% 80%, 35% 47%, 20% 20%);
 }
 
 .legend-weather-chart-warm-front::before,
-.legend-weather-chart-stationary-front::after,
+.legend-weather-chart-stationary-front::before,
 .legend-weather-chart-occluded-front::before {
   position: absolute;
-  top: 2px;
-  left: 16px;
+  top: 3px;
+  left: 12px;
   width: 12px;
   height: 7px;
   content: "";
-  background: #d86c5f;
+  background: var(--weather-front-warm);
   border-radius: 8px 8px 0 0;
 }
 
-.legend-weather-chart-warm-front::before {
-  left: 12px;
+.legend-weather-chart-stationary-front::before {
+  left: 6px;
+}
+
+.legend-weather-chart-stationary-front::after {
+  left: 18px;
 }
 
 .legend-weather-chart-occluded-front::before {
-  background: #b579ff;
-  left: 8px;
+  left: 4px;
+  background: var(--weather-front-occluded);
 }
 
 .legend-weather-chart-occluded-front::after {
-  position: absolute;
-  top: 2px;
-  left: 20px;
-  width: 10px;
-  height: 7px;
-  content: "";
-  background: #b579ff;
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  top: 1px;
+  left: 16px;
+  background: var(--weather-front-occluded);
+  transform: scaleY(-1);
 }
 
 .legend-amedas { background: var(--green); }
