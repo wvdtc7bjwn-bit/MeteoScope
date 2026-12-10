@@ -265,6 +265,7 @@ const WEATHER_CHART_LAYERS = [
   "weather-chart-front-line",
   "weather-chart-front-cold-overview-symbol",
   "weather-chart-front-warm-overview-symbol",
+  "weather-chart-front-occluded-overview-symbol",
   "weather-chart-front-cold-symbol",
   "weather-chart-front-warm-symbol",
   "weather-chart-front-stationary-cold-symbol",
@@ -296,12 +297,16 @@ const TERRAIN_LAYER_IDS = [...RELIEF_LAYER_IDS, GSI_HILLSHADE_LAYER_ID, GSI_EART
 const DEFAULT_TERRAIN_OPACITY = 0.48;
 const LIGHTNING_MAX_ZOOM = 8.9;
 const EARTHQUAKE_MAX_ZOOM = 14;
-const WEATHER_FRONT_COLD_IMAGE_ID = "weather-front-cold-triangle";
+const WEATHER_FRONT_COLD_IMAGE_ID = "weather-front-cold-tooth";
 const WEATHER_FRONT_WARM_IMAGE_ID = "weather-front-warm-semicircle";
 const WEATHER_FRONT_OCCLUDED_IMAGE_ID = "weather-front-occluded-pair";
-const WEATHER_FRONT_SYMBOL_SIZE = ["interpolate", ["linear"], ["zoom"], 3, 0.42, 6, 0.58, 8, 0.72];
+const WEATHER_FRONT_COLD_COLOR = "#315fff";
+const WEATHER_FRONT_WARM_COLOR = "#ff3b30";
+const WEATHER_FRONT_OCCLUDED_COLOR = "#b579ff";
+const WEATHER_FRONT_SYMBOL_ZOOM_STOPS = [[2, 0.43], [4, 0.47], [6, 0.58], [8, 0.72]];
 const WEATHER_FRONT_COMPACT_SYMBOL_SIZE = ["interpolate", ["linear"], ["zoom"], 2, 0.25, 3, 0.32, 6, 0.58, 8, 0.72];
-const WEATHER_FRONT_OVERVIEW_MAX_ZOOM = 4.25;
+const WEATHER_FRONT_DETAIL_FADE_START = 4;
+const WEATHER_FRONT_DETAIL_FADE_END = 4.75;
 const KIKIKURU_SOURCE_PREFIX = "jma-kikikuru";
 const KIKIKURU_LAYER_PREFIX = "jma-kikikuru";
 const RIVER_FLOOD_SOURCE_ID = "jma-river-flood";
@@ -4356,84 +4361,55 @@ function setupWarningHatchImage(map) {
 }
 
 function setupWeatherFrontImages(map) {
-  addWeatherFrontImage(map, WEATHER_FRONT_COLD_IMAGE_ID, "triangle-down", "#3f6dff");
-  addWeatherFrontImage(map, WEATHER_FRONT_WARM_IMAGE_ID, "semicircle", "#d86c5f");
-  addWeatherOccludedFrontImage(map, WEATHER_FRONT_OCCLUDED_IMAGE_ID, "#b579ff");
+  addWeatherFrontImage(map, WEATHER_FRONT_COLD_IMAGE_ID, "cold", WEATHER_FRONT_COLD_COLOR);
+  addWeatherFrontImage(map, WEATHER_FRONT_WARM_IMAGE_ID, "warm", WEATHER_FRONT_WARM_COLOR);
+  addWeatherFrontImage(map, WEATHER_FRONT_OCCLUDED_IMAGE_ID, "occluded", WEATHER_FRONT_OCCLUDED_COLOR);
 }
 
 function addWeatherFrontImage(map, imageId, shape, color) {
   if (map.hasImage(imageId)) return;
 
-  const size = 64;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext("2d");
-  if (!context) return;
-
-  context.clearRect(0, 0, size, size);
-  context.fillStyle = color;
-  context.strokeStyle = "rgba(5, 9, 20, 0.46)";
-  context.lineWidth = 1.5;
-
-  if (shape === "triangle" || shape === "triangle-down") {
-    const points = shape === "triangle-down"
-      ? [[9, 16], [55, 16], [32, 56]]
-      : [[32, 8], [55, 48], [9, 48]];
-    context.beginPath();
-    context.moveTo(points[0][0], points[0][1]);
-    context.lineTo(points[1][0], points[1][1]);
-    context.lineTo(points[2][0], points[2][1]);
-    context.closePath();
-    context.fill();
-    context.stroke();
-  } else {
-    context.beginPath();
-    context.arc(32, 46, 22, Math.PI, 0, false);
-    context.lineTo(54, 46);
-    context.lineTo(10, 46);
-    context.closePath();
-    context.fill();
-    context.stroke();
-  }
-
-  map.addImage(imageId, context.getImageData(0, 0, size, size), { pixelRatio: 1.5 });
-}
-
-function addWeatherOccludedFrontImage(map, imageId, color) {
-  if (map.hasImage(imageId)) return;
-
-  const width = 80;
+  const width = shape === "cold" ? 60 : shape === "warm" ? 44 : 80;
   const height = 64;
-  const baseY = 46;
+  const centerY = height / 2;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) return;
 
-  context.clearRect(0, 0, width, height);
   context.fillStyle = color;
-  context.strokeStyle = "rgba(5, 9, 20, 0.46)";
-  context.lineWidth = 1.5;
-
-  context.beginPath();
-  context.arc(24, baseY, 16, Math.PI, 0, false);
-  context.lineTo(40, baseY);
-  context.lineTo(8, baseY);
-  context.closePath();
-  context.fill();
-  context.stroke();
-
-  context.beginPath();
-  context.moveTo(56, baseY - 16);
-  context.lineTo(72, baseY);
-  context.lineTo(40, baseY);
-  context.closePath();
-  context.fill();
-  context.stroke();
+  // Each symbol overlaps the line at the vertical center of the image.
+  if (shape === "cold") {
+    fillWeatherFrontTooth(context, 0, centerY - 1, width, 30);
+  } else if (shape === "warm") {
+    fillWeatherFrontSemicircle(context, width / 2, centerY + 2, width / 2);
+  } else {
+    fillWeatherFrontSemicircle(context, 19, centerY + 2, 19);
+    fillWeatherFrontTooth(context, 38, centerY + 2, width - 38, -24);
+  }
 
   map.addImage(imageId, context.getImageData(0, 0, width, height), { pixelRatio: 1.5 });
+}
+
+function fillWeatherFrontSemicircle(context, centerX, baseY, radius) {
+  context.beginPath();
+  context.arc(centerX, baseY, radius, Math.PI, 0, false);
+  context.closePath();
+  context.fill();
+}
+
+function fillWeatherFrontTooth(context, left, baseY, width, depth) {
+  const centerX = left + width / 2;
+  const tipRadius = width / 60;
+  const tipY = baseY + depth * 0.94;
+  context.beginPath();
+  context.moveTo(left, baseY);
+  context.bezierCurveTo(left + width * 0.25, baseY + depth * 0.07, centerX - width * 0.05, baseY + depth * 0.3, centerX - tipRadius, tipY);
+  context.quadraticCurveTo(centerX, baseY + depth, centerX + tipRadius, tipY);
+  context.bezierCurveTo(centerX + width * 0.05, baseY + depth * 0.3, left + width * 0.75, baseY + depth * 0.07, left + width, baseY);
+  context.closePath();
+  context.fill();
 }
 
 function addWeatherChartLayers(map) {
@@ -4468,80 +4444,37 @@ function addWeatherChartLayers(map) {
       "line-color": [
         "match",
         ["get", "frontStyle"],
-        "cold",
-        "#416eff",
-        "warm",
-        "#c76a61",
+        ["cold", "stationary-cold"],
+        WEATHER_FRONT_COLD_COLOR,
+        ["warm", "stationary-warm"],
+        WEATHER_FRONT_WARM_COLOR,
         "occluded",
-        "#b579ff",
-        "stationary-cold",
-        "#416eff",
-        "stationary-warm",
-        "#c76a61",
+        WEATHER_FRONT_OCCLUDED_COLOR,
         "#f8fbff"
       ],
-      "line-opacity": 0.96,
       "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.8, 6, 2.6, 8, 3.4]
     }
   });
 
-  addWeatherFrontSymbolLayer(map, {
-    id: "weather-chart-front-cold-overview-symbol",
-    frontStyle: "cold",
-    imageId: WEATHER_FRONT_COLD_IMAGE_ID,
-    offset: [0, 12],
-    iconSize: WEATHER_FRONT_COMPACT_SYMBOL_SIZE,
-    spacing: 32,
-    maxzoom: WEATHER_FRONT_OVERVIEW_MAX_ZOOM
-  });
-  addWeatherFrontSymbolLayer(map, {
-    id: "weather-chart-front-warm-overview-symbol",
-    frontStyle: "warm",
-    imageId: WEATHER_FRONT_WARM_IMAGE_ID,
-    offset: [0, -12],
-    iconSize: WEATHER_FRONT_COMPACT_SYMBOL_SIZE,
-    spacing: 32,
-    maxzoom: WEATHER_FRONT_OVERVIEW_MAX_ZOOM
-  });
-  addWeatherFrontSymbolLayer(map, {
-    id: "weather-chart-front-cold-symbol",
-    frontStyle: "cold",
-    imageId: WEATHER_FRONT_COLD_IMAGE_ID,
-    offset: [0, 12],
-    spacing: 90,
-    minzoom: WEATHER_FRONT_OVERVIEW_MAX_ZOOM
-  });
-  addWeatherFrontSymbolLayer(map, {
-    id: "weather-chart-front-warm-symbol",
-    frontStyle: "warm",
-    imageId: WEATHER_FRONT_WARM_IMAGE_ID,
-    offset: [0, -12],
-    spacing: 90,
-    minzoom: WEATHER_FRONT_OVERVIEW_MAX_ZOOM
-  });
+  addRepeatedWeatherFrontSymbolLayers(map, "cold", WEATHER_FRONT_COLD_IMAGE_ID, 56);
+  addRepeatedWeatherFrontSymbolLayers(map, "warm", WEATHER_FRONT_WARM_IMAGE_ID, 64);
   addWeatherFrontSymbolLayer(map, {
     id: "weather-chart-front-stationary-cold-symbol",
     frontStyle: "stationary-cold",
     imageId: WEATHER_FRONT_COLD_IMAGE_ID,
-    offset: [0, 12],
-    placement: "line-center",
+    placement: "point",
+    anchor: "left",
     iconSize: WEATHER_FRONT_COMPACT_SYMBOL_SIZE
   });
   addWeatherFrontSymbolLayer(map, {
     id: "weather-chart-front-stationary-warm-symbol",
     frontStyle: "stationary-warm",
     imageId: WEATHER_FRONT_WARM_IMAGE_ID,
-    offset: [0, -12],
-    placement: "line-center",
+    placement: "point",
+    anchor: "right",
     iconSize: WEATHER_FRONT_COMPACT_SYMBOL_SIZE
   });
-  addWeatherFrontSymbolLayer(map, {
-    id: "weather-chart-front-occluded-symbol",
-    frontStyle: "occluded",
-    imageId: WEATHER_FRONT_OCCLUDED_IMAGE_ID,
-    offset: [0, -10],
-    spacing: 112
-  });
+  addRepeatedWeatherFrontSymbolLayers(map, "occluded", WEATHER_FRONT_OCCLUDED_IMAGE_ID, 78);
 
   map.addLayer({
     id: "weather-chart-pressure-point",
@@ -4646,34 +4579,59 @@ function addWeatherChartLayers(map) {
   });
 }
 
+function addRepeatedWeatherFrontSymbolLayers(map, frontStyle, imageId, spacing) {
+  const id = `weather-chart-front-${frontStyle}`;
+  const fade = ["interpolate", ["linear"], ["zoom"]];
+  addWeatherFrontSymbolLayer(map, {
+    id: `${id}-overview-symbol`,
+    frontStyle,
+    imageId,
+    placement: "point",
+    maxzoom: WEATHER_FRONT_DETAIL_FADE_END,
+    opacity: [...fade, WEATHER_FRONT_DETAIL_FADE_START, 1, WEATHER_FRONT_DETAIL_FADE_END, 0]
+  });
+  addWeatherFrontSymbolLayer(map, {
+    id: `${id}-symbol`,
+    frontStyle,
+    imageId,
+    spacing,
+    minzoom: WEATHER_FRONT_DETAIL_FADE_START,
+    opacity: [...fade, WEATHER_FRONT_DETAIL_FADE_START, 0, WEATHER_FRONT_DETAIL_FADE_END, 1]
+  });
+}
+
 function addWeatherFrontSymbolLayer(map, options) {
   const placement = options.placement || "line";
   const layout = {
     visibility: "none",
     "symbol-placement": placement,
     "icon-image": options.imageId,
-    "icon-size": options.iconSize || WEATHER_FRONT_SYMBOL_SIZE,
-    "icon-offset": options.offset,
+    "icon-size": options.iconSize ?? ["interpolate", ["linear"], ["zoom"], ...WEATHER_FRONT_SYMBOL_ZOOM_STOPS.flat()],
+    "icon-anchor": options.anchor ?? "center",
     "icon-rotation-alignment": "map",
     "icon-pitch-alignment": "map",
     "icon-allow-overlap": true,
     "icon-ignore-placement": true,
     "icon-keep-upright": false
   };
-  if (placement === "line") layout["symbol-spacing"] = options.spacing;
+  if (placement === "line") {
+    layout["symbol-spacing"] = options.spacing;
+    // MapLibre uses text size divided by its 24 px glyph size to measure line anchors, even for icon-only layers.
+    layout["text-size"] = ["interpolate", ["linear"], ["zoom"], ...WEATHER_FRONT_SYMBOL_ZOOM_STOPS.flatMap(([zoom, size]) => [zoom, size * 24])];
+  } else {
+    layout["icon-rotate"] = ["get", "rotation"];
+  }
 
   const layer = {
     id: options.id,
     type: "symbol",
     source: WEATHER_CHART_LINE_SOURCE_ID,
-    filter: ["all", ["==", ["get", "kind"], "front"], ["==", ["get", "frontStyle"], options.frontStyle]],
-    layout,
-    paint: {
-      "icon-opacity": 0.96
-    }
+    filter: ["all", ["==", ["get", "kind"], placement === "point" ? "front-symbol" : "front"], ["==", ["get", "frontStyle"], options.frontStyle]],
+    layout
   };
-  if (Number.isFinite(options.minzoom)) layer.minzoom = options.minzoom;
-  if (Number.isFinite(options.maxzoom)) layer.maxzoom = options.maxzoom;
+  if (options.minzoom !== undefined) layer.minzoom = options.minzoom;
+  if (options.maxzoom !== undefined) layer.maxzoom = options.maxzoom;
+  if (options.opacity) layer.paint = { "icon-opacity": options.opacity };
   map.addLayer(layer);
 }
 

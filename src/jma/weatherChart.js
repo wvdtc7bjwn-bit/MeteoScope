@@ -11,6 +11,7 @@ const WEATHER_LINE_CLOSE_DISTANCE_DEG = 0.35;
 const WEATHER_LINE_MAX_SMOOTH_SEGMENT_DEG = 3.5;
 const WEATHER_LINE_MAX_COORDINATE_JUMP_DEG = 8;
 const STATIONARY_FRONT_SEGMENT_DEG = 1.35;
+const FRONT_OVERVIEW_SYMBOL_SPACING_DEG = { cold: 3.5, warm: 4, occluded: 5 };
 const EMPTY_FEATURE_COLLECTION = Object.freeze({
   type: "FeatureCollection",
   features: Object.freeze([])
@@ -324,36 +325,66 @@ function parseFront(property, type, baseIndex) {
           smoothSegments: 6
         }))
         .filter((coordinates) => coordinates.length >= 2)
-        .flatMap((coordinates, segmentIndex) => buildFrontFeatures(coordinates, {
-          idPrefix: `front-${baseIndex}-${index}-${segmentIndex}`,
-          type,
-          frontKind
-        }));
+        .flatMap((coordinates, segmentIndex) => {
+          const front = createFrontFeature(coordinates, {
+            id: `front-${baseIndex}-${index}-${segmentIndex}`,
+            type,
+            frontStyle: frontKind
+          });
+          return frontKind === "stationary"
+            ? buildStationaryFrontFeatures(front)
+            : [front, ...buildFrontOverviewSymbols(front)];
+        });
     });
 }
 
-function buildFrontFeatures(coordinates, options) {
-  if (options.frontKind !== "stationary") {
-    return [createFrontFeature(coordinates, {
-      id: options.idPrefix,
-      type: options.type,
-      frontStyle: options.frontKind,
-      frontSymbol: options.frontKind
-    })];
-  }
+function buildStationaryFrontFeatures(front) {
+  return splitFrontByDistance(front.geometry.coordinates, STATIONARY_FRONT_SEGMENT_DEG)
+    .flatMap((segment, index) => {
+      const warm = index % 2 === 0;
+      const frontStyle = warm ? "stationary-warm" : "stationary-cold";
+      const id = `${front.properties.id}-${index}`;
+      const line = createFrontFeature(segment, { id, type: front.properties.frontType, frontStyle });
+      const [from, to] = warm ? segment.slice(-2) : segment;
+      const anchor = warm ? to : from;
+      return [line, createFrontSymbol(id, frontStyle, from, to, anchor)];
+    });
+}
 
-  return splitFrontByDistance(coordinates, STATIONARY_FRONT_SEGMENT_DEG)
-    .map((segment, index) => {
-      const frontStyle = index % 2 === 0 ? "stationary-warm" : "stationary-cold";
-      const frontSymbol = index % 2 === 0 ? "warm" : "cold";
-      return createFrontFeature(segment, {
-        id: `${options.idPrefix}-${index}`,
-        type: options.type,
-        frontStyle,
-        frontSymbol
-      });
-    })
-    .filter(Boolean);
+function buildFrontOverviewSymbols(front) {
+  const { coordinates } = front.geometry;
+  const { id, frontStyle } = front.properties;
+  const targetSpacing = FRONT_OVERVIEW_SYMBOL_SPACING_DEG[frontStyle];
+  if (!targetSpacing) return [];
+
+  const length = getLineDistance(coordinates);
+  const spacing = length / Math.max(1, Math.round(length / targetSpacing));
+  const symbols = [];
+  let distance = 0;
+  for (let index = 1; index < coordinates.length; index += 1) {
+    const from = coordinates[index - 1];
+    const to = coordinates[index];
+    const segmentLength = getCoordinateDistance(from, to);
+    let next = (symbols.length + 0.5) * spacing;
+    while (segmentLength > 0 && next <= distance + segmentLength) {
+      const fraction = (next - distance) / segmentLength;
+      const anchor = [from[0] + (to[0] - from[0]) * fraction, from[1] + (to[1] - from[1]) * fraction];
+      symbols.push(createFrontSymbol(`${id}-${symbols.length}`, frontStyle, from, to, anchor));
+      next = (symbols.length + 0.5) * spacing;
+    }
+    distance += segmentLength;
+  }
+  return symbols;
+}
+
+function createFrontSymbol(id, frontStyle, from, to, anchor) {
+  const longitudeDelta = (to[0] - from[0]) * Math.cos(anchor[1] * Math.PI / 180);
+  const rotation = Math.atan2(from[1] - to[1], longitudeDelta) * 180 / Math.PI;
+  return {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: anchor },
+    properties: { id: `${id}-symbol`, kind: "front-symbol", frontStyle, rotation }
+  };
 }
 
 function createFrontFeature(coordinates, properties) {
@@ -369,7 +400,6 @@ function createFrontFeature(coordinates, properties) {
       kind: "front",
       frontType: properties.type,
       frontStyle: properties.frontStyle,
-      frontSymbol: properties.frontSymbol,
       label: properties.type
     }
   };
