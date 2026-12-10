@@ -46,22 +46,44 @@ const mapSource = readFileSync(new URL("../src/map/weatherMap.js", import.meta.u
 const layerDefinitions = new Map();
 const detailZoomDeclaration = mapSource.match(/^const WEATHER_CHART_CENTER_DETAIL_ZOOM = \d+;/mu)?.[0];
 assert.ok(detailZoomDeclaration);
+const frontDeclarations = mapSource.match(/^const WEATHER_FRONT_.*;$/gmu).join("\n");
 const setupLayers = mapSource.slice(
   mapSource.indexOf("function addWeatherChartLayers("),
-  mapSource.indexOf("function addWeatherFrontSymbolLayer(")
+  mapSource.indexOf("function buildRiverFloodLineColor(")
 );
-vm.runInNewContext(`${detailZoomDeclaration}\n${setupLayers}\naddWeatherChartLayers(map);`, {
+vm.runInNewContext(`${detailZoomDeclaration}\n${frontDeclarations}\n${setupLayers}\naddWeatherChartLayers(map);`, {
   map: { addLayer: (layer) => layerDefinitions.set(layer.id, layer) },
   WEATHER_CHART_LINE_SOURCE_ID: "lines",
   WEATHER_CHART_POINT_SOURCE_ID: "centers",
-  WEATHER_FRONT_WARM_IMAGE_ID: "warm",
-  WEATHER_FRONT_COLD_IMAGE_ID: "cold",
-  WEATHER_FRONT_OCCLUDED_IMAGE_ID: "occluded",
-  WEATHER_FRONT_COMPACT_SYMBOL_SIZE: 0.5,
-  WEATHER_FRONT_OVERVIEW_MAX_ZOOM: 3,
-  MAP_THEME_COLORS: { dark: {} },
-  addWeatherFrontSymbolLayer() {}
+  MAP_THEME_COLORS: { dark: {} }
 });
+
+for (const kind of ["cold", "warm"]) {
+  const symbol = layerDefinitions.get(`weather-chart-front-stationary-${kind}-symbol`);
+  assert.equal(symbol.layout["symbol-placement"], "point");
+  assert.equal(symbol.layout["icon-anchor"], kind === "cold" ? "left" : "right");
+  assert.equal(symbol.layout["icon-offset"], undefined);
+  assert.equal(symbol.layout["icon-image"], layerDefinitions.get(`weather-chart-front-${kind}-symbol`).layout["icon-image"]);
+}
+
+for (const kind of ["cold", "warm", "occluded"]) {
+  const overview = layerDefinitions.get(`weather-chart-front-${kind}-overview-symbol`);
+  const detail = layerDefinitions.get(`weather-chart-front-${kind}-symbol`);
+  assert.equal(overview.layout["symbol-placement"], "point");
+  assert.equal(detail.layout["symbol-placement"], "line");
+  assert.equal(overview.layout["icon-image"], detail.layout["icon-image"]);
+  assert.ok(detail.minzoom < overview.maxzoom);
+
+  const opacity = [overview, detail].map(layer => {
+    const expression = createPropertyExpression(layer.paint["icon-opacity"], "icon-opacity", latest.paint_symbol["icon-opacity"]);
+    assert.equal(expression.result, "success", JSON.stringify(expression.value));
+    return zoom => expression.value.evaluate({ zoom });
+  });
+  assert.deepEqual(opacity.map(value => value(detail.minzoom)), [1, 0]);
+  assert.deepEqual(opacity.map(value => value((detail.minzoom + overview.maxzoom) / 2)), [0.5, 0.5]);
+  assert.deepEqual(opacity.map(value => value(overview.maxzoom)), [0, 1]);
+}
+
 const centerLabel = layerDefinitions.get("weather-chart-pressure-label");
 assert.equal(centerLabel.minzoom ?? 0, 0, "Center labels must be visible at the minimum globe zoom");
 assert.equal(centerLabel.layout["text-allow-overlap"], true);
@@ -99,6 +121,34 @@ assert.deepEqual(findWeatherChartEntries(feed, true).map(entry => entry.id), [
 ]);
 
 const chartSource = readFileSync(new URL("../src/jma/weatherChart.js", import.meta.url), "utf8");
+const frontGeometry = vm.runInNewContext([
+  chartSource.match(/^const STATIONARY_FRONT_SEGMENT_DEG = .*;$/mu)[0],
+  chartSource.match(/^const FRONT_OVERVIEW_SYMBOL_SPACING_DEG = .*;$/mu)[0],
+  chartSource.slice(chartSource.indexOf("function buildStationaryFrontFeatures("), chartSource.indexOf("function getFrontKind(")),
+  chartSource.slice(chartSource.indexOf("function splitFrontByDistance("), chartSource.indexOf("function shouldSplitWeatherLine(")),
+  chartSource.slice(chartSource.indexOf("function getCoordinateDistance("), chartSource.indexOf("function getCoordinateBounds(")),
+  "({ buildStationaryFrontFeatures, buildFrontOverviewSymbols })"
+].join("\n"));
+const coordinates = [[130, 30], [130.9, 30.1], [131.8, 30.2], [132.7, 30.3]];
+const [warmLine, warmSymbol, coldLine, coldSymbol] = frontGeometry.buildStationaryFrontFeatures({
+  type: "Feature",
+  geometry: { type: "LineString", coordinates },
+  properties: { id: "stationary", frontType: "停滞前線", frontStyle: "stationary" }
+});
+assert.deepEqual(Array.from(warmLine.geometry.coordinates), coordinates.slice(0, 3), "The color changes at the original vertex after 1.35 degrees");
+assert.deepEqual(Array.from(coldLine.geometry.coordinates), coordinates.slice(2));
+assert.deepEqual(warmSymbol.geometry.coordinates, coordinates[2]);
+assert.deepEqual(coldSymbol.geometry.coordinates, coordinates[2]);
+assert.ok(warmSymbol.properties.rotation < 0 && coldSymbol.properties.rotation < 0);
+
+const overviewSymbols = frontGeometry.buildFrontOverviewSymbols({
+  type: "Feature",
+  geometry: { type: "LineString", coordinates: [[140, 32], [144, 32], [152, 32]] },
+  properties: { id: "cold", frontStyle: "cold" }
+});
+assert.deepEqual(JSON.parse(JSON.stringify(overviewSymbols.map(symbol => symbol.geometry.coordinates))), [[142, 32], [146, 32], [150, 32]]);
+assert.ok(overviewSymbols.every(symbol => symbol.properties.rotation === 0));
+
 const downloaded = [];
 const preparing = [];
 let rejectFirstFrame;
