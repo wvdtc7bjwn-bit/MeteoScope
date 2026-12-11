@@ -1,5 +1,6 @@
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { setupMunicipalHazardMaps } from "./municipalHazardMaps.js";
+import { setupSegmentedControls, syncMobileDockSegmentIndicators } from "./leftPanel.js";
 
 const MAX_RENDER_OUTPUT_SCALE = 2;
 const MAX_CANVAS_PIXELS = 7_000_000;
@@ -138,7 +139,8 @@ export function setupDisasterMapModal() {
   let pendingAnnotation = null;
   const directoryRoot = document.getElementById("disaster-map-directory");
   const localPanel = document.getElementById("disaster-map-local");
-  const mapModes = [...modal.querySelectorAll("[data-disaster-map-mode]")];
+  const modeSwitch = modal.querySelector(".disaster-map-modes");
+  const mapModes = [...(modeSwitch?.querySelectorAll("[data-disaster-map-mode]") ?? [])];
   const directory = directoryRoot ? setupMunicipalHazardMaps(directoryRoot) : null;
   let mapMode = directory ? "municipal" : "local";
 
@@ -148,9 +150,11 @@ export function setupDisasterMapModal() {
     if (localPanel) localPanel.hidden = mode !== "local";
     for (const button of mapModes) {
       const selected = button.dataset.disasterMapMode === mode;
+      button.classList.toggle("active", selected);
       button.setAttribute("aria-selected", String(selected));
       button.tabIndex = selected ? 0 : -1;
     }
+    if (!modeSwitch?.classList.contains("is-dragging")) syncMobileDockSegmentIndicators(modeSwitch);
     if (mode === "municipal") void directory?.show();
     else {
       if (!storedPdfRestored && !hasActiveDocument()) void restoreStoredPdf();
@@ -159,6 +163,7 @@ export function setupDisasterMapModal() {
       });
     }
   }
+  setupSegmentedControls(modeSwitch);
   for (const button of mapModes) {
     button.addEventListener("click", () => setMapMode(button.dataset.disasterMapMode));
     button.addEventListener("keydown", (event) => {

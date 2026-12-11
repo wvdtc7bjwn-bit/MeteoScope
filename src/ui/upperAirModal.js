@@ -14,6 +14,8 @@ import {
 import maplibregl from "../map/maplibre.js";
 import { accountAuthHeaders } from "./earlyAccess.js";
 import { buildModalLoadingState } from "./modalLoadingState.js";
+import { getCurrentLanguage } from "./locale.js";
+import { setupSegmentedControls, syncMobileDockSegmentIndicators } from "./leftPanel.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const UPPER_AIR_NOTES_KEY = "meteoscope-upper-air-analysis-notes-v1";
@@ -593,40 +595,83 @@ function formatCoordinates({ latitude, longitude }) {
 }
 
 function buildModeSwitch(body) {
-  const switcher = document.createElement("div");
-  switcher.className = "upper-air-mode-switch";
-  switcher.setAttribute("role", "tablist");
-  const modes = [
-    ["observation", "高層観測"],
-    ["model", "GFS地点モデル"]
-  ];
-  modes.forEach(([mode, label]) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = label;
-    button.classList.toggle("is-active", selectedMode === mode);
-    button.setAttribute("role", "tab");
-    button.setAttribute("aria-selected", String(selectedMode === mode));
-    button.addEventListener("click", () => {
-      if (selectedMode === mode) return;
-      selectedMode = mode;
-      if (mode === "model") void loadModelProfile();
-      else void loadObservation();
+  let switcher = body.querySelector(".upper-air-mode-switch");
+  let content = body.querySelector(".upper-air-mode-content");
+  if (!switcher) {
+    switcher = document.createElement("div");
+    switcher.className = "upper-air-mode-switch mobile-dock-segmented";
+    switcher.setAttribute("role", "tablist");
+    switcher.setAttribute("aria-label", "エマグラムの表示切替");
+    content = document.createElement("div");
+    content.id = "upper-air-mode-content";
+    content.className = "upper-air-mode-content";
+    content.setAttribute("role", "tabpanel");
+    const modes = [
+      ["observation", "高層観測"],
+      ["model", "GFS地点モデル"]
+    ];
+    const buttons = modes.map(([mode, label]) => {
+      const button = document.createElement("button");
+      button.id = `upper-air-tab-${mode}`;
+      button.type = "button";
+      button.textContent = label;
+      button.dataset.mode = mode;
+      button.setAttribute("role", "tab");
+      button.setAttribute("aria-controls", content.id);
+      button.addEventListener("click", () => {
+        if (selectedMode === mode) return;
+        selectedMode = mode;
+        body.scrollTop = 0;
+        if (mode === "model") void loadModelProfile();
+        else void loadObservation();
+      });
+      switcher.append(button);
+      return button;
     });
-    switcher.append(button);
+    switcher.addEventListener("keydown", (event) => {
+      const other = buttons.find((button) => button !== event.target);
+      const target = {
+        ArrowLeft: other,
+        ArrowRight: other,
+        Home: buttons[0],
+        End: buttons.at(-1)
+      }[event.key];
+      if (!target) return;
+      event.preventDefault();
+      target.click();
+      target.focus({ preventScroll: true });
+    });
+    body.replaceChildren(switcher, content);
+    setupSegmentedControls(body);
+  }
+  switcher.querySelectorAll("button").forEach((button) => {
+    const active = button.dataset.mode === selectedMode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+    button.tabIndex = active ? 0 : -1;
+    if (active) content.setAttribute("aria-labelledby", button.id);
   });
-  const content = document.createElement("div");
-  content.className = "upper-air-mode-content";
-  body.replaceChildren(switcher, content);
+  if (content.dataset.mode !== selectedMode) {
+    content.replaceChildren();
+    content.dataset.mode = selectedMode;
+  }
+  if (!switcher.classList.contains("is-dragging")) syncMobileDockSegmentIndicators(switcher);
   return content;
 }
 
 const MODEL_MAP_BOUNDS = [[122, 23], [150, 48]];
+const MODEL_MAP_PADDING = 18;
+const MODEL_MAP_LOCAL_ZOOM = 5.5;
+
+function getModelMapMotionDuration() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 260;
+}
 
 function snapToGfsGrid({ lat, lng }) {
+  const [[west, south], [east, north]] = MODEL_MAP_BOUNDS;
   return {
-    latitude: Math.round(Math.max(23, Math.min(48, lat)) * 4) / 4,
-    longitude: Math.round(Math.max(122, Math.min(150, lng)) * 4) / 4
+    latitude: Math.round(Math.max(south, Math.min(north, lat)) * 4) / 4,
+    longitude: Math.round(Math.max(west, Math.min(east, lng)) * 4) / 4
   };
 }
 
@@ -645,20 +690,54 @@ function buildModelMap() {
   const section = document.createElement("section");
   section.className = "upper-air-model-map";
   section.setAttribute("aria-label", "GFS地点選択用の日本周辺地図");
+  const header = document.createElement("div");
+  header.className = "upper-air-model-map-header";
+  const coordinate = document.createElement("p");
+  coordinate.className = "upper-air-model-coordinate";
+  coordinate.textContent = `選択地点 ${formatCoordinates(selectedModelCoordinates)}`;
+  const actions = document.createElement("div");
+  actions.className = "upper-air-model-map-actions";
+  const views = [
+    {
+      label: "地点を拡大",
+      move: (map, duration) => map.easeTo({
+        center: [selectedModelCoordinates.longitude, selectedModelCoordinates.latitude],
+        zoom: Math.max(map.getZoom(), MODEL_MAP_LOCAL_ZOOM),
+        duration
+      })
+    },
+    {
+      label: "全体表示",
+      move: (map, duration) => map.fitBounds(MODEL_MAP_BOUNDS, { padding: MODEL_MAP_PADDING, duration })
+    }
+  ];
+  for (const { label, move } of views) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "upper-air-model-map-action";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      if (!modelMap) return;
+      move(modelMap, getModelMapMotionDuration());
+    });
+    actions.append(button);
+  }
+  header.append(coordinate, actions);
   const hint = document.createElement("p");
-  hint.textContent = "タップで地点を選択します。ドラッグ・ピンチ・ダブルタップで、メイン地図と同じように操作できます。最寄りのGFS 0.25°格子を使用します。";
+  hint.textContent = "地図をタップして地点を選択。最寄りのGFS 0.25°格子を表示します。";
   const canvas = document.createElement("div");
   canvas.className = "upper-air-model-map-canvas";
   canvas.setAttribute("aria-label", "日本周辺の地点選択地図");
-  section.append(hint, canvas);
+  section.append(header, canvas, hint);
   requestAnimationFrame(() => initializeModelMap(canvas));
   return section;
 }
 
 function initializeModelMap(canvas) {
-  if (!canvas.isConnected) return;
+  if (!canvas.isConnected || canvas.closest("#upper-air-modal")?.hidden) return;
   disposeModelMap();
-  modelMap = new maplibregl.Map({
+  const colors = getModelMapColors(canvas);
+  const map = new maplibregl.Map({
     container: canvas,
     style: {
       version: 8,
@@ -666,31 +745,39 @@ function initializeModelMap(canvas) {
         japan: { type: "geojson", data: "/data/japan-prefectures-map.geojson" }
       },
       layers: [
-        { id: "background", type: "background", paint: { "background-color": "#102944" } },
-        { id: "japan-fill", type: "fill", source: "japan", paint: { "fill-color": "#5d7994", "fill-opacity": 0.94 } },
-        { id: "japan-outline", type: "line", source: "japan", paint: { "line-color": "#d8eaf7", "line-width": 1.1 } }
+        { id: "background", type: "background", paint: { "background-color": colors.water } },
+        { id: "japan-fill", type: "fill", source: "japan", paint: { "fill-color": colors.land } },
+        { id: "japan-outline", type: "line", source: "japan", paint: { "line-color": colors.outline, "line-width": 0.9 } }
       ]
     },
     bounds: MODEL_MAP_BOUNDS,
-    fitBoundsOptions: { padding: 22 },
-    maxBounds: [[115, 18], [157, 53]],
-    minZoom: 3,
+    fitBoundsOptions: { padding: MODEL_MAP_PADDING },
+    // Allow enough surrounding water for the full Japan view in a wide container.
+    maxBounds: [[55, 0], [205, 66]],
+    minZoom: 2,
     maxZoom: 10,
     dragRotate: true,
     pitchWithRotate: false,
     touchPitch: false,
+    locale: getCurrentLanguage() === "en" ? undefined : {
+      "Map.Title": "日本周辺の地点選択地図",
+      "NavigationControl.ZoomIn": "拡大",
+      "NavigationControl.ZoomOut": "縮小"
+    },
     attributionControl: false,
     localIdeographFontFamily: '"Noto Sans JP", sans-serif'
   });
-  modelMap.touchZoomRotate.enableRotation();
-  modelMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-  modelMap.on("load", () => {
-    modelMap?.fitBounds(MODEL_MAP_BOUNDS, { padding: 22, duration: 0 });
-    modelMarker = new maplibregl.Marker({ color: "#52d2f6" })
-      .setLngLat([selectedModelCoordinates.longitude, selectedModelCoordinates.latitude])
-      .addTo(modelMap);
-  });
-  modelMap.on("click", (event) => {
+  modelMap = map;
+  map.touchZoomRotate.enableRotation();
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  const pin = document.createElement("span");
+  pin.className = "upper-air-model-pin";
+  pin.setAttribute("aria-hidden", "true");
+  modelMarker = new maplibregl.Marker({ element: pin, anchor: "center" })
+    .setLngLat([selectedModelCoordinates.longitude, selectedModelCoordinates.latitude])
+    .addTo(map);
+  map.once("load", updateModelMapColors);
+  map.on("click", (event) => {
     selectedModelCoordinates = snapToGfsGrid(event.lngLat);
     modelMarker?.setLngLat([selectedModelCoordinates.longitude, selectedModelCoordinates.latitude]);
     updateModelCoordinateLabel();
@@ -698,11 +785,28 @@ function initializeModelMap(canvas) {
   });
 }
 
-function buildModelPicker(content) {
-  const coordinate = document.createElement("p");
-  coordinate.className = "upper-air-model-coordinate";
-  coordinate.textContent = `選択地点 ${formatCoordinates(selectedModelCoordinates)}`;
-  content.append(coordinate, buildModelMap());
+function getModelMapColors(canvas) {
+  const style = getComputedStyle(canvas);
+  return {
+    water: style.getPropertyValue("--upper-air-map-water").trim(),
+    land: style.getPropertyValue("--upper-air-map-land").trim(),
+    outline: style.getPropertyValue("--upper-air-map-outline").trim()
+  };
+}
+
+function updateModelMapColors() {
+  if (!modelMap?.getLayer("japan-outline")) return;
+  const colors = getModelMapColors(modelMap.getContainer());
+  modelMap.setPaintProperty("background", "background-color", colors.water);
+  modelMap.setPaintProperty("japan-fill", "fill-color", colors.land);
+  modelMap.setPaintProperty("japan-outline", "line-color", colors.outline);
+}
+
+function buildChartLegend() {
+  const legend = document.createElement("div");
+  legend.className = "upper-air-chart-legend";
+  legend.innerHTML = '<span class="upper-air-chart-legend-temperature">気温</span><span class="upper-air-chart-legend-dewpoint">露点温度</span><span class="upper-air-chart-legend-dry">乾燥断熱線</span><span class="upper-air-chart-legend-moist">湿潤断熱線</span><span class="upper-air-chart-legend-mixing">飽和混合比線</span><span class="upper-air-chart-legend-wind">風の層選択</span>';
+  return legend;
 }
 
 function renderObservation(output, observation) {
@@ -733,9 +837,6 @@ function renderObservation(output, observation) {
   source.textContent = "気象庁の元データ ↗";
   heading.append(title, source);
 
-  const legend = document.createElement("div");
-  legend.className = "upper-air-chart-legend";
-  legend.innerHTML = '<span class="upper-air-chart-legend-temperature">気温</span><span class="upper-air-chart-legend-dewpoint">露点温度</span><span class="upper-air-chart-legend-dry">乾燥断熱線</span><span class="upper-air-chart-legend-moist">湿潤断熱線</span><span class="upper-air-chart-legend-mixing">飽和混合比線</span><span class="upper-air-chart-legend-wind">風の層選択</span>';
   const workspace = buildAnalysisWorkspace(profile, createProfileIdentity({
     source: "observation",
     station: observation.station,
@@ -756,7 +857,7 @@ function renderObservation(output, observation) {
   const note = document.createElement("p");
   note.className = "upper-air-note";
   note.textContent = "気温・相対湿度から露点温度を算出し、気象庁の風観測を気圧で対応づけています。風の観測層が異なる場合はベクトルを対数気圧で補間します。背景の断熱線・飽和混合比線は計算値です。各診断は解析補助で、危険度の判定や予報ではありません。";
-  output.replaceChildren(heading, legend, workspace, stats, buildObservationInsights(analysis), note);
+  output.replaceChildren(heading, buildChartLegend(), workspace, stats, buildObservationInsights(analysis), note);
 }
 
 function renderModelProfile(output, model) {
@@ -787,9 +888,6 @@ function renderModelProfile(output, model) {
   source.textContent = "NOAA GFSの元データ ↗";
   heading.append(title, source);
 
-  const legend = document.createElement("div");
-  legend.className = "upper-air-chart-legend";
-  legend.innerHTML = '<span class="upper-air-chart-legend-temperature">気温</span><span class="upper-air-chart-legend-dewpoint">露点温度</span><span class="upper-air-chart-legend-dry">乾燥断熱線</span><span class="upper-air-chart-legend-moist">湿潤断熱線</span><span class="upper-air-chart-legend-mixing">飽和混合比線</span><span class="upper-air-chart-legend-wind">風の層選択</span>';
   const workspace = buildAnalysisWorkspace(profile, createProfileIdentity({
     source: "gfs",
     coordinates: model.coordinates,
@@ -808,7 +906,7 @@ function renderModelProfile(output, model) {
   const note = document.createElement("p");
   note.className = "upper-air-note";
   note.textContent = "NOAA GFS 0.25°の最寄り格子点における解析時刻の数値モデルです。気温・相対湿度から露点温度を算出して表示しています。地点の実測値ではありません。";
-  output.replaceChildren(heading, legend, workspace, stats, buildObservationInsights(analysis, { isModel: true }), note);
+  output.replaceChildren(heading, buildChartLegend(), workspace, stats, buildObservationInsights(analysis, { isModel: true }), note);
 }
 
 function renderError(output, message) {
@@ -836,7 +934,7 @@ function renderModelError(output, message) {
   const retry = document.createElement("button");
   retry.type = "button";
   retry.textContent = "再読み込み";
-  retry.addEventListener("click", () => void loadModelProfile());
+  retry.addEventListener("click", () => void loadModelProfile({ preserveMap: true }));
   state.append(title, detail, retry);
   output.replaceChildren(state);
 }
@@ -863,6 +961,8 @@ function renderLocked(body) {
 
 function renderControls(body) {
   const content = buildModeSwitch(body);
+  const existingOutput = content.querySelector(".upper-air-results");
+  if (existingOutput) return existingOutput;
   const controls = document.createElement("div");
   controls.className = "upper-air-controls";
   const label = document.createElement("label");
@@ -898,10 +998,9 @@ function renderControls(body) {
 function renderModelControls(body) {
   disposeModelMap();
   const content = buildModeSwitch(body);
-  buildModelPicker(content);
   const output = document.createElement("div");
   output.className = "upper-air-results";
-  content.append(output);
+  content.replaceChildren(buildModelMap(), output);
   modelOutput = output;
   return output;
 }
@@ -981,6 +1080,7 @@ export function closeUpperAirModal() {
   const modal = document.getElementById("upper-air-modal");
   if (!modal || modal.hidden) return;
   modal.hidden = true;
+  requestId += 1;
   disposeModelMap();
   modelOutput = null;
   document.getElementById("upper-air-button")?.setAttribute("aria-expanded", "false");
@@ -1001,6 +1101,7 @@ export function setupUpperAirModal(nextOptions = {}) {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeUpperAirModal();
   });
+  document.addEventListener("meteoscope-theme-change", updateModelMapColors);
   document.addEventListener("meteoscope:early-access-change", () => {
     const active = Boolean(options.isEarlyAccessEnabled?.());
     button.hidden = !active;

@@ -153,16 +153,30 @@ const stationIntensityLayer = map.slice(
   map.indexOf('id: "sample-wind-arrow"')
 );
 assert.match(areaIntensityLayer, /"icon-image": \["concat", EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX, \["get", "intensityKey"\]\]/u);
-assert.match(areaIntensityLayer, /3,\s*0\.25,\s*7,\s*0\.36/u);
 assert.match(stationIntensityLayer, /"icon-image": \["concat", EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID/u);
-assert.match(stationIntensityLayer, /7,\s*0\.26,\s*9,\s*0\.34,\s*10,\s*0\.42,\s*12,\s*0\.50/u);
+const markerSizeContext = vm.createContext({});
+const markerDimensions = map.match(/^const EARTHQUAKE_INTENSITY_MARKER_(?:BODY|STROKE)_PX = .*;$/gmu);
+const markerSizeFunction = map.slice(map.indexOf("function earthquakeIntensityIconSize("), map.indexOf("function setupEarthquakeIntensityMarkerImages("));
+vm.runInContext(`${markerDimensions.join("\n")}\n${markerSizeFunction}`, markerSizeContext);
+const outlinePx = vm.runInContext("EARTHQUAKE_INTENSITY_MARKER_BODY_PX + EARTHQUAKE_INTENSITY_MARKER_STROKE_PX", markerSizeContext);
+for (const [layer, expected] of [
+  [areaIntensityLayer, [4, 12.390625, 7, 24.78125, 9, 34.3125, 11, 49.5625, 14, 72.4375]],
+  [stationIntensityLayer, [4, 9.84375, 7, 19.6875, 9, 27.5625, 11, 39.375, 14, 59.0625]]
+]) {
+  const sizeExpression = vm.runInContext(layer.match(/"icon-size": (.*),/u)[1], markerSizeContext);
+  assert.equal(JSON.stringify(sizeExpression.slice(0, 3)), '["interpolate",["linear"],["zoom"]]');
+  const visibleWidths = Array.from(sizeExpression.slice(3), (value, index) =>
+    index % 2 ? Number((value * outlinePx).toFixed(6)) : value);
+  assert.deepEqual(visibleWidths, expected, "visible marker sizes, including their outline, match MeteoQuake");
+}
 for (const layer of [areaIntensityLayer, stationIntensityLayer]) {
   assert.match(layer, /"icon-allow-overlap": true/u);
   assert.match(layer, /"icon-ignore-placement": true/u);
   assert.match(layer, /"symbol-sort-key": \["coalesce", \["get", "sortKey"\], 0\]/u);
   assert.doesNotMatch(layer, /"text-field"/u, "震度の数字をアイコンと一緒に描き、手前のマーカーが奥の数字を覆う");
 }
-assert.match(map, /context\.fillText\(formatEarthquakeIntensityMarkerText\(level\.value\)/u);
+assert.match(map, /const label = formatEarthquakeIntensityMarkerText\(level\.value\)/u);
+assert.match(map, /context\.strokeText\(label, center, center, 48\);\s*context\.fillText\(label, center, center, 48\)/u);
 assert.match(map, /eventDetail\.event\?\.intensityAreaFeatures/u);
 assert.match(map, /const historicalAreaMarkers = createEarthquakeAreaIntensityMarkers/u);
 assert.match(map, /"text-color": "#e3342f"/u);

@@ -242,6 +242,8 @@ const TYPHOON_FORECAST_INFO_LAYERS = [
 const WIND_ARROW_IMAGE_ID = "amedas-wind-arrow";
 const VOLCANO_MARKER_IMAGE_ID = "volcano-filled-triangle";
 const EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX = "earthquake-area-intensity-square";
+const EARTHQUAKE_INTENSITY_MARKER_BODY_PX = 52;
+const EARTHQUAKE_INTENSITY_MARKER_STROKE_PX = 3;
 const RADAR_SOURCE_PREFIX = "jma-nowcast-radar-z";
 const RADAR_LAYER_PREFIX = "jma-nowcast-radar-z";
 const LIGHTNING_SOURCE_PREFIX = "jma-nowcast-lightning-z";
@@ -2170,7 +2172,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       ],
       layout: {
         "icon-image": ["concat", EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX, ["get", "intensityKey"]],
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.25, 7, 0.36],
+        "icon-size": earthquakeIntensityIconSize(61, [[4, 6.5], [7, 13], [9, 18], [11, 26], [14, 38]]),
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
         "symbol-sort-key": ["coalesce", ["get", "sortKey"], 0]
@@ -2189,7 +2191,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       ],
       layout: {
         "icon-image": ["concat", EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID, ["get", "intensityKey"]],
-        "icon-size": ["interpolate", ["linear"], ["zoom"], 3, 0.11, 5, 0.17, 7, 0.26, 9, 0.34, 10, 0.42, 12, 0.50],
+        "icon-size": earthquakeIntensityIconSize(63, [[4, 5], [7, 10], [9, 14], [11, 20], [14, 30]]),
         "icon-padding": 1,
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
@@ -4293,9 +4295,19 @@ function setupVolcanoMarkerImage(map) {
   map.addImage(VOLCANO_MARKER_IMAGE_ID, context.getImageData(0, 0, size, size), { sdf: true });
 }
 
+function earthquakeIntensityIconSize(referenceOutlinePx, zoomRadii) {
+  // MeteoQuake uses a 32 px base radius and outlines measuring 61 px (area) and 63 px (station).
+  // Match the visible size, accounting for the padding in our existing marker images.
+  const ownOutlinePx = EARTHQUAKE_INTENSITY_MARKER_BODY_PX + EARTHQUAKE_INTENSITY_MARKER_STROKE_PX;
+  const scale = referenceOutlinePx / (32 * ownOutlinePx);
+  return ["interpolate", ["linear"], ["zoom"], ...zoomRadii.flatMap(([zoom, radius]) => [zoom, radius * scale])];
+}
+
 function setupEarthquakeIntensityMarkerImages(map, replace = false) {
   const size = 64;
   const center = size / 2;
+  const radius = EARTHQUAKE_INTENSITY_MARKER_BODY_PX / 2;
+  const inset = center - radius;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -4310,7 +4322,7 @@ function setupEarthquakeIntensityMarkerImages(map, replace = false) {
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.strokeStyle = "#f8fbff";
-  context.lineWidth = 3;
+  context.lineWidth = EARTHQUAKE_INTENSITY_MARKER_STROKE_PX;
   for (const { prefix, square, singleDigitSize } of variants) {
     for (const level of levels) {
       const imageId = `${prefix}${level.value}`;
@@ -4319,16 +4331,24 @@ function setupEarthquakeIntensityMarkerImages(map, replace = false) {
 
       context.clearRect(0, 0, size, size);
       context.beginPath();
-      if (!square) context.arc(center, center, 26, 0, Math.PI * 2);
-      else if (typeof context.roundRect === "function") context.roundRect(6, 6, 52, 52, 6);
-      else context.rect(6, 6, 52, 52);
+      if (!square) context.arc(center, center, radius, 0, Math.PI * 2);
+      else if (typeof context.roundRect === "function") context.roundRect(inset, inset, EARTHQUAKE_INTENSITY_MARKER_BODY_PX, EARTHQUAKE_INTENSITY_MARKER_BODY_PX, 6);
+      else context.rect(inset, inset, EARTHQUAKE_INTENSITY_MARKER_BODY_PX, EARTHQUAKE_INTENSITY_MARKER_BODY_PX);
       context.fillStyle = level.color;
       context.fill();
       context.stroke();
       if (level.value !== "unknown") {
-        context.fillStyle = getEarthquakeIntensityMarkerTextColor(level.value);
+        const textColor = getEarthquakeIntensityMarkerTextColor(level.value);
+        const label = formatEarthquakeIntensityMarkerText(level.value);
+        context.save();
+        context.fillStyle = textColor;
+        context.strokeStyle = textColor;
+        context.lineWidth = 1;
+        context.lineJoin = "round";
         context.font = `600 ${level.value.length > 1 ? 30 : singleDigitSize}px sans-serif`;
-        context.fillText(formatEarthquakeIntensityMarkerText(level.value), center, center, 48);
+        context.strokeText(label, center, center, 48);
+        context.fillText(label, center, center, 48);
+        context.restore();
       }
       const image = context.getImageData(0, 0, size, size);
       if (exists) map.updateImage(imageId, image);
