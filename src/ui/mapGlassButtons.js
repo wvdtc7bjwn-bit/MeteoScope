@@ -1,6 +1,7 @@
 import { alongRimMap, GLASS } from "../vendor/glisse/button.ts";
 import { boxUnits, createBackdropLens, fitBackdropLens, shapeOf } from "../vendor/glisse/lens.ts";
 import { setupGlassButtonPull } from "./glassButtonPull.js";
+import { setupMapGlassConnection } from "./mapGlassConnection.js";
 
 const glassSelector = "[data-map-glass-control]";
 const mapButtonOptics = { ...GLASS, strength: 3.1, dispersion: 0.35 };
@@ -28,7 +29,6 @@ function rimImage(shape, shine, density) {
 export function setupMapGlassButtons(weatherMap) {
   const controls = [...document.querySelectorAll(glassSelector)];
   if (!controls.length) return;
-  controls.forEach(setupGlassButtonPull);
   const css = document.documentElement;
   const reduction = matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more)");
   const refracts = /Chrom(?:e|ium)\//.test(navigator.userAgent);
@@ -39,6 +39,8 @@ export function setupMapGlassButtons(weatherMap) {
   let frame = 0;
   let panelFitTimer;
   let refreshMapRefraction;
+  const connection = setupMapGlassConnection(controls[0].closest("#map-area"), controls, () => refreshMapRefraction?.());
+  controls.forEach((control) => setupGlassButtonPull(control, connection));
 
   const glassEnabled = () => !document.hidden && !reduction.matches && css.dataset.surfaceAppearance !== "opaque";
   const panelEnabled = () => glassEnabled() && css.dataset.surfaceAppearance !== "translucent";
@@ -121,7 +123,7 @@ export function setupMapGlassButtons(weatherMap) {
   window.addEventListener("resize", schedulePanelFit);
   if (refractsMap) {
     const surfaces = [
-      ...controls.map((element) => ({ element, optics: mapButtonOptics, isEnabled: () => controlEnabled(element) })),
+      ...controls.map((element) => ({ element, optics: mapButtonOptics, isEnabled: () => controlEnabled(element) && !element.hasAttribute("data-map-glass-joined") })),
       ...panels.map((element) => ({ element, optics: panelOptics, isEnabled: panelEnabled }))
     ];
     void weatherMap.enableGlassRefraction(surfaces, glassEnabled).then((invalidate) => {

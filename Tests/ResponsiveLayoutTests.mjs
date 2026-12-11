@@ -675,6 +675,7 @@ const mobileEarthquakeIntensityStyle = styles.match(
 )?.[1] ?? "";
 assert.match(mobileEarthquakeIntensityStyle, /box-shadow:\s*none/);
 assert.doesNotMatch(mobileEarthquakeIntensityStyle, /box-shadow:\s*inset/);
+assert.match(styles, /\.is-event-summary > \.mobile-dock-earthquake-intensity:is\(\.is-dark-text, \.is-bright-text\)\s*\{[^}]*border-color:\s*color-mix\(in srgb, var\(--mobile-earthquake-intensity-bg,/u);
 const lightMobileEarthquakeIntensityStyle = styles.match(
   /html\[data-theme="light"\] \.mobile-dock-earthquake-intensity\s*\{([^}]*)\}/
 )?.[1] ?? "";

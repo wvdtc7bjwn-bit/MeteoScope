@@ -1101,6 +1101,8 @@ const DYNAMIC_UI_TRANSLATIONS = new Map(Object.entries({
   "発表内容は気象庁の原文で確認してください。": "Check the original JMA bulletin for full details.",
   "今後の見通しはありません。": "No outlook is available.",
   "今後の見通しを取得中です。": "Loading the outlook.",
+  "今後の見通しを取得できませんでした。": "Could not load the outlook.",
+  "地図上の市区町村を選ぶと、今後の見通しを確認できます。": "Select a municipality on the map to see its outlook.",
   "今後の見通し": "Outlook",
   "対象地域": "Affected areas",
   "対象地域不明": "Unknown area",

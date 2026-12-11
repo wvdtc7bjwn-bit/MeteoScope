@@ -1520,6 +1520,19 @@
     color: #fff;
   }
 
+  .is-event-summary > .mobile-dock-earthquake-intensity:is(.is-dark-text, .is-bright-text) {
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: 3px 2px 2px;
+    border: 2px solid rgba(0, 0, 0, 0.3);
+    border-color: color-mix(in srgb, var(--mobile-earthquake-intensity-bg, #4b5563) 70%, #000);
+    border-radius: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .is-event-summary > .mobile-dock-earthquake-intensity:is(.is-dark-text, .is-bright-text) small {
+    font-size: 8px;
+  }
+
   .is-event-summary .mobile-dock-earthquake-facts .earthquake-tsunami-status:is(.level-unknown, .level-unavailable) {
     color: var(--muted);
   }
