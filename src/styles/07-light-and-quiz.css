@@ -630,46 +630,12 @@ html[data-theme="light"] .warning-modal-warning {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
 }
 
-html[data-theme="light"] .warning-modal-warning dt {
-  color: #58718a;
-}
-
-html[data-theme="light"] .warning-modal-warning dd {
-  color: #1b344d;
-}
-
 html[data-theme="light"] .warning-outlook-block-heading {
   color: #17324d;
 }
 
 html[data-theme="light"] .warning-outlook-block-heading span {
   color: #58718a;
-}
-
-html[data-theme="light"] .warning-outlook-table thead th {
-  color: #425e79;
-  background: rgba(210, 223, 237, 0.72);
-}
-
-html[data-theme="light"] .warning-outlook-table thead .warning-outlook-date-row th {
-  border-color: rgba(54, 112, 164, 0.14);
-  color: #284d70;
-  background: rgba(119, 176, 221, 0.2);
-}
-
-html[data-theme="light"] .warning-outlook-table thead .warning-outlook-date-row th[rowspan],
-html[data-theme="light"] .warning-outlook-table thead .warning-outlook-period-row th {
-  color: #36536f;
-  background: rgba(210, 223, 237, 0.72);
-}
-
-html[data-theme="light"] .warning-outlook-table tbody th {
-  color: #18324c;
-  background: rgba(232, 240, 248, 0.96);
-}
-
-html[data-theme="light"] .warning-outlook-table tbody th span {
-  color: #5b7289;
 }
 
 html[data-theme="light"] :is(.warning-outlook-level-0, .warning-outlook-level-none) {

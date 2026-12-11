@@ -98,6 +98,7 @@ import { getWeatherDistributionLabel } from "../jma/weatherDistribution.js";
 import { assignAmedasCompetitionRanks, formatAmedasRankingClock } from "../amedasRanking.js";
 import { setSocialSharePayload } from "../socialShareState.js";
 import { mergeRiverFloodWarningsIntoGroups } from "../warningRiverMerge.js";
+import { getPrefectureNameByCode } from "../jma/warningCore.js";
 import {
   formatWarningOutlookTime,
   getWarningOutlookStartDateDisplay,
@@ -109,6 +110,7 @@ import { buildModalLoadingState } from "./modalLoadingState.js";
 import { glassRangeMarkup, syncGlassRangeProgress } from "./glassRange.js";
 
 let selectedWarningAreaCode = "";
+let selectedWarningRequest = null;
 const amedasRankingOrderByMetric = {
   temperature: "top",
   humidity: "top",
@@ -121,7 +123,6 @@ let amedasWindRankingKind = "average";
 let amedasPressureRankingView = "current";
 let activeWarningAreasByCode = new Map();
 
-let activeWarningDetailsLoaded = false;
 let activeRiverFloodReportsById = new Map();
 let warningAreaSelectionOptions = {};
 let mobileRadarDockSliding = false;
@@ -2473,7 +2474,9 @@ export function setupWarningAreaSelection(options = {}) {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest("[data-current-location-area-code]");
     if (!button?.dataset.currentLocationAreaCode) return;
-    selectWarningArea(button.dataset.currentLocationAreaCode, { scroll: true, openModal: true });
+    selectWarningArea(button.dataset.currentLocationAreaCode, {
+      scroll: true, openModal: true, areaName: button.dataset.currentLocationAreaName
+    });
   });
 
   root.addEventListener("click", (event) => {
@@ -2493,9 +2496,9 @@ export function setupWarningAreaSelection(options = {}) {
     selectWarningArea(row.dataset.warningAreaCode, { scroll: false, openModal: true });
   });
 
-window.addEventListener("weather-warning-area-select", (event) => {
-    const areaCode = event.detail?.areaCode;
-    if (areaCode) selectWarningArea(areaCode, { scroll: true, openModal: true });
+  window.addEventListener("weather-warning-area-select", (event) => {
+    const { areaCode, areaName, lookupOutlook } = event.detail ?? {};
+    if (areaCode) selectWarningArea(areaCode, { scroll: true, openModal: true, areaName: lookupOutlook ? areaName : "" });
   });
 
   window.addEventListener("river-flood-select", (event) => {
@@ -2553,10 +2556,10 @@ function ensureWarningAreaGroupOpen(root, areaCode) {
   setWarningGroupExpanded(root, groupKey, true);
 }
 
-function selectWarningArea(areaCode, { scroll, openModal } = {}) {
-  selectedWarningAreaCode = String(areaCode);
+function selectWarningArea(areaCode, { scroll, openModal, areaName } = {}) {
   const root = document.getElementById("warning-detail-list");
   if (!root || root.hidden) return;
+  selectedWarningAreaCode = String(areaCode);
 
   root.querySelectorAll(".warning-area-row.selected").forEach((row) => {
     row.classList.remove("selected");
@@ -2564,20 +2567,31 @@ function selectWarningArea(areaCode, { scroll, openModal } = {}) {
 
   ensureWarningAreaGroupOpen(root, selectedWarningAreaCode);
   const row = root.querySelector(`[data-warning-area-code="${cssEscape(selectedWarningAreaCode)}"]`);
-  if (!row) {
-    if (openModal && activeWarningAreasByCode.has(selectedWarningAreaCode)) {
-      warningAreaSelectionOptions.onDetailRequest?.(selectedWarningAreaCode);
-      openWarningModal(selectedWarningAreaCode);
-    }
-    return;
-  }
+  row?.classList.add("selected");
 
-  row.classList.add("selected");
-  if (openModal) {
-    warningAreaSelectionOptions.onDetailRequest?.(selectedWarningAreaCode);
-    openWarningModal(selectedWarningAreaCode);
+  const isStatus = lastWarningDetailsView === "status";
+  const area = activeWarningAreasByCode.get(selectedWarningAreaCode);
+  const fallbackName = area?.areaName ?? areaName;
+  const fallbackArea = isStatus && lastWarningDetailsStatus === "ok" && fallbackName
+    ? { areaName: fallbackName, prefecture: area?.prefecture ?? getPrefectureNameByCode(areaCode) }
+    : null;
+  if (openModal && (area || fallbackArea)) {
+    const request = { areaCode: selectedWarningAreaCode, fallbackArea, failed: false };
+    selectedWarningRequest = request;
+    const details = warningAreaSelectionOptions.onDetailRequest?.(request.areaCode);
+    openWarningModal(request.areaCode, { resetScroll: true });
+    if (isStatus) {
+      const showFailure = () => {
+        if (selectedWarningRequest !== request) return;
+        request.failed = true;
+        refreshOpenWarningModal();
+      };
+      Promise.resolve(details).then((data) => {
+        if (!hasLoadedWarningOutlook(data, request.areaCode)) showFailure();
+      }, showFailure);
+    }
   }
-  if (!scroll) return;
+  if (!scroll || !row) return;
 
   const rootRect = root.getBoundingClientRect();
   const rowRect = row.getBoundingClientRect();
@@ -3861,7 +3875,8 @@ function buildWarningStatusPresentation(state, warningView, activeKikikuruLayer)
     markup: buildWarningStatusRow(title, badges ? `<span class="warning-status-badges">${badges}</span>` : buildWarningStatusBadge("発表なし")),
     updatedAt: early ? info.earlyUpdatedAt : info.updatedAt,
     place: early && earlyArea && earlyArea !== info.areaName ? localizeWarningDataText(earlyArea, "Current forecast area") : "",
-    detailAreaCode: warnings.length ? info.areaCode : "",
+    detailAreaCode: !early || warnings.length ? info.areaCode : "",
+    detailAreaName: early ? "" : info.areaName,
     additionalBadges
   };
 }
@@ -4550,7 +4565,7 @@ function renderCurrentLocationCard(status) {
 
   root.hidden = false;
   const detailButton = status.detailAreaCode
-    ? `<button type="button" data-current-location-area-code="${escapeHtml(status.detailAreaCode)}">${escapeHtml(localizeText("詳細"))}</button>`
+    ? `<button type="button" data-current-location-area-code="${escapeHtml(status.detailAreaCode)}" data-current-location-area-name="${escapeHtml(status.detailAreaName ?? "")}">${escapeHtml(localizeText("詳細"))}</button>`
     : "";
   root.innerHTML = `${status.markup}
     ${status.place || status.updatedAt || detailButton ? `<div class="warning-status-meta">
@@ -4648,7 +4663,9 @@ function buildWarningAreaRowsMarkup(group, warningView) {
           ? (area.probabilities ?? []).map((probability) => `
             <span class="warning-badge early-warning-badge early-warning-badge-${escapeHtml(probability.level)}">${escapeHtml(localizeWarningDisplayText(formatEarlyProbabilityBadge(probability)))}</span>
           `).join("")
-          : buildWarningBadgesMarkup(area.warnings)}
+          : (!area.warnings?.length && area.outlook?.length
+            ? `<span class="warning-badge warning-badge-none">${escapeHtml(localizeText("今後の見通し"))}</span>`
+            : buildWarningBadgesMarkup(area.warnings))}
       </div>
     </article>
   `).join("");
@@ -4775,6 +4792,7 @@ function renderWarningDetails(tab, state, warningView = "status") {
     && lastWarningDetailsLayer === activeKikikuruLayer;
   if (canReuseRenderedDetails) return;
 
+  if (lastWarningDetailsView !== warningView) closeWarningModal();
   lastWarningDetailsData = state.data ?? null;
   lastWarningDetailsView = warningView;
   lastWarningDetailsStatus = state.status ?? "";
@@ -4791,7 +4809,6 @@ function renderWarningDetails(tab, state, warningView = "status") {
       <div class="warning-empty">${escapeHtml(localizeText("取得中..."))}</div>
     `;
     activeWarningAreasByCode = new Map();
-    activeWarningDetailsLoaded = false;
     return;
   }
 
@@ -4800,54 +4817,68 @@ function renderWarningDetails(tab, state, warningView = "status") {
       <div class="warning-empty">${escapeHtml(localizeText("取得失敗"))}</div>
     `;
     activeWarningAreasByCode = new Map();
-    activeWarningDetailsLoaded = false;
     return;
   }
 
   if (warningView === "kikikuru") {
     activeWarningAreasByCode = new Map();
-    activeWarningDetailsLoaded = false;
     renderKikikuruWarningDetails(root, state, activeKikikuruLayer);
     return;
   }
 
   if (warningView === "early") {
-    activeWarningDetailsLoaded = Boolean(state.data?.earlyDetailsLoaded);
     renderEarlyWarningDetails(root, state);
     return;
   }
 
-  activeWarningDetailsLoaded = Boolean(
-    selectedWarningAreaCode
-    && state.data?.statusDetailAreaCodes?.some((areaCode) => String(areaCode) === selectedWarningAreaCode)
-  );
   const groups = mergeRiverFloodWarningsIntoGroups(
     state.data?.groups ?? [],
     getRiverFloodReports(state.data?.riverFlood)
   );
-  const outlookAreas = state.data?.outlookAreas ?? [];
-  const activeAreaEntries = groups.flatMap((group) => group.areas.map((area) => [String(area.areaCode), area]));
-  activeWarningAreasByCode = new Map([
-    ...outlookAreas.map((area) => [String(area.areaCode), area]),
-    ...activeAreaEntries
-  ]);
+  const displayGroups = mergeWarningOutlookGroups(groups, state.data?.outlookAreas ?? []);
+  activeWarningAreasByCode = new Map(displayGroups.flatMap((group) => group.areas.map((area) => [String(area.areaCode), area])));
 
-  if (groups.length === 0) {
+  if (displayGroups.length === 0) {
     root.innerHTML = `
-      <div class="warning-empty">${escapeHtml(localizeText("発表中の警報・注意報はありません"))}</div>
+      <div class="warning-empty">
+        ${escapeHtml(localizeText("発表中の警報・注意報はありません"))}<br>
+        ${escapeHtml(localizeText("地図上の市区町村を選ぶと、今後の見通しを確認できます。"))}
+      </div>
     `;
     refreshOpenWarningModal();
     return;
   }
 
-  renderWarningGroupAccordions(root, groups, "status");
+  renderWarningGroupAccordions(root, displayGroups, "status");
+}
+
+function mergeWarningOutlookGroups(groups, outlookAreas) {
+  if (!outlookAreas.length) return groups;
+  const areasByCode = new Map(outlookAreas.map((area) => [String(area.areaCode), area]));
+  const groupsByPrefecture = new Map(groups.map((group) => [group.prefecture, {
+    ...group,
+    areas: group.areas.map((area) => {
+      const code = String(area.areaCode);
+      const outlook = areasByCode.get(code)?.outlook;
+      areasByCode.delete(code);
+      return area.outlook?.length || !outlook ? area : { ...area, outlook };
+    })
+  }]));
+  for (const area of areasByCode.values()) {
+    if (!groupsByPrefecture.has(area.prefecture)) {
+      groupsByPrefecture.set(area.prefecture, { prefecture: area.prefecture, areas: [] });
+    }
+    const group = groupsByPrefecture.get(area.prefecture);
+    group.areas.push(area);
+    group.count = group.areas.length;
+  }
+  return [...groupsByPrefecture.values()];
 }
 
 function renderRiverFloodDetails(root, riverFlood = {}) {
   const reports = getRiverFloodReports(riverFlood);
   activeRiverFloodReportsById = new Map(reports.map((report) => [String(report.id), report]));
   activeWarningAreasByCode = new Map();
-  activeWarningDetailsLoaded = false;
   root.innerHTML = buildRiverFloodListMarkup(reports);
   if (reports.length) animateWarningDetailContent(root);
 }
@@ -4883,7 +4914,6 @@ function renderEarlyWarningDetails(root, state) {
       <div class="warning-empty">${escapeHtml(localizeText(message))}</div>
     `;
     activeWarningAreasByCode = new Map();
-    activeWarningDetailsLoaded = false;
     return;
   }
 
@@ -5006,8 +5036,13 @@ function formatRiverWaterLevel(value) {
   const level = Number.isFinite(value.level) ? ` / ${localizeText(`レベル${value.level}`)}` : "";
   return `${value.value}${value.unit || "m"}${level}`;
 }
-function openWarningModal(areaCode) {
-  const area = activeWarningAreasByCode.get(String(areaCode));
+function hasLoadedWarningOutlook(data, areaCode) {
+  return Boolean(data?.statusDetailAreaCodes?.some((code) => String(code) === areaCode));
+}
+
+function openWarningModal(areaCode, { resetScroll = false } = {}) {
+  const request = selectedWarningRequest?.areaCode === String(areaCode) ? selectedWarningRequest : null;
+  const area = activeWarningAreasByCode.get(String(areaCode)) ?? request?.fallbackArea;
   const modal = document.getElementById("warning-modal");
   const content = document.getElementById("warning-modal-content");
   if (!area || !modal || !content) return;
@@ -5018,35 +5053,49 @@ function openWarningModal(areaCode) {
 
   const warnings = area.warnings ?? [];
   const outlookRows = area.outlook ?? [];
+  const oldBody = content.querySelector(".warning-modal-body");
+  const oldScrollers = Array.from(content.querySelectorAll(".warning-outlook-scroll"));
+  const focusedScroller = resetScroll ? -1 : oldScrollers.indexOf(document.activeElement);
+  const scrollTop = resetScroll ? 0 : oldBody?.scrollTop ?? 0;
+  const scrollLefts = resetScroll ? [] : oldScrollers.map((scroller) => scroller.scrollLeft);
   content.innerHTML = `
     <header class="warning-modal-head">
-      <span>${escapeHtml(localizeWarningDisplayText(area.prefecture ?? ""))}</span>
+      ${area.prefecture ? `<span>${escapeHtml(localizeWarningDisplayText(area.prefecture))}</span>` : ""}
       <h2 id="warning-modal-title">${escapeHtml(localizeWarningDisplayText(area.areaName))}</h2>
-      <p>更新時刻: ${escapeHtml(formatWarningTime(area.updatedAt))}</p>
+      ${area.updatedAt && !warnings.some((warning) => warning.updatedAt) ? `<p>${escapeHtml(localizeText("更新時刻"))} ${escapeHtml(formatWarningTime(area.updatedAt))}</p>` : ""}
     </header>
-    <div class="warning-modal-body">
-    <section class="warning-modal-section">
-      <h3>発表中の警報・注意報</h3>
-      <div class="warning-modal-warning-list">
-        ${warnings.length === 0 ? `<p class="warning-modal-empty">発表中の警報・注意報はありません。</p>` : warnings.map((warning) => `
-          <article class="warning-modal-warning">
-            ${buildWarningBadgeMarkup(warning)}
-            <dl>
-              <div><dt>更新時刻</dt><dd>${escapeHtml(formatWarningTime(warning.updatedAt))}</dd></div>
-              ${warning.status ? `<div><dt>状態</dt><dd>${escapeHtml(localizeWarningDisplayText(warning.status))}</dd></div>` : ""}
-            </dl>
-          </article>
-        `).join("")}
-      </div>
-    </section>
-    <section class="warning-modal-section">
-      <h3>今後の見通し</h3>
-      ${buildWarningOutlookTable(outlookRows, { loading: !activeWarningDetailsLoaded })}
-    </section>
+    <div class="warning-modal-body warning-status-detail">
+      <section class="warning-modal-section">
+        <h3>${escapeHtml(localizeText("発表中の警報・注意報"))}</h3>
+        ${warnings.length === 0
+          ? `<p class="warning-modal-empty">${escapeHtml(localizeText("発表中の警報・注意報はありません"))}</p>`
+          : `<div class="warning-modal-warning-list">${warnings.map((warning) => `
+            <article class="warning-modal-warning">
+              ${buildWarningBadgeMarkup(warning)}
+              <div class="warning-modal-warning-meta">
+                ${warning.status ? `<span>${escapeHtml(localizeWarningDisplayText(warning.status))}</span>` : ""}
+                ${warning.updatedAt ? `<time datetime="${escapeHtml(warning.updatedAt)}">${escapeHtml(formatWarningTime(warning.updatedAt))}</time>` : ""}
+              </div>
+            </article>
+          `).join("")}</div>`}
+      </section>
+      <section class="warning-modal-section">
+        <h3>${escapeHtml(localizeText("今後の見通し"))}</h3>
+        ${buildWarningOutlookTable(outlookRows, {
+          loading: !hasLoadedWarningOutlook(lastWarningDetailsData, String(areaCode)),
+          failed: request?.failed
+        })}
+        ${buildWarningOutlookLegend(outlookRows)}
+      </section>
     </div>
   `;
   modal.hidden = false;
   document.body.classList.add("modal-open");
+  content.querySelector(".warning-modal-body").scrollTop = scrollTop;
+  content.querySelectorAll(".warning-outlook-scroll").forEach((scroller, index) => {
+    scroller.scrollLeft = scrollLefts[index] ?? 0;
+    if (index === focusedScroller) scroller.focus({ preventScroll: true });
+  });
 }
 
 function openEarlyWarningModal(area, modal, content) {
@@ -5096,6 +5145,9 @@ function buildWarningOutlookTable(rows, options = {}) {
 function buildWarningOutlookTableSection(rows, options = {}) {
   if (!Array.isArray(rows) || rows.length === 0) {
     if (options.kind) return "";
+    if (options.failed && options.loading) {
+      return `<p class="warning-modal-empty" role="status">${escapeHtml(localizeText("今後の見通しを取得できませんでした。"))}</p>`;
+    }
     if (options.loading) {
       return buildModalLoadingState({
         title: localizeText("今後の見通しを取得中です。"),
@@ -5107,15 +5159,14 @@ function buildWarningOutlookTableSection(rows, options = {}) {
   }
 
   const isDaily = options.kind === "daily";
+  const isCompact = options.kind === "hourly";
   const isEnglish = getCurrentLanguage() === "en";
   const sectionTitle = options.kind === "combined"
     ? (isEnglish ? "Outlook by period" : "期間ごとの見通し")
     : (isDaily
       ? (isEnglish ? "Daily outlook" : "日ごとの見通し")
-      : (isEnglish ? "Outlook by time" : "時間帯ごとの見通し"));
-  const sectionNote = isDaily
-    ? (isEnglish ? "Full-day and long-range periods" : "1日・長時間の見通し")
-    : "";
+      : (isEnglish ? "Time periods" : "時間帯別"));
+  const sectionNote = isCompact ? (isEnglish ? "JST" : "日本時間") : "";
   const times = collectOutlookTableSlots(rows);
   return `
     <div class="warning-outlook-block warning-outlook-block-${isDaily ? "daily" : "hourly"}">
@@ -5123,18 +5174,23 @@ function buildWarningOutlookTableSection(rows, options = {}) {
         <strong>${escapeHtml(sectionTitle)}</strong>
         ${sectionNote ? `<span>${escapeHtml(sectionNote)}</span>` : ""}
       </div>
-      <div class="warning-outlook-scroll">
-        <table class="warning-outlook-table warning-outlook-table-${isDaily ? "daily" : "hourly"}">
+      <div class="warning-outlook-scroll" tabindex="0" role="region" aria-label="${escapeHtml(sectionTitle)}">
+        <table class="warning-outlook-table warning-outlook-table-${isDaily ? "daily" : "hourly"}${isCompact ? " is-compact" : ""}">
           <thead>
-            ${buildWarningOutlookTableHead(times, { isDaily })}
+            ${buildWarningOutlookTableHead(times, { isDaily, isCompact })}
           </thead>
           <tbody>
             ${rows.map((row) => `
               <tr>
-                <th>${escapeHtml(localizeText(formatOutlookTypeLabel(row.type)))}${row.localName ? `<span>${escapeHtml(localizeText(row.localName))}</span>` : ""}</th>
-                ${times.map((timeSlot) => findMatchingOutlookSlot(row.slots, timeSlot)).map((slot) => `
-                  <td class="warning-outlook-level-${escapeHtml(slot.level ?? 0)}">${escapeHtml(localizeWarningDisplayText(formatOutlookCellLabel(slot)))}</td>
-                `).join("")}
+                <th scope="row">${escapeHtml(localizeText(formatOutlookTypeLabel(row.type)))}${row.localName ? `<span>${escapeHtml(localizeText(row.localName))}</span>` : ""}</th>
+                ${times.map((timeSlot) => {
+                  const slot = findMatchingOutlookSlot(row.slots, timeSlot);
+                  const level = slot.level ?? 0;
+                  const label = localizeWarningDisplayText(formatOutlookCellLabel(slot));
+                  const severity = warningOutlookLevelLabels.get(level);
+                  const accessibleLabel = severity ? [localizeText(severity), label].filter(Boolean).join(" · ") : label;
+                  return `<td class="warning-outlook-level-${escapeHtml(level)}"${accessibleLabel ? ` aria-label="${escapeHtml(accessibleLabel)}"` : ""}>${escapeHtml(label)}</td>`;
+                }).join("")}
               </tr>
             `).join("")}
           </tbody>
@@ -5144,11 +5200,22 @@ function buildWarningOutlookTableSection(rows, options = {}) {
   `;
 }
 
-function buildWarningOutlookTableHead(times, { isDaily = false } = {}) {
+const warningOutlookLevelLabels = new Map([[2, "注意報"], [3, "警報"], [4, "危険警報"], [5, "特別警報"]]);
+
+function buildWarningOutlookLegend(rows) {
+  const activeLevels = new Set(rows.flatMap((row) => (row.slots ?? []).map((slot) => slot.level)));
+  const levels = [...warningOutlookLevelLabels].filter(([level]) => activeLevels.has(level));
+  if (!levels.length) return "";
+  return `<ul class="warning-outlook-legend" aria-label="${escapeHtml(localizeText("凡例"))}">${levels.map(([level, label]) => `
+    <li><span class="warning-outlook-level-${level}" aria-hidden="true"></span>${escapeHtml(localizeText(label))}</li>
+  `).join("")}</ul>`;
+}
+
+function buildWarningOutlookTableHead(times, { isDaily = false, isCompact = false } = {}) {
   if (isDaily) {
     return `
       <tr>
-        <th>${escapeHtml(localizeText("種別"))}</th>
+        <th class="warning-outlook-type" scope="col">${escapeHtml(localizeText("種別"))}</th>
         ${times.map(buildDailyWarningOutlookTimeHeading).join("")}
       </tr>
     `;
@@ -5168,13 +5235,13 @@ function buildWarningOutlookTableHead(times, { isDaily = false } = {}) {
 
   return `
     <tr class="warning-outlook-date-row">
-      <th rowspan="2">${escapeHtml(localizeText("種別"))}</th>
+      <th class="warning-outlook-type" scope="col" rowspan="2">${escapeHtml(localizeText("種別"))}</th>
       ${dateGroups.map((group) => `
-        <th colspan="${group.count}">${escapeHtml(group.label)}</th>
+        <th colspan="${group.count}"><span>${escapeHtml(group.label)}</span></th>
       `).join("")}
     </tr>
     <tr class="warning-outlook-period-row">
-      ${times.map(buildHourlyWarningOutlookTimeHeading).join("")}
+      ${times.map((slot) => buildHourlyWarningOutlookTimeHeading(slot, isCompact)).join("")}
     </tr>
   `;
 }
@@ -5183,30 +5250,28 @@ function formatOutlookTypeLabel(type) {
   return type === "暴風" ? "強風" : type;
 }
 
-function buildWarningOutlookTimeHeading(slot) {
+function buildDailyWarningOutlookTimeHeading(slot) {
   const language = getCurrentLanguage();
-  const label = formatWarningOutlookTime(slot, { language });
-  const { dateLabel, timeLabel } = getWarningOutlookTimeDisplay(slot, { language });
-  if (!dateLabel) return `<th>${escapeHtml(timeLabel)}</th>`;
+  const { dateLabel, timeLabel } = getWarningOutlookTimeDisplay(slot, { language, dailyHeader: true });
+  if (!dateLabel) return `<th scope="col">${escapeHtml(timeLabel)}</th>`;
+  if (!timeLabel) return `<th scope="col" aria-label="${escapeHtml(formatWarningOutlookTime(slot, { language }))}">${escapeHtml(dateLabel)}</th>`;
   return `
-    <th class="warning-outlook-time-multiline" aria-label="${escapeHtml(label)}">
+    <th scope="col" class="warning-outlook-time-multiline" aria-label="${escapeHtml(`${dateLabel} ${timeLabel}`)}">
       <span class="warning-outlook-date">${escapeHtml(dateLabel)}</span>
       <span class="warning-outlook-period">${escapeHtml(timeLabel)}</span>
     </th>
   `;
 }
 
-function buildHourlyWarningOutlookTimeHeading(slot) {
+function buildHourlyWarningOutlookTimeHeading(slot, isCompact) {
   const language = getCurrentLanguage();
   const { timeLabel } = getWarningOutlookTimeDisplay(slot, {
     language,
     indicateDayChange: false
   });
-  return `<th>${escapeHtml(timeLabel)}</th>`;
-}
-
-function buildDailyWarningOutlookTimeHeading(slot) {
-  return buildWarningOutlookTimeHeading(slot);
+  const compactLabel = isCompact ? timeLabel.replace(/^(\d{2})(?:時|:00)–(\d{2})(?:時|:00)$/u, "$1–$2") : timeLabel;
+  const fullLabel = compactLabel !== timeLabel ? ` aria-label="${escapeHtml(formatWarningOutlookTime(slot, { language }))}"` : "";
+  return `<th scope="col"${fullLabel}>${escapeHtml(compactLabel)}</th>`;
 }
 
 function collectOutlookTableSlots(rows) {
@@ -5252,6 +5317,7 @@ function refreshOpenWarningModal() {
 }
 
 function closeWarningModal() {
+  selectedWarningRequest = null;
   const modal = document.getElementById("warning-modal");
   if (!modal || modal.hidden) return;
   modal.hidden = true;

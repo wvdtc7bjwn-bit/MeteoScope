@@ -542,6 +542,7 @@ export function createWeatherMap(elementId, options = {}) {
   let plateDepthLoadGeneration = 0;
   const plateDepthUrl = () => plateDepthSource === "mri" ? MAP_DATA_ENDPOINTS.mriPlateDepthContours : MAP_DATA_ENDPOINTS.slab2DepthContours;
   let warningAreasByCode = new Map();
+  let canLookUpWarningOutlook = false;
   let mapInfoElement = null;
   let mapInfoConnectorElement = null;
   let mapInfoLngLat = null;
@@ -2639,22 +2640,21 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
     WARNING_CLICK_LAYER_IDS.forEach((layerId) => {
       map.on("mouseenter", layerId, (event) => {
-        const feature = event.features?.[0];
-        const area = warningAreasByCode.get(String(feature?.properties?.code ?? ""));
+        const area = getWarningAreaAtFeature(event.features?.[0]);
         if (area) map.getCanvas().style.cursor = "pointer";
       });
       map.on("mouseleave", layerId, () => {
         map.getCanvas().style.cursor = "";
       });
       map.on("click", layerId, (event) => {
-        const feature = event.features?.[0];
-        const area = warningAreasByCode.get(String(feature?.properties?.code ?? ""));
+        const area = getWarningAreaAtFeature(event.features?.[0]);
         if (!area) return;
         const selectedAreaCode = area.displayAreaCode ?? area.areaCode;
         window.dispatchEvent(new CustomEvent("weather-warning-area-select", {
           detail: {
             areaCode: selectedAreaCode,
-            areaName: area.displayAreaName ?? area.areaName
+            areaName: area.displayAreaName ?? area.areaName,
+            lookupOutlook: area.lookupOutlook
           }
         }));
       });
@@ -3156,9 +3156,20 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
   function updateWarningAreaLookup(mode, data = {}) {
     const areas = getSelectableWarningAreas(mode, data);
+    canLookUpWarningOutlook = mode === "warnings" && (data.activeWarningView ?? "status") === "status";
     warningAreasByCode = areas.length > 0
       ? new Map(areas.map((area) => [String(area.areaCode), area]))
       : new Map();
+  }
+
+  function getWarningAreaAtFeature(feature) {
+    if (activeMode !== "warnings") return null;
+    const areaCode = String(feature?.properties?.code ?? "");
+    const area = warningAreasByCode.get(areaCode);
+    if (area) return area;
+    const areaName = feature?.properties?.name;
+    if (!canLookUpWarningOutlook || !/^\d{7}$/u.test(areaCode) || !areaName) return null;
+    return { areaCode, areaName, lookupOutlook: true };
   }
 
   function updateTyphoonLayers(mode, data) {
@@ -4308,6 +4319,8 @@ function setupEarthquakeIntensityMarkerImages(map, replace = false) {
   const center = size / 2;
   const radius = EARTHQUAKE_INTENSITY_MARKER_BODY_PX / 2;
   const inset = center - radius;
+  const textSpan = EARTHQUAKE_INTENSITY_MARKER_BODY_PX - EARTHQUAKE_INTENSITY_MARKER_STROKE_PX - 7;
+  const fontSize = 52;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -4316,14 +4329,13 @@ function setupEarthquakeIntensityMarkerImages(map, replace = false) {
 
   const levels = [...EARTHQUAKE_INTENSITY_LEVELS, { value: "unknown", color: "#4b5563" }];
   const variants = [
-    { prefix: EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX, square: true, singleDigitSize: 32 },
-    { prefix: EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID, square: false, singleDigitSize: 38 }
+    { prefix: EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX, square: true },
+    { prefix: EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID, square: false }
   ];
   context.textAlign = "center";
   context.textBaseline = "middle";
-  context.strokeStyle = "#f8fbff";
   context.lineWidth = EARTHQUAKE_INTENSITY_MARKER_STROKE_PX;
-  for (const { prefix, square, singleDigitSize } of variants) {
+  for (const { prefix, square } of variants) {
     for (const level of levels) {
       const imageId = `${prefix}${level.value}`;
       const exists = map.hasImage(imageId);
@@ -4334,7 +4346,12 @@ function setupEarthquakeIntensityMarkerImages(map, replace = false) {
       if (!square) context.arc(center, center, radius, 0, Math.PI * 2);
       else if (typeof context.roundRect === "function") context.roundRect(inset, inset, EARTHQUAKE_INTENSITY_MARKER_BODY_PX, EARTHQUAKE_INTENSITY_MARKER_BODY_PX, 6);
       else context.rect(inset, inset, EARTHQUAKE_INTENSITY_MARKER_BODY_PX, EARTHQUAKE_INTENSITY_MARKER_BODY_PX);
-      context.fillStyle = level.color;
+      const fillColor = level.color;
+      const outlineChannels = [1, 3, 5].map((offset) =>
+        Math.round(Number.parseInt(fillColor.slice(offset, offset + 2), 16) * 0.7)
+      );
+      context.fillStyle = fillColor;
+      context.strokeStyle = `rgb(${outlineChannels.join(", ")})`;
       context.fill();
       context.stroke();
       if (level.value !== "unknown") {
@@ -4345,9 +4362,18 @@ function setupEarthquakeIntensityMarkerImages(map, replace = false) {
         context.strokeStyle = textColor;
         context.lineWidth = 1;
         context.lineJoin = "round";
-        context.font = `600 ${level.value.length > 1 ? 30 : singleDigitSize}px sans-serif`;
-        context.strokeText(label, center, center, 48);
-        context.fillText(label, center, center, 48);
+        context.font = `600 ${fontSize}px sans-serif`;
+        const metrics = context.measureText(label);
+        const width = metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight || metrics.width;
+        const height = metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent || fontSize;
+        // The corners of the text bounds must fit inside the circular marker.
+        const span = square ? Math.max(width, height) : Math.hypot(width, height);
+        const scale = Math.min(1, textSpan / span);
+        const x = center + (metrics.actualBoundingBoxLeft - metrics.actualBoundingBoxRight || 0) * scale / 2;
+        const y = center + (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent || 0) * scale / 2;
+        context.font = `600 ${fontSize * scale}px sans-serif`;
+        context.strokeText(label, x, y);
+        context.fillText(label, x, y);
         context.restore();
       }
       const image = context.getImageData(0, 0, size, size);

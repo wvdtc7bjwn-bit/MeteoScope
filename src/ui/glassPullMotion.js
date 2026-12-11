@@ -4,7 +4,7 @@ const touch = { grow: 15, press: [515, 27.3], release: [250, 11.8] };
 
 export const glassPullFeel = (pointerType) => pointerType === "mouse" ? mouse : touch;
 
-export function glassPullMotion(width, height, dx, dy, resistance = 5) {
+export function glassPullMotion(width, height, dx, dy, resistance = 5, travel = 8) {
   const x = dx / (width / height);
   const length = Math.hypot(x, dy);
   if (!length) return { stretch: 0, offsetX: 0, offsetY: 0 };
@@ -14,8 +14,8 @@ export function glassPullMotion(width, height, dx, dy, resistance = 5) {
   const rubber = 1 - 1 / (1 + length / (resistance * width));
   return {
     stretch: (6 / height) * rubber * (Math.abs(nx) - Math.abs(ny)),
-    offsetX: nx * 8 * rubber,
-    offsetY: ny * 8 * rubber
+    offsetX: nx * travel * rubber,
+    offsetY: ny * travel * rubber
   };
 }
 

@@ -125,6 +125,15 @@ assert.deepEqual(getWarningOutlookStartDateDisplay({
   key: "2026-08-09",
   label: "8/9"
 });
+assert.deepEqual(getWarningOutlookTimeDisplay({
+  time: "2026-08-08T15:00:00Z", duration: "P1D"
+}, { dailyHeader: true }), { dateLabel: "8/9", timeLabel: "" });
+assert.deepEqual(getWarningOutlookTimeDisplay({
+  time: "2026-08-08T12:00:00+09:00", duration: "PT6H"
+}, { dailyHeader: true }), { dateLabel: "8/8", timeLabel: "12時–18時" });
+assert.deepEqual(getWarningOutlookTimeDisplay({
+  time: "2026-08-08T12:00:00+09:00", duration: "PT24H"
+}, { dailyHeader: true }), { dateLabel: "8/8", timeLabel: "12時–翌日12時" });
 const splitOutlookRows = splitWarningOutlookRows([{
   type: "dry",
   localName: "hourly-area",
@@ -220,8 +229,8 @@ assert.deepEqual(getWarningOutlookTimeDisplay({
 });
 assert.match(leftPanelSource, /warning-outlook-date-row/);
 assert.match(leftPanelSource, /indicateDayChange:\s*false/);
-assert.match(styleSource, /warning-outlook-date-row[\s\S]*?background:\s*rgba\(100, 176, 236, 0\.16\)/);
-assert.match(styleSource, /html\[data-theme="light"\][\s\S]*?warning-outlook-date-row/);
+assert.match(styleSource, /\.warning-outlook-date-row th\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--modal-card-solid\) 90%, var\(--modal-foreground\)\)/);
+assert.match(styleSource, /\.warning-outlook-table :is\(\.warning-outlook-type, tbody th\)\s*\{[^}]*position:\s*sticky/);
 
 const class10OutlookMap = buildWarningOutlookMap([{
   timeSeries: [{
@@ -609,8 +618,22 @@ assert.match(
 );
 assert.match(
   leftPanelSource,
-  /if \(groups\.length === 0\) \{[\s\S]*?発表中の警報・注意報はありません[\s\S]*?renderWarningGroupAccordions\(root, groups, "status"\)/
+  /if \(displayGroups\.length === 0\) \{[\s\S]*?発表中の警報・注意報はありません[\s\S]*?renderWarningGroupAccordions\(root, displayGroups, "status"\)/
 );
+const mergeWarningOutlookGroups = runInNewContext(`(${leftPanelSource.slice(
+  leftPanelSource.indexOf("function mergeWarningOutlookGroups("),
+  leftPanelSource.indexOf("function renderRiverFloodDetails(")
+).trim()})`);
+const outlook = [{ type: "濃霧", slots: [{ level: 2 }] }];
+const outlookArea = { areaCode: "0521000", prefecture: "秋田県", warnings: [], outlook };
+const activeArea = { areaCode: "0520100", prefecture: "秋田県", warnings: [{ level: "advisory" }] };
+const activeGroup = { prefecture: "秋田県", count: 1, areas: [activeArea] };
+assert.equal(mergeWarningOutlookGroups([], [outlookArea])[0].areas[0], outlookArea);
+const [combinedGroup] = mergeWarningOutlookGroups([activeGroup], [outlookArea, { ...outlookArea, areaCode: activeArea.areaCode }]);
+assert.equal(combinedGroup.count, 2);
+assert.equal(combinedGroup.areas[0].warnings, activeArea.warnings);
+assert.equal(combinedGroup.areas[0].outlook, outlook);
+assert.equal(activeGroup.areas.length, 1);
 assert.doesNotMatch(
   leftPanelSource,
   /河川の警報・注意報/

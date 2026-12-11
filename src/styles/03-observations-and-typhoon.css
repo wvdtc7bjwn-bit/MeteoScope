@@ -900,42 +900,57 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   background: rgba(255, 255, 255, 0.055);
 }
 
-.warning-modal-warning dl {
-  display: grid;
-  gap: 5px;
-  margin: 0;
+.warning-status-detail .warning-modal-section + .warning-modal-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--modal-divider);
 }
 
-.warning-modal-warning dl div {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
-  gap: 8px;
+.warning-status-detail .warning-modal-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--modal-card);
+  border-color: var(--modal-divider);
 }
 
-.warning-modal-warning dt,
-.warning-modal-warning dd {
-  margin: 0;
+.warning-status-detail .warning-modal-warning > .warning-badge {
+  min-height: 24px;
+  padding-inline: 9px;
   font-size: 12px;
-  font-weight: 900;
-  line-height: 1.35;
+  white-space: normal;
 }
 
-.warning-modal-warning dt {
-  color: #91a3bd;
+.warning-modal-warning-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  color: var(--modal-muted);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
-.warning-modal-warning dd {
-  color: #eef5ff;
+.warning-modal-warning-meta time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .warning-outlook-scroll {
+  --warning-outlook-type-width: 60px;
   max-width: 100%;
   overflow-x: auto;
-  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--modal-muted) transparent;
+  border: 1px solid var(--modal-divider);
+  border-radius: var(--modal-control-radius);
 }
 
-.warning-outlook-scroll::-webkit-scrollbar {
-  display: none;
+.warning-outlook-scroll:focus-visible {
+  outline: 2px solid var(--modal-focus);
+  outline-offset: 2px;
 }
 
 .warning-outlook-block + .warning-outlook-block {
@@ -948,7 +963,7 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   justify-content: space-between;
   gap: 10px;
   min-height: 22px;
-  padding: 0 5px 8px;
+  padding: 0 0 8px;
   color: #eef5ff;
 }
 
@@ -971,48 +986,55 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   width: max-content;
   min-width: 100%;
   border-collapse: separate;
-  border-spacing: 3px;
+  border-spacing: 0;
 }
 
 .warning-outlook-table th,
 .warning-outlook-table td {
   min-width: 52px;
-  height: 30px;
+  height: 33px;
   padding: 5px 7px;
-  border-radius: 7px;
+  border-inline-end: 1px solid var(--modal-divider);
+  border-block-end: 1px solid var(--modal-divider);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1.15;
   text-align: center;
   white-space: nowrap;
 }
 
+.warning-outlook-table tr > :last-child { border-inline-end: 0; }
+.warning-outlook-table tbody tr:last-child > * { border-block-end: 0; }
+
 .warning-outlook-table thead th {
-  background: rgba(255, 255, 255, 0.075);
-  color: #aebbd0;
+  background: var(--modal-control-surface);
+  color: var(--modal-foreground);
 }
 
 .warning-outlook-table thead .warning-outlook-date-row th {
-  height: 22px;
-  padding-block: 3px;
-  border: 1px solid rgba(123, 192, 244, 0.18);
-  background: rgba(100, 176, 236, 0.16);
-  color: #d8edff;
-  font-size: 9px;
-  letter-spacing: 0.02em;
+  height: 24px;
+  background: var(--modal-card-solid);
+  background: color-mix(in srgb, var(--modal-card-solid) 90%, var(--modal-foreground));
+  font-size: 11px;
+}
+
+.warning-outlook-table thead .warning-outlook-date-row th[colspan] {
+  text-align: left;
+}
+
+.warning-outlook-date-row th[colspan] > span {
+  position: sticky;
+  inset-inline-start: calc(var(--warning-outlook-type-width) + 8px);
 }
 
 .warning-outlook-table thead .warning-outlook-date-row th[rowspan] {
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.085);
-  color: #e5efff;
   vertical-align: middle;
 }
 
-.warning-outlook-table thead .warning-outlook-period-row th {
-  min-width: 62px;
-  color: #c7d6e9;
-  background: rgba(255, 255, 255, 0.07);
+.warning-outlook-table.is-compact :is(td, .warning-outlook-period-row th) {
+  min-width: 34px;
+  padding-inline: 4px;
 }
 
 .warning-outlook-table thead th.warning-outlook-time-multiline {
@@ -1037,23 +1059,51 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   opacity: 0.78;
 }
 
-.warning-outlook-table tbody th {
+.warning-outlook-table :is(.warning-outlook-type, tbody th) {
   position: sticky;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 1;
-  min-width: 78px;
-  max-width: 110px;
-  background: rgba(14, 26, 46, 0.96);
-  color: #eef5ff;
+  width: var(--warning-outlook-type-width);
+  min-width: var(--warning-outlook-type-width);
+  max-width: 92px;
+  background: var(--modal-card-solid);
+  color: var(--modal-foreground);
   text-align: left;
   white-space: normal;
+}
+
+.warning-outlook-table thead th.warning-outlook-type {
+  background: var(--modal-card-solid);
 }
 
 .warning-outlook-table tbody th span {
   display: block;
   margin-top: 2px;
-  color: #9eb1cd;
-  font-size: 9px;
+  color: var(--modal-muted);
+  font-size: 10px;
+}
+
+.warning-outlook-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--modal-muted);
+  font-size: 11px;
+}
+
+.warning-outlook-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.warning-outlook-legend li > span {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
 }
 
 .warning-outlook-level-0 {

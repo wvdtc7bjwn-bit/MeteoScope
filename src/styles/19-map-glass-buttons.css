@@ -24,20 +24,20 @@ html[data-surface-appearance="translucent"] #map-area [data-map-glass-control] {
   --lg-finish: saturate(1);
 }
 
-html:not([data-surface-appearance="opaque"]) #map-area [data-map-glass-control] {
+html:not([data-surface-appearance="opaque"]) #map-area [data-map-glass-control]:not([data-map-glass-joined]) {
   border-color: var(--map-glass-edge);
   background: var(--map-glass-fill) !important;
   -webkit-backdrop-filter: var(--map-glass-soften) !important;
   backdrop-filter: var(--map-glass-soften) !important;
 }
 
-html:not([data-surface-appearance="opaque"]) #map-area :is(button[data-map-glass-control], section[data-map-glass-control].collapsed) {
+html:not([data-surface-appearance="opaque"]) #map-area :is(button[data-map-glass-control], section[data-map-glass-control].collapsed):not([data-map-glass-joined]) {
   background: var(--map-glass-rim, none) center / 100% 100% no-repeat var(--map-glass-fill) !important;
   -webkit-backdrop-filter: var(--map-glass-filter, var(--map-glass-soften)) !important;
   backdrop-filter: var(--map-glass-filter, var(--map-glass-soften)) !important;
 }
 
-html:not([data-surface-appearance="opaque"]) #map-area :is(button[data-map-glass-control]:active, section[data-map-glass-control].collapsed:has(> button:active)) {
+html:not([data-surface-appearance="opaque"]) #map-area :is(button[data-map-glass-control]:active, section[data-map-glass-control].collapsed:has(> button:active)):not([data-map-glass-joined]) {
   background-color: color-mix(in srgb, var(--map-glass-fill), currentColor 10%) !important;
 }
 
@@ -60,6 +60,43 @@ html:not([data-surface-appearance="opaque"]) #map-area :is(button[data-map-glass
 
 #map-area #locate-button.pressing[data-glass-pulling] {
   transform: none;
+}
+
+.map-glass-connection {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.map-glass-connection > :is(div, svg) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.map-glass-connection > div {
+  background: var(--map-connection-fill);
+  -webkit-backdrop-filter: var(--map-connection-blur);
+  backdrop-filter: var(--map-connection-blur);
+}
+
+.map-glass-connection path {
+  fill: none;
+  stroke: var(--map-connection-edge);
+}
+
+html[data-surface-appearance="opaque"] .map-glass-connection > div {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+#map-area [data-map-glass-control][data-map-glass-joined] {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* The Menu shape owns its size during a morph. The map layout can continue
