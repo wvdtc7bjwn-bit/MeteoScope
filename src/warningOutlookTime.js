@@ -23,7 +23,7 @@ export function formatWarningOutlookTime(slot, { language = "ja" } = {}) {
 
 export function getWarningOutlookTimeDisplay(
   slot,
-  { language = "ja", indicateDayChange = true } = {}
+  { language = "ja", indicateDayChange = true, dailyHeader = false } = {}
 ) {
   if (slot?.displayLabel) {
     return { dateLabel: "", timeLabel: String(slot.displayLabel) };
@@ -32,18 +32,22 @@ export function getWarningOutlookTimeDisplay(
   const start = new Date(slot?.time ?? "");
   if (Number.isNaN(start.getTime())) return { dateLabel: "", timeLabel: "--" };
 
+  const dateLabel = dailyHeader ? formatOutlookDate(start, language) : "";
   const startHour = formatOutlookHour(start, language);
   const durationHours = parseWarningOutlookDurationHours(slot?.duration);
-  if (!(durationHours > 0)) return { dateLabel: "", timeLabel: startHour };
+  if (!(durationHours > 0)) return { dateLabel, timeLabel: startHour };
+  if (dailyHeader && durationHours === 24 && start.getTime() % 60_000 === 0 && formatOutlookHour(start, "en") === "00:00") {
+    return { dateLabel, timeLabel: "" };
+  }
 
   const end = new Date(start.getTime() + durationHours * 60 * 60 * 1000);
-  if (Number.isNaN(end.getTime())) return { dateLabel: "", timeLabel: startHour };
+  if (Number.isNaN(end.getTime())) return { dateLabel, timeLabel: startHour };
 
   const endHour = formatOutlookHour(end, language);
   const startDateKey = getTokyoDateKey(start);
   const endDateKey = getTokyoDateKey(end);
   if (startDateKey === endDateKey) {
-    return { dateLabel: "", timeLabel: `${startHour}–${endHour}` };
+    return { dateLabel, timeLabel: `${startHour}–${endHour}` };
   }
 
   if (!indicateDayChange) {

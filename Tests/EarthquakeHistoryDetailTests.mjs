@@ -176,7 +176,7 @@ for (const layer of [areaIntensityLayer, stationIntensityLayer]) {
   assert.doesNotMatch(layer, /"text-field"/u, "震度の数字をアイコンと一緒に描き、手前のマーカーが奥の数字を覆う");
 }
 assert.match(map, /const label = formatEarthquakeIntensityMarkerText\(level\.value\)/u);
-assert.match(map, /context\.strokeText\(label, center, center, 48\);\s*context\.fillText\(label, center, center, 48\)/u);
+assert.match(map, /context\.strokeText\(label, x, y\);\s*context\.fillText\(label, x, y\)/u);
 assert.match(map, /eventDetail\.event\?\.intensityAreaFeatures/u);
 assert.match(map, /const historicalAreaMarkers = createEarthquakeAreaIntensityMarkers/u);
 assert.match(map, /"text-color": "#e3342f"/u);

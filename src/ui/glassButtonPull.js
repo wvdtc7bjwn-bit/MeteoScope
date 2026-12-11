@@ -6,7 +6,7 @@ import { glassPullFeel, glassPullMotion, glassPullScale } from "./glassPullMotio
 const rest = [1, 1, 0, 0];
 const tapTolerance = 10;
 
-export function setupGlassButtonPull(control) {
+export function setupGlassButtonPull(control, connection) {
   const standalone = control.matches("button");
   const button = standalone ? control : control.querySelector(":scope > button");
   if (!button) return;
@@ -21,11 +21,13 @@ export function setupGlassButtonPull(control) {
       delete control.dataset.glassPulling;
       control.style.removeProperty("--glass-pull-scale");
       control.style.removeProperty("--glass-pull-offset");
+      connection?.update(control, true);
       return;
     }
     control.dataset.glassPulling = "";
     control.style.setProperty("--glass-pull-scale", `${sx} ${sy}`);
     control.style.setProperty("--glass-pull-offset", `${x}px ${y}px`);
+    connection?.update(control);
   };
   const springs = values.map((value, index) =>
     createSpring(value, ...glassPullFeel("mouse").release, (next) => {
@@ -47,10 +49,12 @@ export function setupGlassButtonPull(control) {
     const dy = event.clientY - pointer.y;
     pointer.dragged ||= Math.hypot(dx, dy) > tapTolerance;
     if (pointer.reduceMotion) return;
-    const { width, height, feel } = pointer;
-    const base = 1 + feel.grow / Math.max(width, height);
-    const { stretch, offsetX, offsetY } = glassPullMotion(width, height, dx, dy);
-    const [sx, sy] = glassPullScale(stretch);
+    const { width, height, feel, canJoin } = pointer;
+    const grow = canJoin ? Math.min(feel.grow, 6) : feel.grow;
+    const base = 1 + grow / Math.max(width, height);
+    const { stretch, offsetX, offsetY } = glassPullMotion(width, height, dx, dy, canJoin ? 2.2 : 5, canJoin ? 14 : 8);
+    if (canJoin && pointer.dragged) connection.aim(control, dx, dy);
+    const [sx, sy] = glassPullScale(canJoin ? stretch * 0.55 : stretch);
     setPose([base * sx, base * sy, offsetX, offsetY], feel.press);
   }
 
@@ -75,6 +79,7 @@ export function setupGlassButtonPull(control) {
     const height = control.offsetHeight;
     if (!width || !height) return;
 
+    const reduceMotion = prefersReducedMotion();
     pointer = {
       id: event.pointerId,
       x: event.clientX,
@@ -82,7 +87,8 @@ export function setupGlassButtonPull(control) {
       width,
       height,
       feel: glassPullFeel(event.pointerType),
-      reduceMotion: prefersReducedMotion(),
+      reduceMotion,
+      canJoin: !reduceMotion && connection?.begin(control, values[2], values[3]),
       dragged: false
     };
     // Touch already captures implicitly. For mouse input, keep the release
