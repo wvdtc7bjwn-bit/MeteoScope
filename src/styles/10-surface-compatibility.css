@@ -253,16 +253,12 @@ html[data-theme="light"] :is(
   .earthquake-history-item,
   .earthquake-archive-item,
   .earthquake-observation-list,
-  .weekly-weather-day,
-  .weekly-weather-hourly-panel,
   .settings-group,
   .quiz-account-card,
   .river-station-card,
   .volcano-report-card,
   .volcano-history-item,
-  .social-share-preview-shell,
-  .disaster-dashboard-list,
-  .disaster-dashboard-risk-list
+  .social-share-preview-shell
 ),
 html[data-theme="light"] :is(
   .radar-time-controls,
@@ -276,16 +272,12 @@ html[data-theme="light"] :is(
   .earthquake-history-item,
   .earthquake-archive-item,
   .earthquake-observation-list,
-  .weekly-weather-day,
-  .weekly-weather-hourly-panel,
   .settings-group,
   .quiz-account-card,
   .river-station-card,
   .volcano-report-card,
   .volcano-history-item,
-  .social-share-preview-shell,
-  .disaster-dashboard-list,
-  .disaster-dashboard-risk-list
+  .social-share-preview-shell
 ) {
   border-color: var(--glass-border-soft);
   background: var(--glass-card-background);
@@ -762,20 +754,6 @@ html[data-theme="light"] .disaster-dashboard-modal .warning-modal-panel.disaster
 .disaster-dashboard-modal .disaster-dashboard-header h2 {
   font-size: 18px;
   letter-spacing: 0;
-}
-
-.disaster-dashboard-modal .disaster-dashboard-group {
-  border-radius: var(--modal-card-radius);
-  box-shadow: none;
-}
-
-.disaster-dashboard-modal .disaster-dashboard-group > h3 {
-  background: var(--dashboard-surface);
-}
-
-.disaster-dashboard-modal .disaster-dashboard-section-body,
-.disaster-dashboard-modal .disaster-dashboard-location-bar {
-  background: transparent;
 }
 
 .disaster-dashboard-modal .disaster-dashboard-refresh-button {

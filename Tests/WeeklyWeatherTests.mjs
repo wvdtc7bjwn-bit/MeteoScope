@@ -690,7 +690,7 @@ assert.match(styles, /@media\s*\(min-width:\s*801px\)[\s\S]*?\.weekly-weather-ho
 assert.match(styles, /@media\s*\(min-width:\s*801px\)[\s\S]*?\.weekly-weather-hourly-main\s*\{[\s\S]*?display:\s*grid;[\s\S]*?grid-template-rows:\s*28px\s*18px;[\s\S]*?justify-items:\s*center;/u);
 assert.match(styles, /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*600px\)[\s\S]*?\.weekly-weather-hourly-main\s*\{[\s\S]*?grid-template-rows:\s*18px\s*14px;/u);
 assert.match(styles, /@media\s*\(orientation:\s*landscape\)\s*and\s*\(max-height:\s*600px\)[\s\S]*?\.weekly-weather-panel\s*\{[\s\S]*?max-height:\s*calc\(100dvh\s*-\s*16px\);/u);
-assert.match(modal, /language === "en" \? "N\/A"/u);
+assert.match(modal, /class="weekly-weather-temperature-empty"[^>]*>\$\{formatTemperature\(null\)\}/u);
 assert.match(modal, /language === "en" \? "Rain"/u);
 assert.match(styles, /\.weekly-weather-temperature-empty\s*\{[\s\S]*?white-space:\s*nowrap;/u);
 assert.match(styles, /\.weekly-weather-precipitation span\s*\{[\s\S]*?white-space:\s*nowrap;/u);

@@ -251,12 +251,21 @@ function createGenusCard(cloud) {
   facts.className = "cloud-atlas-facts";
   facts.append(
     createField("高度の目安", cloud.height, "cloud-atlas-height"),
-    createField("見た目", cloud.appearance, "cloud-atlas-description"),
+    createField("見た目", cloud.appearance, "cloud-atlas-description")
+  );
+  const details = document.createElement("details");
+  details.className = "cloud-atlas-details";
+  const summary = document.createElement("summary");
+  summary.textContent = "詳しい特徴";
+  const detailsFacts = document.createElement("dl");
+  detailsFacts.className = "cloud-atlas-facts";
+  detailsFacts.append(
     createField("生成・構造", cloud.process, "cloud-atlas-description"),
     createField("天気との関係", cloud.weather, "cloud-atlas-description"),
     createField("見分ける点", cloud.distinguish, "cloud-atlas-description")
   );
-  article.append(photoFigure, heading, facts);
+  details.append(summary, detailsFacts);
+  article.append(heading, photoFigure, facts, details);
   return article;
 }
 
@@ -301,7 +310,7 @@ function buildBody(body) {
   const intro = document.createElement("section");
   intro.className = "cloud-atlas-intro";
   const introText = document.createElement("p");
-  introText.textContent = "雲を形・高度・でき方から調べる図鑑です。まず10の基本雲形を見て、種・変種・付随雲へ進めます。雲の見た目だけでは天気や危険度を断定できません。";
+  introText.textContent = "雲の形や高度を、写真と特徴から調べられます。雲の見た目だけでは天気や危険度を断定できません。";
   const reference = document.createElement("a");
   reference.href = "https://cloudatlas.wmo.int/en/cloud-classification-summary.html";
   reference.target = "_blank";
@@ -346,6 +355,10 @@ function buildBody(body) {
   termGrid.className = "cloud-atlas-term-grid";
   const termCards = terms.map(createTermCard);
   termGrid.append(...termCards);
+  const empty = document.createElement("p");
+  empty.className = "cloud-atlas-empty";
+  empty.textContent = "一致する雲や分類がありません。";
+  empty.setAttribute("role", "status");
 
   let activeFilter = "すべて";
   let activeButton = null;
@@ -367,6 +380,7 @@ function buildBody(body) {
     basicHeading.hidden = Boolean(query) && visibleGenera === 0;
     termHeading.hidden = visibleTerms === 0;
     termIntro.hidden = visibleTerms === 0;
+    empty.hidden = visibleGenera + visibleTerms > 0;
     count.textContent = `基本雲形 ${visibleGenera} / ${genera.length} ・ 専門分類 ${visibleTerms} / ${terms.length}`;
   };
 
@@ -387,7 +401,7 @@ function buildBody(body) {
   });
   search.addEventListener("input", update);
   update();
-  body.replaceChildren(intro, tools, basicHeading, grid, termHeading, termIntro, termGrid);
+  body.replaceChildren(intro, tools, empty, basicHeading, grid, termHeading, termIntro, termGrid);
 }
 
 export function setupCloudClassificationModal() {

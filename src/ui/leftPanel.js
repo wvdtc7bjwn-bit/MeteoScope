@@ -580,7 +580,7 @@ export function setupAmedasRankingToggle({ onChange, onSelectStation } = {}) {
   });
 }
 
-function setupSegmentedControls(root) {
+export function setupSegmentedControls(root) {
   if (!root || root.dataset.segmentedControlsReady === "true") return;
   root.dataset.segmentedControlsReady = "true";
   let dragState = null;
@@ -2735,7 +2735,7 @@ function initializeMobileDockSegmentIndicators(root) {
   });
 }
 
-function syncMobileDockSegmentIndicators(root) {
+export function syncMobileDockSegmentIndicators(root) {
   getMobileDockSegmentedControls(root).forEach(syncMobileDockSegmentIndicator);
 }
 
