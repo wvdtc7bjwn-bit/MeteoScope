@@ -1,18 +1,21 @@
 const OFFICIAL_ARCHIVE_URL = "https://www.data.jma.go.jp/yoho/wxchart/archive/index.html";
 const LEVELS = [850, 700, 500, 300];
 
+export function formatUpperAirChartTime(hour) {
+  return `${hour === "00" ? "09" : "21"}:00 JST`;
+}
+
 export function getUpperAirArchiveApiUrl(hostname = globalThis.location?.hostname ?? "") {
   return hostname.endsWith(".github.io")
     ? "https://meteoscope.pages.dev/api/jma-upper-air-archive"
     : "/api/jma-upper-air-archive";
 }
 
-function createSelect(labelText, options = []) {
+function createSelect(labelText) {
   const label = document.createElement("label");
   label.textContent = labelText;
   const select = document.createElement("select");
   select.disabled = true;
-  options.forEach(({ value, label: text }) => select.add(new Option(text, value)));
   label.append(select);
   return { label, select };
 }
@@ -36,23 +39,30 @@ export function createUpperAirArchivePicker() {
   const title = document.createElement("h3");
   title.textContent = "過去の高層天気図を探す";
   const description = document.createElement("p");
-  description.textContent = "公開済みの保存用天気図から選択できます。";
+  description.textContent = "気象庁は保存用天気図を3か月後の月末ごろに公開します。";
   const controls = document.createElement("div");
   controls.className = "numeric-weather-archive-controls";
-  const month = createSelect("年月");
-  const level = createSelect("気圧面", LEVELS.map((value) => ({ value: String(value), label: `${value}hPa` })));
+  const month = createSelect("公開済みの年月");
   const day = createSelect("日付");
-  const hour = createSelect("時刻");
-  controls.append(month.label, level.label, day.label, hour.label);
+  const level = createSelect("気圧面");
+  const hour = createSelect("観測時刻");
+  controls.append(month.label, day.label, level.label, hour.label);
   const status = document.createElement("p");
   status.className = "numeric-weather-archive-status";
   status.setAttribute("role", "status");
-  status.textContent = "保存用天気図の公開月を読み込みます。";
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "numeric-weather-archive-retry";
+  retry.textContent = "再読み込み";
+  retry.hidden = true;
   const openLink = document.createElement("a");
   openLink.className = "numeric-weather-archive-open";
   openLink.target = "_blank";
   openLink.rel = "noopener noreferrer";
-  openLink.textContent = "選んだ高層天気図を開く ↗";
+  const openLabel = document.createElement("strong");
+  openLabel.textContent = "選んだ高層天気図を開く ↗";
+  const selectedDetails = document.createElement("small");
+  openLink.append(openLabel, selectedDetails);
   openLink.hidden = true;
   const officialLink = document.createElement("a");
   officialLink.className = "numeric-weather-archive-official";
@@ -60,11 +70,12 @@ export function createUpperAirArchivePicker() {
   officialLink.target = "_blank";
   officialLink.rel = "noopener noreferrer";
   officialLink.textContent = "気象庁の保存用天気図一覧（さらに古い資料の案内）↗";
-  section.append(title, description, controls, status, openLink, officialLink);
+  section.append(title, description, controls, status, retry, openLink, officialLink);
 
   const apiUrl = getUpperAirArchiveApiUrl();
   const chartCache = new Map();
   let monthsPromise;
+  let preferredMonth;
   let charts = [];
 
   function updateLink() {
@@ -72,30 +83,43 @@ export function createUpperAirArchivePicker() {
       String(chart.level) === level.select.value && chart.date === day.select.value && chart.hour === hour.select.value
     );
     openLink.hidden = !selected;
-    if (selected) openLink.href = selected.url;
+    if (!selected) return;
+    openLink.href = selected.url;
+    const { date, level: selectedLevel, hour: selectedHour } = selected;
+    selectedDetails.textContent = `${date.slice(0, 4)}/${date.slice(4, 6)}/${date.slice(6, 8)} · ${selectedLevel} hPa · ${formatUpperAirChartTime(selectedHour)}`;
   }
 
   function updateHours() {
-    const options = charts
+    const hours = charts
       .filter((chart) => String(chart.level) === level.select.value && chart.date === day.select.value)
-      .map((chart) => ({ value: chart.hour, label: `${chart.hour}:00 UTC（${chart.hour === "00" ? "09" : "21"}:00 JST）` }));
+      .map((chart) => chart.hour);
+    const options = [...new Set(hours)].sort().map((value) => ({ value, label: formatUpperAirChartTime(value) }));
     fillSelect(hour.select, options, hour.select.value);
     updateLink();
   }
 
-  function updateDays() {
-    const dates = [...new Set(charts.filter((chart) => String(chart.level) === level.select.value).map((chart) => chart.date))].sort().reverse();
-    fillSelect(day.select, dates.map((value) => ({ value, label: `${Number(value.slice(6, 8))}日` })), day.select.value);
+  function updateLevels() {
+    const levels = new Set(charts.filter((chart) => chart.date === day.select.value).map((chart) => chart.level));
+    const options = LEVELS.filter((value) => levels.has(value)).map((value) => ({ value: String(value), label: `${value} hPa` }));
+    fillSelect(level.select, options, level.select.value);
     updateHours();
-    status.textContent = dates.length ? `${dates.length}日分の高層天気図があります。` : "この気圧面の資料はありません。";
+  }
+
+  function updateDays() {
+    const dates = [...new Set(charts.map((chart) => chart.date))].sort().reverse();
+    fillSelect(day.select, dates.map((value) => ({ value, label: `${Number(value.slice(6, 8))}日` })), day.select.value);
+    updateLevels();
+    status.textContent = `${dates.length}日分の高層天気図があります。`;
   }
 
   async function loadMonth() {
     const selectedMonth = month.select.value;
     charts = [];
+    level.select.disabled = true;
     day.select.disabled = true;
     hour.select.disabled = true;
     openLink.hidden = true;
+    retry.hidden = true;
     status.textContent = `${selectedMonth.replace("_", "年")}月の資料を読み込んでいます…`;
     try {
       if (!chartCache.has(selectedMonth)) {
@@ -105,33 +129,49 @@ export function createUpperAirArchivePicker() {
       if (month.select.value !== selectedMonth) return;
       charts = Array.isArray(data.charts) ? data.charts : [];
       if (!charts.length) throw new Error("No charts for selected month");
-      level.select.disabled = false;
       updateDays();
     } catch (error) {
       chartCache.delete(selectedMonth);
       if (month.select.value !== selectedMonth) return;
-      status.textContent = "資料を読み込めませんでした。気象庁の一覧から確認してください。";
+      status.textContent = "資料を読み込めませんでした。";
+      retry.hidden = false;
       console.warn("[MeteoScope] upper-air archive month unavailable", error);
     }
   }
 
-  month.select.addEventListener("change", () => { void loadMonth(); });
-  level.select.addEventListener("change", updateDays);
-  day.select.addEventListener("change", updateHours);
+  month.select.addEventListener("change", () => {
+    preferredMonth = month.select.value;
+    void loadMonth();
+  });
+  day.select.addEventListener("change", updateLevels);
+  level.select.addEventListener("change", updateHours);
   hour.select.addEventListener("change", updateLink);
+  retry.addEventListener("click", () => {
+    if (month.select.value) void loadMonth();
+    else void load();
+  });
 
   function load() {
     if (monthsPromise) return monthsPromise;
-    status.textContent = "保存用天気図の公開月を読み込んでいます…";
+    if (!month.select.value) {
+      status.textContent = "保存用天気図の公開月を読み込んでいます…";
+      retry.hidden = true;
+    }
     monthsPromise = fetchArchive(apiUrl)
       .then(async (data) => {
         if (!Array.isArray(data.months) || !data.months.length) throw new Error("No published months");
-        fillSelect(month.select, data.months);
-        await loadMonth();
+        const previousMonth = month.select.value;
+        fillSelect(month.select, data.months, preferredMonth);
+        if (month.select.value !== previousMonth || !chartCache.has(previousMonth)) await loadMonth();
       })
       .catch((error) => {
-        status.textContent = "公開月を読み込めませんでした。気象庁の一覧から確認してください。";
+        if (!month.select.value) {
+          status.textContent = "公開月を読み込めませんでした。";
+          retry.hidden = false;
+        }
         console.warn("[MeteoScope] upper-air archive unavailable", error);
+      })
+      .finally(() => {
         monthsPromise = null;
       });
     return monthsPromise;

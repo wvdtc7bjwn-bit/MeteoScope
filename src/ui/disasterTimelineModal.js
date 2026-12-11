@@ -23,8 +23,10 @@ export function setupDisasterTimelineModal() {
 
   button.addEventListener("click", openDisasterTimelineModal);
   modal.addEventListener("click", handleModalClick);
-  modal.addEventListener("input", renderDisasterTimeline);
-  modal.addEventListener("change", renderDisasterTimeline);
+  modal.querySelector("#disaster-timeline-search")?.addEventListener("input", renderDisasterTimeline);
+  modal.querySelectorAll(".disaster-timeline-selects select").forEach((select) => {
+    select.addEventListener("change", renderDisasterTimeline);
+  });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !modal.hidden) closeDisasterTimelineModal();
   });
@@ -65,14 +67,29 @@ function handleModalClick(event) {
     return;
   }
 
+  const modal = event.currentTarget;
+  if (event.target.closest("[data-disaster-timeline-reset]")) {
+    const search = modal.querySelector("#disaster-timeline-search");
+    search.value = "";
+    modal.querySelector("#disaster-timeline-era").value = "all";
+    modal.querySelector("#disaster-timeline-order").value = "desc";
+    selectTimelineCategory(modal, "all");
+    renderDisasterTimeline();
+    search.focus({ preventScroll: true });
+    return;
+  }
   const categoryButton = event.target.closest("[data-disaster-timeline-category]");
   if (!categoryButton) return;
-  document.querySelectorAll("[data-disaster-timeline-category]").forEach((button) => {
-    const selected = button === categoryButton;
+  selectTimelineCategory(modal, categoryButton.dataset.disasterTimelineCategory);
+  renderDisasterTimeline();
+}
+
+function selectTimelineCategory(modal, category) {
+  modal.querySelectorAll("[data-disaster-timeline-category]").forEach((button) => {
+    const selected = button.dataset.disasterTimelineCategory === category;
     button.classList.toggle("is-active", selected);
     button.setAttribute("aria-pressed", String(selected));
   });
-  renderDisasterTimeline();
 }
 
 export function buildDisasterTimelineMarkup(events) {
@@ -81,13 +98,22 @@ export function buildDisasterTimelineMarkup(events) {
       <div class="disaster-timeline-empty" role="status">
         <strong>該当する災害がありません</strong>
         <p>分類、年代、検索語を変更してください。</p>
+        <button class="disaster-timeline-reset" type="button" data-disaster-timeline-reset>絞り込みを解除</button>
       </div>
     `;
   }
 
-  return `
+  const yearGroups = new Map();
+  for (const item of events) {
+    const year = item.occurredOn.slice(0, 4);
+    if (!yearGroups.has(year)) yearGroups.set(year, []);
+    yearGroups.get(year).push(item);
+  }
+  return [...yearGroups].map(([year, items]) => `
+    <section class="disaster-timeline-year">
+    <h3><time datetime="${escapeHtml(year)}">${escapeHtml(year)}</time></h3>
     <ol class="disaster-timeline-list">
-      ${events.map((item) => `
+      ${items.map((item) => `
         <li class="disaster-timeline-item is-${escapeHtml(item.category)}">
           <div class="disaster-timeline-marker" aria-hidden="true"></div>
           <article class="disaster-timeline-card">
@@ -95,7 +121,7 @@ export function buildDisasterTimelineMarkup(events) {
               <time datetime="${escapeHtml(item.occurredOn)}">${escapeHtml(formatDisasterTimelineDate(item))}</time>
               <span class="disaster-timeline-category">${escapeHtml(CATEGORY_LABELS[item.category] || item.category)}</span>
             </div>
-            <h3>${escapeHtml(item.title)}</h3>
+            <h4>${escapeHtml(item.title)}</h4>
             <p class="disaster-timeline-region">${escapeHtml(item.region)}</p>
             <p class="disaster-timeline-summary">${escapeHtml(item.summary)}</p>
             <a class="disaster-timeline-source" href="${escapeHtml(item.source.url)}" target="_blank" rel="noopener noreferrer">
@@ -105,7 +131,8 @@ export function buildDisasterTimelineMarkup(events) {
         </li>
       `).join("")}
     </ol>
-  `;
+    </section>
+  `).join("");
 }
 
 export function renderDisasterTimeline() {
@@ -126,5 +153,7 @@ export function renderDisasterTimeline() {
   });
 
   if (count) count.textContent = `${events.length}件`;
+  const reset = modal.querySelector(".disaster-timeline-filter-heading [data-disaster-timeline-reset]");
+  if (reset) reset.hidden = activeCategory === "all" && era === "all" && direction === "desc" && !query.trim();
   results.innerHTML = buildDisasterTimelineMarkup(events);
 }

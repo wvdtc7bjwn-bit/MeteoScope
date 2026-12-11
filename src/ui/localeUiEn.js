@@ -209,6 +209,7 @@ AMeDASの配色|AMeDAS colors
 震度の配色|Seismic intensity colors
 長周期地震動階級の配色|Long-period ground-motion colors
 気温の配色例|Temperature color preview
+気温データなし|Temperature data unavailable
 震度の配色例|Seismic intensity color preview
 長周期地震動階級の配色例|Long-period ground-motion color preview
 地震の震度|Seismic intensity
@@ -475,17 +476,23 @@ Cloudflare FreeのAI枠|Cloudflare Free AI allowance
 有効（EA限定）|Enabled (early access only)
 JVDNの火山ページを開く|Open the JVDN volcano page
 気象庁の火山ページを開く|Open the JMA volcano page
-この気圧面の資料はありません。|No charts available for this pressure level.
 過去の高層天気図を探す|Find archived upper-air charts
 該当する市区町村が見つかりません。|No matching municipalities.
 各地の震度（市区町村）|Local intensities (municipalities)
 気圧面|Pressure level
 気温グラフの凡例|Temperature chart legend
 気温ランキング種別|Temperature ranking type
-気象庁の資料を開きます。日時を指定するか、下の実況・予報から選んでください。|Open JMA charts. Select a date and time, or choose an analysis or forecast below.
-気象庁の数値予報天気図一覧を開く|Open JMA numerical forecast chart index
+天気図の種類|Chart type
+最新の実況|Latest analysis
+保存用|Archive
+アジアの高層実況図|Upper-air analysis for Asia
+直近24時間の実況図を観測時刻で選べます。|Choose an observation time from the last 24 hours of analysis charts.
+その他の実況図|More analysis charts
+気象庁の高層天気図一覧|JMA upper-air chart index
+気象庁の数値予報天気図一覧|JMA forecast chart index
+画像を開く|Open image
+観測時刻|Observation time
 気象庁の保存用天気図一覧（さらに古い資料の案内）↗|JMA archived chart index (including older records) ↗
-掲載内容・更新時刻を公式ページで確認|Check content and update times on the official page
 警報・注意報データを取得できませんでした。|Could not retrieve warnings and advisories.
 警報、危険度、河川、地震などを現在地に合わせて整理します。|Warnings, risk levels, river conditions and earthquakes relevant to your location.
 現在の大気の状態|Current atmospheric conditions
@@ -503,7 +510,8 @@ JVDNの火山ページを開く|Open the JVDN volcano page
 現在地取得中|Getting location
 現在地周辺|Near your location
 公開月を読み込めませんでした。気象庁の一覧から確認してください。|Could not load available months. Check JMA's index.
-公開済みの保存用天気図から選択できます。|Choose from published archive charts.
+気象庁は保存用天気図を3か月後の月末ごろに公開します。|JMA publishes archived charts near the end of the month, three months later.
+公開済みの年月|Available archive months
 高層の気温・風・湿数など|Upper-air temperature, wind and dew-point depression
 高層断面図（東経140度）|Upper-air cross-section (140°E)
 今日の最低海面気圧ランキングを取得できません|Today's minimum sea-level pressure ranking is unavailable
@@ -515,7 +523,7 @@ JVDNの火山ページを開く|Open the JVDN volcano page
 最小積雪深|Minimum snow depth
 最大積雪深|Maximum snow depth
 最小風速|Minimum wind speed
-資料を読み込めませんでした。気象庁の一覧から確認してください。|Could not load charts. Check JMA's index.
+資料を読み込めませんでした。|Could not load charts.
 時刻|Time
 取得できた台風・熱帯低気圧をここに表示します。|Available typhoons and tropical depressions appear here.
 週間アンサンブル・支援図|Weekly ensemble and guidance charts
@@ -546,7 +554,6 @@ JVDNの火山ページを開く|Open the JVDN volcano page
 年月|Year and month
 発表中の早期注意情報はありません|No early warning outlook is currently in effect
 風速ランキング種別|Wind ranking type
-保存用天気図の公開月を読み込みます。|Load the available archive months.
 保存用天気図の公開月を読み込んでいます…|Loading available archive months…
 秋田駒ケ岳|Akita-Komagatake
 北海道駒ケ岳|Hokkaido-Komagatake
@@ -713,6 +720,8 @@ P2P地震情報 ↗|P2P Quake ↗
 出典：USGS。確認済みの解析。|Source: USGS. Reviewed analysis.
 出典：USGS。確認状態未確定の解析。|Source: USGS. Review status not confirmed.
 基礎|Foundation
+難易度|Difficulty
+この難易度で始める|Start quiz
 発展|Advanced
 大学導入レベルの大気・地球物理|Introductory university atmospheric and geophysical science
 学部基礎の総観気象・宇宙天気|Undergraduate synoptic meteorology and space weather
@@ -872,6 +881,9 @@ GFS地点モデルを読み込んでいます|Loading GFS point model
 初期時刻を確認中|Checking initialization time
 日本周辺の地点選択地図|Location selector near Japan
 GFS地点選択用の日本周辺地図|GFS location selector near Japan
+エマグラムの表示切替|Emagram data source
+全体表示|Reset map view
+地点を拡大|Zoom to selection
 風の層選択|Select wind layer
 風の鉛直変化（hodograph）|Wind profile (hodograph)
 風データなし|No wind data
@@ -907,7 +919,7 @@ GFSの格子点予報に基づく目安です。地点の実況・警報の判�
 気象庁の高層観測データに接続できませんでした。時間をおいて再度お試しください。|Could not connect to JMA upper-air observations. Try again later.
 NOAA GFSの地点モデルデータに接続できませんでした。時間をおいて再度お試しください。|Could not connect to NOAA GFS point-model data. Try again later.
 エマグラムは試験提供中です。管理者に許可されたMeteoScopeアカウントでログインすると利用できます。|The emagram is an experimental feature. Sign in with a MeteoScope account authorized by the administrator.
-タップで地点を選択します。ドラッグ・ピンチ・ダブルタップで、メイン地図と同じように操作できます。最寄りのGFS 0.25°格子を使用します。|Tap to choose a point. Drag, pinch or double-tap as on the main map. Uses the nearest GFS 0.25° grid point.
+地図をタップして地点を選択。最寄りのGFS 0.25°格子を表示します。|Tap the map to view the nearest GFS 0.25° grid point.
 例：850 hPaの湿潤層と南西風の強まりに注目|Example: Note the moist layer at 850 hPa and strengthening southwesterly winds
 U 東向き|U eastward
 −U 西向き|−U westward
@@ -1196,6 +1208,13 @@ Wolfx再接続中|Reconnecting to Wolfx
 過去の気象災害を開く|Open past weather disasters
 過去の災害事例を閉じる|Close past disaster cases
 災害事例を検索|Search disaster cases
+詳しい特徴|More characteristics
+雲の形や高度を、写真と特徴から調べられます。雲の見た目だけでは天気や危険度を断定できません。|Use photos and features to identify clouds by shape and height. Cloud appearance alone cannot determine weather or risk.
+一致する雲や分類がありません。|No matching clouds or categories.
+地震・津波、火山、風水害、雪害の主な記録をたどれます。|Browse a selection of major earthquakes, tsunamis, volcanic events, floods, storms, and snow disasters.
+絞り込みを解除|Reset filters
+気象庁の公開事例から、当時の防災気象情報を確認できます。|Review the weather and disaster information JMA issued for selected cases.
+再現する時刻（日本時間）|Time to review (JST)
 災害名・年を検索|Search disasters or years
 地震・津波|Earthquakes & tsunami
 風水害|Storms & floods

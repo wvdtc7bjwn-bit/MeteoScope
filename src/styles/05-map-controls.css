@@ -1790,7 +1790,7 @@ html[data-theme="light"] #kyoshin-layer-status[data-state="stale"] { color: #865
   height: 58px;
   border: 1px solid #586980;
   border-radius: 16px;
-  color: #d6edff;
+  color: #fff;
   background: #29374c;
   transition: transform 140ms ease;
 }
@@ -1808,9 +1808,8 @@ html[data-theme="light"] #kyoshin-layer-status[data-state="stale"] { color: #865
 .map-utility-actions .disaster-map-open-button:focus-visible { outline: 2px solid #83c9ed; outline-offset: -1px; }
 .map-utility-actions .disaster-map-open-button:disabled { opacity: .55; }
 html[data-theme="light"] .map-utility-app-icon {
-  border-color: #a9bbcd;
-  color: #244966;
-  background: #e7eff7;
+  border-color: #677b8e;
+  background: #4a5e72;
 }
 html[data-theme="light"] .map-utility-label {
   color: #20364a;

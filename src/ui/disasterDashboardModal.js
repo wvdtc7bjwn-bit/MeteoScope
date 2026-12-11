@@ -46,7 +46,7 @@ const COPY = {
     noEarthquake: "現在地で震度を観測した直近の地震はありません",
     noVolcano: "現在地に関連する発表はありません",
     unavailable: "取得できません",
-    notLocated: "現在地を取得すると、この地域の防災情報をまとめて表示します。",
+    notLocated: "現在地が未取得です",
     latestNationwide: "全国の直近",
     observedHere: "現在地で観測",
     land: "土砂災害",
@@ -75,6 +75,7 @@ const COPY = {
     refreshFailed: "一部の情報を更新できませんでした。取得済みの情報を表示しています。",
     overview: "現在の状況",
     summaryClear: "現在地で、発表中の重要な防災情報は確認されていません",
+    summaryPartial: "取得できた情報を表示しています",
     summaryAttention: "確認が必要な情報があります",
     summaryCritical: "危険度の高い情報があります",
     activeCount: "発表・危険度",
@@ -108,7 +109,7 @@ const COPY = {
     noEarthquake: "No recent earthquake intensity was observed here",
     noVolcano: "No bulletin is related to this location",
     unavailable: "Unavailable",
-    notLocated: "Get your current location to see a local hazard summary.",
+    notLocated: "Current location unavailable",
     latestNationwide: "Latest nationwide",
     observedHere: "Observed here",
     land: "Landslide",
@@ -137,6 +138,7 @@ const COPY = {
     refreshFailed: "Some sources could not be refreshed. Available information is shown.",
     overview: "Current status",
     summaryClear: "No significant active hazard information was found for this location",
+    summaryPartial: "Showing the information available so far",
     summaryAttention: "There is information that needs your attention",
     summaryCritical: "High-risk information is active",
     activeCount: "Active items",
@@ -198,6 +200,7 @@ export async function openDisasterDashboardModal() {
   document.body.classList.add("modal-open");
   document.getElementById("disaster-dashboard-button")?.setAttribute("aria-expanded", "true");
   updateStaticCopy();
+  modal.querySelector("button[data-disaster-dashboard-close]")?.focus({ preventScroll: true });
   await refreshDisasterDashboard();
 }
 
@@ -412,9 +415,10 @@ export function buildDisasterDashboardMarkup(model) {
     `;
   }
 
+  const section = (title, tab, body) => renderSection({ title, tab, body, details: copy.details });
   return `
     <div class="disaster-dashboard-location-bar">
-      <div>
+      <div class="disaster-dashboard-location-name">
         <span>${escapeHtml(copy.currentLocation)}</span>
         <strong>${escapeHtml(model.locationName)}</strong>
       </div>
@@ -431,18 +435,18 @@ export function buildDisasterDashboardMarkup(model) {
         title: copy.weatherHazards,
         className: "is-weather",
         body: [
-          renderSection({ title: copy.warnings, tab: "warnings", body: renderWarnings(model) }),
-          renderSection({ title: copy.early, tab: "warnings", body: renderEarlyWarnings(model) }),
-          renderSection({ title: copy.risk, tab: "warnings", body: renderKikikuru(model) }),
-          renderSection({ title: copy.river, tab: "warnings", body: renderRiver(model) })
+          section(copy.warnings, "warnings", renderWarnings(model)),
+          section(copy.early, "warnings", renderEarlyWarnings(model)),
+          section(copy.risk, "warnings", renderKikikuru(model)),
+          section(copy.river, "warnings", renderRiver(model))
         ].join("")
       })}
       ${renderGroup({
         title: copy.earthHazards,
         className: "is-earth",
         body: [
-          renderSection({ title: copy.earthquake, tab: "earthquake", body: renderEarthquake(model) }),
-          renderSection({ title: copy.volcano, tab: "earthquake", body: renderVolcano(model) })
+          section(copy.earthquake, "earthquake", renderEarthquake(model)),
+          section(copy.volcano, "earthquake", renderVolcano(model))
         ].join("")
       })}
     </div>
@@ -450,8 +454,8 @@ export function buildDisasterDashboardMarkup(model) {
       title: copy.liveConditions,
       className: "is-observations",
       body: [
-        renderSection({ title: copy.observations, tab: "radar", body: renderRadarObservations(model) }),
-        renderSection({ title: copy.amedas, tab: "amedas", body: renderAmedasObservation(model) })
+        section(copy.observations, "radar", renderRadarObservations(model)),
+        section(copy.amedas, "amedas", renderAmedasObservation(model))
       ].join("")
     })}
   `;
@@ -463,13 +467,11 @@ function renderOverview(model) {
     ? copy.summaryCritical
     : overview.tone === "attention"
       ? copy.summaryAttention
-      : copy.summaryClear;
+      : (model.partialFailure ? copy.summaryPartial : copy.summaryClear);
   return `
     <section class="disaster-dashboard-overview is-${overview.tone}" aria-labelledby="disaster-dashboard-overview-heading">
-      <div>
-        <h3 id="disaster-dashboard-overview-heading">${escapeHtml(copy.overview)}</h3>
-        <p>${escapeHtml(summary)}</p>
-      </div>
+      <h3 id="disaster-dashboard-overview-heading">${escapeHtml(copy.overview)}</h3>
+      <p>${escapeHtml(summary)}</p>
       <dl>
         <dt>${escapeHtml(copy.activeCount)}</dt>
         <dd>${overview.activeRiskCount}</dd>
@@ -487,14 +489,13 @@ function renderGroup({ title, body, className = "" }) {
   `;
 }
 
-function renderSection({ title, tab, body }) {
-  const copy = COPY[getCurrentLanguage()] ?? COPY.ja;
+function renderSection({ title, tab, body, details }) {
   return `
     <section class="disaster-dashboard-section">
-      <header>
-        <h4>${escapeHtml(title)}</h4>
-        <button type="button" data-disaster-dashboard-tab="${escapeHtml(tab)}" aria-label="${escapeHtml(title)}: ${escapeHtml(copy.details)}"><span>${escapeHtml(copy.details)}</span></button>
-      </header>
+      <h4><button type="button" data-disaster-dashboard-tab="${escapeHtml(tab)}">
+        <span>${escapeHtml(title)}</span>
+        <span class="disaster-dashboard-section-action">${escapeHtml(details)}</span>
+      </button></h4>
       <div class="disaster-dashboard-section-body">${body}</div>
     </section>
   `;

@@ -238,12 +238,11 @@ function renderDay(day, index, language, threeHourlyForecasts, precipitationInte
   const sourceWeatherLabel = day.weather || getJmaWeeklyWeatherLabel(day.weatherCode) || "天気未取得";
   const weatherLabel = localizeText(sourceWeatherLabel, language);
   const dateLabel = formatWeeklyWeatherDateLabel(day.date, language);
-  const temperatureUnavailableLabel = localizeText("気温未発表", language);
-  const temperatureUnavailableText = language === "en" ? "N/A" : temperatureUnavailableLabel;
+  const temperatureUnavailableLabel = localizeText("気温データなし", language);
   const highLabel = localizeText("最高", language);
   const lowLabel = localizeText("最低", language);
   const temperature = day.maxTemperature === null && day.minTemperature === null
-    ? `<span class="weekly-weather-temperature-empty" aria-label="${escapeHtml(temperatureUnavailableLabel)}">${escapeHtml(temperatureUnavailableText)}</span>`
+    ? `<span class="weekly-weather-temperature-empty" aria-label="${escapeHtml(temperatureUnavailableLabel)}">${formatTemperature(null)}</span>`
     : `
       <span class="weekly-weather-temperature-item is-high">
         <small>${escapeHtml(highLabel)}</small>

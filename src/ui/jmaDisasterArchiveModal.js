@@ -6,6 +6,10 @@ let initialized = false;
 let archivePromise = null;
 let archiveCases = null;
 let previouslyFocused = null;
+const archiveTimeFormatter = new Intl.DateTimeFormat("ja-JP", {
+  month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+  hourCycle: "h23", timeZone: "Asia/Tokyo"
+});
 
 export function getJmaDisasterArchiveEndpoint(hostname = globalThis.location?.hostname ?? "") {
   return hostname.endsWith(".github.io")
@@ -76,8 +80,9 @@ async function loadJmaDisasterArchiveCases() {
       return response.text();
     })
     .then((markup) => {
-      archiveCases = parseJmaDisasterArchive(markup);
-      if (!archiveCases.length) throw new Error("JMA archive list was empty");
+      const cases = parseJmaDisasterArchive(markup);
+      if (!cases.length) throw new Error("JMA archive list was empty");
+      archiveCases = cases;
       renderArchiveCases();
     })
     .catch((error) => {
@@ -107,14 +112,29 @@ function renderArchiveCases() {
   const count = document.getElementById("jma-disaster-archive-count");
   const status = document.getElementById("jma-disaster-archive-status");
   if (!modal || !results || !archiveCases) return;
-  const query = modal.querySelector("#jma-disaster-archive-search")?.value?.trim().toLocaleLowerCase("ja") ?? "";
+  const query = modal.querySelector("#jma-disaster-archive-search")?.value ?? "";
+  const words = normalizeArchiveSearch(query).trim().split(/\s+/u).filter(Boolean);
   const filteredCases = archiveCases
     .map((item, index) => ({ ...item, index }))
-    .filter((item) => !query || `${item.title} ${localizeText(item.title, "en")}`.toLocaleLowerCase("ja").includes(query));
+    .filter((item) => {
+      const searchable = normalizeArchiveSearch(`${item.title} ${localizeText(item.title, "en")}`);
+      return words.every((word) => searchable.includes(word));
+    });
 
   results.innerHTML = buildJmaDisasterArchiveMarkup(filteredCases);
-  if (count) count.textContent = `${filteredCases.length} / ${archiveCases.length}件`;
-  setStatus(status, "ready", "気象庁が公開する選定事例です。各事例の時刻を選ぶと、当時の情報ページが別タブで開きます。");
+  if (count) count.textContent = words.length ? `${filteredCases.length} / ${archiveCases.length}件` : `${archiveCases.length}件`;
+  setStatus(status, "ready", "");
+}
+
+function normalizeArchiveSearch(text) {
+  return text.normalize("NFKC").toLocaleLowerCase("ja");
+}
+
+function formatArchiveTime(link) {
+  const time = link.url.match(/&current=(\d{4})(\d{2})(\d{2})(\d{2})&/u);
+  if (!time) return link.label;
+  const [, year, month, day, hour] = time.map(Number);
+  return archiveTimeFormatter.format(Date.UTC(year, month - 1, day, hour));
 }
 
 export function buildJmaDisasterArchiveMarkup(items) {
@@ -125,18 +145,21 @@ export function buildJmaDisasterArchiveMarkup(items) {
     <ol class="jma-disaster-archive-list">
       ${items.map((item) => {
         const firstLink = item.links[0];
+        const match = item.title.match(/^(.+?)の事例\s*[（(](.+)[）)]$/u);
+        const title = match?.[2] ?? item.title;
+        const period = match?.[1].replace(/^(?:令和|平成|昭和|大正|明治)[元\d]+年\s*[(（](\d{4}年)[)）]\s*/u, "$1 ");
         return `
           <li class="jma-disaster-archive-item">
-            <details class="jma-disaster-archive-card">
+            <details class="jma-disaster-archive-card" name="jma-disaster-archive-cases">
               <summary>
-                <span>${escapeHtml(item.title)}</span>
-                <small>${item.links.length}時点</small>
+                <strong>${escapeHtml(title)}</strong>
+                <small>${period ? `<span>${escapeHtml(period)}</span>` : ""}<span>${item.links.length}時点</span></small>
               </summary>
               <div class="jma-disaster-archive-controls">
                 <label>
-                  <span>再現する時刻</span>
-                  <select data-jma-archive-case="${item.index}" aria-label="${escapeHtml(item.title)}の再現時刻">
-                    ${item.links.map((link, index) => `<option value="${index}"${index === 0 ? " selected" : ""}>${escapeHtml(link.label)}</option>`).join("")}
+                  <span>再現する時刻（日本時間）</span>
+                  <select data-jma-archive-case="${item.index}">
+                    ${item.links.map((link, index) => `<option value="${index}">${escapeHtml(formatArchiveTime(link))}</option>`).join("")}
                   </select>
                 </label>
                 <a class="jma-disaster-archive-open" href="${escapeHtml(firstLink.url)}" target="_blank" rel="noopener noreferrer" data-jma-archive-open>
@@ -158,6 +181,7 @@ function setStatus(status, state, message) {
   status.hidden = state === "ready";
   const retry = document.getElementById("jma-disaster-archive-retry");
   if (retry) retry.hidden = state !== "error";
+  if (retry?.parentElement) retry.parentElement.hidden = state !== "error";
   const externalLink = document.getElementById("jma-disaster-archive-official-link");
   if (externalLink) externalLink.hidden = state !== "error";
 }

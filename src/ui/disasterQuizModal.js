@@ -32,6 +32,7 @@ export function setupDisasterQuizModal() {
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeModal();
   });
+  createDifficultyButtons();
   renderDifficultySelection();
   void refreshAccountState();
 }
@@ -45,8 +46,12 @@ function handleModalClick(event) {
   if (event.target.closest("[data-disaster-quiz-close]")) return closeModal();
   const difficultyButton = event.target.closest("[data-quiz-difficulty]");
   if (difficultyButton instanceof HTMLButtonElement) {
-    selectedDifficulty = difficultyButton.dataset.quizDifficulty || "beginner";
-    return renderDifficultySelection();
+    const difficulty = difficultyButton.dataset.quizDifficulty;
+    if (difficulty !== selectedDifficulty) {
+      selectedDifficulty = difficulty;
+      renderDifficultySelection();
+    }
+    return;
   }
   const authModeButton = event.target.closest("[data-quiz-auth-mode]");
   if (authModeButton instanceof HTMLButtonElement) {
@@ -80,8 +85,7 @@ function closeModal() {
   document.getElementById("disaster-quiz-button")?.focus();
 }
 
-function renderDifficultySelection() {
-  showView("quiz-start-view");
+function createDifficultyButtons() {
   const container = document.getElementById("quiz-difficulty-options");
   if (!container) return;
   container.replaceChildren(...DISASTER_QUIZ_DIFFICULTIES.map((difficulty) => {
@@ -89,16 +93,19 @@ function renderDifficultySelection() {
     button.type = "button";
     button.className = "disaster-quiz-difficulty";
     button.dataset.quizDifficulty = difficulty.id;
-    button.setAttribute("aria-pressed", String(selectedDifficulty === difficulty.id));
-    const title = document.createElement("strong");
-    title.textContent = difficulty.label;
-    const description = document.createElement("span");
-    description.textContent = difficulty.description;
-    button.append(title, description);
+    button.textContent = difficulty.label;
     return button;
   }));
+}
+
+function renderDifficultySelection() {
+  showView("quiz-start-view");
+  document.querySelectorAll("#quiz-difficulty-options button").forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.quizDifficulty === selectedDifficulty));
+  });
   const selected = DISASTER_QUIZ_DIFFICULTIES.find((item) => item.id === selectedDifficulty);
-  setText("quiz-leaderboard-difficulty", `${selected?.label ?? "初級"}・本日`);
+  setText("quiz-difficulty-description", selected.description);
+  setText("quiz-leaderboard-difficulty", `${selected.label}・本日`);
   void refreshLeaderboard();
 }
 

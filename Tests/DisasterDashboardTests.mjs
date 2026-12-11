@@ -190,6 +190,15 @@ const critical = buildDisasterDashboardViewModel({
   }
 }, "ja");
 assert.equal(critical.overview.tone, "critical");
+assert.match(buildDisasterDashboardMarkup(critical), /disaster-dashboard-overview is-critical/);
+
+const partial = buildDisasterDashboardViewModel({
+  currentLocation: { status: "found", areaCode },
+  partialFailure: true
+}, "ja");
+const partialMarkup = buildDisasterDashboardMarkup(partial);
+assert.match(partialMarkup, /取得できた情報を表示しています/u);
+assert.doesNotMatch(partialMarkup, /重要な防災情報は確認されていません/u);
 
 const loadingMarkup = buildModalLoadingState({
   title: "情報を読み込み中",
