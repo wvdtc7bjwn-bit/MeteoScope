@@ -1512,7 +1512,7 @@
     justify-self: center;
     text-align: center;
     font-size: 22px;
-    font-weight: 950;
+    font-weight: 700;
     line-height: 1.05;
   }
 
@@ -1530,7 +1530,7 @@
   }
 
   .is-event-summary > .mobile-dock-earthquake-intensity:is(.is-dark-text, .is-bright-text) small {
-    font-size: 8px;
+    font-size: 8.5px;
   }
 
   .is-event-summary .mobile-dock-earthquake-facts .earthquake-tsunami-status:is(.level-unknown, .level-unavailable) {
