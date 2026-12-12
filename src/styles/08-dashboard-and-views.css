@@ -931,10 +931,10 @@ html[data-theme="light"] .weather-time-labels span {
 }
 
 html[data-theme="light"] .weather-time-labels span.is-current {
-  border-color: #0788bd;
-  color: #064e72;
-  background: rgba(62, 174, 220, 0.2);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.72), 0 4px 10px rgba(28, 112, 157, 0.16);
+  border-color: color-mix(in srgb, #63c7ff 72%, transparent);
+  color: #164d67;
+  background: color-mix(in srgb, #63c7ff 10%, transparent);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.72), 0 2px 6px rgba(28, 83, 112, 0.12);
 }
 
 html[data-theme="light"] .weather-time-ticks span {
@@ -946,9 +946,9 @@ html[data-theme="light"] .weather-time-ticks span.major {
 }
 
 html[data-theme="light"] .weather-time-active-marker {
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  background: #08a9df;
-  box-shadow: 0 4px 12px rgba(6, 108, 154, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: #63c7ff;
+  box-shadow: 0 0 0 1px rgba(35, 79, 102, 0.4), 0 2px 7px rgba(6, 75, 110, 0.22);
 }
 
 html[data-theme="light"] :is(.mobile-dock-volcano-meta, .mobile-dock-volcano-title span, .mobile-dock-volcano-forecast) {
