@@ -230,7 +230,11 @@ assert.deepEqual(getWarningOutlookTimeDisplay({
 assert.match(leftPanelSource, /warning-outlook-date-row/);
 assert.match(leftPanelSource, /indicateDayChange:\s*false/);
 assert.match(styleSource, /\.warning-outlook-date-row th\s*\{[^}]*background:\s*color-mix\(in srgb, var\(--modal-card-solid\) 90%, var\(--modal-foreground\)\)/);
-assert.match(styleSource, /\.warning-outlook-table :is\(\.warning-outlook-type, tbody th\)\s*\{[^}]*position:\s*sticky/);
+assert.match(styleSource, /\.warning-outlook-table :is\(\.warning-outlook-type, tbody th\)\s*\{[^}]*position:\s*sticky[^}]*z-index:\s*2/);
+assert.match(styleSource, /\.warning-outlook-scroll\s*\{[^}]*scrollbar-width:\s*none/);
+assert.match(styleSource, /\.warning-outlook-scroll\s*\{[^}]*background:\s*var\(--modal-card-solid\)/);
+assert.match(styleSource, /\.warning-outlook-scroll::-webkit-scrollbar\s*\{[^}]*display:\s*none/);
+assert.match(styleSource, /\.warning-outlook-table thead th\.warning-outlook-type\s*\{[^}]*inset-inline-start:\s*0[^}]*z-index:\s*3/);
 
 const class10OutlookMap = buildWarningOutlookMap([{
   timeSeries: [{
