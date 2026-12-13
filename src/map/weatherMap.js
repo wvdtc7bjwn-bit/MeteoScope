@@ -187,6 +187,7 @@ const AMEDAS_VALUE_FILTER = ["all",
   ["==", ["get", "markerType"], "amedas"],
   ["has", "amedasValueLabel"]
 ];
+const AMEDAS_OBSERVATION_ELEMENT_INDEX = Object.freeze({ precipitation: 1, wind: 3, snow: 5 });
 const EARTHQUAKE_INTERACTIVE_LAYERS = [EEW_AREA_FILL_LAYER_ID, "sample-circle", ...COASTAL_OBSERVATION_LAYERS, "sample-cross", "earthquake-station-intensity-marker", "sample-volcano-hit", "sample-fill", "sample-tsunami-area-fill", "sample-line", TSUNAMI_COAST_LINE_LAYER_ID];
 // Durations alternate between lit and unlit phases, starting with a long flash.
 const TSUNAMI_COAST_BLINK_DURATIONS_MS = [1200, 320, 260, 320, 260, 1200];
@@ -418,6 +419,7 @@ const MAP_THEME_COLORS = {
     worldCountryLine: "#5e6672",
     municipalityFill: "#3c3d40",
     municipalityLine: "#848a94",
+    mapBoundaryLine: "#292c30",
     riverFloodLine: "#7998ad",
     hypocenterAreaLine: "#f4f7fb",
     weatherIsobar: "rgba(246, 250, 255, 0.78)",
@@ -445,6 +447,7 @@ const MAP_THEME_COLORS = {
     worldCountryLine: "#7f8d9b",
     municipalityFill: "#f8fafc",
     municipalityLine: "#788797",
+    mapBoundaryLine: "#7d8287",
     riverFloodLine: "#6087a0",
     hypocenterAreaLine: "#23354a",
     weatherIsobar: "rgba(48, 66, 85, 0.82)",
@@ -523,6 +526,7 @@ export function createWeatherMap(elementId, options = {}) {
   let terrainLayerOpacity = DEFAULT_TERRAIN_OPACITY;
   let terrainLayerColorMode = "color";
   let terrainCoverage = "auto";
+  let lakeWaterVisible = options.lakesVisible !== false;
   let terrainSyncPending = false;
   let terrainTileLoader = null;
   const tsunamiMotionPreference = window.matchMedia?.("(prefers-reduced-motion: reduce)");
@@ -618,7 +622,7 @@ export function createWeatherMap(elementId, options = {}) {
       pitchWithRotate: false,
       localIdeographFontFamily: '"Noto Sans JP", sans-serif',
       attributionControl: false,
-      style: createBaseStyle(activeTheme)
+      style: createBaseStyle(activeTheme, lakeWaterVisible)
     });
     renderKyoshinFrame = undefined;
     if (pendingKyoshinFrame) setKyoshinFrame(...pendingKyoshinFrame);
@@ -768,6 +772,20 @@ export function createWeatherMap(elementId, options = {}) {
     syncTerrainLayer();
   }
 
+  function setLakeWaterVisible(visible) {
+    lakeWaterVisible = Boolean(visible);
+    if (!map?.isStyleLoaded?.()) {
+      map?.once("idle", syncLakeWaterVisibility);
+      return;
+    }
+    syncLakeWaterVisibility();
+  }
+
+  function syncLakeWaterVisibility() {
+    if (!map?.isStyleLoaded?.() || !map.getLayer("japan-lake-fill")) return;
+    map.setLayoutProperty("japan-lake-fill", "visibility", lakeWaterVisible ? "visible" : "none");
+  }
+
   function syncTerrainLayer() {
     if (!map) return;
     if (!map.isStyleLoaded?.()) {
@@ -796,7 +814,7 @@ export function createWeatherMap(elementId, options = {}) {
     }
     if (map.getLayer("japan-prefecture-line")) {
       const colors = MAP_THEME_COLORS[activeTheme] ?? MAP_THEME_COLORS.dark;
-      Object.entries(getTerrainBoundaryPaint(terrainLayerVisible, activeTheme, colors.municipalityLine)).forEach(([property, value]) => {
+      Object.entries(getTerrainBoundaryPaint(terrainLayerVisible, activeTheme, colors.mapBoundaryLine)).forEach(([property, value]) => {
         map.setPaintProperty("japan-prefecture-line", property, value);
       });
     }
@@ -3564,7 +3582,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   function syncMapInformation() {
     const colors = MAP_THEME_COLORS[activeTheme] ?? MAP_THEME_COLORS.dark;
     informationController.apply(map, customization.information, activeMode,
-      getTerrainBoundaryPaint(terrainLayerVisible, activeTheme, colors.municipalityLine)["line-opacity"]);
+      getTerrainBoundaryPaint(terrainLayerVisible, activeTheme, colors.mapBoundaryLine)["line-opacity"]);
   }
 
   function setCustomization(value) {
@@ -3588,7 +3606,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     return setupMapGlassRefraction(map, surfaces, isEnabled);
   }
 
-  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setKyoshinFrame, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setLakeWaterVisible, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setKyoshinFrame, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
 }
 
 function normalizeTerrainOpacity(value) {
@@ -3893,9 +3911,14 @@ function smoothCameraProgress(progress) {
   return progress ** 2 * (3 - 2 * progress);
 }
 
-function createBaseStyle(theme = "dark") {
+function createBaseStyle(theme = "dark", lakesVisible = true) {
   const colors = MAP_THEME_COLORS[theme] ?? MAP_THEME_COLORS.dark;
   const warningColor = getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status, theme);
+  const getMunicipalityBoundaryPaint = () => ({
+    "line-color": colors.mapBoundaryLine,
+    "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.35, 7, 0.6, 10, 0.9],
+    "line-opacity": ["interpolate", ["linear"], ["zoom"], 4, 0.42, 7, 0.54, 10, 0.66]
+  });
   const style = {
     version: 8,
     sources: {
@@ -4053,63 +4076,15 @@ function createBaseStyle(theme = "dark") {
         source: MUNICIPALITY_SOURCE_ID,
         ...baseMapSourceLayer("municipalities"),
         ...(!VECTOR_BASE_MAP_ENABLED ? { filter: ["!", ["in", ["get", "code"], ["literal", WARNING_GEOMETRY_FIX_CODES]]] } : {}),
-        layout: { visibility: "none" },
-        paint: {
-          "line-color": colors.municipalityLine,
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            4,
-            0.45,
-            7,
-            0.85,
-            10,
-            1.25
-          ],
-          "line-opacity": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            4,
-            0.55,
-            7,
-            0.82,
-            10,
-            0.95
-          ]
-        }
+        layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+        paint: getMunicipalityBoundaryPaint()
       },
       {
         id: MUNICIPALITY_FIX_LINE_LAYER_ID,
         type: "line",
         source: MUNICIPALITY_FIX_SOURCE_ID,
-        layout: { visibility: "none" },
-        paint: {
-          "line-color": colors.municipalityLine,
-          "line-width": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            4,
-            0.45,
-            7,
-            0.85,
-            10,
-            1.25
-          ],
-          "line-opacity": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            4,
-            0.55,
-            7,
-            0.82,
-            10,
-            0.95
-          ]
-        }
+        layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+        paint: getMunicipalityBoundaryPaint()
       },
       {
         id: "japan-prefecture-line",
@@ -4121,7 +4096,7 @@ function createBaseStyle(theme = "dark") {
           "line-cap": "round",
           "line-join": "round"
         },
-        paint: getTerrainBoundaryPaint(false, theme, colors.municipalityLine)
+        paint: getTerrainBoundaryPaint(false, theme, colors.mapBoundaryLine)
       }
     ]
   };
@@ -4136,6 +4111,7 @@ function createBaseStyle(theme = "dark") {
     type: "fill",
     source: VECTOR_BASE_MAP_ENABLED ? MUNICIPALITY_SOURCE_ID : "japan-lakes",
     ...baseMapSourceLayer("lakes"),
+    layout: { visibility: lakesVisible ? "visible" : "none" },
     paint: { "fill-color": colors.background, "fill-antialias": true }
   });
   // Keep layers active while the app-level loading screen hides the map. Visible
@@ -4176,9 +4152,9 @@ function applyMapTheme(map, theme) {
     ["world-country-line", "line-color", colors.worldCountryLine],
     [MUNICIPALITY_FILL_LAYER_ID, "fill-color", colors.municipalityFill],
     [MUNICIPALITY_FIX_FILL_LAYER_ID, "fill-color", colors.municipalityFill],
-    [MUNICIPALITY_LINE_LAYER_ID, "line-color", colors.municipalityLine],
-    [MUNICIPALITY_FIX_LINE_LAYER_ID, "line-color", colors.municipalityLine],
-    ["japan-prefecture-line", "line-color", colors.municipalityLine],
+    [MUNICIPALITY_LINE_LAYER_ID, "line-color", colors.mapBoundaryLine],
+    [MUNICIPALITY_FIX_LINE_LAYER_ID, "line-color", colors.mapBoundaryLine],
+    ["japan-prefecture-line", "line-color", colors.mapBoundaryLine],
     [RIVER_FLOOD_LINE_LAYER_ID, "line-color", buildRiverFloodLineColor(colors.riverFloodLine)],
     [HYPOCENTER_AREA_LINE_LAYER_ID, "line-color", colors.hypocenterAreaLine],
     ["weather-chart-isobar-line", "line-color", colors.weatherIsobar],
@@ -5572,7 +5548,8 @@ function createAmedasFeatureCollection(data = {}) {
   if (!Array.isArray(points)) return EMPTY_GEOJSON;
 
   const metricId = data.activeMetric ?? "temperature";
-  const cacheKey = `${metricId}|${data.precipitationPeriod ?? ""}|${data.latestTime ?? ""}|${getObservationColorScheme("amedas")}`;
+  const zeroVisibilityKey = data.amedasZeroValuesVisible ? 1 : 0;
+  const cacheKey = `${metricId}|${data.precipitationPeriod ?? ""}|${data.latestTime ?? ""}|${zeroVisibilityKey}|${getObservationColorScheme("amedas")}`;
   let collections = amedasFeatureCollectionCache.get(points);
   const cached = collections?.get(cacheKey);
   if (cached) return cached;
@@ -5596,15 +5573,21 @@ function setGeoJsonSourceData(source, data) {
 function createAmedasFeatures(data) {
   const metric = AMEDAS_METRICS.find((item) => item.id === data?.activeMetric) ?? AMEDAS_METRICS[0];
   const usesBars = supportsAmedasObservationBars(metric.id);
+  const showZero = data?.amedasZeroValuesVisible === true;
   return (data?.points ?? []).flatMap((point) => {
     const value = point.values?.[metric.id];
-    if (!Number.isFinite(value)) return [];
-    if (metric.id === "precipitation" && value < 0.1) return [];
-    if (metric.id === "snow" && value < 1) return [];
-    if (metric.id === "wind" && !Number.isFinite(point.windDirection)) return [];
-    const color = getAmedasColor(metric.id, value, data?.precipitationPeriod);
-    const isWind = metric.id === "wind";
-    const valueLabel = formatAmedasValue(value);
+    const hasValue = Number.isFinite(value);
+    const showUnavailable = !hasValue && hasAmedasObservationElement(point, metric.id);
+    if (!hasValue && !showUnavailable) return [];
+    if (hasValue && metric.id === "precipitation" && value < 0.1 && !(value === 0 && showZero)) return [];
+    if (hasValue && metric.id === "snow" && value < 1 && !(value === 0 && showZero)) return [];
+    if (metric.id === "wind" && value === 0 && !showZero) return [];
+    if (metric.id === "wind" && hasValue && value > 0 && !Number.isFinite(point.windDirection)) return [];
+    const color = !hasValue || value === 0
+      ? "#565b62"
+      : getAmedasColor(metric.id, value, data?.precipitationPeriod);
+    const isWindArrow = metric.id === "wind" && hasValue && value > 0;
+    const valueLabel = hasValue ? formatAmedasValue(value) : "—";
     const textColor = getAmedasTextColor(color);
     const stationName = getCurrentLanguage() === "en" ? (point.nameEn || localizeText(point.name)) : point.name;
 
@@ -5613,24 +5596,31 @@ function createAmedasFeatures(data) {
       geometry: { type: "Point", coordinates: point.coordinates },
       properties: {
         color,
-        markerType: isWind ? "wind" : "amedas",
-        markerScaleMode: isWind ? "fixed" : "amedas-zoom",
-        rotation: isWind ? getWindArrowRotation(point.windDirection) : 0,
-        radius: getAmedasRadius(metric.id, value),
+        markerType: isWindArrow ? "wind" : "amedas",
+        markerScaleMode: isWindArrow ? "fixed" : "amedas-zoom",
+        rotation: isWindArrow ? getWindArrowRotation(point.windDirection) : 0,
+        radius: metric.id === "wind" && (!hasValue || value === 0) ? 8.5 : getAmedasRadius(metric.id, value),
         strokeWidth: 0,
         sortKey: getAmedasSortKey(metric.id, value),
         stationId: point.id,
-        label: isWind
+        label: isWindArrow
           ? `${stationName} ${formatAmedasValue(value)}${metric.unit}`
           : stationName,
-        amedasValueLabel: isWind ? "" : valueLabel,
-        amedasMarkerImage: isWind ? "" : getAmedasValueMarkerId(valueLabel, color, textColor),
+        amedasValueLabel: isWindArrow ? "" : valueLabel,
+        amedasMarkerImage: isWindArrow ? "" : getAmedasValueMarkerId(valueLabel, color, textColor),
         amedasTextColor: textColor,
         ...(usesBars ? { amedasBarValue: value, amedasBarUnit: metric.unit } : {}),
         popup: buildAmedasPopup(point, metric, value, data?.latestTime)
       }
     }];
   });
+}
+
+function hasAmedasObservationElement(point, metricId) {
+  const elementIndex = AMEDAS_OBSERVATION_ELEMENT_INDEX[metricId];
+  if (elementIndex === undefined) return false;
+  const elementCode = point?.elements?.[elementIndex];
+  return typeof elementCode === "string" && elementCode !== "0";
 }
 
 function getAmedasSortKey(metricId, value) {
@@ -6379,7 +6369,8 @@ function buildAmedasPopup(point, metric, value, latestTime) {
     ? `<br>風向: ${getWindDirectionLabel(point.windDirection)}から`
     : "";
   const metricLabel = metric.id === "pressure" ? "海面気圧" : metric.label;
-  return `${escapePopup(point.name)}<br>${metricLabel}: ${formatAmedasValue(value)} ${metric.unit}${windDirection}<br>アメダス最新時刻: ${latestTime ?? "未取得"}`;
+  const valueLabel = Number.isFinite(value) ? `${formatAmedasValue(value)} ${metric.unit}` : "—";
+  return `${escapePopup(point.name)}<br>${metricLabel}: ${valueLabel}${windDirection}<br>アメダス最新時刻: ${latestTime ?? "未取得"}`;
 }
 
 function getAmedasColor(metricId, value, precipitationPeriodId) {

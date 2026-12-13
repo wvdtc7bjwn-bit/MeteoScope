@@ -158,6 +158,21 @@ export function setupSettingsModal(options = {}) {
       return;
     }
 
+    if (event.target.closest("[data-settings-lake-water-toggle]")) {
+      const state = settingsOptions.getState?.() ?? {};
+      settingsOptions.onLakeWaterVisibilityChange?.(state.lakeWaterVisible === false);
+      renderSettingsTerrain();
+      return;
+    }
+
+    const amedasZeroToggle = event.target.closest("[data-settings-amedas-zero]");
+    if (amedasZeroToggle) {
+      const state = settingsOptions.getState?.() ?? {};
+      settingsOptions.onAmedasZeroVisibilityChange?.(state.amedasZeroValuesVisible !== true);
+      renderSettingsAmedasZeroVisibility();
+      return;
+    }
+
     if (event.target.closest("[data-settings-early-access-refresh]")) {
       void settingsOptions.onRefreshEarlyAccess?.();
       return;
@@ -311,6 +326,7 @@ export function refreshSettingsModalView() {
   renderSettingsTerrain();
   renderSettingsObservationColors();
   renderSettingsAmedasChart();
+  renderSettingsAmedasZeroVisibility();
   renderSettingsLanguage();
   renderSettingsEarlyAccess();
   void renderSettingsAccount();
@@ -336,6 +352,7 @@ export function openSettingsModal(groupSelector) {
   renderSettingsTerrain();
   renderSettingsObservationColors();
   renderSettingsAmedasChart();
+  renderSettingsAmedasZeroVisibility();
   renderSettingsLanguage();
   renderSettingsEarlyAccess();
   void renderSettingsAccount();
@@ -524,6 +541,15 @@ function renderSettingsAmedasChart() {
   });
 }
 
+function renderSettingsAmedasZeroVisibility() {
+  const state = settingsOptions.getState?.() ?? {};
+  document.querySelectorAll("[data-settings-amedas-zero]").forEach((button) => {
+    const visible = state.amedasZeroValuesVisible === true;
+    button.classList.toggle("is-enabled", visible);
+    button.setAttribute("aria-checked", String(visible));
+  });
+}
+
 function renderSettingsMyAreas() {
   const state = settingsOptions.getState?.() ?? {};
   const areas = state.myAreas ?? [];
@@ -605,6 +631,7 @@ function renderSettingsTheme() {
 function renderSettingsTerrain() {
   const state = settingsOptions.getState?.() ?? {};
   const terrain = state.terrainLayerSettings ?? {};
+  const lakesVisible = state.lakeWaterVisible !== false;
   const enabled = terrain.visible === true;
   const opacity = Number(terrain.opacity) || 0.48;
   document.querySelectorAll("[data-settings-terrain-coverage]").forEach(button => {
@@ -627,6 +654,12 @@ function renderSettingsTerrain() {
     button.setAttribute("aria-checked", String(selected));
     button.disabled = !enabled;
   });
+  const lakeToggle = document.querySelector("[data-settings-lake-water-toggle]");
+  if (lakeToggle) {
+    lakeToggle.classList.toggle("is-enabled", lakesVisible);
+    lakeToggle.setAttribute("aria-checked", String(lakesVisible));
+    lakeToggle.setAttribute("aria-label", `湖・沼を${lakesVisible ? "非表示" : "表示"}`);
+  }
   if (status) status.textContent = enabled
     ? "地図のレイヤーメニューにある「地形」でON/OFFを切り替えます。"
     : "地形はOFFです。表示方法は保存され、次にONにしたときに適用されます。";

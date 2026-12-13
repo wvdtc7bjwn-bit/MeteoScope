@@ -161,7 +161,10 @@ function stopAnimation(state) {
 }
 
 function updateTarget(map,state) {
-  const target=state.valuesVisible!==false && map.getZoom()>=AMEDAS_VALUE_ZOOM ? 1 : 0;
+  const zoom=map.getZoom();
+  const target=state.valuesVisible!==false && (state.target===1
+    ? zoom > AMEDAS_VALUE_ZOOM - 0.15
+    : zoom >= AMEDAS_VALUE_ZOOM) ? 1 : 0;
   if(!state.visible) {
     stopAnimation(state);
     state.progress=state.target=target;
