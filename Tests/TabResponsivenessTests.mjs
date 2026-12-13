@@ -53,17 +53,25 @@ try {
 // Execute the actual navigation prelude, including its generation guard.
 const source = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
 const start = source.indexOf("  async function selectTab(");
-const end = source.indexOf("    const cachedData =", start);
+const end = source.indexOf("    const waitingForInitialEarthquakes =", start);
 const pending = [];
 const modes = [];
 const closedMapControls = [];
 const temperatureStops = [];
+const dockTabs = [];
 const noop = () => {};
 let tabArrival;
 const context = vm.createContext({
   customization: CUSTOMIZATION_DEFAULTS,
   performance, console, TABS: [{ id: "radar" }, { id: "earthquake" }, { id: "amedas" }],
   activeTab: "radar", tabAutoFocusGeneration: 0, activeLoadRequestId: 0,
+  latestDataByTab: {}, earthquakeContentMode: "earthquake", volcanoData: null,
+  activeAmedasMetric: "temperature", activeAmedasPrecipitationPeriod: "hourly",
+  selectedAmedasStationId: null, amedasSummaryChartVisible: false,
+  currentLocationInfo: null, earlyAccessEnabled: false, recentEarthquakeScope: null,
+  worldEarthquakeState: {}, getDisplayedWorldEarthquakeId: () => null,
+  buildDisplayData: (_tab, data) => data, getRecentEarthquakeStatus: () => "loading",
+  renderMobileContextDock: (tab) => dockTabs.push(tab.id),
   document: {}, pendingTabMapMode: null, continuedEewWaves: [], kyoshinControl: null,
   waitForSegmentedArrival: (_doc, id) => id === "main-tabs" ? tabArrival : undefined,
   closeLegendToggle: () => closedMapControls.push([context.activeTab, "legend"]),
@@ -93,11 +101,12 @@ const second = context.selectTab("amedas");
 assert.deepEqual(closedMapControls, [["radar", "legend"], ["radar", "layers"], ["earthquake", "legend"], ["earthquake", "layers"]],
   "every tab change closes map controls before yielding for a paint");
 assert.equal(context.tabAutoFocusGeneration, 2);
+assert.deepEqual(dockTabs, ["earthquake", "amedas"], "rapid switching previews only the selected dock in order");
 assert.deepEqual(temperatureStops, [false], "leaving AMeDAS stops pending official temperature work without delaying navigation");
-assert.deepEqual(modes, [], "map preparation must yield before running");
+assert.deepEqual(modes, ["amedas"], "the earthquake-to-AMeDAS switch hides the previous map mode immediately");
 pending.shift()();
 await first;
-assert.deepEqual(modes, [], "superseded navigation must not prepare its map");
+assert.deepEqual(modes, ["amedas"], "superseded navigation must not restore the earthquake map");
 pending.shift()();
 await second;
 assert.deepEqual(modes, ["amedas"]);
@@ -106,6 +115,14 @@ assert.equal(closedMapControls.length, 4, "refreshing the current tab keeps its 
 assert.equal(context.tabAutoFocusGeneration, 2);
 pending.shift()();
 await sameTab;
+const modesBeforeRetarget = modes.length;
+context.syncSkiResortUi = () => context.pendingTabMapMode?.();
+const guarded = context.selectTab("earthquake");
+assert.deepEqual(modes.slice(modesBeforeRetarget), ["earthquake"], "a previously queued map mode cannot run during the next tab's synchronous transition");
+context.syncSkiResortUi = noop;
+pending.shift()();
+await guarded;
+modes.pop();
 
 let finishTabArrival;
 tabArrival = new Promise(resolve => { finishTabArrival = resolve; });

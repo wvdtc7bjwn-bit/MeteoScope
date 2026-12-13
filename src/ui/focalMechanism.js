@@ -190,14 +190,18 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
         body.replaceChildren();
         this.hidden = !results.some(result => result.status === "matched" || result.status === "error");
         const switcher = document.createElement("div");
-        switcher.className = "focal-mechanism-source-switch";
+        switcher.className = "focal-mechanism-source-switch mobile-dock-segmented";
         switcher.setAttribute("role", "group");
         switcher.setAttribute("aria-label", "発震機構の情報源");
         const panels = new Map();
         const buttons = new Map();
         const selectSource = (key) => {
           for (const [id, panel] of panels) panel.hidden = id !== key;
-          for (const [id, button] of buttons) button.setAttribute("aria-pressed", String(id === key));
+          for (const [id, button] of buttons) {
+            const selected = id === key;
+            button.classList.toggle("active", selected);
+            button.setAttribute("aria-pressed", String(selected));
+          }
           if (selectedSources.size >= 40) selectedSources.delete(selectedSources.keys().next().value);
           selectedSources.set(eventKey, key);
         };

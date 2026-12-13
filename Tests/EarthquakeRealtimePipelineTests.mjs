@@ -207,35 +207,36 @@ const longPeriodMarkup = ctx.buildEarthquakeMobileContextMarkup({ ...destination
 assert.match(longPeriodMarkup, /深さ10km[^]*?>最大階級3</);
 assert.doesNotMatch(ctx.buildEarthquakeMobileContextMarkup({ ...destination, longPeriod: { maxClass: 0 } }), /最大階級/);
 const waitingMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", { isSimulation: true, simulationMagnitudeBasis: "Mw", waitingForDetection: true, hypocenter: "東京都２３区", magnitude: null, depth: null, maxIntensity: null });
-assert.equal((waitingMarkup.match(/—/g) ?? []).length, 4, "all four simulation values are dashes before the first bulletin");
+assert.match(waitingMarkup, /mobile-dock-earthquake-intensity[^]*?<span>—<\/span>/u, "the simulation intensity is pending before the first bulletin");
+assert.match(waitingMarkup, /mobile-dock-eew-headline[^]*?<strong>—<\/strong>/u, "the simulation hypocenter is pending before the first bulletin");
+assert.match(waitingMarkup, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
+assert.match(waitingMarkup, /mobile-dock-eew-fact-label">深さ<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
 assert.doesNotMatch(waitingMarkup, /M調査中|深さ調査中|東京都２３区|>\?</);
 const firstReportMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", { isSimulation: true, simulationMagnitudeBasis: "Mw", serial: 1, hypocenter: "東京都２３区", magnitude: 4.6, depth: 30, maxIntensity: "3" });
-assert.match(firstReportMarkup, />M4\.6</);
-assert.match(firstReportMarkup, /深さ30km/);
+assert.match(firstReportMarkup, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">4\.6<\/strong>/u);
+assert.match(firstReportMarkup, /mobile-dock-eew-fact-label">深さ<\/small>\s*<strong class="mobile-dock-eew-fact-value">30<\/strong>/u);
 assert.match(firstReportMarkup, /東京都２３区/);
 const onePointMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", createLocalEewTestEvent("one-point"));
-assert.match(onePointMarkup, /1点検知・初期推定/);
-assert.match(onePointMarkup, /M5\.8/);
+assert.match(onePointMarkup, /1地点の観測データによる速報/);
+assert.match(onePointMarkup, /mobile-dock-eew-fact-value">5\.8<\/strong>/u);
 assert.match(onePointMarkup, /深さ40km/);
 assert.doesNotMatch(onePointMarkup, /M仮定値|深さ仮定値/);
 const assumedMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", createLocalEewTestEvent("assumption"));
-assert.match(assumedMarkup, /仮定位置/);
+assert.match(assumedMarkup, /M<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
 
 const levelMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", createLocalEewTestEvent("level"));
-assert.match(levelMarkup, /M調査中/);
-assert.match(levelMarkup, /深さ調査中/);
-assert.match(levelMarkup, /震源調査中/);
-assert.doesNotMatch(levelMarkup, /M0\.0|深さ10km|M仮定値|深さ仮定値/, "CodeType level-method compatibility values are not measured source parameters");
+assert.match(levelMarkup, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
+assert.match(levelMarkup, /mobile-dock-eew-fact-label">深さ<\/small>\s*<strong class="mobile-dock-eew-fact-value">10<\/strong>/u);
+assert.doesNotMatch(levelMarkup, /M0\.0|M仮定値|深さ仮定値/, "CodeType level-method compatibility values are not measured source parameters");
 
 const renderEew = event => ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", event);
 const fullShikokuAreas = EEW_SUMMARY_AREA_GROUPS.find(group => group.name === "四国地方").areas.map(([code,name]) => ({code,name,from:"4"}));
 for (const isSimulation of [false, true]) {
-  assert.match(renderEew({isSimulation,warnAreas:fullShikokuAreas}), />対象 四国地方</, "live and simulation use the same grouped summary");
+  assert.doesNotMatch(renderEew({isSimulation,warnAreas:fullShikokuAreas}), /対象 四国地方/, "the compact summary omits the target-area list");
   assert.doesNotMatch(renderEew({isSimulation,warnAreas:fullShikokuAreas.slice(1)}), /対象 四国地方/);
   const allAreas = EEW_SUMMARY_AREA_GROUPS.flatMap(group => group.areas.map(([code,name]) => ({code,name})));
   const nationwide = renderEew({isSimulation,warnAreas:allAreas});
-  assert.match(nationwide, />対象 北海道・東北地方・関東地方ほか11地域</);
-  assert.match(nationwide, /title="対象 北海道・東北地方・関東地方・伊豆諸島・小笠原・北陸地方/, "tooltip retains all grouped targets");
+  assert.doesNotMatch(nationwide, /対象 北海道・東北地方/, "the compact summary omits the target-area list");
 }
 const simulation = await prepareEarthquakeSimulation({ magnitude: 6.9, groundCorrection: "none" }, {
   "0001": { longitude: 139.77, latitude: 35.69 }, "0002": { longitude: 139.8, latitude: 35.7 }
@@ -244,14 +245,14 @@ for (const time of [0, 5, 40, simulation.duration, 5]) {
   const event = simulation.frame(time).event, summary = renderEew(event);
   if (event.waitingForDetection) assert.doesNotMatch(summary, /Mw\d|M\d/);
   else if (Number.isFinite(event.magnitude)) {
-    assert.match(summary, new RegExp(`>M${event.magnitude.toFixed(1).replace(".", "\\.")}<`));
+    assert.match(summary, new RegExp(`mobile-dock-eew-fact-value">${event.magnitude.toFixed(1).replace(".", "\\.")}<`));
     assert.doesNotMatch(summary, />Mw\d/);
   }
 }
-assert.match(renderEew(simulation.frame(simulation.duration).event), />M6\.9</);
+assert.match(renderEew(simulation.frame(simulation.duration).event), /mobile-dock-eew-fact-value">6\.9</);
 const convertedSummary = renderEew({isSimulation:true,simulationMagnitudeBasis:"Mw",magnitude:7,depth:10,
   simulationMagnitudeDisplay:{value:7.6,scale:"M",converted:true}});
-assert.match(convertedSummary, />M7\.6</);
+assert.match(convertedSummary, /mobile-dock-eew-fact-value">7\.6</);
 assert.match(convertedSummary, /換算参考値/);
 assert.match(convertedSummary, /Mw7\.0/);
 assert.doesNotMatch(convertedSummary,/mobile-dock-eew-supporting/,"magnitude explanations are not an extra visible summary row");
@@ -260,17 +261,17 @@ assert.match(renderEew({isSimulation:true,simulationMagnitudeBasis:"Mw",magnitud
 displayLanguage = "ja";
 const feedWithSimulationMetadata = renderEew({...createLocalEewTestEvent("one-point"),
   simulationMagnitudeDisplay:{value:7.6,scale:"M",converted:true}});
-assert.match(feedWithSimulationMetadata,/M5\.8/);assert.doesNotMatch(feedWithSimulationMetadata,/M7\.6|換算参考値/);
+assert.match(feedWithSimulationMetadata,/mobile-dock-eew-fact-value">5\.8</);assert.doesNotMatch(feedWithSimulationMetadata,/M7\.6|換算参考値/);
 const missingSimulationMagnitude = renderEew({ isSimulation: true, simulationMagnitudeBasis: "Mw", magnitude: null });
-assert.match(missingSimulationMagnitude, /M調査中/);
+assert.match(missingSimulationMagnitude, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
 assert.match(renderEew({isSimulation:true,simulationMagnitudeBasis:"Mw",magnitude:9,
-  simulationMagnitudeDisplay:{value:9,scale:"Mw",converted:false}}), />M9\.0</);
+  simulationMagnitudeDisplay:{value:9,scale:"Mw",converted:false}}), /mobile-dock-eew-fact-value">9\.0</);
 const compactSimulationSummary=renderEew({isSimulation:true,simulationMagnitudeBasis:"Mw",hypocenter:"四国沖",magnitude:6.8,depth:30,
   simulationMagnitudeDisplay:{value:6.8,scale:"Mw",converted:false}});
 assert.match(compactSimulationSummary,/四国沖/);
 assert.match(compactSimulationSummary,/title="M6\.8（Mw6\.8の値・Mjへの換算なし）"/,"magnitude provenance remains available in the tooltip");
 assert.doesNotMatch(compactSimulationSummary,/M表記の数値はMw|Mは換算参考値|mobile-dock-eew-supporting/,"remove only the visible magnitude explanation");
-assert.match(renderEew({isSimulation:true,uncertaintyLabel:"深発近似（学習用）",warnAreas:[{name:"試験地域"}]}),/深発近似（学習用）.*対象 試験地域/s,"other notices and target regions stay visible");
+assert.doesNotMatch(renderEew({isSimulation:true,uncertaintyLabel:"深発近似（学習用）",warnAreas:[{name:"試験地域"}]}),/対象 試験地域/,"the compact summary omits the target-area list");
 for (const event of [createLocalEewTestEvent("one-point"), createLocalEewTestEvent("assumption"), createLocalEewTestEvent("level")]) {
   assert.doesNotMatch(renderEew(event), /Mw/ , "live/test feed labels must not be inferred to use Mw");
 }
@@ -367,7 +368,7 @@ assert.equal((await pendingRealtime).earthquakeFeedStatus, "ok", "リアルタ�
 await appCtx.handleRealtimeEarthquakeUpdate({ earthquakes: [detail], connection: connected });
 await appCtx.handleRealtimeEarthquakeUpdate({ earthquakes: [detail], connection: { status: "stopped" } });
 assert.equal(xmlRequests, 2, "ページ非表示で意図的に停止したときはXMLを追加取得しない");
-assert.match(app, /function getDisplayedEewEvents\(\) \{[^}]*return localEewTestEvent \? \[localEewTestEvent\] : eewState\.activeEvents;/, "地図に渡すEEWは要約タイマーに依存しない");
+assert.match(app, /function getDisplayedEewEvents\(\) \{[^}]*return localEewTestEvents\.length \? localEewTestEvents : localEewTestEvent \? \[localEewTestEvent\] : eewState\.activeEvents;/, "同時EEWテストの全速報を地図へ渡す");
 
 // onerrorを伴わない正常closeでもconnectedのまま残さない。
 class Socket { static sockets = []; constructor() { Socket.sockets.push(this); } close() {} }

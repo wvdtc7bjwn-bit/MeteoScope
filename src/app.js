@@ -33,7 +33,7 @@ import { fetchRecentEarthquakeDetail } from "./jma/earthquakeRecent.js";
 import { AMEDAS_METRICS, AUTO_REFRESH_INTERVAL_MS, AUTO_REFRESH_RESUME_THROTTLE_MS, EARTHQUAKE_REFRESH_INTERVAL_MS, KIKIKURU_LAYER_OPTIONS, MAP_DATA_ENDPOINTS, TABS } from "./config.js";
 import { createWeatherMap } from "./map/weatherMap.js";
 import { setupTabs } from "./ui/tabs.js";
-import { setupAmedasDailyChartToggle, setupAmedasSummaryControls, setupAmedasPrecipitationPeriods, setupAmedasRankingToggle, setupAmedasSubTabs, setupEarthquakeSelector, setupKikikuruLayerToggles, setupMobileDockSegmentedControls, setupMobileEarthquakeSummarySwipe, showMobileEarthquakeSummaryPage, setupMobileWeatherTimelineControls, setupRadarControls, setupRadarOverlayToggle, setupTideObservationControls, setupTyphoonSelector, setupWarningAreaSelection, setupWeatherChartControls, updateLeftPanel } from "./ui/leftPanel.js";
+import { renderMobileContextDock, setupAmedasDailyChartToggle, setupAmedasSummaryControls, setupAmedasPrecipitationPeriods, setupAmedasRankingToggle, setupAmedasSubTabs, setupEarthquakeSelector, setupKikikuruLayerToggles, setupMobileDockSegmentedControls, setupMobileEarthquakeSummarySwipe, showMobileEarthquakeSummaryPage, setupMobileWeatherTimelineControls, setupRadarControls, setupRadarOverlayToggle, setupTideObservationControls, setupTyphoonSelector, setupWarningAreaSelection, setupWeatherChartControls, updateLeftPanel } from "./ui/leftPanel.js";
 import { applyAmedasPrecipitationPeriod, normalizeAmedasPrecipitationPeriod } from "./amedasPrecipitationPeriod.js";
 import { fetchWorldEarthquakes, WORLD_EARTHQUAKE_REFRESH_MS } from "./earthquake/worldEarthquakes.js";
 import { closeLegendToggle, setupLegendToggle } from "./ui/legendToggle.js";
@@ -129,7 +129,7 @@ import { recordDiagnostic } from "./runtimeDiagnostics.js";
 import { createWolfxEewClient } from "./eew/wolfxEew.js";
 import { createTsunamiSourceStore } from "./tsunami/sourceStore.js";
 import { createWolfxTsunamiObservationClient } from "./tsunami/wolfxObservations.js";
-import { createLocalEewTestEvent, isLocalEewTestEnvironment } from "./eew/localEewTest.js";
+import { createLocalEewTestEvent, createLocalEewTestEvents, isLocalEewTestEnvironment } from "./eew/localEewTest.js";
 import { createEewWaveEventSelector } from "./eew/waveEvents.js";
 import {
   createRealtimeEarthquakeClient,
@@ -356,6 +356,7 @@ export function createWeatherApp() {
   };
   const localEewTestEnabled = isLocalEewTestEnvironment(window.location);
   let localEewTestEvent = null;
+  let localEewTestEvents = [];
   let simulationEewEvent = null;
   let simulationController = null;
   let selectedEewEventId = "";
@@ -550,7 +551,7 @@ export function createWeatherApp() {
 
   function getDisplayedEewEvents() {
     if (simulationEewEvent && !eewState.activeEvents.some(event => !event.isCancel)) return [simulationEewEvent];
-    return localEewTestEvent ? [localEewTestEvent] : eewState.activeEvents;
+    return localEewTestEvents.length ? localEewTestEvents : localEewTestEvent ? [localEewTestEvent] : eewState.activeEvents;
   }
 
   function syncSimulationButton() {
@@ -659,10 +660,11 @@ export function createWeatherApp() {
     const previousEarthquakes = latestDataByTab.earthquake?.earthquakes ?? [];
     latestDataByTab.earthquake = nextData;
     if (!activeEarthquakeId && earthquakes.length) activeEarthquakeId = String(earthquakes[0].id ?? "");
-    followLatestEarthquakeUpdate(previousEarthquakes, earthquakes);
+    const shouldFocusLatestEarthquake = followLatestEarthquakeUpdate(previousEarthquakes, earthquakes);
     if (activeTab === "earthquake" && earthquakeContentMode === "earthquake") {
       const tab = TABS.find((item) => item.id === "earthquake");
       if (tab) updateCurrentView(tab, latestDataByTab.earthquake);
+      if (shouldFocusLatestEarthquake) focusSelectedEarthquake();
     }
   }
 
@@ -676,10 +678,18 @@ export function createWeatherApp() {
     const newerEvent = eventTime(latest) > eventTime(previous);
     const newerReport = eventTime(latest) === eventTime(previous)
       && reportTime(latest) > reportTime(previous);
-    if (!newerEvent && !newerReport) return;
+    if (!newerEvent && !newerReport) return false;
+    const shouldFocusLatestEarthquake = newerEvent
+      && activeTab === "earthquake"
+      && earthquakeContentMode === "earthquake"
+      && earthquakeView === "recent"
+      && earthquakeSummaryPage === "earthquake"
+      && recentEarthquakeScope !== "world"
+      && !getDisplayedEewEvents().some((event) => !event.isCancel)
+      && continuedEewWaves.length === 0;
     activeEarthquakeId = String(latest.id ?? "");
     collapsedEarthquakeId = "";
-    if (earthquakeContentMode !== "earthquake" || (earthquakeView === "recent" && recentEarthquakeScope === "world")) return;
+    if (earthquakeContentMode !== "earthquake" || (earthquakeView === "recent" && recentEarthquakeScope === "world")) return false;
     cancelEarthquakeArchiveAreaDrawing();
     if (earthquakeDistributionAreaDrawing) {
       weatherMap?.cancelHypocenterAreaDrawing();
@@ -687,6 +697,7 @@ export function createWeatherApp() {
     }
     earthquakeNearbySearchActive = false;
     earthquakeView = "recent";
+    return shouldFocusLatestEarthquake;
   }
 
   function handleTsunamiSourceChange() {
@@ -866,12 +877,13 @@ export function createWeatherApp() {
     simulationController?.stop();
     clearTimeout(localEewTransitionTimer);
     localEewTransitionTimer = null;
-    localEewTestEvent = createLocalEewTestEvent(scenario, { step });
+    localEewTestEvents = createLocalEewTestEvents(scenario, { step });
+    localEewTestEvent = localEewTestEvents[0] ?? createLocalEewTestEvent(scenario, { step });
     if (scenario.startsWith("transition-") && step === 0) {
       localEewTransitionTimer = setTimeout(() => selectLocalEewTestScenario(scenario, 1), 5000);
     }
     const displayedEvents = getDisplayedEewEvents();
-    selectedEewEventId = displayedEvents[0]?.eventId ?? "";
+    selectedEewEventId = displayedEvents.at(-1)?.eventId ?? "";
     syncEewAlertIndicator();
     syncEewWaveAnimation();
     if (localEewTestEvent) earthquakeView = "recent";
@@ -884,7 +896,10 @@ export function createWeatherApp() {
   async function selectTab(tabId, { focusInitialEarthquake = false } = {}) {
     const switchStartedAt = performance.now();
     const tab = TABS.find((item) => item.id === tabId) ?? TABS[0];
+    const previousTabId = activeTab;
     const tabChanged = activeTab !== tab.id;
+    const requestId = ++activeLoadRequestId;
+    if (tabChanged) pendingTabMapMode = null;
     const shouldFocus = tabChanged || focusInitialEarthquake;
     if (tabChanged) {
       closeLegendToggle();
@@ -913,7 +928,38 @@ export function createWeatherApp() {
     invalidateScheduledPanelRender();
     syncActiveTabToUrl(tab.id);
     tabControls?.setActiveButton(tab.id);
-    const requestId = ++activeLoadRequestId;
+    const isEarthquakeAmedasSwitch = tabChanged
+      && ["earthquake", "amedas"].includes(previousTabId)
+      && ["earthquake", "amedas"].includes(tab.id);
+    let mapModeAppliedEarly = false;
+    if (isEarthquakeAmedasSwitch) {
+      try {
+        weatherMap?.setMode(tab.id);
+        mapModeAppliedEarly = Boolean(weatherMap);
+      } catch (error) {
+        console.warn("[MeteoScope] immediate tab map update failed", error);
+      }
+    }
+    const cachedData = tab.id === "earthquake" && earthquakeContentMode === "volcano"
+      ? volcanoData
+      : latestDataByTab[tab.id];
+    if (tabChanged && (tab.id === "amedas" || tab.id === "earthquake")) {
+      const previewState = {
+        status: cachedData ? "ok" : "loading",
+        data: buildDisplayData(tab, cachedData ?? {}),
+        amedasMetric: activeAmedasMetric,
+        amedasPrecipitationPeriod: activeAmedasPrecipitationPeriod,
+        selectedAmedasStationId,
+        amedasSummaryChartVisible,
+        currentLocation: currentLocationInfo,
+        earthquakeContentMode,
+        recentEarthquakeScope: earlyAccessEnabled ? recentEarthquakeScope : null,
+        worldEarthquakeState,
+        selectedWorldEarthquakeId: getDisplayedWorldEarthquakeId()
+      };
+      previewState.recentEarthquakeStatus = getRecentEarthquakeStatus(previewState);
+      renderMobileContextDock(tab, previewState);
+    }
     await yieldAfterPaint();
     if (requestId !== activeLoadRequestId || activeTab !== tab.id) return;
     if (tab.id !== "radar") {
@@ -924,10 +970,10 @@ export function createWeatherApp() {
       stopWeatherDistributionPlayback();
     }
     const applyMapMode = () => {
-      if (pendingTabMapMode !== applyMapMode || requestId !== activeLoadRequestId) return;
+      if (pendingTabMapMode !== applyMapMode || requestId !== activeLoadRequestId || activeTab !== tab.id) return;
       pendingTabMapMode = null;
       try {
-        weatherMap?.setMode(tab.id);
+        if (!mapModeAppliedEarly) weatherMap?.setMode(tab.id);
         if (tabChanged) {
           syncEewWaveAnimation();
           focusEewOnce();
@@ -941,12 +987,10 @@ export function createWeatherApp() {
     const liveWaves = tab.id === "earthquake" && continuedEewWaves.length;
     const arrival = !liveWaves && waitForSegmentedArrival(document, "main-tabs");
     // Fetch data while the tab moves. Layer activation can trigger an immediate redraw.
-    if (arrival) void arrival.then(applyMapMode);
+    if (mapModeAppliedEarly) applyMapMode();
+    else if (arrival) void arrival.then(applyMapMode);
     else applyMapMode();
 
-    const cachedData = tab.id === "earthquake" && earthquakeContentMode === "volcano"
-      ? volcanoData
-      : latestDataByTab[tab.id];
     if (tab.id === "warnings" && activeWarningView === "early") {
       void refreshWarningDetails({ includeEarlyWarnings: true });
     }
@@ -3944,10 +3988,11 @@ if (layerId === "river") {
 
         const previousEarthquakes = latestDataByTab.earthquake?.earthquakes ?? [];
         latestDataByTab.earthquake = mergeRefreshedData("earthquake",latestDataByTab.earthquake,nextData);
-        followLatestEarthquakeUpdate(previousEarthquakes, earthquakes);
+        const shouldFocusLatestEarthquake = followLatestEarthquakeUpdate(previousEarthquakes, earthquakes);
         if (activeTab === "earthquake") {
           const tab = TABS.find((item) => item.id === "earthquake");
           updateCurrentView(tab, latestDataByTab.earthquake);
+          if (shouldFocusLatestEarthquake) focusSelectedEarthquake();
         }
         return latestDataByTab.earthquake;
       })
@@ -4896,7 +4941,8 @@ if (layerId === "river") {
           refreshActivePanel();
           if (isWorldEarthquakeView()) void refreshWorldEarthquakes();
         }
-      }
+      },
+      onEewSelect: selectEewEvent
     });
     setupTideObservationControls({
       onRangeChange: selectTideObservationRange,

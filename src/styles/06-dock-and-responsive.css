@@ -1004,9 +1004,9 @@
   }
 
   .is-eew-active [data-mobile-earthquake-summary="earthquake"] {
-    grid-template-rows: auto auto;
-    align-content: center;
-    padding-bottom: 5px;
+    grid-template-rows: auto minmax(58px, 1fr);
+    align-content: stretch;
+    padding-bottom: 0;
   }
 
   .mobile-dock-typhoon-summary,
@@ -1089,6 +1089,8 @@
 
   .mobile-dock-eew-content {
     display: grid;
+    align-content: center;
+    gap: 2px;
     min-width: 0;
   }
 
@@ -1103,7 +1105,7 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
-    height: 18px;
+    height: 24px;
     white-space: nowrap;
   }
 
@@ -1151,15 +1153,23 @@
     margin-left: auto;
   }
 
+  .mobile-dock-eew-time {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .mobile-dock-eew-headline {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     min-width: 0;
     height: 21px;
   }
 
   .mobile-dock-eew-headline strong {
-    flex: 1 1 auto;
+    flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
     color: #f5fbff;
@@ -1170,55 +1180,71 @@
     white-space: nowrap;
   }
 
+  .mobile-dock-eew-headline-context {
+    flex: 0 0 auto;
+    margin-left: 5px;
+    color: rgba(220, 233, 246, 0.62);
+    font-size: 10px;
+    font-weight: 650;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
   .mobile-dock-eew-facts:not([hidden]) {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 16px;
     color: #e6f0f8;
-    font-size: 11.5px;
-    font-weight: 950;
-    line-height: 15px;
+    font-weight: 700;
+    line-height: 1;
     white-space: nowrap;
   }
 
-  .mobile-dock-eew-facts span + span {
-    padding-left: 7px;
-    border-left: 1px solid rgba(174, 205, 234, 0.24);
-  }
-
-  .mobile-dock-eew-switch {
-    display: flex;
+  .mobile-dock-eew-fact {
+    display: inline-flex;
+    align-items: baseline;
     gap: 3px;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
 
-  .mobile-dock-eew-switch::-webkit-scrollbar {
-    display: none;
+  .mobile-dock-eew-fact-label,
+  .mobile-dock-eew-fact-unit {
+    color: rgba(220, 233, 246, 0.7);
+    font-size: 13px;
+    font-weight: 550;
   }
 
-  .mobile-dock-eew-switch button {
+  .mobile-dock-eew-fact-value {
+    color: #f5fbff;
+    font-size: 24px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  .mobile-dock-eew-position {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     flex: 0 0 auto;
-    max-width: 150px;
-    min-height: 17px;
-    padding: 2px 7px;
-    overflow: hidden;
-    border: 1px solid rgba(174, 205, 234, 0.2);
-    border-radius: 5px;
-    color: rgba(220, 233, 246, 0.76);
-    font: inherit;
-    font-size: 8px;
-    font-weight: 850;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    background: rgba(18, 43, 69, 0.72);
+    min-width: 36px;
+    min-height: 24px;
+    padding: 3px 7px;
+    border: 1px solid rgba(226, 237, 247, 0.24);
+    border-radius: 999px;
+    color: rgba(245, 251, 255, 0.82);
+    font-size: 10px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    text-align: center;
+    background: rgba(13, 23, 40, 0.42);
+    cursor: pointer;
   }
 
-  .mobile-dock-eew-switch button.active {
-    border-color: #ff8068;
-    color: #fff;
-    background: rgba(128, 41, 30, 0.78);
+  .mobile-dock-eew-position:focus-visible {
+    outline: 2px solid #8bd7ff;
+    outline-offset: 2px;
   }
 
   .mobile-dock-eew-supporting {
@@ -1233,8 +1259,12 @@
     white-space: nowrap;
   }
 
+  .mobile-dock-eew-supporting.is-note {
+    font-size: 8px;
+  }
+
   .mobile-dock-eew-supporting.is-notice {
-    color: #ffd0c7;
+    color: #ffd166;
   }
 
   .mobile-dock-earthquake-empty-state {

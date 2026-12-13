@@ -7,9 +7,11 @@ export const LOCAL_EEW_TEST_SCENARIOS = Object.freeze([
   "warning",
   "one-point",
   "plum",
+  "plum-one-point",
   "assumption",
   "level", "ipf-multiple", "mixed", "accuracy-unknown", "magnitude-unknown", "depth-unknown", "intensity-unknown",
   "transition-one", "transition-assumption", "transition-mixed",
+  "two-earthquakes",
   "final",
   "cancel"
 ]);
@@ -53,6 +55,7 @@ function buildPayload(scenario, now) {
   };
 
   if (scenario === "forecast") return common;
+  if (scenario === "two-earthquakes") return { ...common, Title: "同時発生EEWテスト" };
   if (scenario === "level") return { ...common, CodeType: "最大予測震度のみの緊急地震速報", Accuracy: {}, Magnitude: 0, Depth: 10, Hypocenter: "震源調査中" };
   if (scenario === "ipf-multiple") return { ...common, Serial: 2, OriginalText: "3観測点のデータによる解析" };
   if (scenario === "mixed") return { ...common, OriginalText: "IPF法とPLUM法を併用" };
@@ -66,6 +69,9 @@ function buildPayload(scenario, now) {
   }
   if (scenario === "plum") {
     return { ...common, isWarn: true, isPlum: true, isAssumption: true, OriginalText: "PLUM法による緊急地震速報（警報）" };
+  }
+  if (scenario === "plum-one-point") {
+    return { ...common, isWarn: true, isPlum: true, isAssumption: true, OriginalText: "PLUM法による緊急地震速報（警報）。PLUM法予想が1点精度" };
   }
   if (scenario === "assumption") {
     return { ...common, isAssumption: true, OriginalText: "仮定震源要素を使用した緊急地震速報（予報）" };
@@ -92,4 +98,49 @@ export function createLocalEewTestEvent(scenario, { now = Date.now(), step = 0 }
     source: "ローカルEEW動作テスト",
     isLocalTest: true
   };
+}
+
+export function createLocalEewTestEvents(scenario, { now = Date.now(), step = 0 } = {}) {
+  if (scenario !== "two-earthquakes") {
+    const event = createLocalEewTestEvent(scenario, { now, step });
+    return event ? [event] : [];
+  }
+
+  const first = createLocalEewTestEvent("warning", { now });
+  const second = createLocalEewTestEvent("warning", { now: now - 7_000 });
+  return [
+    {
+      ...first,
+      eventId: "LOCAL-EEW-TEST-TWO-IBARAKI",
+      title: "緊急地震速報（警報）",
+      hypocenter: "茨城県南部",
+      coordinates: [140.12, 36.05],
+      originTime: new Date(now - 15_000).toISOString(),
+      announcedTime: new Date(now - 2_000).toISOString(),
+      magnitude: 5.8,
+      depth: 40,
+      maxIntensity: "5-",
+      serial: 1
+    },
+    {
+      ...second,
+      eventId: "LOCAL-EEW-TEST-TWO-CHIBA",
+      title: "緊急地震速報（警報）",
+      hypocenter: "千葉県北西部",
+      coordinates: [139.95, 35.75],
+      originTime: new Date(now - 8_000).toISOString(),
+      announcedTime: new Date(now).toISOString(),
+      magnitude: 4.9,
+      depth: 25,
+      maxIntensity: "4",
+      warnAreas: second.warnAreas.map((area, index) => ({
+        ...area,
+        code: index === 0 ? "312" : "313",
+        name: index === 0 ? "千葉県北西部" : "千葉県北東部",
+        from: "3",
+        to: "4"
+      })),
+      serial: 1
+    }
+  ];
 }

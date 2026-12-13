@@ -131,6 +131,18 @@ function getDetectionPointMetadata(payload) {
   return { pointCount: null, isOnePoint: false, status: "unknown", evidence: "insufficient-data" };
 }
 
+function getPlumObservationPointCount(payload) {
+  // Accuracy.Epicenter の IPF 点数は震源推定用で、PLUM 入力点数とは別なので流用しない。
+  const text = String(payload.OriginalText ?? "").normalize("NFKC").replace(/\s+/gu, "");
+  if (!/PLUM法/u.test(text)) return null;
+  return /PLUM法(?:予想|予測)(?:が|は)?1点精度/u.test(text)
+    || /PLUM法.{0,24}1点のリアルタイム震度/u.test(text)
+    || /1点のリアルタイム震度.{0,24}PLUM法/u.test(text)
+    || /PLUM法.{0,24}(?:1地点|1観測点).{0,12}(?:リアルタイム震度|震度予測)/u.test(text)
+    ? 1
+    : null;
+}
+
 function getReportTimestamp(eew) {
   const announced = Date.parse(eew?.announcedTime ?? "");
   if (Number.isFinite(announced)) return announced;
@@ -195,6 +207,7 @@ export function normalizeWolfxEew(payload, { receivedAt = Date.now(), transport 
   const isAssumption = asBoolean(payload.isAssumption);
   const method = getMethodMetadata(payload, { isAssumption });
   const detection = getDetectionPointMetadata(payload);
+  const plumObservationPointCount = getPlumObservationPointCount(payload);
   if (method.ipfOne && detection.status === "unknown") {
     Object.assign(detection, { pointCount: 1, isOnePoint: true, status: "confirmed", evidence: "accuracy-description" });
   }
@@ -257,6 +270,7 @@ export function normalizeWolfxEew(payload, { receivedAt = Date.now(), transport 
     onePointDetectionStatus: detection.status,
     onePointDetectionEvidence: detection.evidence,
     isOnePointDetection: detection.isOnePoint,
+    plumObservationPointCount,
     // Presentation only: a one-point estimate is not an assumed source.
     hypocenterMarkerUncertain: isAssumption || method.type === "plum" || method.hypocenterMethod === "level" || detection.isOnePoint,
     hypocenterStatusLabel: isAssumption || method.type === "plum" ? "仮定位置"

@@ -311,8 +311,7 @@ function renderNumericWeatherChartLinks(body) {
     });
   });
   selectTab(0);
-  body.replaceChildren(...panels.map(({ panel }) => panel));
-  body.before(tabList);
+  body.replaceChildren(tabList, ...panels.map(({ panel }) => panel));
   setupSegmentedControls(tabList);
   prepareChartTabs = () => {
     syncMobileDockSegmentIndicators(tabList);
