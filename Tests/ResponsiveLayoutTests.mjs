@@ -103,7 +103,7 @@ assert.match(
   /function finishIndicatorDrag[\s\S]*?const completedPointerId = dragPointerId;[\s\S]*?activateTab\(completedTabId[\s\S]*?dragPointerId = null;[\s\S]*?hasPointerCapture\?\.\(completedPointerId\)[\s\S]*?releasePointerCapture\(completedPointerId\)/
 );
 assert.match(tabs, /dragTargetTabId = getTabFromPoint\(point, dragAxis\) \?\? dragTargetTabId/);
-assert.match(tabs, /const completedTabId = type === "pointerup" && point[\s\S]*?getTabFromPoint\(point, dragAxis\) \?\? dragTargetTabId/);
+assert.match(tabs, /const isCommit = type === "pointerup" \|\| canceledDragCommits;[\s\S]*?const completedTabId = isCommit && point[\s\S]*?getTabFromPoint\(point, dragAxis\) \?\? dragTargetTabId/);
 assert.match(
   tabs,
   /if \(pointerPreviewChanged\) renderActiveButton\(pointerPreviewTabId\);[\s\S]*?dragStartIndicatorOffset = getActiveIndicatorOffset\(dragAxis\);/,
@@ -186,8 +186,8 @@ assert.match(
 );
 assert.match(
   tabs,
-  /if \(type === "pointerup" && dragMoved && completedTabId\)[\s\S]*?else if \(type === "pointerup" && !dragMoved && pointerPreviewTabId\)[\s\S]*?else \{[\s\S]*?renderActiveButton\(committedTabId\);/,
-  "cancelled tab gestures must restore the committed tab instead of committing a stale drag target"
+  /if \(isCommit && dragMoved && completedTabId\)[\s\S]*?else if \(type === "pointerup" && !dragMoved && pointerPreviewTabId\)[\s\S]*?else \{[\s\S]*?renderActiveButton\(committedTabId\);/,
+  "uncommitted tab gestures must restore the application-owned selection"
 );
 assert.match(
   app,
@@ -717,7 +717,11 @@ assert.match(
   panel,
   /function buildEarthquakeDistributionMobileContextMarkup[\s\S]*?return buildMobileEarthquakeSummaryCarousel\(\{[\s\S]*?primaryAriaLabel: isEnglish \? "Epicenter distribution summary" : "震央分布要約"[\s\S]*?primaryDotLabel: isEnglish \? "Epicenter distribution" : "地震・震央分布"/
 );
-assert.match(panel, /export function setupMobileEarthquakeSummarySwipe\(\{ onChange \} = \{\}\)/);
+assert.match(panel, /export function setupMobileEarthquakeSummarySwipe\(\{ onChange, onEewSelect \} = \{\}\)/);
+assert.match(panel, /data-eew-summary-next-id/);
+assert.doesNotMatch(panel, /data-eew-summary-swipe/);
+assert.doesNotMatch(panelToggle, /eewSummarySwipeGesture/);
+assert.doesNotMatch(panel, /class="mobile-dock-eew-switch"/);
 assert.match(panel, /mobileEarthquakeSummaryCommitTimer = window\.setTimeout/);
 assert.match(panel, /if \(mobileEarthquakeSummaryPage === page\) onChange\?\.\(page\)/);
 assert.match(panel, /Math\.abs\(velocityX\) < 0\.35/);
@@ -736,7 +740,7 @@ assert.match(
 );
 assert.match(
   tabs,
-  /if \(type === "pointerup" && dragMoved && completedTabId\) \{[\s\S]*?suppressNextClick = true;[\s\S]*?activateTab\(completedTabId, \{ force: true \}\);/
+  /if \(isCommit && dragMoved && completedTabId\) \{[\s\S]*?suppressNextClick = true;[\s\S]*?activateTab\(completedTabId, \{ force: true \}\);/
 );
 assert.doesNotMatch(tabs, /suppressClickUntil/);
 assert.match(
@@ -749,7 +753,7 @@ assert.match(
   /const earthquakeMapView = isTsunamiSummaryActive\("earthquake"\) \? "tsunami"\s*:\s*earthquakeSummaryPage === "earthquake" \? earthquakeView : "recent"/
 );
 assert.match(app, /earthquakeView,\s*earthquakeMapView: showWorld \? "world" : earthquakeMapView,/);
-assert.match(app, /setupMobileEarthquakeSummarySwipe\(\{[\s\S]*?onChange:\s*\(page\)/);
+assert.match(app, /setupMobileEarthquakeSummarySwipe\(\{[\s\S]*?onChange:\s*\(page\)[\s\S]*?onEewSelect:\s*selectEewEvent/);
 assert.match(weatherMap, /function getEarthquakeMapView\(data\)/);
 assert.match(weatherMap, /getEarthquakeMapView\(data\) === "distribution"/);
 assert.equal(weatherMap.match(/getEarthquakeMapView\(data\) === "distribution"/g)?.length, 2);

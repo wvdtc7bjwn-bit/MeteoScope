@@ -153,7 +153,7 @@ export async function loadAppDataChatContext(areaCode, options = {}) {
   }
   function guide() {
     const data={
-      geology:{source:"https://www.j-shis.bosai.go.jp/",text:"MeteoScopeはJ-SHISの主要活断層、USGSのプレート境界・Slab2、気象庁の推計震度分布などを表示。断層・プレート面は地形・地質の資料で地震の発生日時や安全な地点を予知しない。推計震度分布は観測震度やEEWと区別する。個別の形状・イベント分布をこの回答へ読み込んでいない。"},
+      geology:{source:"https://www.jma.go.jp/bosai/map.html#contents=hypo",text:"MeteoScopeは気象庁『震央分布』の活断層、USGSのプレート境界・Slab2、気象庁の推計震度分布などを表示。断層・プレート面は地形・地質の資料で地震の発生日時や安全な地点を予知しない。推計震度分布は観測震度やEEWと区別する。個別の形状・イベント分布をこの回答へ読み込んでいない。"},
       simulation:{source:"https://itachi-kun-itc.github.io/WE-Simulator/",text:"MeteoScopeの地震シミュレーションは設定した震源・M・深さ、観測点と地盤増幅率を用いる学習用の近似。P/S波円や模擬EEWは実際の受信報ではない。深発地震・巨大地震や異常震域の分布は現実の再現・予測ではない。利用者の現在のシミュレーション設定や再生時刻はチャットサーバーへ送っていない。"},
       community:{source:"https://meteoscope.pages.dev/",text:"投稿は利用者の天気・季節・周辺状況の報告であり、気象庁の観測や公的な警報ではない。表示期間は12時間。投稿者や投稿本文・位置をAIの根拠にしていない。チャットから個人の投稿・投稿地点の実況を断定しない。"}
     }[kind];

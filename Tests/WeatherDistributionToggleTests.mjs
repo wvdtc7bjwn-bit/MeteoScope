@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
-import { createSegmentDrag } from "../src/ui/segmentedPress.js";
+import { createSegmentDrag, shouldCommitCanceledSegmentDrag } from "../src/ui/segmentedPress.js";
 import { createMapMenuDisclosure } from "../src/ui/mapMenuDisclosure.js";
 import { mapMenuPose } from "../src/vendor/glisse/menuMotion.js";
 
@@ -201,7 +201,7 @@ function sliderFixture(selected = "weather-distribution", inDetailPanel = false)
   });
   doc.getElementById = id => id === (inDetailPanel ? "radar-overlay-tabs" : "mobile-context-dock") ? root : null;
   const ctx = vm.createContext({ Element: Node, window: win, document: doc,
-    createSegmentDrag,
+    createSegmentDrag, shouldCommitCanceledSegmentDrag,
     syncMobileDockSegmentIndicators() {}, syncMobileDockSegmentIndicator() {},
     isSegmentButtonActive: button => button.classList.contains("active") });
   vm.runInContext(panel.slice(panel.indexOf("function setupSegmentedControls(root)"), panel.indexOf("export function setupMobileDockSegmentedControls")), ctx);

@@ -1113,6 +1113,7 @@ localhost専用・実際の発表ではありません|Localhost only · Not a r
 1点→複数点（5秒後）|Single → Multiple stations (after 5 s)
 仮定→通常震源（5秒後）|Assumed → Estimated source (after 5 s)
 通常→PLUM併用（5秒後）|Source estimation → Mixed PLUM (after 5 s)
+2件同時発生|Two simultaneous earthquakes
 発表中の緊急地震速報|Received EEW reports
 予想最大|Predicted max.
 速報|Preliminary

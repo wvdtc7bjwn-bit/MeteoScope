@@ -2250,7 +2250,8 @@ html[data-theme="light"] .numeric-weather-chart-panel {
 
 .numeric-weather-chart-tabs {
   --modal-segment-columns: 3;
-  margin: 12px 22px 0;
+  margin: 0 0 14px;
+  touch-action: pan-y;
 }
 
 :is(.numeric-weather-chart-tabs, .upper-air-mode-switch, .disaster-map-modes) > button {
@@ -2538,7 +2539,7 @@ html[data-theme="light"] .numeric-weather-chart-run-link { color: var(--modal-fo
     padding: 14px 14px max(16px, env(safe-area-inset-bottom));
   }
 
-  .numeric-weather-chart-tabs.mobile-dock-segmented { margin-inline: 14px; }
+  .numeric-weather-chart-tabs.mobile-dock-segmented { margin-inline: 0; }
 }
 
 @media (max-width: 600px) {

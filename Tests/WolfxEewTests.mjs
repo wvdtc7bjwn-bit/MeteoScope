@@ -17,6 +17,7 @@ import { parseJstDateTime } from "../src/utils/jstDateTime.js";
 import { createEewAutoFocus } from "../src/eew/eewAutoFocus.js";
 import {
   createLocalEewTestEvent,
+  createLocalEewTestEvents,
   isLocalEewTestEnvironment
 } from "../src/eew/localEewTest.js";
 
@@ -78,6 +79,12 @@ for (const label of ["IPF 法（5 点以上）", "IPF法(5点以上)", "IPF 法�
 for (const scenario of ["level", "accuracy-unknown", "depth-unknown", "one-point", "plum", "assumption"]) {
   assert.equal(createLocalEewTestEvent(scenario, { now: BASE_TIME }).canRenderWaves, false, scenario);
 }
+const simultaneousTestEvents = createLocalEewTestEvents("two-earthquakes", { now: BASE_TIME });
+assert.equal(simultaneousTestEvents.length, 2, "ローカルEEWテストから同時に2件を生成する");
+assert.notEqual(simultaneousTestEvents[0].eventId, simultaneousTestEvents[1].eventId);
+assert.deepEqual(simultaneousTestEvents.map(event => event.hypocenter), ["茨城県南部", "千葉県北西部"]);
+assert.ok(simultaneousTestEvents.every(event => event.canRenderWaves && event.isLocalTest));
+assert.ok(Date.parse(simultaneousTestEvents[1].announcedTime) > Date.parse(simultaneousTestEvents[0].announcedTime), "2件目はより新しい発表として選択できる");
 assert.equal(createLocalEewTestEvent("mixed", { now: BASE_TIME }).canRenderWaves, true);
 for (const scenario of ["transition-one", "transition-assumption", "transition-mixed"]) {
   const first = createLocalEewTestEvent(scenario, { now: BASE_TIME, step: 0 });
@@ -151,6 +158,13 @@ for (const [originalText, expected] of [
   assert.equal(event.onePointDetectionStatus, expected, originalText);
   assert.equal(event.isOnePointDetection, expected === "confirmed", originalText);
 }
+
+assert.equal(normalizeWolfxEew({ EventID: "plum-one-count", OriginalText: "PLUM法による緊急地震速報（警報）。PLUM法予想が1点精度" })
+  .plumObservationPointCount, 1, "PLUM予測入力の1点が原文に明記された場合だけ判定する");
+assert.equal(normalizeWolfxEew({ EventID: "plum-ipf-count", OriginalText: "PLUM法による緊急地震速報（警報）", Accuracy: { Epicenter: "IPF法(1点)" } })
+  .plumObservationPointCount, null, "震源推定のIPF 1点をPLUM入力1点と取り違えない");
+assert.equal(normalizeWolfxEew({ EventID: "plum-count-unknown", OriginalText: "PLUM法による緊急地震速報（警報）" })
+  .plumObservationPointCount, null, "PLUM入力点数が不明なら推測しない");
 
 for (const code of [1, 2, 3, 4, 9, "独自の説明1", null]) {
   const event = normalizeWolfxEew({ EventID: "accuracy-test", Accuracy: { Epicenter: code } });
