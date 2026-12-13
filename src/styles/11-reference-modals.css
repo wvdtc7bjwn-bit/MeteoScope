@@ -973,31 +973,31 @@ html[data-theme="light"] .warning-modal .warning-modal-panel {
 }
 
 focal-mechanism .focal-mechanism-source-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
   margin-bottom: 12px;
-}
-focal-mechanism .focal-mechanism-source-switch {
-  display: flex;
-  gap: 0;
-  border-bottom: 1px solid var(--modal-control-border, #40556d);
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--segmented-track-background, rgb(17 29 48 / 0.9));
 }
 focal-mechanism .focal-mechanism-source-switch > button {
-  flex: 1;
+  position: relative;
+  z-index: 1;
   min-width: 0;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: 8px;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
+  border-radius: 999px;
   background: transparent;
-  color: inherit;
+  color: var(--segmented-label, #dce6f2);
   font: inherit;
   font-size: 14px;
-  line-height: 1.65;
+  font-weight: 700;
   cursor: pointer;
 }
 focal-mechanism .focal-mechanism-source-switch > button[aria-pressed="true"] {
-  border-bottom-color: currentColor;
-  font-weight: 700;
+  color: var(--segmented-active-label, #56c7ff);
 }
 focal-mechanism .focal-mechanism-source-switch > button:focus-visible {
   outline: 2px solid currentColor;

@@ -13,11 +13,10 @@ import { escapeHtmlString as escapeHtml } from "../utils/html.js";
 import { updateHistorySelection } from "./historySelection.js";
 import { prepareSidebarRowAnchor, prepareSidebarScroll } from "./sidebarScroll.js";
 import { EEW_WARNING_AREA_COLOR, isEewWarningArea } from "../eew/eewForecastAreas.js";
-import { summarizeEewAreaNames } from "../eew/eewSummaryAreas.js";
 import { renderFocalMechanism } from "./focalMechanism.js";
 import { renderLongPeriodGroundMotion, renderLongPeriodSummary } from "./longPeriodGroundMotion.js";
 import { bindAmedasChartInspection } from "./amedasChartInspection.js";
-import { createSegmentDrag, isSegmentButtonActive } from "./segmentedPress.js";
+import { createSegmentDrag, isSegmentButtonActive, shouldCommitCanceledSegmentDrag } from "./segmentedPress.js";
 import { AMEDAS_CHART_LAYOUT, AMEDAS_SUMMARY_CHART_LAYOUT, formatAmedasChartDate, getAmedasChartAxis, splitAmedasChartSegments } from "../amedasChart.js";
 import {
   AMEDAS_LEVELS_BY_METRIC,
@@ -319,7 +318,9 @@ export function setupAmedasDailyChartToggle({ onChange } = {}) {
       pointerType: event.pointerType,
       slider,
       startX: event.clientX,
+      startY: event.clientY,
       lastX: event.clientX,
+      lastY: event.clientY,
       committedButton: activeButton,
       previewButton,
       gesture: createSegmentDrag(buttons, previewButton, event.clientX),
@@ -332,6 +333,7 @@ export function setupAmedasDailyChartToggle({ onChange } = {}) {
   root.addEventListener("pointermove", (event) => {
     if (!dragState || dragState.pointerId !== event.pointerId) return;
     dragState.lastX = event.clientX;
+    dragState.lastY = event.clientY;
     const delta = event.clientX - dragState.startX;
     if (!dragState.moved && Math.abs(delta) > 6) {
       dragState.moved = true;
@@ -352,10 +354,10 @@ export function setupAmedasDailyChartToggle({ onChange } = {}) {
     const state = dragState;
     const { slider, moved, lastX } = state;
     dragState = null;
-    const isCommit = event.type === "pointerup";
+    const isCommit = event.type === "pointerup" || shouldCommitCanceledSegmentDrag(event.type, state);
     let targetButton = isCommit ? state.previewButton : null;
     if (isCommit && moved) {
-      const releaseX = Number.isFinite(event.clientX) ? event.clientX : lastX;
+      const releaseX = event.type === "pointercancel" || !Number.isFinite(event.clientX) ? lastX : event.clientX;
       slider.style.setProperty("--amedas-chart-period-drag-x", `${state.gesture.offsetAt(releaseX)}px`);
       targetButton = state.gesture.buttonAt(releaseX);
     }
@@ -504,7 +506,9 @@ export function setupAmedasRankingToggle({ onChange, onSelectStation } = {}) {
       pointerType: event.pointerType,
       slider,
       startX: event.clientX,
+      startY: event.clientY,
       lastX: event.clientX,
+      lastY: event.clientY,
       moved: false,
       committedButton: activeButton,
       previewButton,
@@ -516,6 +520,7 @@ export function setupAmedasRankingToggle({ onChange, onSelectStation } = {}) {
   root.addEventListener("pointermove", (event) => {
     if (!dragState || dragState.pointerId !== event.pointerId) return;
     dragState.lastX = event.clientX;
+    dragState.lastY = event.clientY;
     const delta = event.clientX - dragState.startX;
     if (!dragState.moved && Math.abs(delta) > 6) {
       dragState.moved = true;
@@ -534,8 +539,8 @@ export function setupAmedasRankingToggle({ onChange, onSelectStation } = {}) {
     const state = dragState;
     const { slider, moved } = state;
     dragState = null;
-    const releaseX = Number.isFinite(event.clientX) ? event.clientX : state.lastX;
-    const isCommit = event.type === "pointerup";
+    const releaseX = event.type === "pointercancel" || !Number.isFinite(event.clientX) ? state.lastX : event.clientX;
+    const isCommit = event.type === "pointerup" || shouldCommitCanceledSegmentDrag(event.type, state);
     if (moved && isCommit) {
       slider.style.setProperty("--ranking-drag-x", `${state.gesture.offsetAt(releaseX)}px`);
     }
@@ -659,7 +664,9 @@ export function setupSegmentedControls(root) {
       pointerType: event.pointerType,
       segment,
       startX: event.clientX,
+      startY: event.clientY,
       lastX: event.clientX,
+      lastY: event.clientY,
       committedButton: activeButton,
       previewButton,
       sourceButton: pointerButton && segment.contains(pointerButton) ? pointerButton : null,
@@ -673,6 +680,7 @@ export function setupSegmentedControls(root) {
   root.addEventListener("pointermove", (event) => {
     if (!dragState || dragState.pointerId !== event.pointerId) return;
     dragState.lastX = event.clientX;
+    dragState.lastY = event.clientY;
     const delta = event.clientX - dragState.startX;
     if (!dragState.moved && Math.abs(delta) > 6) {
       dragState.moved = true;
@@ -702,8 +710,9 @@ export function setupSegmentedControls(root) {
       setDragOffset(segment, pendingOffset);
     }
     dragState = null;
-    const isCommit = event.type === "pointerup";
-    const releaseX = Number.isFinite(event.clientX) ? event.clientX : state.lastX;
+    const releaseX = event.type === "pointercancel" || !Number.isFinite(event.clientX) ? state.lastX : event.clientX;
+    const isCommit = event.type === "pointerup"
+      || shouldCommitCanceledSegmentDrag(event.type, state, "x", releaseX, state.lastY);
     if (isCommit && moved) setDragOffset(segment, state.gesture.offsetAt(releaseX));
     const targetButton = isCommit ? (moved ? state.gesture.buttonAt(releaseX) : state.previewButton) : null;
     // Ignore the native click for the pressed button, including after a drag back to a disabled selection.
@@ -769,7 +778,7 @@ export function setupAmedasPrecipitationPeriods({ onChange } = {}) {
   document.getElementById("mobile-context-dock")?.addEventListener("click", handlePeriodClick);
 }
 
-export function setupMobileEarthquakeSummarySwipe({ onChange } = {}) {
+export function setupMobileEarthquakeSummarySwipe({ onChange, onEewSelect } = {}) {
   if (mobileEarthquakeSummarySwipeInitialized) return;
   const root = document.getElementById("mobile-context-dock");
   if (!root) return;
@@ -805,6 +814,13 @@ export function setupMobileEarthquakeSummarySwipe({ onChange } = {}) {
 
   root.addEventListener("click", (event) => {
     if (!(event.target instanceof Element) || root.dataset.tab !== "earthquake") return;
+    const eewButton = event.target.closest("[data-eew-summary-next-id]");
+    if (eewButton) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      onEewSelect?.(eewButton.dataset.eewSummaryNextId);
+      return;
+    }
     const areaButton = event.target.closest("[data-mobile-tsunami-area-step]");
     if (areaButton) {
       event.stopImmediatePropagation();
@@ -876,11 +892,13 @@ export function setupKikikuruLayerToggles({ onChange }) {
 
   const warningViewTabs = document.getElementById("warning-view-tabs");
   const warningDetailList = document.getElementById("warning-detail-list");
+  const warningPanelHeading = warningViewTabs?.parentElement;
   setupSegmentedControls(warningViewTabs);
   setupSegmentedControls(warningDetailList);
   document.getElementById("kikikuru-layer-tabs")?.addEventListener("click", handleClick);
   warningViewTabs?.addEventListener("click", handleClick);
   warningDetailList?.addEventListener("click", handleClick);
+  warningPanelHeading?.addEventListener("click", handleClick);
   document.getElementById("mobile-context-dock")?.addEventListener("click", handleClick);
 }
 export function setupRadarControls({ onSeek, onStep, onTogglePlay, onGoLatest }) {
@@ -1277,13 +1295,6 @@ export function setupEarthquakeSelector({
 
   const handleClick = (event) => {
     if (!(event.target instanceof Element)) return;
-    const eewEventButton = event.target.closest("[data-eew-event-id]");
-    if (eewEventButton) {
-      event.preventDefault();
-      event.stopPropagation();
-      onEewSelect?.(eewEventButton.dataset.eewEventId);
-      return;
-    }
     const volcanoClearButton = event.target.closest("[data-volcano-clear-selection]");
     if (volcanoClearButton) {
       event.preventDefault();
@@ -2601,7 +2612,7 @@ function selectWarningArea(areaCode, { scroll, openModal, areaName } = {}) {
   });
 }
 
-function renderMobileContextDock(tab, state, context = {}) {
+export function renderMobileContextDock(tab, state, context = {}) {
   const root = document.getElementById("mobile-context-dock");
   if (!root) return;
 
@@ -3345,6 +3356,7 @@ function buildEarthquakeMobileContextMarkup(
   recentScope = null
 ) {
   if (eew) {
+    const isEnglish = getCurrentLanguage() === "en";
     const isCancellation = eew.isCancel === true;
     const simulationPending = eew.isSimulation && eew.waitingForDetection;
     const simulationIntensityUnavailable = eew.isSimulation && eew.intensityEstimateAvailable === false;
@@ -3354,59 +3366,88 @@ function buildEarthquakeMobileContextMarkup(
       && String(eew.magnitude).trim() !== "" && Number.isFinite(Number(eew.magnitude));
     const hasDepth = eew.depth !== null && eew.depth !== undefined
       && String(eew.depth).trim() !== "" && Number.isFinite(Number(eew.depth));
-    const assumptionSuffix = eew.isAssumption ? "（仮定）" : "";
     const simulatedMw = eew.isSimulation && eew.simulationMagnitudeBasis === "Mw";
     const displayMagnitude = simulatedMw ? eew.simulationMagnitudeDisplay : null;
     const convertedMagnitude = hasMagnitude && displayMagnitude?.converted === true && displayMagnitude.scale === "M"
       && Number.isFinite(displayMagnitude.value);
     const magnitudeValue = convertedMagnitude ? displayMagnitude.value : Number(eew.magnitude);
-    const magnitude = simulationPending ? "—" : eew.isAssumption ? "M仮定値" : eew.hypocenterMethod === "level" ? "M調査中" : hasMagnitude ? `M${magnitudeValue.toFixed(1)}${assumptionSuffix}` : "M調査中";
+    const magnitude = simulationPending || eew.isAssumption ? "M—" : hasMagnitude ? `M${magnitudeValue.toFixed(1)}` : "M—";
     const magnitudeNote = simulatedMw && hasMagnitude && !simulationPending && !eew.isAssumption && eew.hypocenterMethod !== "level"
       ? getCurrentLanguage() === "en"
         ? convertedMagnitude ? `${magnitude} (converted reference; source Mw${Number(eew.magnitude).toFixed(1)})`
           : `${magnitude} (Mw${Number(eew.magnitude).toFixed(1)} value; not converted to Mj)`
         : convertedMagnitude ? `${magnitude}（換算参考値・換算元Mw${Number(eew.magnitude).toFixed(1)}）`
           : `${magnitude}（Mw${Number(eew.magnitude).toFixed(1)}の値・Mjへの換算なし）` : "";
-    const depth = simulationPending ? "—" : eew.isAssumption ? "深さ仮定値" : eew.hypocenterMethod === "level" ? "深さ調査中" : hasDepth
-      ? `${Number(eew.depth) === 0 ? "ごく浅い" : `深さ${Number(eew.depth)}km`}${assumptionSuffix}`
-      : "深さ調査中";
-    const areaNames = summarizeEewAreaNames(eew.warnAreas);
+    const depth = simulationPending || eew.isAssumption ? "深さ—" : hasDepth
+      ? `${Number(eew.depth) === 0 ? "ごく浅い" : `深さ${Number(eew.depth)}km`}`
+      : "深さ—";
+    const magnitudeFactValue = simulationPending
+      ? "—"
+      : eew.isAssumption
+        ? "—"
+        : hasMagnitude ? magnitudeValue.toFixed(1) : "—";
+    const depthFactValue = simulationPending
+      ? "—"
+      : eew.isAssumption
+        ? "—"
+        : hasDepth ? (Number(eew.depth) === 0 ? "ごく浅い" : String(Number(eew.depth))) : "—";
+    const depthFactUnit = hasDepth && Number(eew.depth) !== 0 && !simulationPending && !eew.isAssumption
+      ? "km"
+      : "";
+    const hasIntensityPrediction = Boolean(eew.maxIntensity)
+      || (eew.warnAreas ?? []).some(area => area.from || area.to);
+    const hasPlumOnlyEvidence = eew.methodType === "plum"
+      || (eew.methodType !== "mixed" && (eew.warnAreas ?? []).length > 0
+        && eew.warnAreas.every(area => area.intensityMethod === "plum"));
+    let eewNotice = null;
+    if (isCancellation) {
+      eewNotice = { tone: "neutral", ja: "この緊急地震速報は気象庁により取り消されました", en: "This Earthquake Early Warning was canceled by the JMA" };
+    } else if (eew.hypocenterMethod === "level" && eew.maxIntensity === "5-") {
+      // 「5弱」はレベル報に対する既存の仮定表示が実際に使われている場合だけ案内する。
+      eewNotice = { tone: "caution", ja: "大きな加速度を検出したため、震度5弱と仮定して表示しています", en: "Strong acceleration was detected; intensity 5-lower is shown as an assumption" };
+    } else if (hasPlumOnlyEvidence && eew.plumObservationPointCount === 1) {
+      eewNotice = { tone: "caution", ja: "1地点のリアルタイム震度に基づく速報です", en: "This warning is based on real-time intensity from one station" };
+    } else if (!hasPlumOnlyEvidence && eew.isOnePointDetection === true) {
+      eewNotice = { tone: "neutral", ja: "1地点の観測データによる速報のため、震源推定精度が低い可能性があります", en: "This early report is based on one observation station; the hypocenter estimate may be less accurate" };
+    } else if (hasPlumOnlyEvidence) {
+      eewNotice = { tone: "caution", ja: "観測されたリアルタイム震度に基づき、周辺地域の震度が予測されています", en: "Nearby intensities are predicted from observed real-time intensity" };
+    } else if (Number.isFinite(Number(eew.depth)) && Number(eew.depth) >= 150 && !hasIntensityPrediction) {
+      eewNotice = { tone: "caution", ja: "震源が深いため予想震度は発表されません", en: "No intensity forecast is issued because the hypocenter is deep" };
+    } else if (eew.hypocenterMethod !== "level" && (eew.isAssumption === true
+      || (eew.isOnePointDetection !== true && eew.hypocenterReliability === "low"))) {
+      eewNotice = { tone: "caution", ja: "震源の推定精度が低いため震源や予想震度が大きく変化する場合があります", en: "The hypocenter estimate is uncertain; its location and forecast intensity may change substantially" };
+    }
+    const noticeLanguage = getCurrentLanguage() === "en" ? "en" : "ja";
     const statusLabel = eew.isSimulation && eew.waitingForDetection ? (eew.simulationDetecting === false ? "解析中" : "検知待ち") : isCancellation
       ? "取消報"
       : (eew.isFinal ? "最終報" : `第${Math.max(1, Number(eew.serial) || 1)}報`);
     const reportKind = isCancellation ? "取消" : (eew.isWarn ? "警報" : "予報");
     const warningLabel = eew.isSimulation ? "シミュレーション" : eew.isLocalTest ? `テスト・${reportKind}` : reportKind;
     const warningClass = isCancellation ? "is-cancel" : (eew.isWarn ? "is-warning" : "is-forecast");
-    const eventSwitchMarkup = eewEvents.length > 1 ? `
-      <div class="mobile-dock-eew-switch" role="tablist" aria-label="発表中の緊急地震速報">
-        ${eewEvents.map((event, index) => `
-          <button
-            type="button"
-            role="tab"
-            data-mobile-dock-control
-            data-eew-event-id="${escapeHtml(event.eventId)}"
-            class="${event.eventId === eew.eventId ? "active" : ""}"
-            aria-selected="${event.eventId === eew.eventId ? "true" : "false"}"
-          >${escapeHtml(event.hypocenter || `速報${index + 1}`)}</button>
-        `).join("")}
-      </div>
+    const eventIndex = Math.max(0, eewEvents.findIndex((event) => event.eventId === eew.eventId));
+    const eventPagerMarkup = eewEvents.length > 1 ? `
+      <button type="button" class="mobile-dock-eew-position" data-mobile-dock-control
+        data-eew-summary-next-id="${escapeHtml(eewEvents[(eventIndex + 1) % eewEvents.length].eventId)}"
+        aria-label="${isEnglish ? `Earthquake ${eventIndex + 1} of ${eewEvents.length}; show next earthquake` : `地震 ${eventIndex + 1}/${eewEvents.length}。次の地震を表示`}">${eventIndex + 1}/${eewEvents.length}</button>
     ` : "";
-    const affectedAreas = areaNames.length
-      ? `対象 ${areaNames.slice(0, 3).join("・")}${areaNames.length > 3 ? `ほか${areaNames.length - 3}地域` : ""}`
-      : "";
-    const detectionText = eew.hypocenterStatusLabel || (eew.isOnePointDetection ? "1点検知・初期推定" : "");
-    const supportingPrefix = [
-      eew.uncertaintyLabel || "",
-      detectionText
-    ].filter(Boolean).join("・");
-    const supportingDetails = [supportingPrefix, areaNames.length ? `対象 ${areaNames.join("・")}` : ""].filter(Boolean).join("・");
-    const supportingText = [
-      supportingPrefix,
-      affectedAreas
-    ].filter(Boolean).join("・");
-    const supportingClass = eew.uncertaintyLabel
-      ? "is-notice"
-      : "is-areas";
+    const supportingText = eew.methodType === "mixed"
+      ? eew.isAssumption ? "通常＋PLUM法・仮定震源" : "通常＋PLUM法"
+      : eew.methodType === "plum" || eew.isPlum
+        ? eew.isAssumption ? "PLUM法・仮定震源" : "PLUM法"
+        : eew.isAssumption
+          ? "仮定震源"
+          : eew.hypocenterMethod === "level"
+            ? "レベル法"
+            : eew.isOnePointDetection
+              ? "1点検知"
+              : eew.uncertaintyLabel ? "初期解析" : "";
+    const supportingClass = eew.uncertaintyLabel ? " is-notice" : "";
+    const supportingDisplayText = eewNotice ? eewNotice[noticeLanguage] : supportingText;
+    const supportingDisplayClass = eewNotice
+      ? ` is-note${eewNotice.tone === "caution" ? " is-notice" : ""}`
+      : supportingClass;
+    const hypocenterName = String(eew.hypocenter ?? "").trim();
+    const hasHypocenterName = Boolean(hypocenterName) && !/^(?:震源調査中|震源不明|不明|—|-)$/u.test(hypocenterName);
     const primaryMarkup = `
       <div class="mobile-dock-eew-header">
         <div class="mobile-dock-eew-meta">
@@ -3414,8 +3455,8 @@ function buildEarthquakeMobileContextMarkup(
           <span class="mobile-dock-eew-kind ${warningClass}">${escapeHtml(warningLabel)}</span>
           <span class="mobile-dock-eew-report">${escapeHtml(statusLabel)}</span>
           <time class="mobile-dock-eew-time">${eew.isSimulation ? "実際の地震ではありません" : `発表 ${escapeHtml(formatMobileEarthquakeTime(eew.announcedTime))}`}</time>
+          ${eventPagerMarkup}
         </div>
-        ${eventSwitchMarkup}
       </div>
       <div class="mobile-dock-earthquake-main mobile-dock-eew-main" role="alert" aria-live="assertive">
         <em class="mobile-dock-earthquake-intensity ${intensityTextClass}">
@@ -3424,13 +3465,21 @@ function buildEarthquakeMobileContextMarkup(
         </em>
         <div class="mobile-dock-eew-content">
           <div class="mobile-dock-eew-headline">
-            <strong>${escapeHtml(simulationPending ? "—" : eew.hypocenter || "震源調査中")}</strong>
+            <strong>${escapeHtml(simulationPending || !hasHypocenterName ? "—" : hypocenterName)}</strong>
+            ${!simulationPending && hasHypocenterName ? `<span class="mobile-dock-eew-headline-context">${eew.hypocenterMethod === "level" ? "で揺れ" : "で地震"}</span>` : ""}
           </div>
           <div class="mobile-dock-eew-facts"${isCancellation ? " hidden" : ""}>
-            <span${magnitudeNote ? ` title="${escapeHtml(magnitudeNote)}" aria-label="${escapeHtml(magnitudeNote)}"` : ""}>${escapeHtml(magnitude)}</span>
-            <span>${escapeHtml(depth)}</span>
+            <span class="mobile-dock-eew-fact"${magnitudeNote ? ` title="${escapeHtml(magnitudeNote)}" aria-label="${escapeHtml(magnitudeNote)}"` : ""}>
+              <small class="mobile-dock-eew-fact-label">M</small>
+              <strong class="mobile-dock-eew-fact-value">${escapeHtml(magnitudeFactValue)}</strong>
+            </span>
+            <span class="mobile-dock-eew-fact" aria-label="${escapeHtml(depth)}">
+              <small class="mobile-dock-eew-fact-label">深さ</small>
+              <strong class="mobile-dock-eew-fact-value">${escapeHtml(depthFactValue)}</strong>
+              ${depthFactUnit ? `<small class="mobile-dock-eew-fact-unit">${depthFactUnit}</small>` : ""}
+            </span>
           </div>
-          ${supportingText ? `<p class="mobile-dock-eew-supporting ${supportingClass}" title="${escapeHtml(supportingDetails)}">${escapeHtml(supportingText)}</p>` : ""}
+          ${supportingDisplayText ? `<p class="mobile-dock-eew-supporting${supportingDisplayClass}"${eewNotice ? ' role="note"' : ""}>${escapeHtml(supportingDisplayText)}</p>` : ""}
         </div>
       </div>
     `;
@@ -4700,7 +4749,7 @@ function animateWarningDetailContent(root) {
   window.setTimeout(() => root.classList.remove("is-entering"), 260);
 }
 
-function renderWarningGroupAccordions(root, groups, warningView) {
+function renderWarningGroupAccordions(root, groups, warningView, { animate = true } = {}) {
   activeWarningGroupsByKey = new Map();
   warningGroupKeyByAreaCode = new Map();
 
@@ -4721,50 +4770,43 @@ function renderWarningGroupAccordions(root, groups, warningView) {
     buildWarningGroupAccordionMarkup(group, warningView, key, key === openGroupKey)
   )).join("")}</div>`;
   root.removeAttribute("aria-busy");
-  animateWarningDetailContent(root);
+  if (animate) animateWarningDetailContent(root);
   refreshOpenWarningModal();
 }
 
 function renderKikikuruWarningDetails(root, state, activeKikikuruLayer) {
-  const isLayerRefresh = Boolean(root.querySelector(".warning-kikikuru-panel"));
-  const kikikuru = state.data?.kikikuru ?? {};
+  const isLayerRefresh = Boolean(root.querySelector(".warning-prefecture-groups"));
   const options = KIKIKURU_LAYER_OPTIONS.map((option) => ({
     ...option,
     active: option.id === activeKikikuruLayer
   }));
-  const activeOption = options.find((option) => option.active) ?? options[0];
-  const latestTime = kikikuru.latestTime && kikikuru.latestTime !== "未取得"
-    ? kikikuru.latestTime
-    : "";
-  const statusText = kikikuru.deferred
-    ? localizeText("キキクルのタイルを取得中です。")
-    : (kikikuru.unavailable
-      ? localizeText("キキクルのタイルを取得できませんでした。")
-      : (getCurrentLanguage() === "en"
-        ? `Showing ${localizeWarningDisplayText(activeOption?.label ?? "キキクル")} on the map.`
-        : `${activeOption?.label ?? "キキクル"}を地図上に重ねて表示しています。`));
 
   root.innerHTML = `
-    <section class="warning-kikikuru-panel">
-      <div class="warning-kikikuru-layer-head">
-        <strong>${escapeHtml(localizeWarningDisplayText("表示レイヤー"))}</strong>
-        ${latestTime ? `<small>${escapeHtml(latestTime)}</small>` : ""}
-      </div>
-      <div class="warning-kikikuru-layer-switch mobile-dock-segmented" role="group" aria-label="${escapeHtml(localizeWarningDisplayText("表示レイヤー"))}">
-        ${options.map((option) => `
-          <button type="button" class="mobile-dock-action${option.active ? " active" : ""}" data-kikikuru-layer="${escapeHtml(option.id)}" aria-pressed="${option.active ? "true" : "false"}"${option.active ? " disabled" : ""}>${escapeHtml(localizeWarningDisplayText(option.label))}</button>
-        `).join("")}
-      </div>
-      <p>${escapeHtml(statusText)}</p>
-    </section>
+    <div class="warning-kikikuru-layer-switch mobile-dock-segmented" role="group" aria-label="${escapeHtml(localizeWarningDisplayText("表示レイヤー"))}">
+      ${options.map((option) => `
+        <button type="button" class="mobile-dock-action${option.active ? " active" : ""}" data-kikikuru-layer="${escapeHtml(option.id)}" aria-pressed="${option.active ? "true" : "false"}"${option.active ? " disabled" : ""}>${escapeHtml(localizeWarningDisplayText(option.label))}</button>
+      `).join("")}
+    </div>
   `;
   const layerSwitch = root.querySelector(".warning-kikikuru-layer-switch.mobile-dock-segmented");
+  const warningViewTabs = document.getElementById("warning-view-tabs");
+  if (layerSwitch && warningViewTabs) {
+    layerSwitch.dataset.warningLayerSwitchPositioned = "true";
+    warningViewTabs.insertAdjacentElement("afterend", layerSwitch);
+    setupSegmentedControls(layerSwitch);
+  }
   layerSwitch?.classList.add("is-initializing");
   if (layerSwitch) syncMobileDockSegmentIndicator(layerSwitch);
   window.requestAnimationFrame(() => {
     layerSwitch?.classList.remove("is-initializing");
   });
-  if (!isLayerRefresh) animateWarningDetailContent(root);
+
+  const groups = getPublishedWarningGroups(state.data);
+  if (groups.length === 0) {
+    renderNoPublishedWarnings(root);
+    return;
+  }
+  renderWarningGroupAccordions(root, groups, "status", { animate: !isLayerRefresh });
 }
 
 function renderWarningDetails(tab, state, warningView = "status") {
@@ -4778,6 +4820,7 @@ function renderWarningDetails(tab, state, warningView = "status") {
   const isWarnings = tab.id === "warnings" && ["status", "early", "kikikuru", "river"].includes(warningView);
   root.hidden = !isWarnings;
   if (!isWarnings) {
+    document.querySelector("[data-warning-layer-switch-positioned='true']")?.remove();
     closeWarningModal();
     return;
   }
@@ -4791,6 +4834,8 @@ function renderWarningDetails(tab, state, warningView = "status") {
     && lastWarningDetailsAreaCode === selectedWarningAreaCode
     && lastWarningDetailsLayer === activeKikikuruLayer;
   if (canReuseRenderedDetails) return;
+
+  document.querySelector("[data-warning-layer-switch-positioned='true']")?.remove();
 
   if (lastWarningDetailsView !== warningView) closeWarningModal();
   lastWarningDetailsData = state.data ?? null;
@@ -4831,20 +4876,11 @@ function renderWarningDetails(tab, state, warningView = "status") {
     return;
   }
 
-  const groups = mergeRiverFloodWarningsIntoGroups(
-    state.data?.groups ?? [],
-    getRiverFloodReports(state.data?.riverFlood)
-  );
-  const displayGroups = mergeWarningOutlookGroups(groups, state.data?.outlookAreas ?? []);
+  const displayGroups = getPublishedWarningGroups(state.data);
   activeWarningAreasByCode = new Map(displayGroups.flatMap((group) => group.areas.map((area) => [String(area.areaCode), area])));
 
   if (displayGroups.length === 0) {
-    root.innerHTML = `
-      <div class="warning-empty">
-        ${escapeHtml(localizeText("発表中の警報・注意報はありません"))}<br>
-        ${escapeHtml(localizeText("地図上の市区町村を選ぶと、今後の見通しを確認できます。"))}
-      </div>
-    `;
+    renderNoPublishedWarnings(root);
     refreshOpenWarningModal();
     return;
   }
@@ -4873,6 +4909,27 @@ function mergeWarningOutlookGroups(groups, outlookAreas) {
     group.count = group.areas.length;
   }
   return [...groupsByPrefecture.values()];
+}
+
+function renderNoPublishedWarnings(root) {
+  activeWarningGroupsByKey = new Map();
+  warningGroupKeyByAreaCode = new Map();
+  activeWarningAreasByCode = new Map();
+  expandedWarningGroupKey = "";
+  root.innerHTML = `
+    <div class="warning-empty">
+      ${escapeHtml(localizeText("発表中の警報・注意報はありません"))}<br>
+      ${escapeHtml(localizeText("地図上の市区町村を選ぶと、今後の見通しを確認できます。"))}
+    </div>
+  `;
+}
+
+function getPublishedWarningGroups(data = {}) {
+  const groups = mergeRiverFloodWarningsIntoGroups(
+    data.groups ?? [],
+    getRiverFloodReports(data.riverFlood)
+  );
+  return mergeWarningOutlookGroups(groups, data.outlookAreas ?? []);
 }
 
 function renderRiverFloodDetails(root, riverFlood = {}) {

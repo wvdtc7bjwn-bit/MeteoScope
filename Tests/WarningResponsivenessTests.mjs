@@ -268,8 +268,8 @@ assert.equal(formatWarningOutlookTime({
 }), "00時");
 assert.match(appSource, /if \(!\["status", "early"\]\.includes\(activeWarningView\)\) return null;/);
 assert.match(leftPanelSource, /warningView === "early"[\s\S]*?buildMyAreaEarlyWarningBadges/);
-assert.match(leftPanelSource, /const isLayerRefresh = Boolean\(root\.querySelector\("\.warning-kikikuru-panel"\)\);/);
-assert.match(leftPanelSource, /if \(!isLayerRefresh\) animateWarningDetailContent\(root\);/);
+assert.match(leftPanelSource, /const isLayerRefresh = Boolean\(root\.querySelector\("\.warning-prefecture-groups"\)\);/);
+assert.match(leftPanelSource, /renderWarningGroupAccordions\(root, groups, "status", \{ animate: !isLayerRefresh \}\);/);
 assert.match(leftPanelSource, /const canReuseButtons = currentButtons\.length === options\.length/);
 assert.match(leftPanelSource, /if \(canReuseButtons\)[\s\S]*?syncMobileDockSegmentIndicator\(root\);[\s\S]*?return;/);
 assert.match(styleSource, /\.mobile-dock-segmented button\s*\{[\s\S]*?transition-property: border-color, background-color;/);
@@ -570,7 +570,7 @@ assert.match(
 );
 assert.match(
   leftPanelSource,
-  /function renderWarningGroupAccordions\(root, groups, warningView\)[\s\S]*?activeWarningGroupsByKey = new Map\(\);[\s\S]*?warningGroupKeyByAreaCode = new Map\(\);[\s\S]*?buildWarningGroupAccordionMarkup/
+  /function renderWarningGroupAccordions\(root, groups, warningView, \{ animate = true \} = \{\}\)[\s\S]*?activeWarningGroupsByKey = new Map\(\);[\s\S]*?warningGroupKeyByAreaCode = new Map\(\);[\s\S]*?buildWarningGroupAccordionMarkup/
 );
 assert.match(
   leftPanelSource,
@@ -594,7 +594,7 @@ assert.match(
 );
 assert.match(
   leftPanelSource,
-  /const groups = mergeRiverFloodWarningsIntoGroups\([\s\S]*?state\.data\?\.groups \?\? \[\],[\s\S]*?getRiverFloodReports\(state\.data\?\.riverFlood\)[\s\S]*?\);/
+  /function getPublishedWarningGroups\(data = \{\}\)[\s\S]*?mergeRiverFloodWarningsIntoGroups\([\s\S]*?data\.groups \?\? \[\],[\s\S]*?getRiverFloodReports\(data\.riverFlood\)[\s\S]*?\)/
 );
 assert.match(
   leftPanelSource,
@@ -622,11 +622,11 @@ assert.match(
 );
 assert.match(
   leftPanelSource,
-  /if \(displayGroups\.length === 0\) \{[\s\S]*?発表中の警報・注意報はありません[\s\S]*?renderWarningGroupAccordions\(root, displayGroups, "status"\)/
+  /function getPublishedWarningGroups\(data = \{\}\)[\s\S]*?data\.groups \?\? \[\][\s\S]*?data\.riverFlood/
 );
 const mergeWarningOutlookGroups = runInNewContext(`(${leftPanelSource.slice(
   leftPanelSource.indexOf("function mergeWarningOutlookGroups("),
-  leftPanelSource.indexOf("function renderRiverFloodDetails(")
+  leftPanelSource.indexOf("function renderNoPublishedWarnings(")
 ).trim()})`);
 const outlook = [{ type: "濃霧", slots: [{ level: 2 }] }];
 const outlookArea = { areaCode: "0521000", prefecture: "秋田県", warnings: [], outlook };

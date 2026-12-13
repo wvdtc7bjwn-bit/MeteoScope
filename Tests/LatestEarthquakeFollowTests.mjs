@@ -8,6 +8,7 @@ const end = source.indexOf('  async function mergeEarthquakeRealtimeData(', star
 let cancelled = 0;
 const context = vm.createContext({
   activeEarthquakeId: 'old', collapsedEarthquakeId: 'old',
+  activeTab: 'earthquake', continuedEewWaves: [], getDisplayedEewEvents() { return []; },
   earthquakeContentMode: 'earthquake', earthquakeView: 'history', recentEarthquakeScope: 'japan',
   earthquakeNearbySearchActive: true, earthquakeDistributionAreaDrawing: true,
   earthquakeSummaryPage: 'earthquake',

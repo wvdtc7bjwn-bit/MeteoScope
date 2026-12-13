@@ -12,7 +12,7 @@ const app = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
 const displayed = app.slice(app.indexOf("  function getDisplayedEewEvents("), app.indexOf("  function requestEewWaveFrame("));
 const fake = { eventId: "simulation", isSimulation: true };
 const real = { eventId: "real" };
-const ctx = vm.createContext({ simulationEewEvent: fake, localEewTestEvent: null, eewState: { activeEvents: [] } });
+const ctx = vm.createContext({ simulationEewEvent: fake, localEewTestEvent: null, localEewTestEvents: [], eewState: { activeEvents: [] } });
 vm.runInContext(displayed, ctx);
 assert.equal(ctx.getDisplayedEewEvents()[0], fake);
 ctx.eewState.activeEvents = [real]; assert.equal(ctx.getDisplayedEewEvents()[0], real, "real EEW takes precedence immediately");

@@ -29,6 +29,15 @@ export function isSegmentButtonActive(button) {
     || button.getAttribute("aria-pressed") === "true";
 }
 
+export function shouldCommitCanceledSegmentDrag(eventType, state, axis = "x", endX = state?.lastX, endY = state?.lastY) {
+  if (eventType !== "pointercancel" || state?.pointerType !== "touch" || !state.moved) return false;
+  const deltaX = Number(endX) - Number(state.startX);
+  const deltaY = Number(endY) - Number(state.startY);
+  const primary = axis === "y" ? Math.abs(deltaY) : Math.abs(deltaX);
+  const cross = axis === "y" ? Math.abs(deltaX) : Math.abs(deltaY);
+  return Number.isFinite(primary) && Number.isFinite(cross) && primary > cross;
+}
+
 const visibleButtons = (element) => [...element.querySelectorAll(":scope > button:not([hidden])")];
 const indicatorPseudo = (element) => element.id === "main-tabs" ? "::after" : "::before";
 const pendingTravel = new WeakMap();
