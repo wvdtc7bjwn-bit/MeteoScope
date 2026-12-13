@@ -268,6 +268,8 @@ export function createWeatherApp() {
   const localeController = setupLocale();
   const themeController = setupTheme();
   let terrainLayerSettings = loadTerrainLayerSettings();
+  let lakeWaterVisible = loadOptionalLayerVisibility("lake-water", true);
+  let amedasZeroValuesVisible = loadOptionalLayerVisibility("amedas-zero-values", false);
   setupRemoteConfig();
 
   let customization = loadCustomization();
@@ -2711,7 +2713,8 @@ if (layerId === "river") {
         latestTime: activeAmedasMetric === "snow" ? (data.snowLatestTime ?? "未取得") : data.latestTime,
         observationMapTime,
         radarTileUrl: radarFrame?.radarTileUrl ?? null,
-        activeMetric: activeAmedasMetric
+        activeMetric: activeAmedasMetric,
+        amedasZeroValuesVisible
       };
     }
     if (tab.id === "warnings") return { ...data, activeWarningView, activeKikikuruLayer, currentKikikuruStatus };
@@ -4589,6 +4592,8 @@ if (layerId === "river") {
       themePreference: themeController.getPreference(),
       languagePreference: localeController.getPreference(),
       terrainLayerSettings,
+      lakeWaterVisible,
+      amedasZeroValuesVisible,
       observationColors: getObservationColors(),
       amedasChartDisplay,
       temperatureEstimationEnabled,
@@ -4623,6 +4628,22 @@ if (layerId === "river") {
     weatherMap?.setTerrainLayer(terrainLayerSettings);
     renderMapTerrainToggle();
     refreshSettingsModalView();
+  }
+
+  function setLakeWaterVisibility(visible) {
+    lakeWaterVisible = Boolean(visible);
+    saveOptionalLayerVisibility("lake-water", lakeWaterVisible);
+    weatherMap?.setLakeWaterVisible(lakeWaterVisible);
+    refreshSettingsModalView();
+  }
+
+  function setAmedasZeroVisibility(visible) {
+    const nextVisible = Boolean(visible);
+    if (amedasZeroValuesVisible === nextVisible) return;
+    amedasZeroValuesVisible = nextVisible;
+    saveOptionalLayerVisibility("amedas-zero-values", nextVisible);
+    refreshSettingsModalView();
+    refreshAmedasPanel();
   }
 
   function setupMapTerrainToggle() {
@@ -4829,6 +4850,7 @@ if (layerId === "river") {
     weatherMap = createWeatherMap("map", {
       customization,
       initialView: launchOptions.initialView,
+      lakesVisible: lakeWaterVisible,
       onSkiResortSelect: (skiResort) => {
         if (activeTab === "amedas" && hasSkiResortAccess()) openSkiResortForecastModal(skiResort);
       },
@@ -5227,6 +5249,8 @@ if (layerId === "river") {
       onThemeChange: (theme) => themeController.setPreference(theme),
       onLanguageChange: (language) => localeController.setPreference(language),
       onTerrainLayerChange: setTerrainLayerSettings,
+      onLakeWaterVisibilityChange: setLakeWaterVisibility,
+      onAmedasZeroVisibilityChange: setAmedasZeroVisibility,
       onAmedasChartDisplayChange: setAmedasChartDisplay,
       onTemperatureSourceChange: source => {
         if (usesTemperatureEstimation(source) && !hasTemperatureEstimationAccess()) return;

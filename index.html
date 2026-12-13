@@ -624,6 +624,14 @@
                 <button type="button" data-settings-amedas-chart="continuous" role="radio" aria-checked="false">昨日から連続</button>
                 <button type="button" data-settings-amedas-chart="daily" role="radio" aria-checked="false">日別</button>
               </div>
+              <p class="settings-theme-help">地図上で、降水量・積雪量・風速の0をまとめて表示するか選びます。</p>
+              <div class="settings-detail-item settings-toggle-item">
+                <div class="settings-switch-row">
+                  <div class="settings-switch-copy"><strong>0の観測値を表示</strong></div>
+                  <button class="settings-switch" type="button" role="switch" aria-checked="false" aria-label="0の観測値を表示" data-settings-amedas-zero></button>
+                </div>
+              </div>
+              <p class="settings-item-note">風速0は矢印ではなく0の観測値マーカーで表示します。欠測・未観測は「—」で区別します。観測グラフには影響しません。</p>
               <div class="settings-detail-item">
                 <strong>要約パネルの気温</strong>
                 <div class="settings-theme-options settings-temperature-source-options" role="radiogroup" aria-label="要約パネルの気温の表示元" aria-describedby="settings-temperature-source-note">
@@ -642,6 +650,13 @@
             <button class="settings-group-title settings-group-toggle" type="button" aria-expanded="false" data-settings-group-toggle><span class="settings-group-title-copy"><strong>地形表示</strong><small>色別標高図と陰影起伏図</small></span></button>
             <div class="settings-group-content" hidden>
               <p id="settings-terrain-status" class="settings-terrain-status">地図のレイヤーメニューにある「地形」でON/OFFを切り替えます。</p>
+              <div class="settings-detail-item settings-toggle-item">
+                <div class="settings-switch-row">
+                  <div class="settings-switch-copy"><strong>湖・沼を表示</strong></div>
+                  <button id="settings-lake-water-toggle" aria-describedby="settings-lake-water-note" class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="湖・沼を非表示" data-settings-lake-water-toggle></button>
+                </div>
+                <p class="settings-item-note" id="settings-lake-water-note">地図上の湖や沼の水面表示を切り替えます。</p>
+              </div>
               <div class="settings-detail-item">
                 <span>地形データの範囲</span>
                 <div class="settings-theme-options" role="radiogroup" aria-label="地形データの範囲">

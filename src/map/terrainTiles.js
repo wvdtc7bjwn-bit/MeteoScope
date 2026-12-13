@@ -17,10 +17,9 @@ export const TERRAIN_PREFETCH_LIMIT = 12;
 
 export function getTerrainBoundaryPaint(visible, theme, defaultColor) {
   return {
-    "line-color": visible ? (theme === "light" ? "#4a6173" : "#303c49") : defaultColor,
-    "line-width": visible ? ["interpolate", ["linear"], ["zoom"], 4, 0.8, 7, 1.1, 10, 1.4]
-      : ["interpolate", ["linear"], ["zoom"], 4, 1.45, 7, 2, 10, 2.8],
-    "line-opacity": visible ? 0.95 : ["interpolate", ["linear"], ["zoom"], 4, 0.72, 7, 0.82, 10, 0.9]
+    "line-color": visible ? (theme === "light" ? "#85898d" : "#292c30") : defaultColor,
+    "line-width": ["interpolate", ["linear"], ["zoom"], 4, 0.7, 7, 1, 10, 1.35],
+    "line-opacity": visible ? 0.72 : ["interpolate", ["linear"], ["zoom"], 4, 0.58, 7, 0.68, 10, 0.78]
   };
 }
 

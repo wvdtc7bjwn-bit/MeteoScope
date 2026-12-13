@@ -89,7 +89,7 @@ try {
   for(const value of [7,8,9])changeZoom(value);
   assert.equal(repaints,steadyRepaints);
   assert.equal(reads,initialReads);
-  changeZoom(AMEDAS_VALUE_ZOOM-.01);
+  changeZoom(AMEDAS_VALUE_ZOOM-.16);
   tick(AMEDAS_VALUE_MORPH_MS*1.5);
   assert.equal(paints.get(AMEDAS_MORPH_LAYER_ID),1,"reverse morph uses the shared background");
   syncAmedasValueMarkerVisibility(map,false);
@@ -125,7 +125,7 @@ assert.doesNotMatch(layer,/"text-field"/,"no independently overlapping numeric g
 assert.match(layer,/"icon-allow-overlap": true/);
 assert.match(layer,/"icon-ignore-placement": true/);
 assert.match(layer,/"icon-opacity-transition": \{ duration: 0 \}/);
-assert.match(source,/const valueLabel = formatAmedasValue\(value\);/);
+assert.match(source,/const valueLabel = hasValue \? formatAmedasValue\(value\) : "—";/);
 const windLayer = source.slice(source.indexOf('id: "sample-wind-arrow"'), source.indexOf('id: "sample-cross"'));
 assert.match(windLayer, /"icon-allow-overlap": true/);
 assert.match(windLayer, /"symbol-sort-key": \["coalesce", \["get", "sortKey"\], 0\]/);
