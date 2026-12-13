@@ -1,4 +1,5 @@
 import { mergeRefreshedData, mergeWarningTabData } from "./app/refreshedData.js";
+import { isConstrainedStartupDevice } from "./startupDeviceProfile.js";
 import { loadCustomization, saveCustomization, resolveStartup, storeCustomizationValue, applySurfaceAppearance, LAST_TAB_KEY, LAST_VIEW_KEY } from "./preferences/customization.js";
 import { createLocalTemperatureController } from "./location/localTemperatureController.js";
 import { createJmaTemperatureController } from "./location/jmaTemperatureController.js";
@@ -5172,14 +5173,31 @@ if (layerId === "river") {
     const startUserServices = () => {
       if (userServicesStarted) return;
       userServicesStarted = true;
-      startAutoRefresh();
-      scheduleCriticalWarningPrefetch();
-      void adminNoticePush.initialize().then(() => refreshSettingsModalView());
-      void startLocationWatchOnLaunch();
-      void selectTab(activeTab, {
+      const startOptionalServices = () => {
+        startAutoRefresh();
+        scheduleCriticalWarningPrefetch();
+        void adminNoticePush.initialize().then(() => refreshSettingsModalView());
+        void startLocationWatchOnLaunch();
+        void refreshEarlyAccess();
+      };
+      const loadSelectedTab = () => selectTab(activeTab, {
         focusInitialEarthquake: activeTab === "earthquake" && !launchOptions.initialView && currentLocationInfo.status === "found"
       });
-      void refreshEarlyAccess();
+
+      if (isConstrainedStartupDevice()) {
+        // Let the selected screen get its first render before optional startup
+        // work starts competing with map parsing, layout, and paint.
+        void loadSelectedTab();
+        if (window.requestIdleCallback) {
+          window.requestIdleCallback(startOptionalServices, { timeout: 4000 });
+        } else {
+          window.setTimeout(startOptionalServices, 1600);
+        }
+      } else {
+        // Preserve the existing startup order on devices with adequate headroom.
+        startOptionalServices();
+        void loadSelectedTab();
+      }
       onboarding.showFirstRun();
       earthquakeDoubleTapHint.showFirstRun();
     };
