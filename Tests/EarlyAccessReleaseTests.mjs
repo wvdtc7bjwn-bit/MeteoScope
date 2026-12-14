@@ -85,18 +85,11 @@ const adminCookie = login.headers.get("set-cookie").split(";")[0];
 assert.equal((await admin({ request: adminRequest(adminCookie, { allowed: "true" }), env })).status, 400);
 assert.equal((await admin({ request: adminRequest(adminCookie, { allowed: true }), env })).status, 200);
 assert.equal((await onRequest({ request: request("session-a"), env })).status, 200);
-const kyoshinGrant = (cookie, allowed, accountId = userA) => admin({ request: adminRequest(cookie, { allowed }, accountId, "kyoshin"), env });
-assert.equal((await getAccountEarlyAccess(cookie, db)).kyoshinAllowed, undefined);
-assert.equal((await kyoshinGrant("", true)).status, 401);
-assert.equal((await kyoshinGrant(adminCookie, true, userB)).status, 409);
-assert.equal((await kyoshinGrant(adminCookie, true)).status, 200);
-assert.equal((await getAccountEarlyAccess(cookie, db)).kyoshinAllowed, true);
 assert.equal((await admin({ request: adminRequest("", { source: "gsj" }, userA, "active-fault-source"), env })).status, 401);
 assert.equal((await admin({ request: adminRequest(adminCookie, { source: "unknown" }, userA, "active-fault-source"), env })).status, 400);
 assert.equal((await admin({ request: adminRequest(adminCookie, { source: "gsj" }, userB, "active-fault-source"), env })).status, 409);
 assert.equal((await admin({ request: adminRequest(adminCookie, { source: "gsj" }, userA, "active-fault-source"), env })).status, 200);
 assert.equal((await getAccountEarlyAccess(cookie, db)).activeFaultSource, "gsj");
-assert.equal((await getAccountEarlyAccess(cookie, db)).kyoshinAllowed, true);
 await setAccountEarlyAccess(db, userA, true);
 assert.equal((await getAccountEarlyAccess(cookie, db)).activeFaultSource, "gsj");
 assert.equal((await admin({ request: adminRequest(adminCookie, { source: "jshis" }, userA, "active-fault-source"), env })).status, 200);
@@ -106,7 +99,6 @@ assert.equal((await admin({ request: adminRequest(adminCookie, { allowed: false 
 assert.equal((await admin({ request: adminRequest(adminCookie, { source: "gsj" }, userA, "active-fault-source"), env })).status, 409);
 assert.equal((await onRequest({ request: request("session-a"), env })).status, 403);
 await setAccountEarlyAccess(db, userA, true);
-assert.equal((await getAccountEarlyAccess(cookie, db)).kyoshinAllowed, undefined, "regranting early access cannot restore Kyoshin access");
 
 const lastDayOfSeason = new Date("2026-05-31T14:59:59Z");
 const firstDayOfSummer = new Date("2026-05-31T15:00:00Z");

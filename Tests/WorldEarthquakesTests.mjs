@@ -95,7 +95,7 @@ for (const view of ["distribution", "history"]) {
 }
 assert.doesNotMatch(context.buildEarthquakeMobileViewSwitch("recent", null), /data-earthquake-recent-scope/u,
   "Guests see the recent earthquakes view without the source switch");
-assert.match(summary, /発生時刻：[^]*Revised name[^]*M4\.5[^]*深さ0km/u);
+assert.match(summary, /発生時刻：[^]*Revised name[^]*mobile-dock-earthquake-fact-value">4\.5[^]*mobile-dock-earthquake-depth-value">0[^]*mobile-dock-earthquake-depth-unit">km/u);
 assert.doesNotMatch(summary, /最大震度|mobile-dock-earthquake-intensity|MMI/u);
 for (const { id, place } of namedEvents) {
   assert.ok(context.buildWorldEarthquakeEventSummary(namedState, id).includes(`>${place}</strong>`));
@@ -115,7 +115,7 @@ const access = vm.createContext({
   earthquakeContentMode: "earthquake", earthquakeView: "recent", earthquakeSummaryPage: "earthquake",
   recentEarthquakeScope: "japan", earthquakeNearbySearchActive: false,
   idleWorldEarthquakeState, worldEarthquakeState: idleWorldEarthquakeState, worldEarthquakeRequest: null,
-  selectedWorldEarthquakeId: "", simulationController: null, weatherMap: null, kyoshinControl: null,
+  selectedWorldEarthquakeId: "", simulationController: null, weatherMap: null,
   WORLD_EARTHQUAKE_REFRESH_MS: 60_000, TABS: [{ id: "earthquake" }], latestDataByTab: {},
   document: { hidden: false, documentElement: { dataset: {} }, dispatchEvent() {} },
   hasTemperatureEstimationAccess: () => true, syncSkiResortUi() {}, syncEewEarlyAccess() {}, applyActiveFaultDataSource() {},

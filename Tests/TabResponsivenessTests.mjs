@@ -73,7 +73,7 @@ const context = vm.createContext({
   worldEarthquakeState: {}, getDisplayedWorldEarthquakeId: () => null,
   buildDisplayData: (_tab, data) => data, getRecentEarthquakeStatus: () => "loading",
   renderMobileContextDock: (tab) => dockTabs.push(tab.id),
-  document: {}, pendingTabMapMode: null, continuedEewWaves: [], kyoshinControl: null,
+  document: {}, pendingTabMapMode: null, continuedEewWaves: [],
   waitForSegmentedArrival: (_doc, id) => id === "main-tabs" ? tabArrival : undefined,
   closeLegendToggle: () => closedMapControls.push([context.activeTab, "legend"]),
   closeMapLayerToggles: () => closedMapControls.push([context.activeTab, "layers"]),

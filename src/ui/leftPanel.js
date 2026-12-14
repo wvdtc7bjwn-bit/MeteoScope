@@ -3580,9 +3580,18 @@ function getEarthquakeDepthMetric(depth) {
 
 function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, depth, actionMarkup = "", tsunamiMarkup = "", longPeriodMarkup = "" }) {
   const magnitudePending = magnitude === "調査中";
-  const magnitudeLabel = magnitudePending ? "M —" : magnitude && magnitude !== "--" ? magnitude : "詳細確認中";
+  const magnitudeValue = magnitudePending ? "—" : magnitude && magnitude !== "--" ? String(magnitude).replace(/^M\s*/u, "") : "詳細確認中";
   const depthMetric = getEarthquakeDepthMetric(depth);
   const depthLabel = depthMetric.title || depth === "ごく浅い" ? depthMetric.text : depth && depth !== "--" ? `深さ${depth}` : "";
+  const magnitudeMarkup = magnitudeValue === "詳細確認中"
+    ? `<span class="mobile-dock-earthquake-fact-fallback">${escapeHtml(magnitudeValue)}</span>`
+    : `<span class="mobile-dock-earthquake-fact-label">M</span><strong class="mobile-dock-earthquake-fact-value">${escapeHtml(magnitudeValue)}</strong>`;
+  const depthValue = depthLabel.match(/^深さ\s*(\d+(?:\.\d+)?)\s*(km|㎞)$/iu);
+  const depthMarkup = depthValue
+    ? `<span class="mobile-dock-earthquake-depth-label">深さ</span><strong class="mobile-dock-earthquake-depth-value">${escapeHtml(depthValue[1])}</strong><small class="mobile-dock-earthquake-depth-unit">km</small>`
+    : depthLabel === "ごく浅い"
+      ? `<span class="mobile-dock-earthquake-depth-label">深さ</span><strong class="mobile-dock-earthquake-depth-value">${escapeHtml(depthLabel)}</strong>`
+      : escapeHtml(depthLabel);
   const displayTime = /^\d{4}\/\d{2}\/\d{2}\s+\d{1,2}:\d{2}$/u.test(String(time)) ? `${time}頃` : time;
   return `
     <div class="mobile-dock-earthquake-text${actionMarkup ? " has-aside" : ""}">
@@ -3594,9 +3603,9 @@ function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, d
         <strong title="${escapeHtml(place)}">${escapeHtml(place)}</strong>
       </div>
       <div class="mobile-dock-earthquake-facts">
-        <span class="mobile-dock-earthquake-fact-values"${magnitudePending ? ' title="規模調査中"' : ""}>${escapeHtml(magnitudeLabel)}</span>
+        <span class="mobile-dock-earthquake-fact-values"${magnitudePending ? ' title="規模調査中"' : ""}>${magnitudeMarkup}</span>
         ${depthLabel ? '<span class="mobile-dock-earthquake-fact-separator" aria-hidden="true">/</span>' : ""}
-        ${depthLabel ? `<span class="mobile-dock-earthquake-depth"${depthMetric.title}>${escapeHtml(depthLabel)}</span>` : ""}
+        ${depthLabel ? `<span class="mobile-dock-earthquake-depth"${depthMetric.title}>${depthMarkup}</span>` : ""}
         ${longPeriodMarkup}
         ${tsunamiMarkup}
       </div>
