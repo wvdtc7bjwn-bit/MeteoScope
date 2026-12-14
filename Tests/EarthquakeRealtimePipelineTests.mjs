@@ -159,7 +159,7 @@ const incomplete = {
 };
 const incompleteMarkup = ctx.buildEarthquakeMobileContextMarkup(incomplete);
 assert.match(incompleteMarkup, /is-under-investigation">\s*<small>最大震度<\/small>\s*<span>調査中<\/span>/u);
-assert.match(incompleteMarkup, />M7\.5<[^]*?title="深さ調査中">深さ —<[^]*?level-unknown">津波調査中</u);
+assert.match(incompleteMarkup, /mobile-dock-earthquake-fact-value">7\.5<[^]*?title="深さ調査中">深さ —<[^]*?level-unknown">津波調査中</u);
 const noTsunamiComment = { ...incomplete, tsunamiComment: "" };
 assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment), /level-unknown">津波情報未確認</u);
 assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment, null, "unavailable"), /level-unavailable">津波情報を確認できません</u);
@@ -196,7 +196,7 @@ assert.match(renderDetailBadge(incomplete), />Pending</);
 displayLanguage = "ja";
 const knownMarkup = ctx.buildEarthquakeMobileContextMarkup(destination);
 assert.match(knownMarkup, /熊本県熊本地方/);
-assert.match(knownMarkup, />M4\.0<[^]*?>深さ10km</);
+assert.match(knownMarkup, /mobile-dock-earthquake-fact-value">4\.0<[^]*?mobile-dock-earthquake-depth-value">10[^]*?mobile-dock-earthquake-depth-unit">km/u);
 assert.doesNotMatch(knownMarkup, /EEW受信を再接続中/);
 const activeEewMarkup = ctx.buildEarthquakeMobileContextMarkup(destination, null, "none", null, "ok", {
   hypocenter: "茨城県北部", magnitude: 4.6, depth: 30, maxIntensity: "3"
@@ -204,7 +204,7 @@ const activeEewMarkup = ctx.buildEarthquakeMobileContextMarkup(destination, null
 assert.match(activeEewMarkup, /緊急地震速報[^]*茨城県北部/);
 assert.doesNotMatch(activeEewMarkup, /熊本県熊本地方/, "An active EEW continues to use its own summary");
 const longPeriodMarkup = ctx.buildEarthquakeMobileContextMarkup({ ...destination, longPeriod: { maxClass: 3, status: "issued" } });
-assert.match(longPeriodMarkup, /深さ10km[^]*?>最大階級3</);
+assert.match(longPeriodMarkup, /mobile-dock-earthquake-depth-value">10[^]*?mobile-dock-earthquake-depth-unit">km[^]*?>最大階級3</);
 assert.doesNotMatch(ctx.buildEarthquakeMobileContextMarkup({ ...destination, longPeriod: { maxClass: 0 } }), /最大階級/);
 const waitingMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", { isSimulation: true, simulationMagnitudeBasis: "Mw", waitingForDetection: true, hypocenter: "東京都２３区", magnitude: null, depth: null, maxIntensity: null });
 assert.match(waitingMarkup, /mobile-dock-earthquake-intensity[^]*?<span>—<\/span>/u, "the simulation intensity is pending before the first bulletin");

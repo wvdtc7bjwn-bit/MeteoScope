@@ -641,12 +641,12 @@ assert.match(
 const eventSummaryContext = vm.createContext({ escapeHtml: escapeHtmlString });
 vm.runInContext(panel.slice(panel.indexOf("function getEarthquakeDepthMetric("), panel.indexOf("function getTyphoonClassificationItems(")), eventSummaryContext);
 const renderEventSummary = (magnitude, depth) => eventSummaryContext.buildMobileEarthquakeEventText({ statusLabel:"最新",time:"11/20 10:46",place:"日向灘",magnitude,depth });
-assert.match(renderEventSummary("M2.6", "10km"), />M2\.6<[^]*?>深さ10km</);
-assert.match(renderEventSummary("--", "10km"), />詳細確認中<[^]*?>深さ10km</);
+assert.match(renderEventSummary("M2.6", "10km"), /mobile-dock-earthquake-fact-value">2\.6<[^]*?mobile-dock-earthquake-depth-value">10<[^]*?mobile-dock-earthquake-depth-unit">km</);
+assert.match(renderEventSummary("--", "10km"), />詳細確認中<[^]*?mobile-dock-earthquake-depth-value">10<[^]*?mobile-dock-earthquake-depth-unit">km</);
 assert.match(renderEventSummary("M2.7", "ごく浅い"), />ごく浅い</);
 assert.doesNotMatch(renderEventSummary("M2.7", "ごく浅い"), /深さごく浅い/);
 const summaryWithPendingMetrics = renderEventSummary("調査中", "調査中");
-assert.match(summaryWithPendingMetrics, /title="規模調査中">M —</);
+assert.match(summaryWithPendingMetrics, /title="規模調査中"><span class="mobile-dock-earthquake-fact-label">M<\/span><strong class="mobile-dock-earthquake-fact-value">—<\/strong>/);
 assert.match(summaryWithPendingMetrics, /title="深さ調査中">深さ —</);
 const eventSummaryMarkup = eventSummaryContext.buildMobileEarthquakeEventText({
   statusLabel: "発生時刻：", time: "2026/11/20 10:46", place: '<img src=x onerror="bad()">',
@@ -659,7 +659,7 @@ const summaryWithLongPeriod = eventSummaryContext.buildMobileEarthquakeEventText
   magnitude: "M7.6", depth: "16km", longPeriodMarkup: '<span class="mobile-dock-earthquake-long-period">最大階級4</span>',
   tsunamiMarkup: '<span class="earthquake-tsunami-status">津波情報</span>'
 });
-assert.match(summaryWithLongPeriod, /mobile-dock-earthquake-depth[^]*?深さ16km[^]*?最大階級4[^]*?津波情報/);
+assert.match(summaryWithLongPeriod, /mobile-dock-earthquake-depth[^]*?mobile-dock-earthquake-depth-value">16[^]*?最大階級4[^]*?津波情報/);
 assert(eventSummaryMarkup.indexOf("mobile-dock-earthquake-fact-values") < eventSummaryMarkup.indexOf("data-mobile-dock-control"));
 assert.match(index, /data-layer-picker-title="天気分布予報"/);
 assert.match(index, /data-layer-picker-kind="single"/);

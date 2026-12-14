@@ -120,7 +120,6 @@ import { CommunityReportClient } from "./domain/communityReportClient.js";
 import { openCommunityReportModal, setupCommunityReportModal } from "./ui/communityReportModal.js";
 import { yieldToMainThread, yieldAfterPaint } from "./scheduling.js";
 import { waitForSegmentedArrival } from "./ui/segmentedPress.js";
-import { resolveKyoshinConfig, setupKyoshinControl } from "./kyoshin/control.js";
 import { setupLongPressButton } from "./ui/longPressButton.js";
 import { setupEarthquakeDoubleTapHint } from "./ui/earthquakeDoubleTapHint.js";
 import { setupMapUtilityMenu } from "./ui/mapUtilityMenu.js";
@@ -301,7 +300,6 @@ export function createWeatherApp() {
   let earthquakeHistoryLoadMoreError = "";
   let earthquakeHistoryLoadMoreRequest = null;
   let earthquakeContentMode = "earthquake";
-  let kyoshinControl = null;
   let volcanoData = null;
   let volcanoLoadedAt = 0;
   let selectedVolcanoCode = "";
@@ -918,7 +916,6 @@ export function createWeatherApp() {
       warningDetailsRequest.controller.abort();
     }
     activeTab = tab.id;
-    kyoshinControl?.setAvailable(activeTab === "earthquake" && earthquakeContentMode === "earthquake");
     syncSkiResortUi();
     if (customization.startup.tab === "previous") storeCustomizationValue(LAST_TAB_KEY, activeTab);
     if (activeTab !== "amedas") jmaTemperatureController.update({ enabled: false });
@@ -1164,7 +1161,6 @@ export function createWeatherApp() {
   }
 
   function applyEarlyAccessState(accessChanged) {
-    kyoshinControl?.setPermission(earlyAccessState.kyoshinAllowed === true);
     if (!hasTemperatureEstimationAccess()) localTemperatureController.update({ enabled: false });
     document.documentElement.dataset.earlyAccess = earlyAccessEnabled ? "active" : "inactive";
     syncSkiResortUi();
@@ -1730,7 +1726,6 @@ if (layerId === "river") {
   function toggleEarthquakeContentMode() {
     simulationController?.stop();
     earthquakeContentMode = earthquakeContentMode === "volcano" ? "earthquake" : "volcano";
-    kyoshinControl?.setAvailable(activeTab === "earthquake" && earthquakeContentMode === "earthquake");
     syncSimulationButton();
     selectedVolcanoCode = "";
     selectedVolcanoBulletinId = "";
@@ -5112,10 +5107,6 @@ if (layerId === "river") {
       getDistributionDates: () => earthquakeDistributionState.data?.availableDates ?? []
     });
     setupCommonLayerToggle({ onSatelliteLayerChange: toggleWeatherChartSatelliteLayer });
-    kyoshinControl = setupKyoshinControl(resolveKyoshinConfig(import.meta.env),
-      (frame, stations) => weatherMap?.setKyoshinFrame(frame, stations));
-    kyoshinControl?.setPermission(earlyAccessState.kyoshinAllowed === true);
-    kyoshinControl?.setAvailable(activeTab === "earthquake" && earthquakeContentMode === "earthquake");
     setupEarthquakeLayerToggle({
       onLayerChange: setEarthquakeMapLayerVisible,
       onPlateSourceChange: setEarthquakePlateDepthSource,
