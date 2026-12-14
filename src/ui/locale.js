@@ -488,8 +488,6 @@ const EXACT_TRANSLATIONS = new Map(Object.entries({
   "実況": "Current",
   "今日これまで": "Today",
   "観測": "Obs.",
-  "強震モニタ": "Strong-motion monitor",
-  "防災科研 強震モニタ": "NIED Strong Motion Monitor",
   "観測点 ingen084（MIT）": "Stations by ingen084 (MIT)",
   "観測点の色を表示します。発表震度とは異なります。": "Colors show station readings and represent a separate data product from reported seismic intensity.",
   "合成データのデモです。": "Demo with synthetic data.",
