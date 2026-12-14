@@ -56,6 +56,7 @@ const start = source.indexOf("  async function selectTab(");
 const end = source.indexOf("    const waitingForInitialEarthquakes =", start);
 const pending = [];
 const modes = [];
+const preparedModes = [];
 const closedMapControls = [];
 const temperatureStops = [];
 const dockTabs = [];
@@ -83,7 +84,7 @@ const context = vm.createContext({
   earthquakeArchiveAreaDrawing: true,
   cancelEarthquakeArchiveAreaDrawing: () => { context.earthquakeArchiveAreaDrawing = false; },
   yieldAfterPaint: () => new Promise((resolve) => pending.push(resolve)),
-  weatherMap: { setMode: (mode) => modes.push(mode), setCommunityReportsVisible: noop },
+  weatherMap: { setMode: (mode) => modes.push(mode), prepareTabModeChange: (mode) => preparedModes.push(mode), setCommunityReportsVisible: noop },
   tabControls: { setActiveButton: noop },
   isRainRadarActive: () => false,
   syncEewWaveAnimation: noop, focusEewOnce: noop,
@@ -98,6 +99,7 @@ vm.runInContext(`${source.slice(start, end)} return requestId; }`, context);
 const first = context.selectTab("earthquake");
 assert.equal(context.earthquakeArchiveAreaDrawing, false, "tab changes cancel the active history drawing");
 const second = context.selectTab("amedas");
+assert.deepEqual(preparedModes, ["earthquake", "amedas"], "fault layers are prepared before tab transition paints");
 assert.deepEqual(closedMapControls, [["radar", "legend"], ["radar", "layers"], ["earthquake", "legend"], ["earthquake", "layers"]],
   "every tab change closes map controls before yielding for a paint");
 assert.equal(context.tabAutoFocusGeneration, 2);

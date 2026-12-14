@@ -102,13 +102,13 @@ listeners.get("click:simulation-station-points")({ lngLat: { lng: 140, lat: 36 }
   name: "<test station>", intensity: "0", recordedIntensity: "6-", pArrivalSec: 2, sArrivalSec: 5, groundArv: null
 } }] });
 assert.match(stationPopups.at(-1), /現在の揺れ: 0/);
-assert.match(stationPopups.at(-1), /記録最大: 6-/);
+assert.match(stationPopups.at(-1), /<dt>記録最大<\/dt><dd>6-<\/dd>/);
 assert.match(stationPopups.at(-1), /&lt;test station&gt;/, "station details escape data while retaining a maximum after shaking settles");
 listeners.get("click:simulation-station-points")({ lngLat: { lng: 140, lat: 36 }, features: [{ properties: {
   name: "Deep event site", intensity: "0", recordedIntensity: null, intensityEstimateAvailable: false, pArrivalSec: 90, sArrivalSec: 160
 } }] });
 assert.match(stationPopups.at(-1), /現在の揺れ: —/);
-assert.match(stationPopups.at(-1), /記録最大: —/);
+assert.match(stationPopups.at(-1), /<dt>記録最大<\/dt><dd>—<\/dd>/);
 assert.match(stationPopups.at(-1), /深発近似データ未取得/);
 
 const selected = { type: "Feature", geometry: { type: "Point", coordinates: [140, 36] }, properties: {
@@ -119,7 +119,7 @@ frame.stations.features = [selected]; overlay.render(frame); selectStation();
 frame.stations.features = [{ ...selected, properties: { ...selected.properties, currentIntensity: "2", intensity: "2" } }];
 overlay.render(frame);
 assert.match(stationPopups.at(-1), /現在の揺れ: 2/);
-assert.match(stationPopups.at(-1), /記録最大: 5\+/);
+assert.match(stationPopups.at(-1), /<dt>記録最大<\/dt><dd>5\+<\/dd>/);
 const updates = stationPopups.length;
 overlay.render(frame); assert.equal(stationPopups.length, updates, "unchanged frames do not rebuild the card");
 stationHits = [selected];
