@@ -907,6 +907,7 @@ export function createWeatherApp() {
     if (tabChanged) {
       closeLegendToggle();
       closeMapLayerToggles();
+      weatherMap?.prepareTabModeChange(tab.id);
       simulationController?.stop();
       if (earthquakeArchiveAreaDrawing) cancelEarthquakeArchiveAreaDrawing();
       tabAutoFocusGeneration += 1;

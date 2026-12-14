@@ -720,28 +720,8 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   white-space: nowrap;
 }
 
-.map-info-popup[data-variant="simulation"] {
-  padding-inline-end: 44px;
-}
-
-.map-info-close {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 22px;
-  line-height: 1;
-  pointer-events: auto;
-  cursor: pointer;
+.map-info-popup[data-variant="simulation"]:has(.earthquake-map-popup) {
+  width: min(300px, calc(100vw - 24px));
 }
 
 .map-info-popup:has(.typhoon-forecast-popup-card) {

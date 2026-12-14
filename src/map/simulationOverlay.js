@@ -1,5 +1,5 @@
-import { escapeHtmlPadded as escapeHtml } from "../utils/html.js";
 import { EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID } from "./earthquakeMarkerIds.js";
+import { buildEarthquakeMapCard } from "./mapDetailCard.js";
 import { localizeText, getCurrentLanguage } from "../ui/locale.js";
 
 const STATIONS = "earthquake-simulation-stations";
@@ -26,12 +26,21 @@ export function createSimulationMapOverlay(getMap, showInfo, hideInfo) {
     const seconds = value => value != null && Number.isFinite(Number(value)) ? `${Number(value).toFixed(1)} s` : "—";
     const english = getCurrentLanguage() === "en";
     const ground = p.intensitySource === "published-scenario"
-      ? `${english ? "Imported published scenario" : "読み込んだ公表想定"}: ${escapeHtml(p.scenarioLabel)} · ${english ? "No additional ground amplification" : "追加の地盤補正なし"}`
-      : Number.isFinite(Number(p.groundArv)) && Number(p.groundArv) > 0 ? `ARV ${escapeHtml(p.groundArv)} · J-SHIS / WE-Simulator (1 km)` : escapeHtml(localizeText("地盤補正なし"));
+      ? `${english ? "Imported published scenario" : "読み込んだ公表想定"}: ${p.scenarioLabel ?? ""} · ${english ? "No additional ground amplification" : "追加の地盤補正なし"}`
+      : Number.isFinite(Number(p.groundArv)) && Number(p.groundArv) > 0 ? `ARV ${p.groundArv} · J-SHIS / WE-Simulator (1 km)` : localizeText("地盤補正なし");
     const known = p.intensityEstimateAvailable !== false;
-    const availability = !known ? `<br>${english ? "Deep approximation unavailable: intensity not estimated" : "深発近似データ未取得：震度推定なし"}`
-      : p.deepApproximation ? `<br>${english ? "Educational deep approximation" : "深発近似（学習用・異常震域は概算）"}` : "";
-    const html = `<strong>${escapeHtml(p.name)}</strong><br>SIMULATION · ${english ? "Current shaking" : "現在の揺れ"}: ${escapeHtml(known ? p.currentIntensity ?? p.intensity : "—")}<br>${english ? "Recorded maximum" : "記録最大"}: ${escapeHtml(known ? p.recordedIntensity ?? p.intensity : "—")}${availability}<br>P: ${seconds(p.pArrivalSec)} / S: ${seconds(p.sArrivalSec)}<br><small>${ground}</small>`;
+    const availability = !known ? (english ? "Deep approximation unavailable: intensity not estimated" : "深発近似データ未取得：震度推定なし")
+      : p.deepApproximation ? (english ? "Educational deep approximation" : "深発近似（学習用・異常震域は概算）") : "";
+    const html = buildEarthquakeMapCard({
+      title: p.name,
+      description: `SIMULATION · ${english ? "Current shaking" : "現在の揺れ"}: ${known ? p.currentIntensity ?? p.intensity : "—"}`,
+      facts: [
+        [english ? "Recorded maximum" : "記録最大", known ? p.recordedIntensity ?? p.intensity : "—"],
+        [english ? "P / S arrival" : "P波 / S波", `${seconds(p.pArrivalSec)} / ${seconds(p.sArrivalSec)}`],
+        [english ? "Ground" : "地盤補正", ground]
+      ],
+      note: availability
+    });
     if (html === previousInfo) return;
     previousInfo = html;
     showInfo(coordinates, html);
@@ -132,9 +141,9 @@ export function createSimulationMapOverlay(getMap, showInfo, hideInfo) {
       cancelPick();
       dismissInfo();
       const map = getMap();
-      if (!map?.getSource(STATIONS)) return;
-      map.getSource(STATIONS).setData(EMPTY);
-      map.getSource(FAULT).setData(EMPTY);
+      if (!map) return;
+      map.getSource(STATIONS)?.setData?.(EMPTY);
+      map.getSource(FAULT)?.setData?.(EMPTY);
       LAYERS.forEach(id => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none"); });
     },
     pick(onPick) {

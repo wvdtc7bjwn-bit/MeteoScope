@@ -503,6 +503,7 @@ export function createWeatherMap(elementId, options = {}) {
   const satelliteSky = createHimawariSky(() => map);
   let modeApplyPending = false;
   let activeMode = "radar";
+  let earthquakeFaultsSuppressedForTabTransition = false;
   let skiResortsVisible = false;
   let eewMapEvents = [];
   let activeEews = [];
@@ -700,6 +701,7 @@ export function createWeatherMap(elementId, options = {}) {
 
   function setMode(mode) {
     if (mode !== activeMode) viewportFocus.clear();
+    earthquakeFaultsSuppressedForTabTransition = mode !== "earthquake";
     if (mode !== "earthquake") simulationOverlay.clear();
     activeMode = mode;
     syncTsunamiCoastBlink();
@@ -744,6 +746,14 @@ export function createWeatherMap(elementId, options = {}) {
     if (activeMode !== "earthquake") updateHypocenter3DPresentation(false);
     if (mode === "typhoon") void ensureWorldGeometryLoaded();
     syncMapInformation();
+  }
+
+  function prepareTabModeChange(mode) {
+    earthquakeFaultsSuppressedForTabTransition = mode !== "earthquake";
+    if (mode === "earthquake") return;
+    simulationOverlay.clear();
+    hideMapInfo("active-fault");
+    syncActiveFaultVisibility();
   }
 
   function syncSkiResortVisibility() {
@@ -996,9 +1006,9 @@ export function createWeatherMap(elementId, options = {}) {
   }
 
   function syncActiveFaultVisibility() {
-    if (!map?.getSource(SAMPLE_SOURCE_ID)) return;
-    const shouldShow = activeMode === "earthquake" && activeFaultVisible;
-    if (shouldShow) ensureActiveFaultLayers();
+    if (!map) return;
+    const shouldShow = activeMode === "earthquake" && activeFaultVisible && !earthquakeFaultsSuppressedForTabTransition;
+    if (shouldShow && map.getSource(SAMPLE_SOURCE_ID)) ensureActiveFaultLayers();
     ACTIVE_FAULT_LAYERS.forEach((layerId) => {
       if (!map.getLayer(layerId)) return;
       const matchesSource = activeFaultDataSource === "gsj"
@@ -1006,7 +1016,7 @@ export function createWeatherMap(elementId, options = {}) {
         : layerId !== GSJ_ACTIVE_FAULT_LINE_LAYER_ID;
       map.setLayoutProperty(layerId, "visibility", shouldShow && matchesSource ? "visible" : "none");
     });
-    loadJshisFaultOverviewIfNeeded();
+    if (shouldShow && map.getSource(SAMPLE_SOURCE_ID)) loadJshisFaultOverviewIfNeeded();
   }
 
   function ensureActiveFaultLayers() {
@@ -2909,6 +2919,10 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       }
       if (simulationOverlay.active) {
         simulationOverlay.handleMapClick(event);
+        const hasInfoTarget = map.queryRenderedFeatures(event.point, { layers: EARTHQUAKE_INTERACTIVE_LAYERS })
+          .some((feature) => isHypocenterDistributionMarker(feature)
+            || (feature?.properties?.popup && (feature.layer?.id !== "sample-fill" || feature?.properties?.markerType === "ashfall")));
+        if (!hasInfoTarget) hideMapInfo("earthquake-distribution");
         return;
       }
       if (hypocenter3DEnabled) {
@@ -2950,11 +2964,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         const fault = JSON.parse(simulationButton.dataset.activeFaultSimulation);
         hideMapInfo("active-fault");
         window.dispatchEvent(new CustomEvent("meteoscope-simulation-fault", {detail: fault}));
-        return;
-      }
-      if (event.target.closest("[data-simulation-info-close]")) {
-        event.stopPropagation();
-        simulationOverlay.dismissInfo();
         return;
       }
       const button = event.target.closest("[data-community-report-delete]");
@@ -3065,18 +3074,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     mapInfoLngLat = lngLat;
     mapInfoAnchorLngLat = anchorLngLat;
     mapInfoElement.dataset.variant = variant;
-    if (owner === "simulation") {
-      // Preserve the close button and keyboard focus as current shaking changes.
-      if (!mapInfoElement.querySelector("[data-simulation-info-close]")) {
-        mapInfoElement.innerHTML = '<button type="button" class="map-info-close" data-simulation-info-close>×</button><div data-simulation-info-content></div>';
-      }
-      mapInfoElement.querySelector("[data-simulation-info-close]").setAttribute("aria-label",
-        getCurrentLanguage() === "en" ? "Close station details" : "観測点の詳細を閉じる");
-      mapInfoElement.querySelector("[data-simulation-info-content]").innerHTML = html;
-    } else {
-      mapInfoElement.innerHTML = html;
-      mapInfoElement.scrollTop = 0;
-    }
+    mapInfoElement.innerHTML = html;
+    if (owner !== "simulation") mapInfoElement.scrollTop = 0;
     mapInfoElement.hidden = false;
     if (variant === "world-earthquake") {
       const title = mapInfoElement.querySelector(".map-detail-title");
@@ -3449,13 +3448,24 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         ...feature,
         properties: {
           ...(feature.properties ?? {}),
-          popup: `<strong>${escapePopup(feature.properties?.areaName ?? "EEW予報区")}</strong><br>予想震度 ${escapePopup(feature.properties?.intensityRange ?? feature.properties?.intensity ?? "不明")}<br><small>${feature.properties?.isSimulation ? "シミュレーション（実際の発表ではありません）" : "緊急地震速報（予報・警報）の予測値"}</small>`
+          popup: buildEewForecastAreaPopup(feature.properties)
         }
       }));
       map?.getSource(EEW_AREA_SOURCE_ID)?.setData?.(featureCollection);
     }).catch((error) => {
       if (generation !== eewAreaLoadGeneration) return;
       console.warn("[MeteoScope] EEW forecast-area geometry load failed", error);
+    });
+  }
+
+  function buildEewForecastAreaPopup(properties = {}) {
+    const note = properties.isSimulation
+      ? "シミュレーション（実際の発表ではありません）"
+      : "緊急地震速報（予報・警報）の予測値";
+    return buildEarthquakeMapCard({
+      title: properties.areaName ?? "EEW予報区",
+      facts: [["予想震度", properties.intensityRange ?? properties.intensity ?? "不明"]],
+      note
     });
   }
 
@@ -3593,7 +3603,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   }
 
   function setEarthquakeSimulationFrame(frame) {
-    if (frame && activeMode === "earthquake") return simulationOverlay.render(frame);
+    if (frame && activeMode === "earthquake" && !earthquakeFaultsSuppressedForTabTransition) return simulationOverlay.render(frame);
     simulationOverlay.clear();
     return false;
   }
@@ -3606,7 +3616,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     return setupMapGlassRefraction(map, surfaces, isEnabled);
   }
 
-  return { initialize, whenReady, retryInitialLoad, setMode, prepareWarningData, setTheme, setTerrainLayer, setLakeWaterVisible, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setKyoshinFrame, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareTabModeChange, prepareWarningData, setTheme, setTerrainLayer, setLakeWaterVisible, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setKyoshinFrame, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
 }
 
 function normalizeTerrainOpacity(value) {
