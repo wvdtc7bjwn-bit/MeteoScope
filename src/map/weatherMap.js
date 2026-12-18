@@ -69,6 +69,9 @@ import {
   isDistantEarthquakeReport
 } from "../earthquakeFormat.js";
 import {
+  areWarningLevelsEqual,
+  buildWarningCodeExpression,
+  buildWarningLevelMap,
   planWarningFeatureStateChanges,
   runWarningFeatureStateOperations
 } from "./warningFeatureState.js";
@@ -4209,7 +4212,8 @@ function buildGsjActiveFaultPopup(properties = {}) {
 function applyMapTheme(map, theme) {
   if (!map) return;
   const colors = MAP_THEME_COLORS[theme] ?? MAP_THEME_COLORS.dark;
-  const warningColor = getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status, theme);
+  const warningColor = getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status, theme,
+    getWarningFeatureStateCache(map).vectorAreas.status);
   const paintUpdates = [
     ["background", "background-color", colors.background],
     ...WARNING_STATUS_OVERLAY_LAYER_IDS.map((id) => [id, "fill-color", warningColor]),
@@ -4257,6 +4261,7 @@ function applyMapTheme(map, theme) {
   paintUpdates.forEach(([layerId, property, value]) => {
     if (map.getLayer(layerId)) map.setPaintProperty(layerId, property, value);
   });
+  if (VECTOR_BASE_MAP_ENABLED) getWarningFeatureStateCache(map).vectorPaintThemes.status = theme;
   if (map.getLayer("sample-volcano")) {
     map.setLayoutProperty("sample-volcano", "icon-size", buildVolcanoIconSizeExpression(theme));
   }
@@ -4739,6 +4744,26 @@ function updateWarningMunicipalityPaint(map, mode, data = {}) {
   const cache = getWarningFeatureStateCache(map);
   const displayGeneration = ++cache.displayGeneration;
 
+  if (VECTOR_BASE_MAP_ENABLED) {
+    const levels = buildWarningLevelMap(activeAreas);
+    const theme = map.getContainer().dataset.theme === "light" ? "light" : "dark";
+    if (!areWarningLevelsEqual(cache.vectorLevels[warningView], levels)
+      || cache.vectorPaintThemes[warningView] !== theme) {
+      // Snapshot the data used by the expression. Later mutations of the
+      // caller's array must not change the cached description of the paint.
+      const areas = [...levels].map(([areaCode, level]) => ({ areaCode, level }));
+      setWarningVectorPaint(map, warningView, areas);
+      cache.vectorAreas[warningView] = areas;
+      cache.vectorLevels[warningView] = levels;
+      cache.vectorPaintThemes[warningView] = theme;
+    }
+    cache.visibleChannel = activeAreas.length ? warningView : null;
+    setWarningOverlayVisibility(map, cache.visibleChannel);
+    setWarningHatchVisibility(map,
+      warningView === "status" && activeAreas.some((area) => area.level === "emergency"));
+    return;
+  }
+
   void updateWarningFeatureStates(map, activeAreas, warningView, { atomic: true }).then((applied) => {
     if (!applied || cache.displayGeneration !== displayGeneration) return;
     cache.visibleChannel = activeAreas.length ? warningView : null;
@@ -4751,24 +4776,46 @@ function updateWarningMunicipalityPaint(map, mode, data = {}) {
   });
 }
 
-function getWarningOverlayColorExpression(stateKey, theme) {
+function getWarningOverlayColorExpression(stateKey, theme, activeAreas = []) {
+  const colors = {
+    high: getEarlyWarningColor("high"),
+    middle: getEarlyWarningColor("middle"),
+    emergency: getWarningColor("emergency"),
+    danger: getWarningColor("danger"),
+    warning: getWarningColor("warning"),
+    advisory: getWarningColor("advisory", theme)
+  };
+  if (VECTOR_BASE_MAP_ENABLED) {
+    return buildWarningCodeExpression(activeAreas, colors, "rgba(0, 0, 0, 0)");
+  }
   return [
     "match",
     ["feature-state", stateKey],
     "high",
-    getEarlyWarningColor("high"),
+    colors.high,
     "middle",
-    getEarlyWarningColor("middle"),
+    colors.middle,
     "emergency",
-    getWarningColor("emergency"),
+    colors.emergency,
     "danger",
-    getWarningColor("danger"),
+    colors.danger,
     "warning",
-    getWarningColor("warning"),
+    colors.warning,
     "advisory",
-    getWarningColor("advisory", theme),
+    colors.advisory,
     "rgba(0, 0, 0, 0)"
   ];
+}
+
+function setWarningVectorPaint(map, warningView, activeAreas) {
+  const layerId = warningView === "early" ? WARNING_EARLY_OVERLAY_LAYER_ID : WARNING_OVERLAY_LAYER_ID;
+  const theme = map.getContainer().dataset.theme === "light" ? "light" : "dark";
+  map.setPaintProperty(layerId, "fill-color",
+    getWarningOverlayColorExpression(getWarningFeatureStateKey(warningView), theme, activeAreas));
+  if (warningView === "status" && map.getLayer(WARNING_HATCH_LAYER_ID)) {
+    map.setPaintProperty(WARNING_HATCH_LAYER_ID, "fill-opacity",
+      buildWarningCodeExpression(activeAreas, { emergency: 1 }, 0));
+  }
 }
 
 function getWarningOverlayOpacityExpression(warningView = "status") {
@@ -4801,7 +4848,10 @@ function setWarningOverlayVisibility(map, warningView = null) {
       : [];
   WARNING_OVERLAY_LAYER_IDS.forEach((layerId) => {
     if (map.getLayer(layerId)) {
-      map.setLayoutProperty(layerId, "visibility", visibleLayerIds.includes(layerId) ? "visible" : "none");
+      const visibility = visibleLayerIds.includes(layerId) ? "visible" : "none";
+      if (map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     }
   });
 }
@@ -4847,7 +4897,10 @@ function getWarningFeatureStateCache(map) {
     displayGeneration: 0,
     visibleChannel: null,
     generations: { status: 0, early: 0 },
-    levels: { status: new Map(), early: new Map() }
+    levels: { status: new Map(), early: new Map() },
+    vectorAreas: { status: [], early: [] },
+    vectorLevels: { status: null, early: null },
+    vectorPaintThemes: { status: null, early: null }
   };
   warningFeatureStateCache.set(map, next);
   return next;
@@ -4926,7 +4979,10 @@ function setWarningHatchVisibility(map, visible) {
   if (!map) return;
   WARNING_HATCH_LAYER_IDS.forEach((layerId) => {
     if (map.getLayer(layerId)) {
-      map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
+      const visibility = visible ? "visible" : "none";
+      if (map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     }
   });
 }
