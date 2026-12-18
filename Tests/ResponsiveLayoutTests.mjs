@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { escapeHtmlString } from "../src/utils/html.js";
 import { readFile } from "node:fs/promises";
-import { formatTsunamiHeight, getTsunamiLevelColor, getTsunamiLevelLabel, getTsunamiLevelRank } from "../src/tsunami.js";
+import { formatTsunamiHeight, formatTsunamiObservationHeight, getTsunamiForecastHeight, getTsunamiLevelColor, getTsunamiLevelLabel, getTsunamiLevelRank } from "../src/tsunami.js";
 
 const [styles, index, panel, app, weatherMap, panelToggle, tabs, time, mapUtilityMenu, legendToggle, remoteConfig, settingsModal] = await Promise.all([
   readStylesheet(new URL("../src/style.css", import.meta.url)),
@@ -771,7 +771,9 @@ assert.match(panel, /class="tide-deviation-zero"/);
 assert.match(panel, /state\.level === "none" \? "警報・注意報なし"/);
 assert.equal(styles.match(/@keyframes remoteTickerLeft/g)?.length, 1);
 assert.doesNotMatch(styles, /mobileTsunamiTickerLeft/);
-assert.match(styles, /\.mobile-dock-tsunami-area > strong\[hidden\]\s*\{\s*display:\s*none/);
+assert.match(styles, /\.mobile-dock-tsunami-area-entry\[hidden\]\s*\{\s*display:\s*none/);
+assert.match(styles, /\.mobile-dock-tsunami-pager button svg\s*\{[\s\S]*?width:\s*16px;\s*height:\s*16px;/);
+assert.match(styles, /\.mobile-dock-tsunami-position\s*\{\s*display:\s*grid;\s*place-items:\s*center;/);
 assert.match(panel, /event\.target\.closest\("\[data-mobile-tsunami-area-step\]"\)/);
 const tsunamiMobileSummaryStart = panel.indexOf("function buildMobileTsunamiSummaryMarkup");
 const tsunamiMobileSummaryEnd = panel.indexOf("\nfunction applyMobileEarthquakeSummaryPage", tsunamiMobileSummaryStart);
@@ -780,6 +782,8 @@ const tsunamiContext = vm.createContext({
   getEarthquakeTsunamiState: (_earthquake, tsunami) => ({ level: tsunami.highestLevel, tsunami }),
   buildMobileDockLoadingStatus: escapeHtmlString,
   formatTsunamiHeight,
+  getTsunamiForecastHeight,
+  formatTsunamiObservationHeight,
   getTsunamiLevelColor,
   getTsunamiLevelLabel,
   getTsunamiLevelRank,
@@ -789,6 +793,7 @@ const tsunamiContext = vm.createContext({
   mobileTsunamiAreaSelection: null
 });
 vm.runInContext(panel.slice(panel.indexOf("function getCurrentTsunamiState("), panel.indexOf("function buildTsunamiDedicatedDetailMarkup(")), tsunamiContext);
+vm.runInContext(panel.slice(panel.indexOf("function formatTsunamiObservationHeightForDisplay("), panel.indexOf("function buildTsunamiForecastStationSection(")), tsunamiContext);
 vm.runInContext(tsunamiMobileSummary, tsunamiContext);
 const noBulletin = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, null, "not-reported");
 assert.match(noBulletin, /class="mobile-dock-empty-message is-no-bulletin" role="status">現在、津波情報は発表されていません<\/div>/);
@@ -804,7 +809,7 @@ const wolfxBulletin = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, { ...
 assert.match(wolfxBulletin, /Wolfx速報 11\/30 13:00/);
 assert.doesNotMatch(wolfxBulletin, /is-no-bulletin/);
 const forecastSummary = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, forecast);
-assert.deepEqual([...forecastSummary.matchAll(/data-mobile-tsunami-area="[^"]+" data-level="[^"]+"(?: hidden)?>([^<]+)/g)].map((match) => match[1]), [
+assert.deepEqual([...forecastSummary.matchAll(/data-mobile-tsunami-area="[^"]+" data-level="[^"]+"(?: hidden)?>\s*<strong>([^<]+)<\/strong>/g)].map((match) => match[1]), [
   "宮城県",
   "岩手県",
   "伊豆諸島",
@@ -814,7 +819,7 @@ assert.deepEqual([...forecastSummary.matchAll(/data-mobile-tsunami-area="[^"]+" 
   "北海道太平洋沿岸中部",
   "北海道太平洋沿岸西部"
 ]);
-assert.match(forecastSummary, /data-mobile-tsunami-area="宮城県" data-level="warning">宮城県/);
+assert.match(forecastSummary, /data-mobile-tsunami-area="宮城県" data-level="warning">\s*<strong>宮城県/);
 assert.match(forecastSummary, /data-mobile-tsunami-area-position>1\/8/);
 assert.equal(forecastSummary.match(/data-mobile-tsunami-area-step=/g)?.length, 2);
 assert.doesNotMatch(forecastSummary, /観測 −|発表対象外地域|ticker/);
@@ -823,7 +828,7 @@ tsunamiContext.mobileTsunamiAreaSelection = {
   areaKey: "北海道太平洋沿岸東部"
 };
 const selectedForecast = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, forecast);
-assert.match(selectedForecast, /data-mobile-tsunami-area="北海道太平洋沿岸東部" data-level="forecast">北海道太平洋沿岸東部/);
+assert.match(selectedForecast, /data-mobile-tsunami-area="北海道太平洋沿岸東部" data-level="forecast"(?: hidden)?>\s*<strong>北海道太平洋沿岸東部/);
 assert.match(selectedForecast, /data-mobile-tsunami-area-position>5\/8/);
 const renewedForecast = tsunamiContext.buildMobileTsunamiSummaryMarkup(null, { ...forecast, reportTime: "11/30 14:00" });
 assert.match(renewedForecast, /data-mobile-tsunami-area-position>1\/8/);

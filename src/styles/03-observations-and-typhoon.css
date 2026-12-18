@@ -1527,6 +1527,14 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
 .tsunami-test-notice strong {
   color: #ffcf4a;
   font-weight: 950;
+  white-space: nowrap;
+}
+
+.tsunami-test-notice span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tsunami-test-badge {
@@ -1560,6 +1568,7 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   transform: translateX(-50%);
   font-size: 10px;
+  max-width: calc(100vw - 24px);
 }
 
 .local-tsunami-test-control strong {
@@ -1574,9 +1583,12 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   display: flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .local-tsunami-test-control select {
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -1601,6 +1613,59 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
 
 .tsunami-dedicated-section-header > span {
   font-variant-numeric: tabular-nums;
+}
+
+.tsunami-dedicated-section-header h3,
+.tsunami-dedicated-section-header > span {
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.tsunami-observation-section-header {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.tsunami-observation-section-header h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tsunami-observation-sort-button {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tsunami-observation-sort-button::before {
+  content: "↕";
+  margin-right: 4px;
+  color: var(--muted);
+}
+
+.tsunami-observation-sort-button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+
+.tsunami-dedicated-group { border-bottom: 1px solid var(--line); }
+.tsunami-dedicated-group:last-child { border-bottom: 0; }
+.tsunami-dedicated-group summary { cursor: pointer; padding: 9px 12px; color: var(--text); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsunami-dedicated-group summary small { color: var(--muted); }
+.tsunami-dedicated-note {
+  margin: 6px 2px 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .tsunami-dedicated-section h3 {
@@ -1641,6 +1706,21 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   border-radius: 0;
 }
 
+.tsunami-dedicated-section .tsunami-area-heading {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.tsunami-dedicated-section .tsunami-area-heading strong,
+.tsunami-dedicated-section .tsunami-area-metrics dt,
+.tsunami-dedicated-section .tsunami-area-metrics dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tsunami-area-change { display: block; color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .tsunami-dedicated-observation-list {
   display: grid;
 }
@@ -1648,33 +1728,132 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
 .tsunami-dedicated-observation-list article {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 38%);
-  align-items: start;
+  align-items: center;
   gap: 10px;
   min-width: 0;
   padding: 9px 12px;
   border-bottom: 1px solid var(--line);
-  overflow-wrap: anywhere;
+  overflow: hidden;
 }
 
 .tsunami-dedicated-observation-list article:last-child {
   border-bottom: 0;
 }
 
-.tsunami-dedicated-observation-list article > span:last-child {
-  display: grid;
-  gap: 2px;
+.tsunami-dedicated-observation-list article.tsunami-observation-row,
+.tsunami-observations article.tsunami-observation-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 42%);
+  align-items: baseline;
+  gap: 1px 8px;
+  padding: 6px 10px;
+}
+
+.tsunami-observations article.tsunami-observation-row {
+  margin: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tsunami-observations article.tsunami-observation-row:last-child {
+  border-bottom: 0;
+}
+
+.tsunami-observation-station-name {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tsunami-observation-value {
+  min-width: 0;
   color: var(--text);
   font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tsunami-observation-trend-icon {
+  display: inline-block;
+  width: 12px;
+  height: 18px;
+  margin-inline-start: 3px;
+  overflow: visible;
+  color: #ff7056;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+  vertical-align: -4px;
+}
+
+.tsunami-observation-measurement {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.tsunami-observation-measurement .tsunami-observation-height-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tsunami-observation-meta {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.tsunami-observation-height-label {
+  color: var(--type-date-color);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.tsunami-observation-first-wave {
+  grid-column: 1;
+  grid-row: 3;
+}
+
+.tsunami-observation-max-time {
+  grid-column: 2;
+  grid-row: 3;
   text-align: right;
 }
 
-.tsunami-dedicated-observation-list .tsunami-observation-station strong {
-  white-space: normal;
+.tsunami-observation-row.tsunami-compact-observation-row .tsunami-observation-first-wave,
+.tsunami-observation-row.tsunami-compact-observation-row .tsunami-observation-max-time {
+  grid-row: 2;
 }
 
-.tsunami-dedicated-observation-list article > span:last-child small {
+.tsunami-observation-row.tsunami-forecast-row .tsunami-observation-first-wave {
+  grid-row: 2;
+}
+
+.tsunami-observation-meta small,
+.tsunami-observation-first-wave,
+.tsunami-observation-max-time {
+  min-width: 0;
   color: var(--type-date-color);
   font-size: 11px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tsunami-dedicated-panel > .tsunami-official-link {

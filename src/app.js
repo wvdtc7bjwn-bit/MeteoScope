@@ -32,7 +32,7 @@ import { createEewAutoFocus } from "./eew/eewAutoFocus.js";
 import { loadEarthquakeHistoryRecentEnabled, saveEarthquakeHistoryRecentEnabled } from "./preferences/earthquakeHistory.js";
 import { fetchRecentEarthquakeDetail } from "./jma/earthquakeRecent.js";
 import { AMEDAS_METRICS, AUTO_REFRESH_INTERVAL_MS, AUTO_REFRESH_RESUME_THROTTLE_MS, EARTHQUAKE_REFRESH_INTERVAL_MS, KIKIKURU_LAYER_OPTIONS, MAP_DATA_ENDPOINTS, TABS } from "./config.js";
-import { createWeatherMap } from "./map/weatherMap.js";
+import { createWeatherMap, TSUNAMI_DEFAULT_PITCH } from "./map/weatherMap.js";
 import { setupTabs } from "./ui/tabs.js";
 import { renderMobileContextDock, setupAmedasDailyChartToggle, setupAmedasSummaryControls, setupAmedasPrecipitationPeriods, setupAmedasRankingToggle, setupAmedasSubTabs, setupEarthquakeSelector, setupKikikuruLayerToggles, setupMobileDockSegmentedControls, setupMobileEarthquakeSummarySwipe, showMobileEarthquakeSummaryPage, setupMobileWeatherTimelineControls, setupRadarControls, setupRadarOverlayToggle, setupTideObservationControls, setupTyphoonSelector, setupWarningAreaSelection, setupWeatherChartControls, updateLeftPanel } from "./ui/leftPanel.js";
 import { applyAmedasPrecipitationPeriod, normalizeAmedasPrecipitationPeriod } from "./amedasPrecipitationPeriod.js";
@@ -713,7 +713,6 @@ export function createWeatherApp() {
 
   function syncTsunamiSourceTiming() {
     const snapshot = tsunamiSourceStore.snapshot();
-    wolfxTsunamiClient?.setActive(snapshot.tsunami?.isActive || snapshot.tsunamiAwaitingXml);
     const deadline = snapshot.tsunamiNextDeadline;
     if (deadline !== tsunamiDeadline) {
       clearTimeout(tsunamiDeadlineTimer);
@@ -2422,10 +2421,10 @@ if (layerId === "river") {
       if (report || ["not-reported", "unavailable"].includes(data.tsunamiStatus)) tsunamiCoastFocusPending = false;
       return;
     }
-    const coordinates = buildTsunamiFocusCoordinates(report);
+    const coordinates = buildTsunamiFocusCoordinates(report, data.earthquakes ?? []);
     if (!weatherMap || !coordinates.length || getDisplayedEewEvents().length) return;
     tsunamiCoastFocusPending = false;
-    weatherMap.fitToCoordinates(coordinates, { maxZoom: 8, followViewport: true });
+    weatherMap.fitToCoordinates(coordinates, { maxZoom: 8, followViewport: true, pitch: customization.controls.tsunamiTilt ? TSUNAMI_DEFAULT_PITCH : 0 });
   }
 
   function scheduleTabAutoFocus(tabId, generation) {
@@ -4913,7 +4912,10 @@ if (layerId === "river") {
     });
     wolfxTsunamiClient = createWolfxTsunamiObservationClient({
       onUpdate: handleWolfxTsunamiUpdate,
-      onStatus: status => recordDiagnostic("tsunami-observations",{status})
+      onStatus: status => {
+        recordDiagnostic("tsunami-observations",{status});
+        if (tsunamiSourceStore.setWolfxConnection(status)) handleTsunamiSourceChange();
+      }
     });
     realtimeEarthquakeClient.start();
     wolfxTsunamiClient.start();
