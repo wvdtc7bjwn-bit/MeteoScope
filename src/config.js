@@ -27,6 +27,7 @@ function publicAsset(path) {
 }
 
 export const MAP_DATA_ENDPOINTS = {
+  jmaActiveFaults: publicAsset("data/jma-active-faults.geojson"),
   jshisMajorFaultTiles: "https://www.j-shis.bosai.go.jp/map/xyz/major_fault/Y2022/MAX/{z}/{x}/{y}.mvt?lang=ja",
   gsiReliefTiles: "https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png",
   gsiHillshadeTiles: "https://cyberjapandata.gsi.go.jp/xyz/hillshademap/{z}/{x}/{y}.png",
