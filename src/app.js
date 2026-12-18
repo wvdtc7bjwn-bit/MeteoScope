@@ -5139,6 +5139,7 @@ if (layerId === "river") {
     setupRadarOverlayToggle({
       onChange: selectRadarOverlay,
       onSatelliteAreaChange: area => selectWeatherChartSatelliteView(area, weatherChartSatelliteProduct),
+      onSatelliteProductChange: product => selectWeatherChartSatelliteView(weatherChartSatelliteArea, product),
       onSatelliteProductNext: () => {
         const products = Object.keys(HIMAWARI_PRODUCTS);
         const nextIndex = (products.indexOf(weatherChartSatelliteProduct) + 1) % products.length;

@@ -1,6 +1,8 @@
 // Reviewed application copy. Exact messages are translated as units so safety
 // notices do not become a mixture of translated words and Japanese grammar.
 export const UI_EN_ENTRIES = `
+長押しして滑らせて選択|Hold and slide to select
+滑らせて離す|Slide and release
 気象庁（震央分布）|JMA (Epicenter Distribution)
 活断層（気象庁・MeteoScope加工）|Active faults (JMA, processed by MeteoScope)
 活断層（産総研・MeteoScope加工）|Active faults (GSJ, processed by MeteoScope)
