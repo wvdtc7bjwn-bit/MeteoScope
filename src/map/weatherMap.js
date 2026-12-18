@@ -69,6 +69,9 @@ import {
   isDistantEarthquakeReport
 } from "../earthquakeFormat.js";
 import {
+  areWarningLevelsEqual,
+  buildWarningCodeExpression,
+  buildWarningLevelMap,
   planWarningFeatureStateChanges,
   runWarningFeatureStateOperations
 } from "./warningFeatureState.js";
@@ -285,7 +288,8 @@ const WEATHER_CHART_CENTER_DETAIL_ZOOM = 3;
 const HIMAWARI_SATELLITE_SOURCE_ID = "jma-himawari-satellite";
 const HIMAWARI_SATELLITE_LAYER_ID = "jma-himawari-satellite-raster";
 const HIMAWARI_MIN_TILE_ZOOM = 3;
-const HIMAWARI_GLOBE_TILE_SIZE = 4;
+// MapLibre 6.22 rejects raster tile sizes below 16 pixels.
+const HIMAWARI_GLOBE_TILE_SIZE = 16;
 const HIMAWARI_GLOBE_TILE_ZOOM_OFFSET = Math.log2(HIMAWARI_TILE_SIZE / HIMAWARI_GLOBE_TILE_SIZE);
 const himawariSatelliteLayerStateByMap = new WeakMap();
 const GSI_RELIEF_SOURCE_ID = "gsi-relief";
@@ -321,18 +325,12 @@ const JSHIS_MAJOR_FAULT_SOURCE_ID = "jshis-major-faults";
 const JSHIS_MAJOR_FAULT_FILL_LAYER_ID = "jshis-major-fault-fill";
 const JSHIS_MAJOR_FAULT_LINE_LAYER_ID = "jshis-major-fault-line";
 const JSHIS_FAULT_OVERVIEW_ID = "jshis-major-fault-overview";
-const GSJ_ACTIVE_FAULT_SOURCE_ID = "gsj-active-faults";
-const GSJ_ACTIVE_FAULT_LINE_LAYER_ID = "gsj-active-fault-line";
-const ACTIVE_FAULT_LAYERS = [
-  JSHIS_MAJOR_FAULT_FILL_LAYER_ID,
-  JSHIS_MAJOR_FAULT_LINE_LAYER_ID,
-  JSHIS_FAULT_OVERVIEW_ID,
-  GSJ_ACTIVE_FAULT_LINE_LAYER_ID
-];
-const JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS = [
-  JSHIS_MAJOR_FAULT_FILL_LAYER_ID, JSHIS_MAJOR_FAULT_LINE_LAYER_ID, JSHIS_FAULT_OVERVIEW_ID
-];
-const GSJ_ACTIVE_FAULT_INTERACTIVE_LAYERS = [GSJ_ACTIVE_FAULT_LINE_LAYER_ID];
+const JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS = [JSHIS_MAJOR_FAULT_FILL_LAYER_ID, JSHIS_MAJOR_FAULT_LINE_LAYER_ID, JSHIS_FAULT_OVERVIEW_ID];
+const ACTIVE_FAULT_LAYER_IDS = {
+  jshis: JSHIS_MAJOR_FAULT_LINE_LAYER_ID,
+  jma: "jma-active-faults",
+  gsj: "gsj-active-faults"
+};
 const PLATE_BOUNDARY_SOURCE_ID = "usgs-tectonic-plate-boundaries";
 const PLATE_BOUNDARY_LAYER_IDS = {
   convergent: "usgs-plate-boundary-convergent",
@@ -538,9 +536,9 @@ export function createWeatherMap(elementId, options = {}) {
   let activeFaultVisible = true;
   let tsunamiInundationVisible = false;
   let activeFaultDataSource = "jshis";
-  let gsjActiveFaultData = EMPTY_GEOJSON;
   let jshisFaultOverviewRequest = null;
   let jshisFaultOverviewRetryAt = 0;
+  let gsjActiveFaultData = EMPTY_GEOJSON;
   let plateBoundaryVisible = true;
   let plateDepthContoursVisible = true;
   let plateDepthSource = "slab2";
@@ -935,6 +933,9 @@ export function createWeatherMap(elementId, options = {}) {
 
   function prepareWarningData(data) {
     if (!map?.getSource(MUNICIPALITY_SOURCE_ID) || !data) return;
+    // Vector overlays use tile properties directly. There is no feature state
+    // to prewarm, and setting it can enqueue thousands of unused updates.
+    if (VECTOR_BASE_MAP_ENABLED) return;
     const { visibleChannel } = getWarningFeatureStateCache(map);
     for (const warningView of ["status", "early"]) {
       if (warningView === visibleChannel) continue;
@@ -959,7 +960,7 @@ export function createWeatherMap(elementId, options = {}) {
   }
 
   function setActiveFaultDataSource(source) {
-    const nextSource = source === "gsj" ? "gsj" : "jshis";
+    const nextSource = ["gsj", "jma"].includes(source) ? source : "jshis";
     if (activeFaultDataSource === nextSource) {
       syncActiveFaultVisibility();
       return;
@@ -973,7 +974,7 @@ export function createWeatherMap(elementId, options = {}) {
     gsjActiveFaultData = data?.type === "FeatureCollection" && Array.isArray(data.features)
       ? data
       : EMPTY_GEOJSON;
-    const source = map?.getSource(GSJ_ACTIVE_FAULT_SOURCE_ID);
+    const source = map?.getSource(ACTIVE_FAULT_LAYER_IDS.gsj);
     if (source?.setData) source.setData(gsjActiveFaultData);
     syncActiveFaultVisibility();
   }
@@ -1003,21 +1004,20 @@ export function createWeatherMap(elementId, options = {}) {
   function syncActiveFaultVisibility() {
     if (!map) return;
     const shouldShow = activeMode === "earthquake" && activeFaultVisible && !earthquakeFaultsSuppressedForTabTransition;
-    if (shouldShow && map.getSource(SAMPLE_SOURCE_ID)) ensureActiveFaultLayers();
-    ACTIVE_FAULT_LAYERS.forEach((layerId) => {
+    const selectedLayerId = ACTIVE_FAULT_LAYER_IDS[activeFaultDataSource];
+    if (shouldShow && map.getSource(SAMPLE_SOURCE_ID)) {
+      if (activeFaultDataSource === "jshis") ensureJshisActiveFaultLayers();
+      else ensureActiveFaultLayer(selectedLayerId);
+    }
+    [...JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS, ACTIVE_FAULT_LAYER_IDS.jma, ACTIVE_FAULT_LAYER_IDS.gsj].forEach((layerId) => {
       if (!map.getLayer(layerId)) return;
-      const matchesSource = activeFaultDataSource === "gsj"
-        ? layerId === GSJ_ACTIVE_FAULT_LINE_LAYER_ID
-        : layerId !== GSJ_ACTIVE_FAULT_LINE_LAYER_ID;
-      map.setLayoutProperty(layerId, "visibility", shouldShow && matchesSource ? "visible" : "none");
+      const matches = activeFaultDataSource === "jshis" ? JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS.includes(layerId) : layerId === selectedLayerId;
+      const visibility = shouldShow && matches ? "visible" : "none";
+      if (map.getLayoutProperty(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     });
     if (shouldShow && map.getSource(SAMPLE_SOURCE_ID)) loadJshisFaultOverviewIfNeeded();
-  }
-
-  function ensureActiveFaultLayers() {
-    if (!map) return;
-    ensureJshisActiveFaultLayers();
-    ensureGsjActiveFaultLayers();
   }
 
   function ensureJshisActiveFaultLayers() {
@@ -1103,45 +1103,29 @@ export function createWeatherMap(elementId, options = {}) {
       });
   }
 
-  function ensureGsjActiveFaultLayers() {
-    if (map.getSource(GSJ_ACTIVE_FAULT_SOURCE_ID)) return;
+  function ensureActiveFaultLayer(layerId) {
+    if (map.getLayer(layerId)) return;
     const colors = MAP_THEME_COLORS[activeTheme] ?? MAP_THEME_COLORS.dark;
     const beforeLayerId = map.getLayer("sample-circle") ? "sample-circle" : undefined;
-    map.addSource(GSJ_ACTIVE_FAULT_SOURCE_ID, {
-      type: "geojson",
-      data: gsjActiveFaultData
-    });
+    const data = layerId === ACTIVE_FAULT_LAYER_IDS.gsj ? gsjActiveFaultData : MAP_DATA_ENDPOINTS.jmaActiveFaults;
+    map.addSource(layerId, { type: "geojson", data });
     map.addLayer({
-      id: GSJ_ACTIVE_FAULT_LINE_LAYER_ID,
+      id: layerId,
       type: "line",
-      source: GSJ_ACTIVE_FAULT_SOURCE_ID,
+      source: layerId,
       maxzoom: 16,
-      layout: {
-        visibility: activeMode === "earthquake"
-          && activeFaultVisible
-          && activeFaultDataSource === "gsj"
-          ? "visible"
-          : "none",
-        "line-cap": "round",
-        "line-join": "round"
-      },
+      layout: { visibility: "visible", "line-cap": "round", "line-join": "round" },
       paint: {
         "line-color": colors.activeFault,
         "line-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.68, 4, 0.76, 8, 0.9, 12, 0.98],
         "line-width": ["interpolate", ["linear"], ["zoom"], 0, 0.8, 4, 1.2, 8, 2.1, 12, 3.4]
       }
     }, beforeLayerId);
-    GSJ_ACTIVE_FAULT_INTERACTIVE_LAYERS.forEach((layerId) => {
-      map.on("mouseenter", layerId, () => {
-        if (
-          activeMode === "earthquake"
-          && activeFaultVisible
-          && activeFaultDataSource === "gsj"
-        ) map.getCanvas().style.cursor = "pointer";
-      });
-      map.on("mouseleave", layerId, () => {
-        if (activeMode === "earthquake") map.getCanvas().style.cursor = "";
-      });
+    map.on("mouseenter", layerId, () => {
+      map.getCanvas().style.cursor = "pointer";
+    });
+    map.on("mouseleave", layerId, () => {
+      map.getCanvas().style.cursor = "";
     });
   }
 
@@ -3005,9 +2989,12 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       const simulationButton = event.target.closest("[data-active-fault-simulation]");
       if (simulationButton) {
         event.stopPropagation();
-        const fault = JSON.parse(simulationButton.dataset.activeFaultSimulation);
+        const featureId = simulationButton.dataset.activeFaultSimulation;
+        const { lng: longitude, lat: latitude } = mapInfoLngLat.wrap();
         hideMapInfo("active-fault");
-        window.dispatchEvent(new CustomEvent("meteoscope-simulation-fault", {detail: fault}));
+        window.dispatchEvent(new CustomEvent("meteoscope-open-simulation", { detail: {
+          featureId, source: simulationButton.dataset.faultSource || "jma", longitude, latitude
+        } }));
         return;
       }
       const button = event.target.closest("[data-community-report-delete]");
@@ -3092,12 +3079,12 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         hideMapInfo("active-fault");
         return;
       }
-      const interactiveLayers = activeFaultDataSource === "gsj"
-        ? GSJ_ACTIVE_FAULT_INTERACTIVE_LAYERS
-        : JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS;
-      const layers = interactiveLayers.filter((layerId) => map.getLayer(layerId));
-      const feature = layers.length > 0
-        ? map.queryRenderedFeatures(event.point, { layers })[0]
+      const layerId = ACTIVE_FAULT_LAYER_IDS[activeFaultDataSource];
+      const { x, y } = event.point;
+      const hitArea = [[x - 6, y - 6], [x + 6, y + 6]];
+      const layers = (activeFaultDataSource === "jshis" ? JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS : [layerId]).filter(id => map.getLayer(id));
+      const feature = layers.length
+        ? map.queryRenderedFeatures(hitArea, { layers })[0]
         : null;
       if (!feature) {
         hideMapInfo("active-fault");
@@ -3105,7 +3092,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       }
       const popup = activeFaultDataSource === "gsj"
         ? buildGsjActiveFaultPopup(feature.properties)
-        : buildJshisMajorFaultPopup(feature.properties);
+        : activeFaultDataSource === "jshis" ? buildJshisMajorFaultPopup(feature.properties) : buildJmaActiveFaultPopup(feature.properties);
       showMapInfo("active-fault", event.lngLat, popup);
     });
 
@@ -3868,7 +3855,7 @@ function buildJshisMajorFaultPopup(properties = {}) {
       ["30年確率", formatJshisProbability(properties.MAX_T30P)]
     ],
     note: "J-SHIS 2022年版・最大ケース",
-    actionMarkup: `<button type="button" data-active-fault-simulation="${escapePopup(JSON.stringify(properties))}">
+    actionMarkup: `<button type="button" data-fault-source="jshis" data-active-fault-simulation="${escapePopup(properties.LTECODE ?? "")}">
       <span>この断層でシミュレーション</span><span aria-hidden="true">›</span>
     </button>`
   });
@@ -3888,9 +3875,23 @@ function formatJshisProbability(value) {
   if (!Number.isFinite(probability) || probability < 0) return "—";
   const percent = probability <= 1 ? probability * 100 : probability;
   if (percent === 0) return "0%";
-  if (percent < 0.001) return "0.001%未満";
+  if (percent < 0.001) return "＜0.001%";
   const digits = percent < 0.1 ? 3 : percent < 1 ? 2 : 1;
   return `${percent.toFixed(digits).replace(/\.?0+$/u, "")}%`;
+}
+
+function buildJmaActiveFaultPopup(properties = {}) {
+  const { name, name1, active } = properties;
+  const facts = [["区間", name1], ["活動区間", active], ["想定規模", properties.size], ["評価ランク", properties.rank]]
+    .filter(([, value]) => value && value !== "-");
+  return buildEarthquakeMapCard({
+    title: name || "主要活断層帯",
+    facts,
+    note: "気象庁「震央分布」（地震本部の長期評価）をMeteoScopeが加工",
+    actionMarkup: `<button type="button" data-active-fault-simulation="${escapePopup(properties.id ?? "")}">
+      <span>この断層でシミュレーション</span><span aria-hidden="true">›</span>
+    </button>`
+  });
 }
 
 function getFocusOffset(options = {}) {
@@ -4209,7 +4210,8 @@ function buildGsjActiveFaultPopup(properties = {}) {
 function applyMapTheme(map, theme) {
   if (!map) return;
   const colors = MAP_THEME_COLORS[theme] ?? MAP_THEME_COLORS.dark;
-  const warningColor = getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status, theme);
+  const warningColor = getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.status, theme,
+    getWarningFeatureStateCache(map).vectorAreas.status);
   const paintUpdates = [
     ["background", "background-color", colors.background],
     ...WARNING_STATUS_OVERLAY_LAYER_IDS.map((id) => [id, "fill-color", warningColor]),
@@ -4245,10 +4247,8 @@ function applyMapTheme(map, theme) {
     [WORLD_EARTHQUAKE_SELECTION_LAYER_ID, "circle-stroke-color", theme === "light" ? "#167997" : WORLD_EARTHQUAKE_SELECTED_COLOR],
     ["sample-volcano-label", "text-color", colors.typhoonLabel],
     ["sample-volcano-label", "text-halo-color", colors.typhoonLabelHalo],
-    [JSHIS_MAJOR_FAULT_FILL_LAYER_ID, "fill-color", colors.activeFaultFill],
-    [JSHIS_MAJOR_FAULT_LINE_LAYER_ID, "line-color", colors.activeFault],
-    [JSHIS_FAULT_OVERVIEW_ID, "line-color", colors.activeFault],
-    [GSJ_ACTIVE_FAULT_LINE_LAYER_ID, "line-color", colors.activeFault],
+    [JSHIS_MAJOR_FAULT_FILL_LAYER_ID, "fill-color", colors.activeFault],
+    ...Object.values(ACTIVE_FAULT_LAYER_IDS).map((id) => [id, "line-color", colors.activeFault]),
     [PLATE_BOUNDARY_LAYER_IDS.convergent, "line-color", colors.plateConvergent],
     [PLATE_BOUNDARY_LAYER_IDS.transform, "line-color", colors.plateTransform],
     [PLATE_BOUNDARY_LAYER_IDS.other, "line-color", colors.plateOther],
@@ -4257,6 +4257,7 @@ function applyMapTheme(map, theme) {
   paintUpdates.forEach(([layerId, property, value]) => {
     if (map.getLayer(layerId)) map.setPaintProperty(layerId, property, value);
   });
+  if (VECTOR_BASE_MAP_ENABLED) getWarningFeatureStateCache(map).vectorPaintThemes.status = theme;
   if (map.getLayer("sample-volcano")) {
     map.setLayoutProperty("sample-volcano", "icon-size", buildVolcanoIconSizeExpression(theme));
   }
@@ -4739,6 +4740,26 @@ function updateWarningMunicipalityPaint(map, mode, data = {}) {
   const cache = getWarningFeatureStateCache(map);
   const displayGeneration = ++cache.displayGeneration;
 
+  if (VECTOR_BASE_MAP_ENABLED) {
+    const levels = buildWarningLevelMap(activeAreas);
+    const theme = map.getContainer().dataset.theme === "light" ? "light" : "dark";
+    if (!areWarningLevelsEqual(cache.vectorLevels[warningView], levels)
+      || cache.vectorPaintThemes[warningView] !== theme) {
+      // Snapshot the data used by the expression. Later mutations of the
+      // caller's array must not change the cached description of the paint.
+      const areas = [...levels].map(([areaCode, level]) => ({ areaCode, level }));
+      setWarningVectorPaint(map, warningView, areas);
+      cache.vectorAreas[warningView] = areas;
+      cache.vectorLevels[warningView] = levels;
+      cache.vectorPaintThemes[warningView] = theme;
+    }
+    cache.visibleChannel = activeAreas.length ? warningView : null;
+    setWarningOverlayVisibility(map, cache.visibleChannel);
+    setWarningHatchVisibility(map,
+      warningView === "status" && activeAreas.some((area) => area.level === "emergency"));
+    return;
+  }
+
   void updateWarningFeatureStates(map, activeAreas, warningView, { atomic: true }).then((applied) => {
     if (!applied || cache.displayGeneration !== displayGeneration) return;
     cache.visibleChannel = activeAreas.length ? warningView : null;
@@ -4751,24 +4772,46 @@ function updateWarningMunicipalityPaint(map, mode, data = {}) {
   });
 }
 
-function getWarningOverlayColorExpression(stateKey, theme) {
+function getWarningOverlayColorExpression(stateKey, theme, activeAreas = []) {
+  const colors = {
+    high: getEarlyWarningColor("high"),
+    middle: getEarlyWarningColor("middle"),
+    emergency: getWarningColor("emergency"),
+    danger: getWarningColor("danger"),
+    warning: getWarningColor("warning"),
+    advisory: getWarningColor("advisory", theme)
+  };
+  if (VECTOR_BASE_MAP_ENABLED) {
+    return buildWarningCodeExpression(activeAreas, colors, "rgba(0, 0, 0, 0)");
+  }
   return [
     "match",
     ["feature-state", stateKey],
     "high",
-    getEarlyWarningColor("high"),
+    colors.high,
     "middle",
-    getEarlyWarningColor("middle"),
+    colors.middle,
     "emergency",
-    getWarningColor("emergency"),
+    colors.emergency,
     "danger",
-    getWarningColor("danger"),
+    colors.danger,
     "warning",
-    getWarningColor("warning"),
+    colors.warning,
     "advisory",
-    getWarningColor("advisory", theme),
+    colors.advisory,
     "rgba(0, 0, 0, 0)"
   ];
+}
+
+function setWarningVectorPaint(map, warningView, activeAreas) {
+  const layerId = warningView === "early" ? WARNING_EARLY_OVERLAY_LAYER_ID : WARNING_OVERLAY_LAYER_ID;
+  const theme = map.getContainer().dataset.theme === "light" ? "light" : "dark";
+  map.setPaintProperty(layerId, "fill-color",
+    getWarningOverlayColorExpression(getWarningFeatureStateKey(warningView), theme, activeAreas));
+  if (warningView === "status" && map.getLayer(WARNING_HATCH_LAYER_ID)) {
+    map.setPaintProperty(WARNING_HATCH_LAYER_ID, "fill-opacity",
+      buildWarningCodeExpression(activeAreas, { emergency: 1 }, 0));
+  }
 }
 
 function getWarningOverlayOpacityExpression(warningView = "status") {
@@ -4801,7 +4844,10 @@ function setWarningOverlayVisibility(map, warningView = null) {
       : [];
   WARNING_OVERLAY_LAYER_IDS.forEach((layerId) => {
     if (map.getLayer(layerId)) {
-      map.setLayoutProperty(layerId, "visibility", visibleLayerIds.includes(layerId) ? "visible" : "none");
+      const visibility = visibleLayerIds.includes(layerId) ? "visible" : "none";
+      if (map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     }
   });
 }
@@ -4847,7 +4893,10 @@ function getWarningFeatureStateCache(map) {
     displayGeneration: 0,
     visibleChannel: null,
     generations: { status: 0, early: 0 },
-    levels: { status: new Map(), early: new Map() }
+    levels: { status: new Map(), early: new Map() },
+    vectorAreas: { status: [], early: [] },
+    vectorLevels: { status: null, early: null },
+    vectorPaintThemes: { status: null, early: null }
   };
   warningFeatureStateCache.set(map, next);
   return next;
@@ -4926,7 +4975,10 @@ function setWarningHatchVisibility(map, visible) {
   if (!map) return;
   WARNING_HATCH_LAYER_IDS.forEach((layerId) => {
     if (map.getLayer(layerId)) {
-      map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
+      const visibility = visible ? "visible" : "none";
+      if (map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     }
   });
 }

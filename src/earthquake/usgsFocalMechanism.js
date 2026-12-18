@@ -4,13 +4,21 @@ const ROOT = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
 const number = v => (typeof v === 'number' || typeof v === 'string' && v.trim() !== '') && Number.isFinite(Number(v)) ? Number(v) : null;
 const time = v => typeof v === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/.test(v) ? Date.parse(v) : NaN;
 
+// Large events can have substantially different agency hypocenters.
+function searchRadius(target) {
+  const magnitude = number(target.magnitude);
+  return magnitude !== null && magnitude >= 6.5 && magnitude <= 10 ? 100 : 50;
+}
+
 export function matchUsgsEvent(features, target) {
   const matches = features.filter(f => f.type === 'Feature' && typeof f.id === 'string' && /^[a-zA-Z0-9]+$/.test(f.id)
     && Number.isFinite(f.properties?.time) && Math.abs(f.properties.time-target.time) <= 90000
     && Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2
     && f.geometry.coordinates.slice(0,2).every(Number.isFinite)
     && Math.abs(f.geometry.coordinates[0]) <= 180 && Math.abs(f.geometry.coordinates[1]) <= 90
-    && getDistanceKm(f.geometry.coordinates.slice(0,2),target.coordinates) <= 50);
+    && getDistanceKm(f.geometry.coordinates.slice(0,2),target.coordinates) <= searchRadius(target)
+    && (getDistanceKm(f.geometry.coordinates.slice(0,2),target.coordinates) <= 50
+      || number(f.properties?.mag) !== null && Math.abs(Number(f.properties.mag) - Number(target.magnitude)) <= 0.7));
   return matches.length === 1 ? matches[0] : null;
 }
 
@@ -84,11 +92,12 @@ export function createUsgsMechanismClient(fetcher = (...args) => fetch(...args),
   }
   return async event => {
     const target=mechanismEvent(event); if(!target) return null;
-    const key=`${target.time}:${target.coordinates.join(',')}`;
+    target.magnitude = number(event.magnitude);
+    const key=`${target.time}:${target.coordinates.join(',')}:${target.magnitude}`;
     const previous=cache.get(key); if(previous && now()-previous.time<900000) return previous.promise;
     const entry={time:now()};
     entry.promise=(async () => {
-      const params=new URLSearchParams({format:'geojson',starttime:new Date(target.time-90000).toISOString(),endtime:new Date(target.time+90000).toISOString(),latitude:String(target.coordinates[1]),longitude:String(target.coordinates[0]),maxradiuskm:'50',limit:'100',eventtype:'earthquake'});
+      const params=new URLSearchParams({format:'geojson',starttime:new Date(target.time-90000).toISOString(),endtime:new Date(target.time+90000).toISOString(),latitude:String(target.coordinates[1]),longitude:String(target.coordinates[0]),maxradiuskm:String(searchRadius(target)),limit:'100',eventtype:'earthquake'});
       const list=await json(`${ROOT}?${params}`);
       // A truncated candidate list cannot safely establish a unique match.
       if(!Array.isArray(list.features) || list.features.length>=100) return null;

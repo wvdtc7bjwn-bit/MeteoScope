@@ -44,8 +44,10 @@ try {
     assert.equal(preferences.loadEarthquakeLayerVisibility(layer), false);
   }
   assert.equal(preferences.loadOptionalLayerVisibility("community"), false);
-  assert.equal(preferences.loadActiveFaultSourcePreference(), "gsj");
-  for (const source of ["jshis", "gsj"]) {
+  assert.equal(preferences.loadActiveFaultSourcePreference(), "jshis", "Default to J-SHIS");
+  local.setItem("meteoscope-active-fault-source-preference-v1", "jshis");
+  assert.equal(preferences.loadActiveFaultSourcePreference(), "jshis", "Keep the standard source");
+  for (const source of ["jma", "gsj", "jshis"]) {
     preferences.saveActiveFaultSourcePreference(source);
     assert.equal(preferences.loadActiveFaultSourcePreference(), source);
   }
@@ -65,14 +67,14 @@ try {
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get() { throw Error("denied"); } });
   assert.deepEqual(preferences.loadTerrainLayerSettings(), { visible: false, opacity: 0.48, colorMode: "color", coverage: "auto" });
   assert.equal(preferences.loadEarthquakeLayerVisibility("activeFault"), true);
-  assert.equal(preferences.loadActiveFaultSourcePreference(), "gsj");
+  assert.equal(preferences.loadActiveFaultSourcePreference(), "jshis");
   assert.equal(preferences.loadOptionalLayerVisibility("community"), false);
   assert.equal(preferences.loadEarthquakeDistributionRecentXmlVisibility(), true);
   assert.equal(preferences.loadAmedasPrecipitationPeriod(), defaultPeriod);
   assert.doesNotThrow(() => {
     preferences.saveAmedasPrecipitationPeriod(defaultPeriod);
     preferences.saveEarthquakeLayerVisibility("activeFault", false);
-    preferences.saveActiveFaultSourcePreference("jshis");
+    preferences.saveActiveFaultSourcePreference("jma");
     preferences.saveOptionalLayerVisibility("community", true);
     preferences.saveEarthquakeDistributionRecentXmlVisibility(false);
     preferences.saveTerrainLayerSettings({ visible: true, opacity: 0.64 });

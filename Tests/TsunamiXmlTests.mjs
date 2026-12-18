@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { getTsunamiObservedFirstWaveDetail, formatTsunamiObservedFirstWaveLabel } from "../src/tsunami.js";
+import { getTsunamiObservedFirstWaveDetail, formatTsunamiObservedFirstWaveLabel, getTsunamiAreaChangeLabel } from "../src/tsunami.js";
+import { formatTsunamiForecastHeight } from "../src/tsunami.js";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { DOMParser } from "@xmldom/xmldom";
@@ -9,6 +10,15 @@ import { formatEarthquakeDepthText, formatEarthquakeHypocenterText } from "../sr
 import { classifyEarthquakeTsunamiComment, formatTsunamiHeight, formatTsunamiObservationHeight, getTsunamiForecastHeight, getTsunamiLevelColor, getTsunamiObservationMarkerStyle, TSUNAMI_OBSERVATION_COLOR, TSUNAMI_OBSERVING_COLOR } from "../src/tsunami.js";
 
 globalThis.DOMParser = DOMParser;
+
+assert.equal(getTsunamiAreaChangeLabel("none", "forecast"), "");
+assert.equal(getTsunamiAreaChangeLabel("forecast", "none"), "");
+assert.equal(getTsunamiAreaChangeLabel("advisory", "warning"), "引き上げ");
+assert.equal(getTsunamiAreaChangeLabel("warning", "advisory"), "引き下げ");
+assert.equal(getTsunamiAreaChangeLabel("warning", "major-warning"), "引き上げ");
+assert.equal(getTsunamiAreaChangeLabel("none", "warning"), "新規発表");
+assert.equal(getTsunamiAreaChangeLabel("warning", "none"), "解除");
+assert.equal(getTsunamiAreaChangeLabel("forecast", "forecast"), "");
 
 let observationBarLayer;
 addTsunamiObservationBarLayer({ addLayer: layer => { observationBarLayer = layer; } }, "test-source");
@@ -206,6 +216,10 @@ assert.equal(getTsunamiForecastHeight({ height: "１．５ｍ以上" }), "高さ
 assert.equal(getTsunamiForecastHeight({ height: "1.5m", heightCondition: "以上" }), "高さ未確認");
 assert.equal(getTsunamiForecastHeight({ height: "1.5m" }), "高さ未確認");
 assert.equal(getTsunamiForecastHeight({}), "");
+assert.equal(formatTsunamiForecastHeight({ height: "０．２ｍ未満" }), "＜0.2m");
+assert.equal(formatTsunamiForecastHeight({ height: "0.2m", heightCondition: "未満" }), "＜0.2m");
+assert.equal(formatTsunamiForecastHeight({ height: "10m", heightCondition: "超" }), "10m超");
+assert.equal(formatTsunamiForecastHeight({ height: "3m" }), "3m");
 assert.ok(getTsunamiObservationMarkerStyle("０．８ｍ").barHeight > getTsunamiObservationMarkerStyle("0.4m").barHeight);
 assert.deepEqual(getTsunamiObservationMarkerStyle("1.2m以上"), getTsunamiObservationMarkerStyle("1.2m"));
 assert.deepEqual(getTsunamiObservationMarkerStyle("観測中"), { barHeight: 0, color: TSUNAMI_OBSERVING_COLOR });

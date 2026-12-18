@@ -4,7 +4,7 @@ export async function prepareProfileImage(file) {
   if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     throw new TypeError("JPEG・PNG・WebPの画像を選択してください。");
   }
-  if (file.size > 10 * 1024 * 1024) throw new TypeError("画像は10MB以下で選択してください。");
+  if (file.size > 10 * 1024 * 1024) throw new TypeError("画像は≤10MBで選択してください。");
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();

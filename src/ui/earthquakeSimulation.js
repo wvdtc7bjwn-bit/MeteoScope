@@ -1,12 +1,13 @@
 import { JMA_ENDPOINTS, MAP_DATA_ENDPOINTS } from "../config.js";
 import { getCurrentLanguage } from "./locale.js";
+import { formatComparisonNotation } from "../utils/comparisonNotation.js";
 import { loadSimulationResource, SimulationPreparationError } from "../simulation/preparationErrors.js";
 import { createSimulationCamera } from "../simulation/camera.js";
 import {getFaultAssessment} from "../simulation/faultAssessment.js";
 import {createSimulationTermsConsent,simulationTermsMarkup} from "../simulation/simulationTerms.js";
 import { normalizeSimulationMagnitudeInput, PointMagnitudeInputError } from "../simulation/magnitudeInput.js";
 
-const text = (ja, en) => getCurrentLanguage() === "en" ? en : ja;
+const text = (ja, en) => getCurrentLanguage() === "en" ? en : formatComparisonNotation(ja);
 const modelNames = () => [
   ["point", text("任意震源", "Custom epicenter")],
   ["active-fault", text("活断層（J-SHIS）", "Active fault (J-SHIS)")],
@@ -20,7 +21,7 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
   if (!button) return null;
   const termsConsent=createSimulationTermsConsent();
   let showingTerms=false;
-  let pendingFault=null;
+  let pendingMapFault = null;
   let core = null;
   let player = null;
   let preparation = null;
@@ -44,8 +45,7 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
   let intensityDisplay = "current";
   let playbackMinimized = false;
   let selectedFault = null;
-  let faultCatalog = [];
-  let faultCatalogController = null;
+  let mapFaultSelection = null;
   const modal = document.createElement("div");
   modal.id = "earthquake-simulation-modal";
   modal.className = "warning-modal simulation-modal";
@@ -82,10 +82,9 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
   }
   updateModalLabels();
 
-  function renderForm() {
+  function renderForm(mapFaultNotice = "") {
     showingTerms=false;
     updateModalLabels();
-    modelImportSequence++;
     marineModelData=null;
     modalBody.innerHTML = `<form class="simulation-form">
           <p class="simulation-disclaimer">${text("学習用の模擬計算です。実際の地震・EEWではありません。", "Educational simulation. This is not a real earthquake or EEW.")}</p>
@@ -99,14 +98,14 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
             <label>${text("活断層を検索", "Search active faults")}<input name="faultSearch" type="search" placeholder="${text("例：上町、糸魚川、中央構造線", "Fault name")}"></label>
             <label>${text("活断層・活動ケース", "Active fault / activity case")}<select name="activeFaultId"></select></label>
             <p data-active-fault-status role="status"></p>
-            <button type="button" class="simulation-secondary" data-active-fault-retry hidden>${text("一覧を再読み込み", "Reload fault list")}</button>
+            <button type="button" class="simulation-secondary" data-active-fault-retry hidden>${text("断層モデルを再読み込み", "Reload fault model")}</button>
             <label>${text("保存済み2024年版モデルを端末から読込", "Import a saved 2024 model from this device")}<input type="file" accept=".geojson,.json,application/geo+json,application/json" data-active-model-file></label>
             <p data-active-fault-description></p>
             <p data-active-model-status role="status"></p>
             <p data-active-assessment></p><a data-active-assessment-link target="_blank" rel="noopener noreferrer" hidden></a>
             <p>${text("震度計算にはMwを使います。地震調査委員会の公表Mは参考情報として表示し、計算用Mwへそのまま代入・自動換算しません。モデルのMwが未確認の場合は計算用Mwを入力してください。", "Intensity calculation uses Mw. HERP published M is reference information only: it is never substituted or automatically converted to calculation Mw. Enter calculation Mw if the model does not provide it.")}</p>
             <p>${text("断層形状は選択した2024年版モデルの全断層面です。公表Mの参考表示で形状は変わりません。最新評価で区分が変わった場合も、旧モデルの形状を最新の区分とは見なしません。", "Geometry uses all planes of the selected 2024 model. Displaying published M does not change geometry or reproduce revised activity sections.")}</p>
-            <a href="https://www.j-shis.bosai.go.jp/api-vectortile-majorfault" target="_blank" rel="noopener noreferrer">${text("一覧：J-SHIS 2022年版・MAX確率ケース", "Index: J-SHIS 2022, MAX probability case")} ↗</a><br>
+            <a href="https://www.j-shis.bosai.go.jp/faq-fault-gisdata" target="_blank" rel="noopener noreferrer">${text("一覧：J-SHIS 2024年版の断層形状データ", "Index: J-SHIS 2024 fault geometry data")} ↗</a><br>
             <a data-active-model-source target="_blank" rel="noopener noreferrer" hidden>${text("計算に使用する2024年版モデル（公式API） ↗", "2024 calculation model (official API) ↗")}</a>
           </section>
           <label class="simulation-nankai-case" hidden>${text("南海トラフの破壊ケース", "Nankai rupture case")}<select name="nankaiCase"><option value="full">${text("全割れ", "Full rupture")}</option><option value="east">${text("半割れ・東側", "Eastern half")}</option><option value="west">${text("半割れ・西側", "Western half")}</option></select></label>
@@ -114,6 +113,7 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
             <label>${text("緯度", "Latitude")}<input name="latitude" type="number" min="-85" max="85" step="0.0001" required inputmode="decimal"></label>
             <label>${text("経度", "Longitude")}<input name="longitude" type="number" min="-180" max="180" step="0.0001" required inputmode="decimal"></label>
           </div>
+          <p data-simulation-map-fault hidden></p>
           <button class="simulation-secondary" type="button" data-simulation-pick>${text("地図で震源を選ぶ", "Choose epicenter on map")}</button>
           <label class="simulation-earthquake-type">${text("地震タイプ（位置からは自動判定しません）", "Earthquake type (not inferred from location)")}<select name="earthquakeType"><option value="crustal">${text("地殻内地震", "Crustal")}</option><option value="interplate">${text("プレート間地震", "Interplate")}</option><option value="intraslab">${text("プレート内地震", "Intraslab")}</option></select></label>
           <label data-point-magnitude-scale>${text("規模の入力方法", "Magnitude input")}<select name="magnitudeInputScale"><option value="Mw">${text("Mwで設定", "Set Mw")}</option><option value="Mj">${text("Mで設定（Mj換算参考）", "Set M (empirical Mj reference)")}</option></select></label>
@@ -162,6 +162,7 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
     selectedCaseId = selectedFault ? core.activeFaultCaseId(selectedFault) : selectedCaseId;
     for (const [name, value] of Object.entries(values)) if (field(name)) field(name).value = value;
     if (values.magnitudeInputScale === "Mj") field("magnitude").value = values.magnitudeInputValue;
+    modal.querySelector("[data-simulation-map-fault]").textContent = mapFaultNotice;
     updateModelFields();
     if(jshisGeometry)modal.querySelector("[data-jshis-status]").textContent=`${jshisGeometry.identity.version} ${jshisGeometry.patternCode} · ${jshisGeometry.points.length} ${text("構成点・端末内で保持", "points retained on device")}`;
     modal.querySelector("form").addEventListener("submit", event => { event.preventDefault(); void start(); });
@@ -228,16 +229,22 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
       modelImportSequence++;
       selectedCaseId=field("activeFaultId").value;
       selectedFault=null;
-      if(selectedCaseId) void loadSelectedFault(selectedCaseId); else updateModelFields();
+      if (selectedCaseId) {
+        void loadSelectedFault(selectedCaseId);
+      } else {
+        faultModelController?.abort(); faultModelController = null; faultModelLoading = false;
+        modal.querySelector("[data-active-model-status]").textContent = "";
+        modal.querySelector("[data-active-fault-retry]").hidden = true;
+        updateModelFields();
+      }
     });
     modal.querySelector("[data-active-fault-retry]").addEventListener("click", () => {
-      if(selectedCaseId && !selectedFault?.planes) void loadSelectedFault(selectedCaseId); else void loadFaultChoices();
+      if(selectedCaseId && !selectedFault?.planes) void loadSelectedFault(selectedCaseId);
     });
     modal.querySelector("[data-active-model-file]").addEventListener("change",async event=>{
       const file=event.target.files?.[0];if(!file)return;
       const importSequence=++modelImportSequence;
       faultModelController?.abort();faultModelController=null;faultModelLoading=false;
-      faultCatalogController?.abort();faultCatalogController=null;
       try {
         if(file.size>2*1024*1024)throw new Error("Model too large");
         const data=JSON.parse(await file.text());
@@ -358,17 +365,22 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
     const select = field("activeFaultId");
     if (!select) return;
     const query = field("faultSearch").value.normalize("NFKC").toLocaleLowerCase();
-    const models=core.groupActiveFaultModels(faultCatalog).map(model=>model.plane);
-    const matches = models.filter(fault => fault.LTENAME.normalize("NFKC").toLocaleLowerCase().includes(query));
+    const models = mapFaultSelection?.models ?? core.JSHIS_ACTIVE_FAULT_MODELS;
+    const matches = models.filter(model => model.name.normalize("NFKC").toLocaleLowerCase().includes(query));
     select.replaceChildren(new Option(text("活断層を選択してください", "Select a fault"), ""));
     const choices = [...matches];
-    const selected=selectedFault??models.find(fault=>core.activeFaultCaseId(fault)===selectedCaseId);
-    if (selected && !choices.some(fault => core.activeFaultCaseId(fault)===selectedCaseId)) choices.unshift(selected);
-    for (const fault of choices) {
-      select.add(new Option(fault.LTENAME,core.activeFaultCaseId(fault)));
+    const selected = selectedFault ? { id: core.activeFaultCaseId(selectedFault), name: selectedFault.LTENAME }
+      : models.find(model => model.id === selectedCaseId);
+    if (selected && !choices.some(model => model.id === selected.id)) choices.unshift(selected);
+    for (const model of choices) {
+      select.add(new Option(model.name, model.id));
     }
     select.value = selectedCaseId;
-    if (faultCatalog.length) modal.querySelector("[data-active-fault-status]").textContent = text(`${matches.length}/${models.length}活動ケース（一覧は2022年版）`, `${matches.length}/${models.length} activity cases (2022 index)`);
+    modal.querySelector("[data-active-fault-status]").textContent = mapFaultSelection?.reference
+      ? text("地図の区間と範囲が異なる関連モデルです。名称を確認して選択してください。", "These related models have different boundaries from the mapped section. Review the names before choosing.")
+      : mapFaultSelection && models.length > 1
+        ? text("この区間に対応する計算モデルを選択してください。", "Choose a calculation model for this section.")
+        : text(`${matches.length}/${models.length}活動ケース（2024年版）`, `${matches.length}/${models.length} activity cases (2024 index)`);
   }
 
   async function loadSelectedFault(id) {
@@ -393,35 +405,16 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
     }
   }
 
-  async function loadFaultChoices() {
-    if (faultCatalogController || !field("activeFaultId")) return;
-    if (faultCatalog.length) { renderFaultChoices(); return; }
-    const controller = new AbortController(); faultCatalogController = controller;
-    modal.querySelector("[data-active-fault-status]").textContent = text("活断層一覧を読み込み中…", "Loading active faults…");
-    modal.querySelector("[data-active-fault-retry]").hidden = true;
-    try {
-      const {loadActiveFaultCatalog} = await import("../simulation/activeFaultCatalog.js");
-      const faults = await loadActiveFaultCatalog({signal: controller.signal});
-      if (controller.signal.aborted || modal.hidden) return;
-      faultCatalog = faults; renderFaultChoices();
-    } catch (error) {
-      if (controller.signal.aborted || modal.hidden) return;
-      console.warn("[MeteoScope] active-fault catalogue unavailable",error);
-      modal.querySelector("[data-active-fault-status]").textContent = text("活断層一覧を取得できませんでした。再読み込みしてください。", "Could not load active faults. Reload to retry.");
-      modal.querySelector("[data-active-fault-retry]").hidden = false;
-    } finally { if (faultCatalogController === controller) faultCatalogController = null; }
-  }
-
   function updateModelFields() {
     const activeFault = field("model").value === "active-fault";
     const preset = core.FAULT_MODEL_PRESETS[field("model").value] || activeFault;
     modal.querySelector(".simulation-active-fault").hidden = !activeFault;
     field("activeFaultId").required = activeFault;
     if (activeFault) {
-      renderFaultChoices(); if(!selectedFault?.planes||faultCatalog.length)void loadFaultChoices();
+      renderFaultChoices();
       modal.querySelector("[data-active-fault-description]").textContent = selectedFault
         ? `${selectedFault.LTENAME} · ${selectedFault.MAG < 0 ? text(`2024年版モデルのMw ${-selectedFault.MAG}`, `2024 model Mw ${-selectedFault.MAG}`) : selectedFault.MAG > 0 ? text(`2024年版モデルのMj ${selectedFault.MAG}。計算用Mwは未確認です。`, `2024 model Mj ${selectedFault.MAG}; calculation Mw unavailable.`) : text("モデルのMwは未確認です。", "Model Mw unavailable.")}` : "";
-      const name=selectedFault?.LTENAME??faultCatalog.find(fault=>core.activeFaultCaseId(fault)===selectedCaseId)?.LTENAME??"";
+      const name=selectedFault?.LTENAME??core.JSHIS_ACTIVE_FAULT_MODELS.find(model=>model.id===selectedCaseId)?.name??"";
       const assessment=getFaultAssessment(name);
       const published=modal.querySelector("[data-active-assessment]");
       published.textContent=assessment.rows.length
@@ -433,7 +426,6 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
       modelLink.hidden=!selectedFault?.planes;
       if(selectedFault?.planes)modelLink.href=`https://www.j-shis.bosai.go.jp/map/api/pshm/Y2024/MAX/${selectedCaseId}/fltinfo.geojson?epsg=4326&lang=ja`;
     } else {
-      faultCatalogController?.abort(); faultCatalogController = null;
       faultModelController?.abort();faultModelController=null;faultModelLoading=false;
     }
     const deepApproximation = Number(field("depthKm").value) > core.MAX_REFERENCE_INTENSITY_DEPTH_KM;
@@ -447,6 +439,8 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
     modal.querySelector("[data-simulation-deep-warning]").hidden = !deepApproximation;
     modal.querySelector(".simulation-nankai-case").hidden = field("model").value !== "nankai-trough";
     modal.querySelector(".simulation-coordinate-fields").hidden = Boolean(preset);
+    const mapFaultNotice = modal.querySelector("[data-simulation-map-fault]");
+    if (mapFaultNotice) mapFaultNotice.hidden = Boolean(preset) || !mapFaultNotice.textContent;
     field("latitude").disabled = Boolean(preset);
     field("longitude").disabled = Boolean(preset);
     modal.querySelector("[data-simulation-pick]").hidden = Boolean(preset);
@@ -477,7 +471,6 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
 
   function renderTerms(review = false) {
     modelImportSequence++;
-    faultCatalogController?.abort();faultCatalogController=null;
     faultModelController?.abort();faultModelController=null;faultModelLoading=false;
     marineModelData=null;
     showingTerms=true;
@@ -490,8 +483,7 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
     accept?.addEventListener("click",()=>{
       if(!checkbox.checked)return;
       termsConsent.accept();
-      const fault=pendingFault;pendingFault=null;
-      void open(fault?{fault}:{});
+      void open();
     });
     modal.querySelector("[data-simulation-terms-back]")?.addEventListener("click",()=>{
       if(!termsConsent.isAccepted()){renderTerms();return;}
@@ -502,7 +494,8 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
     title.focus({preventScroll:true});
   }
 
-  async function open({fault} = {}) {
+  async function open(fault = null) {
+    if (fault) pendingMapFault = fault;
     getMap()?.cancelSimulationEpicenterPick();
     picking = false;
     showNotice("");
@@ -513,26 +506,46 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
     modal.hidden = false;
     document.body.classList.add("modal-open");
     if(!termsConsent.isAccepted()){
-      pendingFault=fault??null;
       renderTerms();
       return;
     }
     showingTerms=false;
     updateModalLabels();
-    if (!core) modalBody.innerHTML = `<p class="simulation-loading" role="status">${text("計算モデルを読み込み中…", "Loading the simulation model…")}</p>`;
+    const mapFault = pendingMapFault;
+    const openSequence = ++modelImportSequence;
+    if (!core || mapFault) modalBody.innerHTML = `<p class="simulation-loading" role="status">${text("計算モデルを読み込み中…", "Loading the simulation model…")}</p>`;
     try {
       core ??= await import("../simulation/earthquakeSimulation.js");
-      if (modal.hidden) return;
-      if (fault) {
-        const preset = core.buildActiveFaultPreset(fault);
-        selectedFault = preset.fault;
-        lastValues = {...core.SIMULATION_DEFAULTS, model: "active-fault", activeFault: selectedFault,
-          longitude: preset.longitude, latitude: preset.latitude, depthKm: preset.depthKm, magnitude: preset.magnitudeValue ?? "", groundCorrection: lastValues?.groundCorrection ?? "jshis-1km"};
+      if (modal.hidden || openSequence !== modelImportSequence) return;
+      let mapFaultNotice = "";
+      if (mapFault) {
+        mapFaultSelection = mapFault.source === "jshis"
+          ? core.getJshisFaultModelSelection(mapFault.featureId)
+          : core.getJmaFaultModelSelection(mapFault.featureId);
+        pendingMapFault = null;
+        selectedFault = null;
+        const preselect = mapFaultSelection && !mapFaultSelection.reference && mapFaultSelection.models.length === 1;
+        selectedCaseId = preselect ? mapFaultSelection.models[0].id : "";
+        lastValues = {
+          ...core.getSimulationPresetOptions("point"),
+          model: mapFaultSelection ? "active-fault" : "point",
+          longitude: Number(mapFault.longitude.toFixed(4)),
+          latitude: Number(mapFault.latitude.toFixed(4)),
+          magnitude: "",
+          groundCorrection: lastValues?.groundCorrection ?? "jshis-1km"
+        };
+        if (!mapFaultSelection) {
+          mapFaultNotice = text(
+            "対応するJ-SHISモデルを確認できなかったため、選択地点を任意震源に設定しました。深さを確認し、計算用Mwを入力してください。",
+            "No matching J-SHIS model could be verified. The selected point is set as a custom epicenter. Check the depth and enter the calculation Mw."
+          );
+        }
       }
-      renderForm();
+      renderForm(mapFaultNotice);
       if(field("model").value==="active-fault" && selectedCaseId && !selectedFault?.planes) void loadSelectedFault(selectedCaseId);
       modal.querySelector("[data-simulation-close]")?.focus({ preventScroll: true });
     } catch (error) {
+      if (modal.hidden || openSequence !== modelImportSequence) return;
       console.warn("[MeteoScope] simulation settings unavailable", error);
       close();
       showNotice(text("計算モデルを読み込めませんでした。ボタンから再試行してください。", "Could not load the model. Open simulation to retry."));
@@ -540,9 +553,9 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
   }
 
   function close({ preservePreparation = false, returnFocus = true } = {}) {
-    pendingFault=null;
+    pendingMapFault = null;
+    mapFaultSelection = null;
     modelImportSequence++;
-    faultCatalogController?.abort(); faultCatalogController = null;
     faultModelController?.abort();faultModelController=null;faultModelLoading=false;
     if (!preservePreparation && preparation) stop();
     if (field("model") && !preservePreparation) lastValues = readForm();
@@ -768,7 +781,7 @@ export function setupEarthquakeSimulation({ getMap, activate, canStart, onFrame,
 
   button.addEventListener("click", () => void open());
   document.getElementById("locate-button")?.addEventListener("click", () => camera.stopFollowing());
-  window.addEventListener("meteoscope-simulation-fault", event => void open({fault: event.detail}));
+  window.addEventListener("meteoscope-open-simulation", event => void open(event.detail));
   modal.addEventListener("click", event => {
     if (event.target.closest("[data-simulation-close]")) close();
     if (!event.target.closest("[data-simulation-pick]")) return;

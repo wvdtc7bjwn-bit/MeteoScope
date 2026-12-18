@@ -21,6 +21,11 @@ const xmlDestination = { ...destination, source: "xml", issueType: "", xmlCode: 
 const detail = { ...destination, issueType: "ScaleAndDestination", maxIntensity: "3", reportTimeRaw: "2026-11-13T10:56:00+09:00" };
 const xmlDetail = { ...detail, source: "xml", issueType: "", xmlCode: "VXSE53", reportPriority: 30 };
 
+for (const reports of [[xmlDetail, detail], [detail, xmlDetail]]) {
+  assert.equal(mergeRealtimeEarthquakes([reports[0]], [reports[1]])[0].source, "p2p",
+    "同段階・同発表時刻ではP2Pを優先する");
+}
+
 for (const pair of [[xmlPrompt, destination], [destination, xmlPrompt]]) {
   const [result] = mergeRealtimeEarthquakes([pair[0]], [pair[1]]);
   assert.equal(result.hypocenterName, "熊本県熊本地方", "XML優先度10でP2P震源情報を巻き戻さない");
@@ -78,7 +83,11 @@ assert.equal(isNewEarthquakeReport(destination, [destination]), false);
 assert.equal(isNewEarthquakeReport(updated, [destination]), true);
 
 const connected = { status: "connected" };
-assert.equal(reconcileEarthquakeSources([xmlPrompt, xmlDestination], [], [], connected).length, 0, "正常時XML速報を照合しない");
+const xmlOnly = reconcileEarthquakeSources([xmlPrompt, xmlDestination], [], [], connected);
+assert.equal(xmlOnly.length, 1, "P2P接続中もXMLのみの速報と震源情報を取り込む");
+assert.equal(xmlOnly[0].xmlCode, "VXSE52", "XMLの続報を優先する");
+assert.equal(reconcileEarthquakeSources([xmlPrompt], [destination], [], connected)[0].hypocenterName,
+  destination.hypocenterName, "XML速報で受信済みの震源情報を巻き戻さない");
 assert.equal(reconcileEarthquakeSources([xmlDetail], [], [destination], connected)[0].xmlCode, "VXSE53");
 for (const status of ["error", "disconnected", "connecting", "stopped"]) {
   assert.equal(reconcileEarthquakeSources([xmlPrompt], [], [], { status })[0].xmlCode, "VXSE51");
@@ -159,11 +168,17 @@ const incomplete = {
 };
 const incompleteMarkup = ctx.buildEarthquakeMobileContextMarkup(incomplete);
 assert.match(incompleteMarkup, /is-under-investigation">\s*<small>最大震度<\/small>\s*<span>調査中<\/span>/u);
-assert.match(incompleteMarkup, /mobile-dock-earthquake-fact-value">7\.5<[^]*?title="深さ調査中">深さ —<[^]*?level-unknown">津波調査中</u);
+assert.match(incompleteMarkup, /mobile-dock-earthquake-fact-value">7\.5<[^]*?title="深さ調査中">[^]*?調査中<[^]*?level-unknown">調査中</u);
 const noTsunamiComment = { ...incomplete, tsunamiComment: "" };
-assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment), /level-unknown">津波情報未確認</u);
+const missingFacts = { ...incomplete, hypocenterName: null, magnitude: null, depth: null, tsunamiComment: "" };
+const missingFactsMarkup = ctx.buildEarthquakeMobileContextMarkup(missingFacts);
+assert.match(missingFactsMarkup, /<strong title="調査中">調査中<\/strong>/u);
+assert.match(missingFactsMarkup, /mobile-dock-earthquake-fact-label">規模<\/span>\s*<strong class="mobile-dock-earthquake-fact-value">調査中<\/strong>/u);
+assert.match(missingFactsMarkup, /mobile-dock-earthquake-depth-label">深さ<\/span>\s*<strong class="mobile-dock-earthquake-depth-value">調査中<\/strong>/u);
+assert.match(missingFactsMarkup, /level-unknown">調査中</u);
+assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment), /level-unknown">調査中</u);
 assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment, null, "unavailable"), /level-unavailable">津波情報を確認できません</u);
-assert.match(ctx.buildEarthquakeMobileContextMarkup(incomplete, null, "unavailable"), /level-unknown">津波調査中</u);
+assert.match(ctx.buildEarthquakeMobileContextMarkup(incomplete, null, "unavailable"), /level-unknown">調査中</u);
 assert.match(ctx.buildEarthquakeMobileContextMarkup({ ...incomplete, tsunamiComment: "津波の心配はありません" }), /level-none">津波の心配なし</u);
 assert.match(ctx.buildEarthquakeMobileContextMarkup({ ...incomplete, tsunamiComment: "津波警報等発表中" }), /is-summary-badge level-warning">津波警報</u);
 const renderDetailBadge = earthquake => ctx.renderExpandedEarthquakeSummary({
@@ -172,8 +187,8 @@ const renderDetailBadge = earthquake => ctx.renderExpandedEarthquakeSummary({
   tsunamiState: ctx.getEarthquakeTsunamiState(earthquake)
 });
 assert.match(renderDetailBadge(incomplete), /class="is-under-investigation"[^>]*>\s*<small>最大震度<\/small>\s*<span>調査中<\/span>/u);
-assert.match(renderDetailBadge(incomplete), /<strong title="深さ調査中">\s*<small>深さ<\/small>\s*<span>深さ —<\/span>\s*<\/strong>/u);
-assert.match(renderDetailBadge(incomplete), /earthquake-detail-tsunami level-unknown">\s*<small>津波<\/small>\s*<span>津波調査中<\/span>/u);
+assert.match(renderDetailBadge(incomplete), /<strong title="深さ調査中">\s*<small>深さ<\/small>\s*<span>調査中<\/span>\s*<\/strong>/u);
+assert.match(renderDetailBadge(incomplete), /earthquake-detail-tsunami level-unknown">\s*<small>津波<\/small>\s*<span>調査中<\/span>/u);
 assert.doesNotMatch(renderDetailBadge({ ...incomplete, maxIntensityShort: "3" }), /is-under-investigation/u);
 const distant = {
   ...incomplete, title: "遠地地震に関する情報", reportTitle: "震源・震度に関する情報", source: "xml", xmlCode: "VXSE53",
@@ -184,7 +199,7 @@ assert.equal(format.isDistantEarthquakeReport({ issueType: "Foreign" }), true);
 assert.equal(format.isDistantEarthquakeReport({ ...distant, title: "震源・震度に関する情報" }), false);
 for (const distantMarkup of [ctx.buildEarthquakeMobileContextMarkup(distant), renderDetailBadge(distant)]) {
   assert.match(distantMarkup, /is-distant-earthquake"[^>]*>\s*<span>遠地<\/span>/u);
-  assert.match(distantMarkup, /title="深さ調査中">(?:深さ —|\s*<small>深さ<\/small>\s*<span>深さ —<\/span>)/u);
+  assert.match(distantMarkup, /title="深さ調査中">[^]*?調査中/u);
   assert.doesNotMatch(distantMarkup, /最大震度/u);
 }
 assert.match(renderDetailBadge({ ...distant, maxIntensity: "1", maxIntensityShort: "1" }), /<small>最大震度<\/small>\s*<span>1<\/span>/u);
@@ -339,6 +354,7 @@ const mergeSource = app.slice(app.indexOf("  async function mergeEarthquakeRealt
 let releaseMap;
 let mapCalls = 0;
 const mergeCtx = vm.createContext({ latestDataByTab: { earthquake: { earthquakes: [prompt] } },
+  wolfxEarthquakeClient: null,
   mergeTsunamiSourceData: async () => ({}),
   simulationEewEvent: null,
   realtimeEarthquakeUpdateId: 1, realtimeEarthquakeState: { earthquakes: [prompt], connection: connected },

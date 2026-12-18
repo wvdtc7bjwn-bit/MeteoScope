@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import vm from "node:vm";
 import {createSimulationTermsConsent,simulationTermsMarkup,SIMULATION_TERMS_KEY,SIMULATION_TERMS_VERSION} from "../src/simulation/simulationTerms.js";
+import {getJmaFaultModelSelection} from "../src/simulation/jshisActiveFaultIndex.js";
 
 const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
 const consent=createSimulationTermsConsent(()=>storage);
@@ -31,11 +32,11 @@ function harness(termsConsent){
     return attr&&markup.includes(attr)?control(key):null;
   }};
   const origin={focus(){focusCount++;}};
-  const context=vm.createContext({termsConsent,simulationTermsMarkup,showingTerms:false,pendingFault:null,core:null,
+  const context=vm.createContext({termsConsent,simulationTermsMarkup,showingTerms:false,core:null,
     modal,modalBody,button:{setAttribute(){}},document:{activeElement:origin,body:{classList:{add(){},remove(){}}},querySelector:()=>null},
     getMap:()=>null,showNotice(){},player:null,lastFocused:null,picking:false,
-    modelImportSequence:0,faultCatalogController:null,faultModelController:null,faultModelLoading:false,marineModelData:null,
-    preparation:null,lastValues:null,selectedFault:null,selectedCaseId:"",field:name=>markup==="<form></form>"&&name==="model"?{value:context.lastValues?.model??"point"}:null,
+    modelImportSequence:0,faultModelController:null,faultModelLoading:false,marineModelData:null,
+    preparation:null,lastValues:null,pendingMapFault:null,mapFaultSelection:null,selectedFault:null,selectedCaseId:"",field:name=>markup==="<form></form>"&&name==="model"?{value:context.lastValues?.model??"point"}:null,
     text:ja=>ja,getCurrentLanguage:()=>"ja",console,
     renderForm(){formCount++;markup="<form></form>";controls.clear();context.showingTerms=false;},loadSelectedFault(){},stop(){},readForm(){return {model:"point",magnitude:6.5};}});
   const labelStart=source.indexOf("  function updateModalLabels("),labelEnd=source.indexOf("  updateModalLabels();",labelStart);
@@ -45,16 +46,14 @@ function harness(termsConsent){
 }
 const unaccepted=createSimulationTermsConsent(()=>({getItem:()=>null,setItem(){}}));
 const h=harness(unaccepted);
-const fault={name:"pending source"};
-await h.context.open({fault});
+await h.context.open();
 assert.equal(h.context.showingTerms,true);assert.equal(h.context.modal.hidden,false);
 assert.equal(h.context.core,null,"first-use gate precedes dynamic model import");
 assert.equal(h.formCount(),0);assert.equal(unaccepted.isAccepted(),false,"showing the terms is not consent");
-assert.equal(h.context.pendingFault,fault,"fault-map launch retains the requested source");
 assert.equal(h.control("[data-simulation-terms-accept]").disabled,true);
 h.control("[data-simulation-terms-accept]").listeners.click();assert.equal(unaccepted.isAccepted(),false,"an unchecked checkbox cannot be bypassed");
 h.context.close();assert.equal(h.context.modal.hidden,true);assert.equal(unaccepted.isAccepted(),false);
-assert.equal(h.context.pendingFault,null);assert.ok(h.focusCount()>0);
+assert.ok(h.focusCount()>0);
 
 await h.context.open();
 const checkbox=h.control("[data-simulation-terms-check]"),accept=h.control("[data-simulation-terms-accept]");
@@ -79,14 +78,36 @@ const startContext=vm.createContext({termsConsent:createSimulationTermsConsent((
 vm.runInContext(source.slice(source.indexOf("  async function start("),source.indexOf("  function stop(")),startContext);
 await startContext.start();assert.equal(shown,1);
 
-const launch=harness(createSimulationTermsConsent(()=>null));
-await launch.context.open({fault});
-launch.context.core={SIMULATION_DEFAULTS:{},buildActiveFaultPreset:input=>({fault:input,longitude:135,latitude:35,depthKm:10,magnitudeValue:6.9})};
-launch.control("[data-simulation-terms-check]").checked=true;
-launch.control("[data-simulation-terms-accept]").listeners.click();await Promise.resolve();
-assert.equal(launch.context.selectedFault,fault);assert.equal(launch.context.lastValues.magnitude,6.9,"fault details survive first-use consent");
+assert.match(source,/window\.addEventListener\("meteoscope-open-simulation", event => void open\(event\.detail\)\)/u,
+  "the fault-map launch uses the same consent-gated entry point");
+const faultLaunch = harness(createSimulationTermsConsent(blocked));
+const mapFault = { featureId: "0310101", longitude: 139.12, latitude: 36.2 };
+let loadingCase = "";
+const caseLoaded = new Promise(resolve => {
+  faultLaunch.context.loadSelectedFault = id => { loadingCase = id; resolve(id); };
+});
+await faultLaunch.context.open(mapFault);
+assert.equal(faultLaunch.context.pendingMapFault, mapFault);
+assert.equal(loadingCase, "", "consent precedes the selected model request");
+faultLaunch.context.core = { getSimulationPresetOptions: () => ({ model: "point", depthKm: 10, magnitude: 5.5 }), getJmaFaultModelSelection };
+faultLaunch.control("[data-simulation-terms-check]").checked = true;
+faultLaunch.control("[data-simulation-terms-accept]").listeners.click();
+assert.equal(await caseLoaded, "F014721", "the requested fault survives first-use consent");
+assert.equal(faultLaunch.context.lastValues.model, "active-fault");
+faultLaunch.context.close();
+await faultLaunch.context.open({ ...mapFault, featureId: "4430101" });
+assert.equal(faultLaunch.context.lastValues.model, "point");
+assert.equal(faultLaunch.context.lastValues.longitude, mapFault.longitude);
+assert.equal(faultLaunch.context.lastValues.latitude, mapFault.latitude);
+assert.equal(faultLaunch.context.lastValues.magnitude, "", "no verified Mw is available in point mode");
+for (const featureId of ["0810102", "4330101"]) {
+  faultLaunch.context.close();
+  await faultLaunch.context.open({ ...mapFault, featureId });
+  assert.equal(faultLaunch.context.lastValues.model, "active-fault");
+  assert.equal(faultLaunch.context.selectedCaseId, "", "multiple variants and related cases wait for an explicit choice");
+}
 for(const [english,expected] of [[false,"低い震度表示は安全を意味しません"],[true,"A lower displayed intensity does not mean safety"]]){
   const markup=simulationTermsMarkup(english);assert.ok(markup.includes(expected));
   assert.match(markup,/Mw(?:を)?8\.3/u);assert.ok(markup.includes("SMGA"));assert.ok(markup.includes("data-simulation-terms-accept disabled"));
 }
-console.log("Simulation terms: first-open gate, no model import before consent, explicit checkbox, decline/reopen, stored version, blocked storage, review/return, source preservation and start guard passed");
+console.log("Simulation terms: first-open gate, no model import before consent, explicit checkbox, decline/reopen, stored version, blocked storage, review/return, fault-map entry and start guard passed");

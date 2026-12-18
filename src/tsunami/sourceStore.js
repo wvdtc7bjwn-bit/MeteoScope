@@ -376,7 +376,6 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
       const updateNotice = previouslyRolledOver && !confirmsCurrentClearance ? "現在の発表状況を確認できません。観測情報は最終受信分です。"
         : useWolfx ? "Wolfxの速報を表示しています。気象庁XMLで照合中です。"
         : awaitingXml ? "新しい津波情報を気象庁XMLで照合中です。"
-        : wolfxConnection==="error" ? "Wolfxのリアルタイム受信を再接続中です。気象庁XMLの取得は継続しています。"
         : connection!=="connected"&&currentAlert?.source==="p2p"?"リアルタイム受信を確認中です。最後に受信した発表を表示しています。":"";
       return {...state,tsunamiStatus:"available",tsunami:{...currentAlert,id:currentAlert?.id||"observations",eventId:alertEventIds[0]||"",title:currentAlert?.title||"津波観測情報",
         reportTime:tsunamiDisplayTime(currentAlert?.reportTimeRaw),reportTimeRaw:currentAlert?.reportTimeRaw||"",areas:expired?[]:areas,awaitingXml,

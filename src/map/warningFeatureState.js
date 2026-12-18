@@ -8,6 +8,29 @@ export function buildWarningLevelMap(activeAreas = []) {
   return levels;
 }
 
+export function areWarningLevelsEqual(previous, next) {
+  if (!(previous instanceof Map) || previous.size !== next.size) return false;
+  for (const [code, level] of next) {
+    if (previous.get(code) !== level) return false;
+  }
+  return true;
+}
+
+// Vector tiles can replace parent tiles while the camera changes. Resolve the
+// warning from the tile's stable municipality code instead of tile feature state.
+export function buildWarningCodeExpression(activeAreas, valuesByLevel, fallback) {
+  const codesByLevel = new Map();
+  for (const [code, level] of buildWarningLevelMap(activeAreas)) {
+    if (!Object.hasOwn(valuesByLevel, level)) continue;
+    if (!codesByLevel.has(level)) codesByLevel.set(level, []);
+    codesByLevel.get(level).push(code);
+  }
+  if (!codesByLevel.size) return fallback;
+  return ["match", ["get", "code"],
+    ...[...codesByLevel].flatMap(([level, codes]) => [codes, valuesByLevel[level]]),
+    fallback];
+}
+
 export function planWarningFeatureStateChanges(currentLevels = new Map(), activeAreas = []) {
   const desiredLevels = buildWarningLevelMap(activeAreas);
   const operations = [];

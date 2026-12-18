@@ -1,4 +1,5 @@
 import { SAMPLE_PROFILE } from "../science/numericalCalculations.js";
+import { formatComparisonNotation } from "../utils/comparisonNotation.js";
 import { buildNumericalPython } from "../science/numericalPython.js";
 import "./numericalCalculation.css";
 
@@ -58,7 +59,7 @@ const METRICS = {
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
+  if (text !== undefined) node.textContent = formatComparisonNotation(text);
   if (className) node.className = className;
   return node;
 }
@@ -273,7 +274,7 @@ export function setupNumericalCalculationModal() {
         worker.onmessage = ({ data }) => {
           if (id !== generation) return;
           cancel();
-          if (data.error) { status.textContent = data.error; return; }
+          if (data.error) { status.textContent = formatComparisonNotation(data.error); return; }
           try { showResult(data.result); } catch (error) { output.replaceChildren(); status.textContent = `表示できませんでした：${error.message}`; }
         };
         worker.onerror = () => { if (id !== generation) return; cancel(); status.textContent = "計算処理を開始できませんでした。ページを再読み込みしてください。"; };

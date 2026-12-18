@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { escapeHtmlString } from "../src/utils/html.js";
 import { readFile } from "node:fs/promises";
 import { formatTsunamiHeight, formatTsunamiObservationHeight, getTsunamiForecastHeight, getTsunamiLevelColor, getTsunamiLevelLabel, getTsunamiLevelRank } from "../src/tsunami.js";
+import { formatTsunamiForecastHeight } from "../src/tsunami.js";
 
 const [styles, index, panel, app, weatherMap, panelToggle, tabs, time, mapUtilityMenu, legendToggle, remoteConfig, settingsModal] = await Promise.all([
   readStylesheet(new URL("../src/style.css", import.meta.url)),
@@ -643,12 +644,12 @@ const eventSummaryContext = vm.createContext({ escapeHtml: escapeHtmlString });
 vm.runInContext(panel.slice(panel.indexOf("function getEarthquakeDepthMetric("), panel.indexOf("function getTyphoonClassificationItems(")), eventSummaryContext);
 const renderEventSummary = (magnitude, depth) => eventSummaryContext.buildMobileEarthquakeEventText({ statusLabel:"最新",time:"11/20 10:46",place:"日向灘",magnitude,depth });
 assert.match(renderEventSummary("M2.6", "10km"), /mobile-dock-earthquake-fact-value">2\.6<[^]*?mobile-dock-earthquake-depth-value">10<[^]*?mobile-dock-earthquake-depth-unit">km</);
-assert.match(renderEventSummary("--", "10km"), />詳細確認中<[^]*?mobile-dock-earthquake-depth-value">10<[^]*?mobile-dock-earthquake-depth-unit">km</);
+assert.match(renderEventSummary("--", "10km"), />調査中<[^]*?mobile-dock-earthquake-depth-value">10<[^]*?mobile-dock-earthquake-depth-unit">km</);
 assert.match(renderEventSummary("M2.7", "ごく浅い"), />ごく浅い</);
 assert.doesNotMatch(renderEventSummary("M2.7", "ごく浅い"), /深さごく浅い/);
 const summaryWithPendingMetrics = renderEventSummary("調査中", "調査中");
-assert.match(summaryWithPendingMetrics, /title="規模調査中"><span class="mobile-dock-earthquake-fact-label">M<\/span><strong class="mobile-dock-earthquake-fact-value">—<\/strong>/);
-assert.match(summaryWithPendingMetrics, /title="深さ調査中">深さ —</);
+assert.match(summaryWithPendingMetrics, /title="規模調査中"><span class="mobile-dock-earthquake-fact-label">規模<\/span><strong class="mobile-dock-earthquake-fact-value">調査中<\/strong>/);
+assert.match(summaryWithPendingMetrics, /title="深さ調査中">[^]*?mobile-dock-earthquake-depth-value">調査中</);
 const eventSummaryMarkup = eventSummaryContext.buildMobileEarthquakeEventText({
   statusLabel: "発生時刻：", time: "2026/11/20 10:46", place: '<img src=x onerror="bad()">',
   magnitude: "M2.6", depth: "10km", actionMarkup: '<button data-mobile-dock-control>近傍検索</button>'
@@ -784,6 +785,7 @@ const tsunamiContext = vm.createContext({
   buildMobileDockLoadingStatus: escapeHtmlString,
   formatTsunamiHeight,
   getTsunamiForecastHeight,
+  formatTsunamiForecastHeight,
   formatTsunamiObservationHeight,
   getTsunamiLevelColor,
   getTsunamiLevelLabel,

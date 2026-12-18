@@ -7,7 +7,7 @@ assert.equal(formatRadarIntensityBand(0), "0mm/h");
 assert.equal(formatRadarIntensityBand(0.1), "0.1〜1mm/h");
 assert.equal(formatRadarIntensityBand(1), "1〜5mm/h");
 assert.equal(formatRadarIntensityBand(50), "50〜80mm/h");
-assert.equal(formatRadarIntensityBand(80), "80mm/h以上");
+assert.equal(formatRadarIntensityBand(80), "≥80mm/h");
 assert.equal(formatRadarIntensityBand(80, "en"), "80mm/h or more");
 assert.equal(formatRadarIntensityBand(1, "en"), "1–5mm/h");
 

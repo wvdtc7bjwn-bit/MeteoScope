@@ -16,6 +16,10 @@ assert.equal(normalizeWolfxObservations(risingWolf,{now})[0].observations[0].max
 const observingWolf=wolf(2);observingWolf.observations[0].observed[0].stations[0].maxWave={condition:'観測中'};
 assert.equal(normalizeWolfxObservations(observingWolf,{now})[0].observations[0].maxHeightCondition,'観測中');
 const store=createTsunamiSourceStore({now:()=>now});store.setConnection('connected');
+const wolfxReconnectNotice=createTsunamiSourceStore({now:()=>now});
+wolfxReconnectNotice.acceptXml([xml(1)]);
+wolfxReconnectNotice.setWolfxConnection('error');
+assert.equal(wolfxReconnectNotice.snapshot().tsunami.updateNotice,'','Wolfx reconnect status is not displayed for an available XML warning');
 assert(store.acceptP2p(p2p(1)));
 assert.equal(store.snapshot().tsunami.highestLevel,'warning');
 assert.equal(store.acceptP2p(p2p(0,'Watch')),false);

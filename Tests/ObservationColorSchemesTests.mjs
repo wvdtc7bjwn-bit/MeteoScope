@@ -137,8 +137,8 @@ for (const scheme of OBSERVATION_COLOR_SCHEMES) {
 }
 setObservationColors({ amedas: "jma" }, storage);
 assert.equal(buildAmedasColorLegend("temperature").rows.length, 15, "all official temperature bins are shown");
-assert.match(renderAmedasColorLegend("temperature"), /-25℃未満/);
-assert.match(renderAmedasColorLegend("precipitation", "24h"), /300mm以上/);
+assert.match(renderAmedasColorLegend("temperature"), /＜-25℃/);
+assert.match(renderAmedasColorLegend("precipitation", "24h"), /≥300mm/);
 assert.match(renderAmedasColorLegend("pressure"), /階級別配色なし/);
 assert.equal(buildAmedasColorLegend("invalid").metric.id, "temperature");
 setObservationColors(defaults, storage);

@@ -1,3 +1,4 @@
+import { formatComparisonNotation } from "../utils/comparisonNotation.js";
 import {
   UPPER_AIR_STATIONS,
   analyzeUpperAirProfile,
@@ -449,7 +450,7 @@ function createInsight(title, value, description) {
   reading.textContent = value;
   heading.append(label, reading);
   const detail = document.createElement("p");
-  detail.textContent = description;
+  detail.textContent = formatComparisonNotation(description);
   item.append(heading, detail);
   return item;
 }

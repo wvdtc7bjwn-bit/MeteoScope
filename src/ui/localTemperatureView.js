@@ -1,10 +1,11 @@
 import { escapeHtmlString as escapeHtml } from "../utils/html.js";
+import { formatComparisonNotation } from "../utils/comparisonNotation.js";
 import { getCurrentLanguage } from "./locale.js";
 import { getDistanceKm } from "../location/distance.js";
 import { TEMPERATURE_ESTIMATION } from "../location/temperatureEstimationPolicy.js";
 import { openLocalTemperatureTerms } from "./localTemperatureTerms.js";
 
-const text = (ja, en) => getCurrentLanguage() === "en" ? en : ja;
+const text = (ja, en) => getCurrentLanguage() === "en" ? en : formatComparisonNotation(ja);
 const number = (value, digits = 1) => typeof value === "number" && Number.isFinite(value) ? value.toFixed(digits) : "—";
 const formatTime = value => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat(getCurrentLanguage()==="en"?"en-GB":"ja-JP", { timeZone:"Asia/Tokyo", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23" }).format(new Date(value)) : "—";
 const detailRow = (label, value) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`;
@@ -12,8 +13,8 @@ const popoverHeader = () => `<header><h2>${text("現在地の気象情報", "Loc
 
 export function formatJmaTemperatureRange(range) {
   if (!range) return "—";
-  if (range.lowerC === null) return `${range.upperC}℃${text("未満", " or below (exclusive)")}`;
-  if (range.upperC === null) return `${range.lowerC}℃${text("以上", " or above")}`;
+  if (range.lowerC === null) return getCurrentLanguage() === "en" ? `${range.upperC}℃ or below (exclusive)` : formatComparisonNotation(`${range.upperC}℃未満`);
+  if (range.upperC === null) return getCurrentLanguage() === "en" ? `${range.lowerC}℃ or above` : formatComparisonNotation(`${range.lowerC}℃以上`);
   return `${range.lowerC}〜${range.upperC}℃`;
 }
 const labels = {

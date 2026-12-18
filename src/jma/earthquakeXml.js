@@ -19,7 +19,7 @@ import {
 } from "./earthquakeStationLookup.js";
 import {
   formatTsunamiHeight,
-  getTsunamiForecastHeight,
+  formatTsunamiForecastHeight,
   formatTsunamiObservationHeight,
   getTsunamiObservedFirstWaveDetail,
   getTsunamiLevelColor,
@@ -1131,7 +1131,7 @@ function buildTsunamiAreaPopup(area) {
   return buildEarthquakeMapCard({
     title: area.name ?? "津波予報区",
     description: area.grade ?? "津波情報",
-    facts: [["第1波", arrival], ["予想最大波", getTsunamiForecastHeight(area) || "高さ未発表"]],
+    facts: [["第1波", arrival], ["予想最大波", formatTsunamiForecastHeight(area) || "高さ未発表"]],
     note: "気象庁発表"
   });
 }
@@ -1167,7 +1167,8 @@ function buildTsunamiObservationMapFeature(observation) {
       ...buildTsunamiPointProperties(height, style.markerType, observation.offshore),
       tsunamiObservationRising: rising,
       tsunamiObservationPointed: pointed,
-      ...(rising ? { label: formatTsunamiObservationHeight(observation) } : {}),
+      ...(rising || /^(?:以上|≥|≧)$/u.test(observation.maxHeightCondition ?? "")
+        ? { label: formatTsunamiObservationHeight(observation) } : {}),
       popup: buildTsunamiObservationPopup(observation, style.label)
     }
   }];
@@ -1186,7 +1187,7 @@ function buildTsunamiPointProperties(height, markerType, offshore) {
     tsunamiObservationBarHeight: barHeight,
     tsunamiObservationPending: isTsunamiObservationPending(height),
       tsunamiObservationMissing: String(height ?? "").trim() === "欠測",
-    label: height ? formatTsunamiHeight(height) : ""
+    label: height ? formatTsunamiObservationHeight({ maxHeight: formatTsunamiHeight(height) }) : ""
   };
 }
 

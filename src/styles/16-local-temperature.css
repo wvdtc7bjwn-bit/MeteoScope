@@ -23,7 +23,7 @@
 .local-temperature-caution { color: var(--warning); }
 html[data-theme="light"] .local-temperature-caution { color: #805500; }
 @media (max-width: 900px) { .local-temperature-summary { display: none; } }
-.local-temperature-terms-link { padding: 6px 0; border: 0; background: transparent; color: var(--blue); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+.local-temperature-terms-link { padding: 6px 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .temperature-estimation-terms-modal { z-index: 1350; }
 .temperature-estimation-terms-modal .temperature-estimation-terms-panel { color: var(--text); background: var(--panel-strong); }
 .warning-modal .temperature-estimation-terms-panel > .settings-modal-header { display: flex; flex-shrink: 0; gap: 12px; padding: 14px 16px; }

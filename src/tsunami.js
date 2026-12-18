@@ -1,4 +1,5 @@
 import { parseJstDateTime } from "./utils/jstDateTime.js";
+import { formatComparisonNotation } from "./utils/comparisonNotation.js";
 
 export const TSUNAMI_OBSERVATION_COLOR = "#50c7ef";
 export const TSUNAMI_OBSERVING_COLOR = "#ff2b12";
@@ -29,6 +30,16 @@ export function getTsunamiLevelColor(level) {
 
 export function getTsunamiLevelRank(level) {
   return TSUNAMI_LEVELS[level]?.rank ?? 0;
+}
+
+export function getTsunamiAreaChangeLabel(previousLevel, level) {
+  if (!previousLevel || previousLevel === level) return "";
+  // Forecast issuance and ending do not represent a warning-level change.
+  if ((previousLevel === "none" && level === "forecast")
+    || (previousLevel === "forecast" && level === "none")) return "";
+  if (level === "none") return "解除";
+  if (previousLevel === "none") return "新規発表";
+  return getTsunamiLevelRank(level) > getTsunamiLevelRank(previousLevel) ? "引き上げ" : "引き下げ";
 }
 
 export function getHighestTsunamiLevel(areas = []) {
@@ -66,6 +77,11 @@ export function getTsunamiForecastHeight(area) {
     ? value : "高さ未確認";
 }
 
+export function formatTsunamiForecastHeight(area) {
+  const height = getTsunamiForecastHeight(area);
+  return formatComparisonNotation(height);
+}
+
 // A missing first wave does not imply that the maximum wave is missing.
 export function getTsunamiObservedFirstWaveDetail(observation) {
   const condition = String(observation?.arrivalCondition ?? "").trim();
@@ -92,8 +108,9 @@ export function formatTsunamiObservationHeight(observation) {
   const base = lowerBound ? `≥${lowerBound[1]}m`
     : height === "高さ未発表" ? condition || height
       : condition && condition !== "重要" ? `${height} ${condition}` : height;
+  const display = formatComparisonNotation(base);
   return observation?.maxHeightTrend === "上昇中" && base !== "観測中" && base !== "高さ未発表"
-    ? `${base} 上昇中` : base;
+    ? `${display} 上昇中` : display;
 }
 
 export function getTsunamiObservationMarkerStyle(value) {
