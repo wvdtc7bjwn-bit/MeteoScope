@@ -692,8 +692,8 @@ export function createWeatherMap(elementId, options = {}) {
     });
   }
 
-    if (mode !== "earthquake") updateTsunamiCameraPitch(false);
   function setMode(mode) {
+    if (mode !== "earthquake") updateTsunamiCameraPitch(false);
     if (mode !== activeMode) viewportFocus.clear();
     earthquakeFaultsSuppressedForTabTransition = mode !== "earthquake";
     if (mode !== "earthquake") simulationOverlay.clear();
