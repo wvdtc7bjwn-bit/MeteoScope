@@ -6,7 +6,7 @@ import {
 import { resolveDiscordEarthquakeIdentity } from "./discordEarthquakeIdentity.js";
 
 const JMA_XML_SOURCE_URL = "https://www.data.jma.go.jp/developer/xml/feed/eqvol.xml";
-const JMA_XML_CODES = new Set(["VXSE51", "VXSE52", "VXSE53"]);
+const JMA_XML_CODES = new Set(["VXSE51", "VXSE52", "VXSE53", "VXSE61"]);
 const FETCH_TIMEOUT_MS = 10_000;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 // Keep each cron invocation well below the Workers Free external-subrequest and
@@ -144,10 +144,13 @@ export function parseJmaXmlHypocenterReport(text, entry = {}) {
   const area = readXmlSection(hypocenter, "Area");
   const coordinate = parseJmaCoordinate(readXmlText(area, "Coordinate"));
   const magnitudeText = readXmlText(earthquake, "Magnitude");
-  const magnitude = Number(magnitudeText);
+  const magnitude = magnitudeText ? Number(magnitudeText) : Number.NaN;
   const xmlCode = entry.xmlCode || getXmlCodeFromUrl(entry.url);
   const cancelled = infoType.includes("\u53d6\u6d88");
   const normalStatus = !status || status === "\u901a\u5e38";
+  if (xmlCode === "VXSE61" && !/^\d{14}$/u.test(eventId)) {
+    return { ignored: true, reason: "update_event_id_missing", eventId: "", sourceDate };
+  }
   const normalizedEventId = String(eventId || buildFallbackEventId(originTime, coordinate)).trim();
   const observation = readXmlSection(body, "Observation");
   const maxIntensity = readXmlText(observation, "MaxInt");
@@ -179,6 +182,7 @@ export function parseJmaXmlHypocenterReport(text, entry = {}) {
     magnitude: Number.isFinite(magnitude) ? magnitude : null,
     place: readXmlText(area, "Name") || "\u9707\u6e90\u5730\u540d\u4e0d\u660e",
     xmlCode,
+    isHypocenterUpdate: xmlCode === "VXSE61",
     sourceUrl: entry.url || "",
     reportPriority: getReportPriority(xmlCode),
     infoType,
@@ -280,28 +284,36 @@ export async function readJmaXmlDay(db, sourceDate) {
   let result;
   try {
     result = await db.prepare(`
-      SELECT event_id, source_date, origin_time, latitude, longitude, depth_km,
-        magnitude, place
-      FROM jma_xml_hypocenters
-      WHERE source_date = ? AND active = 1
-        AND latitude IS NOT NULL AND longitude IS NOT NULL
-      ORDER BY origin_time DESC
+      SELECT j.event_id, j.source_date, j.origin_time, j.latitude, j.longitude, j.depth_km,
+        j.magnitude, j.place, j.report_time, u.report_time AS update_time,
+        u.latitude AS update_latitude, u.longitude AS update_longitude,
+        u.depth_km AS update_depth, u.magnitude AS update_magnitude, u.place AS update_place,
+        u.cancelled AS update_cancelled, u.origin_time AS update_origin_time
+      FROM jma_xml_hypocenters j
+      LEFT JOIN jma_xml_hypocenter_updates u ON u.event_id = j.event_id
+      WHERE j.source_date = ? AND j.active = 1
+        AND j.latitude IS NOT NULL AND j.longitude IS NOT NULL
+      ORDER BY j.origin_time DESC
     `).bind(sourceDate).all();
   }
   catch (error) {
     if (/no such table/iu.test(String(error?.message ?? error ?? ""))) return [];
     throw error;
   }
-  return (result?.results ?? []).map((row) => ({
+  return (result?.results ?? []).map((row) => {
+    const revised = row.update_time && row.update_time > row.report_time && row.update_cancelled === 0
+      && row.update_latitude !== null && row.update_longitude !== null;
+    return {
     id: `jma-xml:${row.event_id}`,
     sourceDate: String(row.source_date),
-    originTime: String(row.origin_time ?? ""),
-    latitude: Number(row.latitude),
-    longitude: Number(row.longitude),
-    depthKm: row.depth_km === null || row.depth_km === undefined ? null : Number(row.depth_km),
-    magnitude: row.magnitude === null || row.magnitude === undefined ? null : Number(row.magnitude),
-    place: String(row.place ?? "震源地名不明")
-  })).filter((item) => (
+    originTime: String((revised ? row.update_origin_time : null) || row.origin_time || ""),
+    latitude: Number(revised ? row.update_latitude : row.latitude),
+    longitude: Number(revised ? row.update_longitude : row.longitude),
+    depthKm: (revised ? row.update_depth : row.depth_km) == null ? null : Number(revised ? row.update_depth : row.depth_km),
+    magnitude: (revised ? row.update_magnitude : row.magnitude) == null ? null : Number(revised ? row.update_magnitude : row.magnitude),
+    place: String((revised ? row.update_place : row.place) ?? "震源地名不明")
+    };
+  }).filter((item) => (
     item.originTime && Number.isFinite(item.latitude) && Number.isFinite(item.longitude)
   ));
 }
@@ -351,9 +363,11 @@ async function syncOneEntry(db, entry, fetchImpl, now, env) {
     const status = report.ignored ? "ignored" : "stored";
     const statements = [];
     if (!report.ignored) {
-      statements.push(buildReportUpsert(db, report, processedAt));
+      statements.push(report.isHypocenterUpdate
+        ? buildHypocenterUpdateUpsert(db, report)
+        : buildReportUpsert(db, report, processedAt));
     }
-    if (isDiscordNotifiableEarthquakeReport(report)) {
+    if (!report.isHypocenterUpdate && isDiscordNotifiableEarthquakeReport(report)) {
       const notificationReport = await resolveDiscordEarthquakeIdentity(db, report);
       statements.push(buildDiscordEarthquakeNotificationUpsert(
         db,
@@ -386,6 +400,21 @@ async function syncOneEntry(db, entry, fetchImpl, now, env) {
     }).run();
     return { url: entry.url, status: "error", error: message };
   }
+}
+
+function buildHypocenterUpdateUpsert(db, report) {
+  return db.prepare(`
+    INSERT INTO jma_xml_hypocenter_updates (
+      event_id, source_date, report_time, origin_time, latitude, longitude, depth_km, magnitude, place, cancelled, source_url
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(event_id) DO UPDATE SET
+      source_date = excluded.source_date, report_time = excluded.report_time, origin_time = excluded.origin_time,
+      latitude = excluded.latitude, longitude = excluded.longitude, depth_km = excluded.depth_km,
+      magnitude = excluded.magnitude, place = excluded.place, cancelled = excluded.cancelled,
+      source_url = excluded.source_url
+    WHERE excluded.report_time > jma_xml_hypocenter_updates.report_time
+  `).bind(report.eventId, report.sourceDate, report.reportTime, report.originTime, report.latitude, report.longitude,
+    report.depthKm, report.magnitude, report.place, report.active ? 0 : 1, report.sourceUrl);
 }
 
 function buildReportUpsert(db, report, updatedAt) {
@@ -489,6 +518,9 @@ async function trimJmaXmlHypocenters(db, retainedDates) {
     db.prepare(`
       DELETE FROM discord_earthquake_notifications
       WHERE source_date < ? OR source_date > ?
+    `).bind(retainedDates[1], retainedDates[0]),
+    db.prepare(`
+      DELETE FROM jma_xml_hypocenter_updates WHERE source_date < ? OR source_date > ?
     `).bind(retainedDates[1], retainedDates[0])
   ]);
   return {
@@ -537,7 +569,7 @@ function parseJmaCoordinate(value) {
 }
 
 function getXmlCodeFromUrl(url) {
-  return String(url ?? "").match(/_(VXSE5[1-3])_/u)?.[1] ?? "";
+  return String(url ?? "").match(/_(VXSE(?:5[1-3]|61))_/u)?.[1] ?? "";
 }
 
 function getReportPriority(xmlCode) {
