@@ -334,7 +334,7 @@ function renderAccounts() {
           </div>
           ${account.earlyAccessAllowed ? `<label class="admin-account-fault-source">断層データの利用範囲
             <select data-account-active-fault-source="${escapeAttribute(account.id || "")}">
-              <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>気象庁のみ</option>
+              <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>J-SHIS・気象庁</option>
               <option value="gsj" ${account.activeFaultSource === "gsj" ? "selected" : ""}>産総研も選択可</option>
             </select>
           </label>` : ""}
