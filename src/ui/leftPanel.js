@@ -38,10 +38,14 @@ import { getDistanceKm } from "../location/distance.js";
 import {
   classifyEarthquakeTsunamiComment,
   formatTsunamiHeight,
+  getTsunamiForecastHeight,
+  formatTsunamiObservationHeight,
+  formatTsunamiObservedFirstWaveLabel,
   getTsunamiLevelColor,
   getTsunamiLevelLabel,
   getTsunamiLevelRank,
-  TSUNAMI_OBSERVATION_COLOR
+  TSUNAMI_OBSERVATION_COLOR,
+  TSUNAMI_OBSERVING_COLOR
 } from "../tsunami.js";
 import {
   formatEarthquakeDepthText,
@@ -107,6 +111,27 @@ import {
 import { getCurrentLanguage, localizeText, localizeVolcanoText } from "./locale.js";
 import { buildModalLoadingState } from "./modalLoadingState.js";
 import { glassRangeMarkup, syncGlassRangeProgress } from "./glassRange.js";
+
+const tsunamiObservationSortMode = new Map();
+const TSUNAMI_OBSERVATION_SORT_MODES = ["area", "height", "time"];
+const TSUNAMI_OBSERVATION_SORT_LABELS = { area: "予報区", height: "最大波高", time: "観測時刻" };
+
+function compareTsunamiObservations(left, right, sort) {
+  const field = (item, datasetKey, reportKey) => item.dataset?.[datasetKey] ?? item[reportKey] ?? "";
+  if (sort === "height") {
+    const height = item => {
+      const value = Number.parseFloat(String(field(item, "height", "maxHeight")).normalize("NFKC"));
+      return Number.isFinite(value) ? value : -1;
+    };
+    return height(right) - height(left);
+  }
+  if (sort === "time") {
+    return String(field(right, "time", "maxHeightTime"))
+      .localeCompare(String(field(left, "time", "maxHeightTime")));
+  }
+  return String(field(left, "area", "areaName"))
+    .localeCompare(String(field(right, "area", "areaName")), "ja");
+}
 
 let selectedWarningAreaCode = "";
 let selectedWarningRequest = null;
@@ -1295,6 +1320,23 @@ export function setupEarthquakeSelector({
 
   const handleClick = (event) => {
     if (!(event.target instanceof Element)) return;
+    const tsunamiSortButton = event.target.closest("button[data-tsunami-observation-sort]");
+    if (tsunamiSortButton) {
+      const list = tsunamiSortButton.closest(".tsunami-dedicated-section")
+        ?.querySelector(".tsunami-dedicated-observation-list");
+      if (list) {
+        const currentIndex = TSUNAMI_OBSERVATION_SORT_MODES.indexOf(tsunamiSortButton.dataset.tsunamiObservationSort);
+        const sort = TSUNAMI_OBSERVATION_SORT_MODES[(currentIndex + 1) % TSUNAMI_OBSERVATION_SORT_MODES.length];
+        const rows = [...list.children];
+        rows.sort((left, right) => compareTsunamiObservations(left, right, sort));
+        list.replaceChildren(...rows);
+        tsunamiObservationSortMode.set(tsunamiSortButton.dataset.tsunamiObservationType, sort);
+        tsunamiSortButton.dataset.tsunamiObservationSort = sort;
+        tsunamiSortButton.textContent = TSUNAMI_OBSERVATION_SORT_LABELS[sort];
+        tsunamiSortButton.setAttribute("aria-label", `${tsunamiSortButton.dataset.tsunamiObservationTitle}の並び順：${TSUNAMI_OBSERVATION_SORT_LABELS[sort]}。タップして変更`);
+      }
+      return;
+    }
     const volcanoClearButton = event.target.closest("[data-volcano-clear-selection]");
     if (volcanoClearButton) {
       event.preventDefault();
@@ -2045,10 +2087,14 @@ if (tabId === "warnings" && warningView === "early") {
       .filter((properties) => properties.tsunamiObservationBarHeight > 0 && properties.label !== "微弱")
       .map((properties) => properties.color));
     const tsunamiObservationLegend = data?.tideStationsVisible === true ? [] : [
-      ...(tsunamiPoints.some((properties) => properties.tsunamiObservationPending)
-        ? [["到達中と推測・観測中", "legend-tsunami-point", TSUNAMI_OBSERVATION_COLOR]] : []),
+      ...(tsunamiPoints.some((properties) => properties.label === "観測中")
+        ? [["観測中", "legend-tsunami-point", TSUNAMI_OBSERVING_COLOR]] : []),
+      ...(tsunamiPoints.some((properties) => properties.tsunamiObservationPending && properties.label !== "観測中")
+        ? [["到達中と推測", "legend-tsunami-point", TSUNAMI_OBSERVATION_COLOR]] : []),
       ...(tsunamiPoints.some((properties) => properties.label === "微弱")
         ? [["微弱", "legend-tsunami-observation-bar is-weak", TSUNAMI_OBSERVATION_COLOR]] : []),
+      ...(tsunamiPoints.some((properties) => properties.tsunamiObservationMissing)
+        ? [["欠測 ×", "legend-tsunami-point", "#b5bdc7"]] : []),
       ...[
         ["観測値 0.2m未満", TSUNAMI_OBSERVATION_COLOR],
         ["観測値 0.2〜1.0m", getTsunamiLevelColor("advisory")],
@@ -3746,48 +3792,54 @@ function buildMobileTsunamiSummaryMarkup(earthquake, tsunami, tsunamiStatus) {
   const latestObservation = report?.observations?.[0] ?? report?.offshoreObservations?.[0];
   const reportTime = formatMobileEarthquakeTime(report?.reportTime);
   const title = (report?.expired ? state.label : latestObservation?.stationName)
-    || (state.level === "none" ? "警報・注意報なし" : state.label || "発表状況を確認中");
+    || (report?.isCancellation ? "津波警報・注意報を解除"
+      : state.level === "none" ? "警報・注意報なし" : state.label || "発表状況を確認中");
   const observationDetail = !areas.length && latestObservation
     ? [
-      formatTsunamiHeight(latestObservation.maxHeightCondition || latestObservation.maxHeight),
+      formatTsunamiObservationHeight(latestObservation),
       latestObservation.maxHeightTime
     ].filter(Boolean).join(" · ")
     : "";
   const statusText = reportTime !== "--"
     ? `${report?.awaitingXml ? (report.source === "wolfx" ? localizeText("Wolfx速報") : localizeText("照合中")) : localizeText("発表")} ${reportTime}`
     : latestObservation ? "観測情報" : "受信状況";
-  const areaMarkup = areas.map((area, index) => `
-    <strong data-mobile-tsunami-area="${escapeHtml(area.code || area.name)}" data-level="${escapeHtml(area.level)}"${index === selectedIndex ? "" : " hidden"}>${escapeHtml(area.name)}</strong>
-  `).join("");
+  const areaMarkup = areas.map((area, index) => {
+    const height = getMobileTsunamiForecastHeight(area);
+    return `<div class="mobile-dock-tsunami-area-entry" data-mobile-tsunami-area="${escapeHtml(area.code || area.name)}" data-level="${escapeHtml(area.level)}"${index === selectedIndex ? "" : " hidden"}>
+      <strong>${escapeHtml(area.name)}</strong>
+      ${height ? `<span class="mobile-dock-tsunami-height"><small>${escapeHtml(localizeText("予想最大波"))}</small> <b>${escapeHtml(height)}</b></span>` : ""}
+    </div>`;
+  }).join("");
 
   return `
     <div class="mobile-dock-tsunami-main${areas.length > 1 ? " has-area-pager" : ""}" data-mobile-tsunami-bulletin="${escapeHtml(bulletinKey)}" style="--mobile-tsunami-color: ${getTsunamiLevelColor(level)};">
-      ${report?.isTestScenario ? '<span class="tsunami-test-badge">LOCAL TEST</span>' : ""}
-      <em class="mobile-dock-tsunami-level" data-mobile-tsunami-level-badge>
-        <span>${escapeHtml(localizeText(getMobileTsunamiLevelShortLabel(level)))}</span>
-      </em>
+      ${report?.isTestScenario ? `<span class="tsunami-test-badge">${report.testScenarioKey === "tohoku2011" ? "過去資料" : "LOCAL TEST"}</span>` : ""}
       <div class="mobile-dock-tsunami-text">
-        <span class="mobile-dock-earthquake-time">${escapeHtml(statusText)}</span>
-        ${areas.length ? `<div class="mobile-dock-tsunami-area" aria-live="polite">${areaMarkup}</div>` : `<strong>${escapeHtml(title)}</strong>`}
-        ${observationDetail ? `<span title="${escapeHtml(observationDetail)}">${escapeHtml(observationDetail)}</span>` : ""}
+        <div class="mobile-dock-tsunami-heading-row">
+          ${level === "none" && !report?.isCancellation ? `<span class="mobile-dock-earthquake-time">現在の状況</span>` : `
+            <em class="tsunami-level-badge mobile-dock-tsunami-level level-${escapeHtml(level)}" data-mobile-tsunami-level-badge>
+              <span>${escapeHtml(localizeText(getTsunamiLevelLabel(level)))}</span>
+            </em>
+            <span class="mobile-dock-earthquake-time">${escapeHtml(statusText)}</span>`}
+        </div>
+        ${areas.length ? `<div class="mobile-dock-tsunami-area" aria-live="polite">${areaMarkup}</div>` : `
+          <div class="mobile-dock-tsunami-fallback">
+            <strong>${escapeHtml(title)}</strong>
+            ${observationDetail ? `<span title="${escapeHtml(observationDetail)}">${escapeHtml(observationDetail)}</span>` : ""}
+          </div>`}
       </div>
       ${areas.length > 1 ? `
         <div class="mobile-dock-tsunami-pager" role="group" aria-label="${escapeHtml(localizeText("発表区域の切り替え"))}">
-          <span class="mobile-dock-tsunami-position"><span>区域</span> <span data-mobile-tsunami-area-position>${selectedIndex + 1}/${areas.length}</span></span>
-          <button type="button" data-mobile-dock-control data-mobile-tsunami-area-step="-1" aria-label="${escapeHtml(localizeText("前の発表区域"))}"><span aria-hidden="true">‹</span></button>
-          <button type="button" data-mobile-dock-control data-mobile-tsunami-area-step="1" aria-label="${escapeHtml(localizeText("次の発表区域"))}"><span aria-hidden="true">›</span></button>
+          <button type="button" data-mobile-dock-control data-mobile-tsunami-area-step="-1" aria-label="${escapeHtml(localizeText("前の発表区域"))}"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M10 4 6 8l4 4" /></svg></button>
+          <span class="mobile-dock-tsunami-position" aria-live="polite" data-mobile-tsunami-area-position>${selectedIndex + 1}/${areas.length}</span>
+          <button type="button" data-mobile-dock-control data-mobile-tsunami-area-step="1" aria-label="${escapeHtml(localizeText("次の発表区域"))}"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4" /></svg></button>
         </div>` : ""}
     </div>
   `;
 }
 
-function getMobileTsunamiLevelShortLabel(level) {
-  if (level === "major-warning") return "大津波";
-  if (level === "warning") return "警報";
-  if (level === "advisory") return "注意報";
-  if (level === "forecast") return "予報";
-  if (level === "none") return "なし";
-  return "未確認";
+function getMobileTsunamiForecastHeight(area) {
+  return getTsunamiForecastHeight(area);
 }
 
 function stepMobileTsunamiSummaryArea(button) {
@@ -3800,8 +3852,9 @@ function stepMobileTsunamiSummaryArea(button) {
   const next = items[nextIndex];
   items.forEach((item) => { item.hidden = item !== next; });
   const level = next.dataset.level;
-  const badge = summary.querySelector("[data-mobile-tsunami-level-badge] > span");
-  badge.textContent = localizeText(getMobileTsunamiLevelShortLabel(level));
+  const badge = summary.querySelector("[data-mobile-tsunami-level-badge]");
+  badge.className = `tsunami-level-badge mobile-dock-tsunami-level level-${level}`;
+  badge.querySelector("span").textContent = localizeText(getTsunamiLevelLabel(level));
   summary.style.setProperty("--mobile-tsunami-color", getTsunamiLevelColor(level));
   summary.querySelector("[data-mobile-tsunami-area-position]").textContent = `${nextIndex + 1}/${items.length}`;
   mobileTsunamiAreaSelection = {
@@ -7244,6 +7297,7 @@ function buildTsunamiDedicatedDetailMarkup(earthquake, tsunami, status) {
   const state = getCurrentTsunamiState(earthquake, tsunami, status);
   const report = state.tsunami;
   const areas = (report?.areas ?? []).filter((area) => area.level !== "none");
+  const clearedAreas = (report?.areas ?? []).filter((area) => area.level === "none");
   const coastalObservations = report?.observations ?? [];
   const offshoreObservations = report?.offshoreObservations ?? [];
   const reportTime = formatMobileEarthquakeTime(report?.reportTime);
@@ -7261,8 +7315,8 @@ function buildTsunamiDedicatedDetailMarkup(earthquake, tsunami, status) {
     <section class="tsunami-dedicated-panel level-${escapeHtml(state.level)}" aria-label="津波情報">
       ${report?.isTestScenario ? `
         <div class="tsunami-test-notice" role="status">
-          <strong>訓練・テスト表示</strong>
-          <span>実際の津波情報ではありません</span>
+          <strong>${report.testScenarioKey === "tohoku2011" ? "2011年の記録" : "訓練・テスト表示"}</strong>
+          <span>${report.testScenarioKey === "tohoku2011" ? "現在の津波情報ではありません" : "実際の津波情報ではありません"}</span>
         </div>
       ` : ""}
       <section class="tsunami-dedicated-section" aria-labelledby="tsunami-status-heading">
@@ -7284,6 +7338,13 @@ function buildTsunamiDedicatedDetailMarkup(earthquake, tsunami, status) {
           ${buildTsunamiAreaList(areas)}
         </section>
       ` : ""}
+      ${clearedAreas.length ? `
+        <section class="tsunami-dedicated-section" aria-labelledby="tsunami-cleared-heading">
+          <header class="tsunami-dedicated-section-header"><h3 id="tsunami-cleared-heading">解除された区域</h3></header>
+          ${buildTsunamiAreaList(clearedAreas)}
+        </section>
+      ` : ""}
+      ${buildTsunamiForecastStationSection(report?.forecastAreas ?? [])}
       ${buildTsunamiDedicatedObservationSection(
         "沿岸の津波観測",
         coastalObservations,
@@ -7294,6 +7355,7 @@ function buildTsunamiDedicatedDetailMarkup(earthquake, tsunami, status) {
         offshoreObservations,
         "offshore"
       )}
+      ${buildTsunamiEstimatedSection(report?.estimatedAreas ?? [])}
       ${renderTsunamiOfficialLink()}
     </section>
   `;
@@ -7301,33 +7363,75 @@ function buildTsunamiDedicatedDetailMarkup(earthquake, tsunami, status) {
 
 function buildTsunamiDedicatedObservationSection(title, observations, type) {
   if (!observations.length) return "";
+  const sort = tsunamiObservationSortMode.get(type) ?? "area";
+  const sortedObservations = [...observations].sort((left, right) => compareTsunamiObservations(left, right, sort));
   return `
     <section class="tsunami-dedicated-section" aria-labelledby="tsunami-observation-${escapeHtml(type)}">
-      <header class="tsunami-dedicated-section-header">
+      <header class="tsunami-dedicated-section-header tsunami-observation-section-header">
         <h3 id="tsunami-observation-${escapeHtml(type)}">${escapeHtml(title)}</h3>
-        <span>最大波</span>
+        <button type="button" class="tsunami-observation-sort-button" data-tsunami-observation-sort="${sort}" data-tsunami-observation-type="${escapeHtml(type)}" data-tsunami-observation-title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}の並び順：${TSUNAMI_OBSERVATION_SORT_LABELS[sort]}。タップして変更">${TSUNAMI_OBSERVATION_SORT_LABELS[sort]}</button>
       </header>
       <div class="tsunami-dedicated-observation-list">
-        ${observations.slice(0, 50).map((observation) => {
-          const instrument = [observation.agency, observation.sensor].filter(Boolean).join(" / ");
+        ${sortedObservations.map((observation) => {
+          const height = Number.parseFloat(String(observation.maxHeight || "").normalize("NFKC"));
+          const displayHeight = formatTsunamiObservationHeight(observation);
+          const isObserving = displayHeight === "観測中";
           return `
-          <article>
-            <span class="tsunami-observation-station">
-              <strong>${escapeHtml(observation.stationName)}</strong>
-              ${instrument ? `<small>${escapeHtml(instrument)}</small>` : ""}
-              ${observation.source ? `<small>${escapeHtml(observation.source === "wolfx" ? "取得：Wolfx" : "取得：気象庁XML")} · ${escapeHtml(observation.reportTime || "発表時刻未確認")}${observation.stale ? ` · ${escapeHtml("更新を確認できません")}` : ""}</small>` : ""}
-            </span>
-            <span>
-              <strong>${escapeHtml(
-                formatTsunamiHeight(observation.maxHeightCondition || observation.maxHeight)
-              )}</strong>
-              ${observation.maxHeightTime ? `<small>${escapeHtml(observation.maxHeightTime)}</small>` : ""}
-            </span>
+          <article class="tsunami-observation-row tsunami-compact-observation-row" data-area="${escapeHtml(observation.areaName || "")}" data-height="${Number.isFinite(height) ? height : -1}" data-time="${escapeHtml(observation.maxHeightTime || "")}">
+            <strong class="tsunami-observation-station-name">${escapeHtml(observation.stationName)}</strong>
+            <span class="tsunami-observation-measurement">${isObserving ? "" : "<small class=\"tsunami-observation-height-label\">これまでの最大波</small>"}${buildTsunamiObservationValueMarkup(observation, displayHeight)}</span>
+            <small class="tsunami-observation-first-wave">${escapeHtml(formatTsunamiObservedFirstWaveLabel(observation))}</small>
+            <small class="tsunami-observation-max-time">${escapeHtml(observation.maxHeightTime || "")}</small>
           </article>`;
         }).join("")}
       </div>
     </section>
   `;
+}
+
+function buildTsunamiObservationValueMarkup(observation, displayHeight) {
+  const isObserving = displayHeight === "観測中";
+  const isRising = observation?.maxHeightTrend === "上昇中"
+    && displayHeight.endsWith(" 上昇中")
+    && !isObserving;
+  const value = isRising
+    ? displayHeight.slice(0, -" 上昇中".length)
+    : displayHeight;
+  const displayValue = value;
+  return `<strong class="tsunami-observation-value${isObserving ? " is-observing" : ""}"${isRising ? ` aria-label="${escapeHtml(displayHeight)}"` : ""}>${escapeHtml(displayValue)}${isRising ? `
+    <svg class="tsunami-observation-trend-icon" viewBox="0 0 12 18" aria-hidden="true" focusable="false">
+      <path d="M2 17 6 13 10 17M2 11 6 7 10 11M2 5 6 1 10 5" />
+    </svg>` : ""}</strong>`;
+}
+
+function buildTsunamiForecastStationSection(forecastAreas) {
+  const groups = forecastAreas.filter(area => area.stations?.length);
+  if (!groups.length) return "";
+  return `<section class="tsunami-dedicated-section" aria-labelledby="tsunami-forecast-stations-heading">
+    <header class="tsunami-dedicated-section-header"><h3 id="tsunami-forecast-stations-heading">各地の満潮・到達予想</h3></header>
+    ${groups.map(area => `<details class="tsunami-dedicated-group"><summary>${escapeHtml(area.areaName || area.name || area.areaCode || area.code)} <small>${area.stations.length}地点</small></summary>
+      <div class="tsunami-dedicated-observation-list">${area.stations.map(station => `<article class="tsunami-observation-row tsunami-forecast-row">
+        <strong class="tsunami-observation-station-name">${escapeHtml(station.name || station.code)}</strong>
+        <span class="tsunami-observation-measurement"><small class="tsunami-observation-height-label">満潮</small><strong class="tsunami-observation-value">${escapeHtml(station.highTideTime || "未発表")}</strong></span>
+        <small class="tsunami-observation-first-wave">第1波 ${escapeHtml(station.arrivalCondition || station.arrivalTime || "未発表")}</small>
+      </article>`).join("")}</div>
+    </details>`).join("")}
+  </section>`;
+}
+
+function buildTsunamiEstimatedSection(estimatedAreas) {
+  if (!estimatedAreas.length) return "";
+  return `<section class="tsunami-dedicated-section" aria-labelledby="tsunami-estimated-heading">
+    <header class="tsunami-dedicated-section-header"><h3 id="tsunami-estimated-heading">沖合観測に基づく沿岸推定</h3></header>
+    <div class="tsunami-dedicated-observation-list">${estimatedAreas.map(area => `<article class="tsunami-observation-row tsunami-estimated-row">
+      <strong class="tsunami-observation-station-name">${escapeHtml(area.areaName || area.name || area.areaCode || area.code)}</strong>
+      <span class="tsunami-observation-measurement"><small class="tsunami-observation-height-label">推定最大波</small><strong class="tsunami-observation-value">${escapeHtml(formatTsunamiHeight(area.maxHeight || area.height || area.maxHeightCondition || area.heightCondition))}</strong></span>
+      <span class="tsunami-observation-meta"><small>${area.reportTime ? `発表 ${escapeHtml(area.reportTime)}` : ""}</small></span>
+      <small class="tsunami-observation-first-wave">第1波 ${escapeHtml(area.arrivalCondition || area.arrivalTime || "未発表")}</small>
+      <small class="tsunami-observation-max-time">${escapeHtml(area.maxHeightTime || "")}</small>
+    </article>`).join("")}</div>
+  </section>
+  <p class="tsunami-dedicated-note">気象庁による推定情報です。沿岸で実際に観測された値ではありません。</p>`;
 }
 
 function renderEarthquakeTsunamiDetails(state) {
@@ -7346,21 +7450,17 @@ function renderEarthquakeTsunamiDetails(state) {
       ${observations.length ? `
         <details class="tsunami-observations">
           <summary>観測された津波 ${observations.length}地点</summary>
-          <div>${observations.slice(0, 30).map((observation) => `
-            <p>
-              <span class="tsunami-observation-station">
-                <strong>${escapeHtml(observation.stationName)}</strong>
-                <small>${escapeHtml([
-                  observation.offshore ? "沖合" : "沿岸",
-                  observation.agency,
-                  observation.sensor
-                ].filter(Boolean).join(" / "))}</small>
-              </span>
-              <span>${escapeHtml(
-                formatTsunamiHeight(observation.maxHeightCondition || observation.maxHeight)
-              )}${observation.maxHeightTime ? ` / ${escapeHtml(observation.maxHeightTime)}` : ""}</span>
-            </p>
-          `).join("")}</div>
+          <div>${observations.map((observation) => {
+            const displayHeight = formatTsunamiObservationHeight(observation);
+            const isObserving = displayHeight === "観測中";
+            return `
+            <article class="tsunami-observation-row tsunami-compact-observation-row">
+              <strong class="tsunami-observation-station-name">${escapeHtml(observation.stationName)}</strong>
+              <span class="tsunami-observation-measurement">${isObserving ? "" : "<small class=\"tsunami-observation-height-label\">これまでの最大波</small>"}${buildTsunamiObservationValueMarkup(observation, displayHeight)}</span>
+              <small class="tsunami-observation-first-wave">${escapeHtml(formatTsunamiObservedFirstWaveLabel(observation))}</small>
+              <small class="tsunami-observation-max-time">${escapeHtml(observation.maxHeightTime || "")}</small>
+            </article>`;
+          }).join("")}</div>
         </details>
       ` : ""}
       ${renderTsunamiOfficialLink()}
@@ -7370,16 +7470,30 @@ function renderEarthquakeTsunamiDetails(state) {
 
 function buildTsunamiAreaList(areas) {
   return `<div class="tsunami-area-list">
-    ${areas.map((area) => {
+    ${[...areas].sort((left, right) => getTsunamiLevelRank(right.level) - getTsunamiLevelRank(left.level)
+      || String(left.name).localeCompare(String(right.name), "ja")).map((area) => {
       const arrival = area.arrivalCondition || (area.arrivalTime ? `到達予想 ${area.arrivalTime}` : "到達予想時刻なし");
+      const previousCode = area.lastGradeCode || "";
+      const previousLevel = /大津波警報/u.test(area.lastGrade || "") ? "major-warning"
+        : /津波警報/u.test(area.lastGrade || "") ? "warning"
+        : /津波注意報/u.test(area.lastGrade || "") ? "advisory"
+        : /津波予報/u.test(area.lastGrade || "") ? "forecast"
+        : /津波なし/u.test(area.lastGrade || "") ? "none"
+        : ({"53":"major-warning","52":"major-warning","51":"warning","62":"advisory","71":"forecast","00":"none"})[previousCode];
+      const change = previousLevel && previousLevel !== area.level
+        ? area.level === "none" ? "解除"
+          : previousLevel === "none" ? "新規発表"
+          : getTsunamiLevelRank(area.level) > getTsunamiLevelRank(previousLevel) ? "引き上げ" : "引き下げ"
+        : "";
       return `<article class="tsunami-area-row level-${escapeHtml(area.level)}">
         <div class="tsunami-area-heading">
           <strong>${escapeHtml(area.name)}</strong>
           <span class="tsunami-level-badge">${escapeHtml(getTsunamiLevelLabel(area.level))}</span>
         </div>
+        ${change ? `<small class="tsunami-area-change">${escapeHtml(change)} · ${escapeHtml(getTsunamiLevelLabel(previousLevel))} → ${escapeHtml(getTsunamiLevelLabel(area.level))}</small>` : ""}
         <dl class="tsunami-area-metrics">
           <div><dt>第1波</dt><dd>${escapeHtml(arrival)}</dd></div>
-          <div><dt>予想最大波</dt><dd>${escapeHtml(formatTsunamiHeight(area.heightCondition || area.height))}</dd></div>
+          <div><dt>予想最大波</dt><dd>${escapeHtml(getTsunamiForecastHeight(area) || "高さ未発表")}</dd></div>
         </dl>
       </article>`;
     }).join("")}
@@ -7428,8 +7542,11 @@ function renderEarthquakeObservations(observations, observationsId, { showShareB
 
 function buildMobileTsunamiStatusMarkup(earthquake, tsunami, status) {
   const tsunamiState = getEarthquakeTsunamiState(earthquake, tsunami, status);
-  const label = getEarthquakeTsunamiMetricText(tsunamiState);
-  return `<span class="earthquake-tsunami-status level-${escapeHtml(tsunamiState.level)}">${escapeHtml(label)}</span>`;
+  const isBadge = ["forecast", "advisory", "warning", "major-warning"].includes(tsunamiState.level);
+  const label = isBadge
+    ? tsunamiState.level === "forecast" ? "若干の海面変動" : getTsunamiLevelLabel(tsunamiState.level)
+    : getEarthquakeTsunamiMetricText(tsunamiState);
+  return `<span class="earthquake-tsunami-status${isBadge ? " is-summary-badge" : ""} level-${escapeHtml(tsunamiState.level)}">${escapeHtml(label)}</span>`;
 }
 
 function formatEarthquakeEventTime(value) {

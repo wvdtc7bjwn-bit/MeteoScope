@@ -86,14 +86,40 @@ function buildEarthquakeFocusCoordinates(earthquake) {
   return coordinates;
 }
 
-function buildTsunamiFocusCoordinates(tsunami) {
-  return (tsunami?.mapFeatures ?? []).flatMap((feature) => {
+function buildTsunamiFocusCoordinates(tsunami, earthquakeReports = []) {
+  const coastCoordinates = (tsunami?.mapFeatures ?? []).flatMap((feature) => {
     const level = feature?.properties?.tsunamiLevel;
     const type = feature?.geometry?.type;
     return level && level !== "none" && (type === "LineString" || type === "MultiLineString")
       ? getFeatureBoundsCoordinates(feature)
       : [];
   });
+  // Wait for the affected coastline before focusing on the source and coast together.
+  if (!coastCoordinates.length) return [];
+  const eventIds = new Set([tsunami?.eventId, ...(Array.isArray(tsunami?.eventIds) ? tsunami.eventIds : [])].filter(Boolean).map(String));
+  const distant = isDistantEarthquakeReport(tsunami)
+    || (tsunami?.earthquakes ?? []).some(isDistantEarthquakeReport)
+    || earthquakeReports.some((report) => report?.eventId && eventIds.has(String(report.eventId))
+      && isDistantEarthquakeReport(report));
+  if (distant) return coastCoordinates;
+  const epicenters = (tsunami?.earthquakes ?? []).map((earthquake) => earthquake.coordinates).filter(isFocusCoordinate);
+  // Some tsunami products carry coordinates without an earthquake classification.
+  // Avoid a world-wide fit for sources clearly far outside the Japan region.
+  if (epicenters.some(isFarFromJapanForTsunamiFocus)) return coastCoordinates;
+  return [...coastCoordinates, ...epicenters];
+}
+
+function isFarFromJapanForTsunamiFocus([longitude, latitude]) {
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return false;
+  const lng = unwrapLongitudeNear(longitude, JAPAN_FOCUS_LONGITUDE);
+  const nearestLng = Math.max(JAPAN_FOCUS_BOUNDS[0][0], Math.min(JAPAN_FOCUS_BOUNDS[1][0], lng));
+  const nearestLat = Math.max(JAPAN_FOCUS_BOUNDS[0][1], Math.min(JAPAN_FOCUS_BOUNDS[1][1], latitude));
+  const radians = Math.PI / 180;
+  const a = Math.sin((latitude - nearestLat) * radians / 2) ** 2
+    + Math.cos(latitude * radians) * Math.cos(nearestLat * radians)
+      * Math.sin((lng - nearestLng) * radians / 2) ** 2;
+  const distanceKm = 12742 * Math.asin(Math.sqrt(Math.min(1, a)));
+  return distanceKm > 1500;
 }
 
 function isFocusCoordinate(point) {

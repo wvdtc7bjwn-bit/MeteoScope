@@ -1358,12 +1358,17 @@ html[data-theme="light"] .tsunami-observation-station small {
 
 html[data-theme="light"] .tsunami-information-heading strong,
 html[data-theme="light"] .tsunami-observations summary,
-html[data-theme="light"] .tsunami-observations p {
+html[data-theme="light"] .tsunami-observations p,
+html[data-theme="light"] .tsunami-observations article {
   color: #17304a;
 }
 
 html[data-theme="light"] .earthquake-tsunami-details > p,
-html[data-theme="light"] .tsunami-observations p span {
+html[data-theme="light"] .tsunami-observations p span,
+html[data-theme="light"] .tsunami-observations .tsunami-observation-meta small,
+html[data-theme="light"] .tsunami-observations .tsunami-observation-first-wave,
+html[data-theme="light"] .tsunami-observations .tsunami-observation-max-time,
+html[data-theme="light"] .tsunami-observations .tsunami-observation-height-label {
   color: #526980;
 }
 
@@ -1379,10 +1384,10 @@ html[data-theme="light"] .earthquake-tsunami-status {
   border-color: rgba(64, 90, 116, 0.4);
 }
 
-html[data-theme="light"] :is(.earthquake-tsunami-status.level-major-warning, .tsunami-area-row.level-major-warning .tsunami-level-badge) { color: #7d009f; }
-html[data-theme="light"] :is(.earthquake-tsunami-status.level-warning, .tsunami-area-row.level-warning .tsunami-level-badge) { color: #b51d10; }
-html[data-theme="light"] :is(.earthquake-tsunami-status.level-advisory, .tsunami-area-row.level-advisory .tsunami-level-badge) { color: #806b00; }
-html[data-theme="light"] :is(.earthquake-tsunami-status.level-forecast, .tsunami-area-row.level-forecast .tsunami-level-badge) { color: #006da8; }
+html[data-theme="light"] .earthquake-tsunami-status.level-major-warning { color: #7d009f; }
+html[data-theme="light"] .earthquake-tsunami-status.level-warning { color: #b51d10; }
+html[data-theme="light"] .earthquake-tsunami-status.level-advisory { color: #806b00; }
+html[data-theme="light"] .earthquake-tsunami-status.level-forecast { color: #006da8; }
 
 @media (max-width: 800px) and (orientation: portrait) {
   html[data-theme="light"] #sidebar,

@@ -10,7 +10,11 @@ const base=Date.parse('2026-11-18T01:00:00Z'), t=n=>new Date(base+n*60000).toISO
 const p2p=(n,grade='Warning')=>({code:552,id:`p${n}`,time:t(n),issue:{time:t(n),type:'Focus'},cancelled:grade==='cleared',areas:grade==='cleared'?[]:[{name:'青森県太平洋沿岸',grade,maxHeight:{description:'３ｍ',value:3}}]});
 const xml=(n,level='warning')=>({id:`x${n}`,xmlCode:'VTSE41',eventId:'E1',reportTimeRaw:t(n),status:'発表',areas:[{code:'201',name:'青森県太平洋沿岸',level,grade:level==='none'?'津波警報解除':'津波警報'}]});
 const obs=(n,height='1m',extra={})=>({id:`o${n}`,source:'xml',xmlCode:'VTSE51',eventId:'E1',reportTimeRaw:t(n),status:'発表',areas:[],observations:[{id:'021001',stationCode:'021001',stationName:'八戸',maxHeight:height,maxHeightTime:t(n),offshore:false}],offshoreObservations:[],...extra});
-const wolf=(n,height=1,extra={})=>({trusted:true,status:'active',validUntil:t(200),report:{product:'VTSE41',eventIds:['E1']},observations:[{id:`w${n}`,product:'VTSE51',time:t(n),status:'issued',observed:[{code:'201',name:'青森県太平洋沿岸',stations:[{code:'021001',name:'八戸',maxWave:{height,time:t(n)}}]}]}],...extra});
+const wolf=(n,height=1,extra={})=>({trusted:true,status:'active',validUntil:t(200),areas:[],report:{product:'VTSE41',eventIds:['E1']},observations:[{id:`w${n}`,product:'VTSE51',time:t(n),status:'issued',observed:[{code:'201',name:'青森県太平洋沿岸',stations:[{code:'021001',name:'八戸',maxWave:{height,time:t(n)}}]}]}],...extra});
+const risingWolf=wolf(2);risingWolf.observations[0].observed[0].stations[0].maxWave.heightCondition='上昇中';
+assert.equal(normalizeWolfxObservations(risingWolf,{now})[0].observations[0].maxHeightTrend,'上昇中');
+const observingWolf=wolf(2);observingWolf.observations[0].observed[0].stations[0].maxWave={condition:'観測中'};
+assert.equal(normalizeWolfxObservations(observingWolf,{now})[0].observations[0].maxHeightCondition,'観測中');
 const store=createTsunamiSourceStore({now:()=>now});store.setConnection('connected');
 assert(store.acceptP2p(p2p(1)));
 assert.equal(store.snapshot().tsunami.highestLevel,'warning');
@@ -50,6 +54,45 @@ assert.equal(normalizeP2pTsunami({...p2p(20),training:true},{now}),null);
 assert.equal(normalizeP2pTsunami(p2p(1000),{now}),null);
 const restricted=wolf(13);restricted.observations[0].estimated=restricted.observations[0].observed;restricted.observations[0].observed=[];
 assert.equal(normalizeWolfxObservations(restricted,{now})[0].observations.length,0,'coastal estimates are not labeled as observations');
+const detailed=wolf(14,1,{areas:[{code:'201',name:'青森県太平洋沿岸',level:'advisory',kind:'62',previousKind:'71',
+  firstWave:{condition:'第１波の到達を確認'},maxWave:{text:'１ｍ'}}]});
+detailed.report={product:'VTSE41',id:'forecast-14',time:t(14),issuedAt:t(14),status:'issued',eventIds:['E1']};
+detailed.observations=[{id:'coast-14',product:'VTSE51',time:t(14),status:'issued',eventIds:['E1'],
+  areas:[{code:'201',name:'青森県太平洋沿岸',stations:[{code:'20101',name:'八戸',highTide:t(30),firstWave:{time:t(20)}}]}],
+  observed:[{code:'201',name:'青森県太平洋沿岸',stations:[{code:'20101',name:'八戸',firstWave:{time:t(16),initial:'押し'},maxWave:{text:'０．４ｍ',heightCondition:'上昇中'}}]}]},
+  {id:'offshore-14',product:'VTSE52',time:t(15),status:'issued',eventIds:['E1'],
+   observed:[{code:'',name:'',stations:[{code:'20190',name:'青森八戸沖',sensor:'ＧＰＳ波浪計',firstWave:{initial:'引き'},maxWave:{text:'１ｍ'}}]}],
+   estimated:[{code:'201',name:'青森県太平洋沿岸',firstWave:{condition:'既に到達と推定'},maxWave:{text:'１０ｍ超',condition:'重要'}}]}];
+const detailReports=normalizeWolfxObservations(detailed,{now});
+assert.equal(detailReports[0].forecastAreas[0].stations[0].highTideTime.length>0,true);
+assert.equal(detailReports[0].observations[0].firstWavePolarity,'押し');
+const unidentifiedWolf = structuredClone(detailed);
+unidentifiedWolf.observations[0].observed[0].stations[0].firstWave = {condition:'第１波識別不能'};
+const unidentifiedRow = normalizeWolfxObservations(unidentifiedWolf,{now})[0].observations[0];
+assert.equal(unidentifiedRow.arrivalCondition,'第１波識別不能');
+assert.equal(unidentifiedRow.arrivalTime,'');
+assert.equal(unidentifiedRow.maxHeight,'０．４ｍ');
+assert.equal(detailReports[1].offshoreObservations[0].sensor,'ＧＰＳ波浪計');
+assert.equal(detailReports[1].estimatedAreas[0].maxHeight,'１０ｍ超');
+assert.equal(detailReports[1].estimatedAreas[0].maxWaveData.text,'１０ｍ超');
+const detailStore=createTsunamiSourceStore({now:()=>now});detailStore.acceptWolfx(detailed);
+const detailSnapshot=detailStore.snapshot().tsunami;
+assert.equal(detailSnapshot.areas[0].gradeCode,'62');
+assert.equal(detailSnapshot.forecastAreas[0].stations[0].name,'八戸');
+assert.equal(detailSnapshot.offshoreObservations[0].stationName,'青森八戸沖');
+assert.equal(detailSnapshot.estimatedAreas[0].maxHeight,'１０ｍ超');
+const mixedClearance=createTsunamiSourceStore({now:()=>now});
+mixedClearance.acceptWolfx({...detailed,areas:[...detailed.areas,{code:'202',name:'岩手県',level:'cleared',kind:'60'}]});
+assert.equal(mixedClearance.snapshot().tsunami.highestLevel,'advisory');
+assert.equal(mixedClearance.snapshot().tsunami.areas.find(area=>area.code==='202')?.level,'none','Wolfx partial clearances remain visible');
+const partialStore=createTsunamiSourceStore({now:()=>now});
+partialStore.acceptXml([xml(10),{...obs(11,'0.4m'),forecastAreas:[{areaCode:'201',areaName:'青森県太平洋沿岸',stations:[{code:'20101',name:'八戸'}]}]}]);
+partialStore.acceptXml([{...obs(12,'0.8m'),observations:[],forecastAreas:[{areaCode:'201',areaName:'青森県太平洋沿岸',stations:[{code:'20102',name:'むつ'}]}]}]);
+assert.equal(partialStore.snapshot().tsunami.observations[0].maxHeight,'0.4m','a station forecast update must not discard the prior measured wave');
+assert.equal(partialStore.snapshot().tsunami.forecastAreas[0].stations[0].name,'むつ');
+partialStore.acceptXml([{...obs(13,'0m'),status:'取消',observations:[],forecastAreas:[]}]);
+assert.equal(partialStore.snapshot().tsunami.observations.length,0,'a cancelled VTSE51 clears its earlier observation');
+assert.equal(partialStore.snapshot().tsunami.forecastAreas.length,0,'a cancelled VTSE51 clears its earlier station forecast');
 const unrelated=createTsunamiSourceStore({now:()=>now});unrelated.acceptXml([xml(1),obs(2)]);unrelated.acceptXml([{...xml(4),eventId:'E2'}]);assert.equal(unrelated.snapshot().tsunami.observations.length,0);
 const withdrawn={...xml(5),eventId:'E2',status:'取消'};unrelated.acceptXml([withdrawn]);assert.equal(unrelated.snapshot().tsunami.highestLevel,'unknown');assert.equal(unrelated.snapshot().tsunami.isCancellation,false,'report withdrawal differs from an all-clear');
 const tsunamiEarthquake = { hypocenterName: '三陸沖', coordinates: [143.3, 39] };
@@ -77,6 +120,18 @@ const older={earthquakes:[],...clear};const newer={earthquakes:[],...store.snaps
 const geo=JSON.parse(readFileSync(new URL('../public/data/jma-tsunami-forecast-areas.geojson',import.meta.url)));
 const mapped=attachTsunamiMapData({...store.snapshot().tsunami,areas:normalizeP2pTsunami(p2p(7,'Watch'),{now}).areas},buildTsunamiAreaLookup(geo),buildTsunamiStationLookup({stations:[]}));
 assert.equal(mapped.areas[0].code,'201');assert(mapped.mapFeatures.length>0,'name-only P2P areas must map to official coastal geometry');
+const tsunamiStations=JSON.parse(readFileSync(new URL('../public/data/jma-tsunami-observation-stations.json',import.meta.url)));
+const tsunamiStationLookup=buildTsunamiStationLookup(tsunamiStations);
+const wolfRisingMap=attachTsunamiMapData({areas:[],observations:normalizeWolfxObservations(risingWolf,{now})[0].observations,offshoreObservations:[]},new Map(),tsunamiStationLookup);
+assert.equal(wolfRisingMap.mapFeatures[0].properties.tsunamiObservationRising,true);
+assert.equal(wolfRisingMap.mapFeatures[0].properties.label,'1m 上昇中');
+const wolfObservingMap=attachTsunamiMapData({areas:[],observations:normalizeWolfxObservations(observingWolf,{now})[0].observations,offshoreObservations:[]},new Map(),tsunamiStationLookup);
+assert.equal(wolfObservingMap.mapFeatures[0].properties.color,'#ff2b12');
+assert.equal(wolfObservingMap.mapFeatures[0].properties.label,'観測中');
+const wolfMissing=wolf(2);wolfMissing.observations[0].observed[0].stations[0].maxWave={condition:'欠測'};
+const wolfMissingMap=attachTsunamiMapData({areas:[],observations:normalizeWolfxObservations(wolfMissing,{now})[0].observations,offshoreObservations:[]},new Map(),tsunamiStationLookup);
+assert.equal(wolfMissingMap.mapFeatures[0].properties.tsunamiObservationMissing,true);
+assert.equal(wolfMissingMap.mapFeatures[0].properties.tsunamiObservationBarHeight,0);
 
 // One existing socket receives 551 and 552. Delay initial tsunami history until
 // after a new warning and all-clear; stale history must remain inert.
@@ -87,12 +142,26 @@ client.start();await Promise.resolve();const socket=Socket.all[0];socket.onopen(
 socket.onmessage({data:JSON.stringify(p2p(10))});socket.onmessage({data:JSON.stringify(p2p(12,'cleared'))});releaseHistory([p2p(9)]);await new Promise(r=>setImmediate(r));
 assert.equal(received.snapshot().tsunami.isCancellation,true);assert.equal(Socket.all.length,1);client.stop();assert(socket.closed);
 
-// HTTP fallback coalesces calls, ignores responses after stop, and retries.
-const timers=new Map();let timerId=0,requests=0,resolveFetch,updates=0;
-const polling=createWolfxTsunamiObservationClient({setTimer:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId;},clearTimer:id=>timers.delete(id),fetchImpl:()=>{requests++;return new Promise(r=>resolveFetch=r);},onUpdate:()=>updates++});
-polling.start();polling.refresh();polling.setActive(true);assert.equal(requests,1);polling.stop();resolveFetch({ok:true,json:async()=>wolf(2)});await new Promise(r=>setImmediate(r));assert.equal(updates,0);assert.equal(timers.size,0);
-polling.start();resolveFetch({ok:false,status:503});await new Promise(r=>setImmediate(r));assert([...timers.values()].some(t=>t.ms===30000));polling.stop();
-console.log('Realtime tsunami: source ordering, clear/withdrawal, observation revisions, freshness, map, shared socket and HTTP recovery passed');
+class TsunamiSocket {
+  static all=[];
+  constructor(url){this.url=url;this.readyState=0;this.sent=[];TsunamiSocket.all.push(this);}
+  send(value){this.sent.push(value);}
+  open(){this.readyState=1;this.onopen?.();}
+  emit(value){this.onmessage?.({data:typeof value==='string'?value:JSON.stringify(value)});}
+  close(){this.readyState=3;this.closed=true;this.onclose?.();}
+}
+const timers=new Map();let timerId=0,updates=0;
+const streaming=createWolfxTsunamiObservationClient({WebSocketImpl:TsunamiSocket,now:()=>now,
+ setTimer:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId;},clearTimer:id=>timers.delete(id),onUpdate:()=>updates++});
+streaming.start();const tsunamiSocket=TsunamiSocket.all.at(-1);tsunamiSocket.open();
+assert.deepEqual(tsunamiSocket.sent,['query_jmatsunami']);
+tsunamiSocket.emit('ping');assert.equal(tsunamiSocket.sent.at(-1),'pong');
+tsunamiSocket.emit('{bad json');tsunamiSocket.emit({type:'heartbeat'});assert.equal(updates,0);
+tsunamiSocket.emit({...wolf(2),type:'jma_tsunami'});assert.equal(updates,1);
+streaming.refresh();assert.equal(tsunamiSocket.sent.at(-1),'query_jmatsunami');
+streaming.stop();assert(tsunamiSocket.closed);assert.equal(timers.size,0);
+tsunamiSocket.emit({...wolf(3),type:'jma_tsunami'});assert.equal(updates,1);
+console.log('Realtime tsunami: source ordering, observation revisions, freshness, map and Wolfx WebSocket passed');
 
 
 // The actual app merge waits for geometry; a later source revision must win.
@@ -107,12 +176,12 @@ vm.runInContext(source.slice(source.indexOf('  async function mergeTsunamiSource
 const pending=app.mergeTsunamiSourceData({});raceStore.acceptP2p(p2p(4,'cleared'));releaseMap(new Map());
 assert.equal((await pending).tsunami.isCancellation,true,'delayed geometry cannot publish a pre-clear warning');
 assert.equal((await pending).tsunamiRevision,raceStore.revision);
-// Timeout and reconnect produce new requests, not an all-clear.
-const recoveryTimers=new Map();let recoveryId=0,recoveryRequests=0;const states=[];
+// A stalled connection reconnects without declaring an all-clear.
+const recoveryTimers=new Map();let recoveryId=0;const states=[];
 const recovery=createWolfxTsunamiObservationClient({setTimer:(fn,ms)=>{const id=++recoveryId;recoveryTimers.set(id,{fn:()=>{recoveryTimers.delete(id);fn();},ms});return id;},clearTimer:id=>recoveryTimers.delete(id),onStatus:s=>states.push(s),
- fetchImpl:(_url,{signal})=>{recoveryRequests++;return new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>reject(new Error('aborted'))));}});
+ WebSocketImpl:TsunamiSocket,random:()=>0.5});
 recovery.start();[...recoveryTimers.values()].find(t=>t.ms===15000).fn();await new Promise(r=>setImmediate(r));assert.deepEqual(states,['error']);
-[...recoveryTimers.values()].find(t=>t.ms===300000).fn();assert.equal(recoveryRequests,2);recovery.stop();await new Promise(r=>setImmediate(r));
+[...recoveryTimers.values()].find(t=>t.ms===1000).fn();assert.equal(TsunamiSocket.all.at(-1).readyState,0);recovery.stop();await new Promise(r=>setImmediate(r));
 assert.equal(recoveryTimers.size,0);
 console.log('Tsunami app race and timeout recovery passed');
 
@@ -139,21 +208,21 @@ const deadlineStore=createTsunamiSourceStore({now:()=>deadlineNow});
 let deadlinePayload=wolf(2,1,{validUntil:t(121)});
 const deadlineClient=createWolfxTsunamiObservationClient({now:()=>deadlineNow,
  setTimer:(fn,ms)=>{const id=++deadlineId;deadlineTimers.set(id,{fn:()=>{deadlineTimers.delete(id);fn();},ms});return id;},clearTimer:id=>deadlineTimers.delete(id),
- fetchImpl:async()=>({ok:true,json:async()=>deadlinePayload}),onUpdate:payload=>deadlineStore.acceptWolfx(payload),onStatus:s=>deadlineStates.push(s)});
-deadlineClient.start();await new Promise(r=>setImmediate(r));
+ WebSocketImpl:TsunamiSocket,onUpdate:payload=>deadlineStore.acceptWolfx(payload),onStatus:s=>deadlineStates.push(s)});
+deadlineClient.start();const deadlineSocket=TsunamiSocket.all.at(-1);deadlineSocket.open();deadlineSocket.emit(deadlinePayload);
 assert.equal(deadlineStore.snapshot().tsunami.observations[0].stale,false);
 const expiredTimer=[...deadlineTimers.values()].find(timer=>timer.ms===60001);
-assert(expiredTimer,'the trust deadline is checked before the five-minute idle poll');
-deadlinePayload={};await deadlineClient.refresh();
+assert(expiredTimer,'the trust deadline is checked even without another WebSocket message');
+deadlinePayload={};deadlineSocket.emit(deadlinePayload);
 assert([...deadlineTimers.values()].includes(expiredTimer),'malformed later JSON must preserve the last valid response expiry timer');
 deadlineNow+=60001;expiredTimer.fn();
 assert.equal(deadlineStore.snapshot().tsunami.observations[0].stale,true);
 assert.equal(deadlineStates.at(-1),'expired');
-deadlinePayload=wolf(2,1,{validUntil:t(130)});await deadlineClient.refresh();
+deadlinePayload=wolf(2,1,{validUntil:t(130)});deadlineSocket.emit(deadlinePayload);
 assert.equal(deadlineStore.snapshot().tsunami.observations[0].stale,false);
 expiredTimer.fn();
 assert.equal(deadlineStore.snapshot().tsunami.observations[0].stale,false,'a canceled old deadline cannot revoke renewed trust');
-deadlineClient.stop();assert.equal(deadlineTimers.size,0,'stop releases polling and trust-deadline timers');
+deadlineClient.stop();assert.equal(deadlineTimers.size,0,'stop releases socket and trust-deadline timers');
 const panel=readFileSync(new URL('../src/ui/leftPanel.js',import.meta.url),'utf8');
 const presentation=vm.createContext({getEarthquakeTsunamiState:()=>{throw new Error('current reception must not use an unrelated earthquake comment');}});
 vm.runInContext(panel.slice(panel.indexOf('function getCurrentTsunamiState('),panel.indexOf('function buildTsunamiDedicatedDetailMarkup(')),presentation);
@@ -228,16 +297,16 @@ assert.equal(openedAfterExpiry.snapshot().tsunami, null);
 let incoming = datedWolfx(121, 'NEXT', 123);
 const rolloverClient = createWolfxTsunamiObservationClient({
   now: () => rolloverTime, setTimer: setRolloverTimer, clearTimer: id => rolloverTimers.delete(id),
-  fetchImpl: async () => ({ ok: true, json: async () => incoming }),
+  WebSocketImpl: TsunamiSocket,
   onUpdate: rolloverApp.handleWolfxTsunamiUpdate
 });
 rolloverApp.wolfxTsunamiClient = rolloverClient;
-rolloverClient.start();
+rolloverClient.start();const rolloverSocket=TsunamiSocket.all.at(-1);rolloverSocket.open();rolloverSocket.emit(incoming);
 await flush();
 assert.equal(displayed().tsunamiStatus, 'checking', 'the new signal is visible immediately after the old forecast expires');
 assert.equal(xmlRequests.length, 1, 'the signal requests a fresh XML feed');
 incoming = datedWolfx(121, 'NEXT', 123, { areas: [advisory] });
-await rolloverClient.refresh();
+rolloverSocket.emit(incoming);
 assert.equal(xmlRequests.length, 1, 'an in-flight XML cross-check is shared with the next poll');
 assert.equal(displayed().tsunami.source, 'wolfx');
 assert.equal(displayed().tsunami.highestLevel, 'advisory');
@@ -255,7 +324,7 @@ await flush();
 
 incoming = datedWolfx(123, 'RECOVERY', 128, { status: 'forecast_only', expiresAt: 126,
   areas: [{ ...advisory, level: 'forecast', maxWave: { text: '0.2m未満' } }] });
-await rolloverClient.refresh();
+rolloverSocket.emit(incoming);
 assert.equal(displayed().tsunami.eventId, 'RECOVERY', 'a different bulletin can be received immediately after loss of trust');
 assert.equal(displayed().tsunami.highestLevel, 'forecast');
 assert.equal(xmlRequests.length, 2);
@@ -269,7 +338,7 @@ const matchingReport = {
 xmlRequests[1]({ reports: [{ ...matchingReport, eventId: 'OTHER' }], status: 'available' });
 await flush();
 assert.equal(displayed().tsunami.source, 'wolfx', 'a coincident publication time with a different event ID does not confirm the report');
-await rolloverClient.refresh();
+rolloverSocket.emit(incoming);
 assert.equal(xmlRequests.length, 3);
 xmlRequests[2]({ reports: [matchingReport], status: 'available' });
 await flush();
@@ -314,3 +383,32 @@ assert.equal(clearance.snapshot().tsunami.eventId, 'NEXT');
 clearance.acceptXml([{ ...xml(126, 'none'), eventId: 'NEXT' }]);
 assert.equal(clearance.snapshot().tsunami.isCancellation, true, 'a newer official all-clear supersedes the Wolfx bulletin');
 console.log('Tsunami rollover: forecast expiry, post-expiry reception, XML cross-check, trust expiry and official all-clear passed');
+
+// Cancellation notice rolls over only with a current, explicit confirmation.
+let noticeNow=at(130);
+const notices=createTsunamiSourceStore({now:()=>noticeNow});
+const clearedWolf=(minute,extra={})=>wolf(minute,1,{status:'cleared',validUntil:t(190),observations:[],
+  report:{id:`clear-${minute}`,product:'VTSE41',time:t(minute),status:'issued',eventIds:['E1']},areas:[{level:'cleared'}],...extra});
+notices.acceptP2p(p2p(120));
+notices.acceptWolfx(clearedWolf(125));
+assert.equal(notices.snapshot().tsunami.isCancellation,true,'a newer official Wolfx clearance replaces an older warning');
+assert.equal(notices.snapshot().tsunamiNextDeadline,at(155));
+noticeNow=at(155);notices.invalidateTime();
+assert.equal(notices.snapshot().tsunamiStatus,'not-reported','confirmed clearance becomes current status after the notice');
+notices.acceptWolfx(clearedWolf(125,{trusted:false,status:'unknown'}));
+assert.equal(notices.snapshot().tsunamiStatus,'unavailable','loss of trust cannot establish no current bulletin');
+notices.acceptWolfx(clearedWolf(125,{areas:[{level:'warning'}]}));
+assert.equal(notices.snapshot().tsunamiStatus,'unavailable','contradictory areas cannot confirm clearance');
+notices.acceptP2p(p2p(156));noticeNow=at(157);
+assert.equal(notices.snapshot().tsunami.highestLevel,'warning','a new warning immediately supersedes clearance');
+const onlyXml=createTsunamiSourceStore({now:()=>at(170)});
+onlyXml.acceptXml([xml(120,'none')]);onlyXml.acceptXml([],{status:'none'});
+assert.equal(onlyXml.snapshot().tsunami.isCancellation,true,'an empty XML feed alone cannot confirm nationwide current status');
+onlyXml.acceptWolfx(wolf(125,1,{status:'none_reported',report:null,observations:[]}));
+assert.equal(onlyXml.snapshot().tsunamiStatus,'not-reported','explicit trusted none_reported confirms the current state');
+const observedAfterClear=createTsunamiSourceStore({now:()=>at(170)});
+observedAfterClear.acceptXml([xml(120,'none'),obs(125)]);
+observedAfterClear.acceptWolfx(clearedWolf(120));
+assert.equal(observedAfterClear.snapshot().tsunami.isCancellation,false);
+assert.equal(observedAfterClear.snapshot().tsunami.observations.length,1,'post-clearance observations remain available');
+console.log('Tsunami clearance notice, confirmation and observation retention passed');

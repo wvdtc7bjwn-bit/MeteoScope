@@ -17,6 +17,11 @@ assert.deepEqual(loadCustomization(storage), CUSTOMIZATION_DEFAULTS);
 const invalid = normalizeCustomization({ startup: null, controls: { earthquakeFocus: "false", earthquakeZoom: Infinity },
   information: { markerScale: -4 }, menu: { hidden: ["settings-button", "x", "x", "<invalid>"] } });
 assert.equal(invalid.controls.earthquakeFocus, true);
+assert.equal(invalid.controls.tsunamiTilt, true);
+const tiltValues = new Map();
+const tiltStorage = { getItem: key => tiltValues.get(key), setItem: (key, value) => tiltValues.set(key, value) };
+assert.equal(saveCustomization({ controls: { tsunamiTilt: false } }, tiltStorage).controls.tsunamiTilt, false);
+assert.equal(loadCustomization(tiltStorage).controls.tsunamiTilt, false);
 assert.equal(normalizeCustomization({ controls: { earthquakeFocus: false } }).controls.tsunamiFocus, true);
 assert.equal(invalid.information.markerScale, 1);
 assert.deepEqual(invalid.menu.hidden, ["x"]);
@@ -39,7 +44,7 @@ assert.equal(cameraDuration("fast", 320), 160);
 
 const appSource = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
 const focusCalls = [];
-const focus = vm.createContext({ customization: normalizeCustomization({ controls: { earthquakeFocus: false } }),
+const focus = vm.createContext({ TSUNAMI_DEFAULT_PITCH: 30, customization: normalizeCustomization({ controls: { earthquakeFocus: false } }),
   latestDataByTab: { earthquake: { earthquakes: [{ id: "sample", coordinates: [140, 35], intensityStations: [{ coordinates: [141, 36] }] }] } },
   activeEarthquakeId: "sample", buildEarthquakeFocusCoordinates, isDistantEarthquakeReport,
   weatherMap: { fitToCoordinates: (points, options) => focusCalls.push({ points, options }), flyToLocation: () => assert.fail("unexpected single-point focus") } });
@@ -65,6 +70,19 @@ const coast = { areas: [{ level: "warning" }], mapFeatures: [
 ] };
 const coastBounds = [[140, 36], [141, 37], [142, 38], [143, 39]];
 assert.deepEqual(buildTsunamiFocusCoordinates(coast), coastBounds);
+const tsunamiWithOrigin = { ...coast, earthquakes: [
+  { coordinates: [137.2533, 37.495] }, { coordinates: [NaN, 35] }
+] };
+assert.deepEqual(buildTsunamiFocusCoordinates(tsunamiWithOrigin), [...coastBounds, [137.2533, 37.495]]);
+assert.deepEqual(buildTsunamiFocusCoordinates({ ...tsunamiWithOrigin, isDistant: true }), coastBounds);
+assert.deepEqual(buildTsunamiFocusCoordinates({ ...tsunamiWithOrigin, eventId: "remote" },
+  [{ eventId: "remote", issueType: "Foreign" }]), coastBounds);
+assert.deepEqual(buildTsunamiFocusCoordinates({ ...tsunamiWithOrigin, eventId: "local" },
+  [{ eventId: "other", issueType: "Foreign" }]), [...coastBounds, [137.2533, 37.495]]);
+assert.deepEqual(buildTsunamiFocusCoordinates({ ...coast, earthquakes: [{ coordinates: [-72, -35] }] }), coastBounds,
+  "a far-away source without classification must not expand the coast view");
+assert.deepEqual(buildTsunamiFocusCoordinates({ ...tsunamiWithOrigin, mapFeatures: [] }), [],
+  "wait for the affected coast before focusing");
 focus.activeTab = "earthquake";
 focus.earthquakeContentMode = "earthquake";
 focus.earthquakeSummaryPage = "tsunami";
@@ -82,13 +100,16 @@ focus.focusPendingTsunamiCoast({ tsunami: coast });
 assert.equal(focus.tsunamiCoastFocusPending, false);
 assert.deepEqual(focusCalls[0].points, coastBounds);
 assert.equal(focusCalls[0].options.followViewport, true);
+focus.tsunamiCoastFocusPending = true;
+focus.focusPendingTsunamiCoast({ tsunami: tsunamiWithOrigin });
+assert.deepEqual(focusCalls[1].points, [...coastBounds, [137.2533, 37.495]]);
 focus.tsunamiCoastFocusPending = focus.shouldAutoFocusTsunamiCoast();
 focus.focusPendingTsunamiCoast({ tsunamiStatus: "not-reported" });
 assert.equal(focus.tsunamiCoastFocusPending, false);
 focus.customization = normalizeCustomization({ controls: { tsunamiFocus: false } });
 assert.equal(focus.shouldAutoFocusTsunamiCoast(), false);
 focus.focusPendingTsunamiCoast({ tsunami: coast });
-assert.equal(focusCalls.length, 1);
+assert.equal(focusCalls.length, 2);
 
 const expression = ["interpolate", ["linear"], ["zoom"], 4, 0.5, 8, 1];
 assert.deepEqual(scaleStyleValue(expression, 0.5), ["interpolate", ["linear"], ["zoom"], 4, 0.25, 8, 0.5]);

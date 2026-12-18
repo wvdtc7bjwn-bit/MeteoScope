@@ -5,7 +5,7 @@ export const CUSTOMIZATION_DEFAULTS = Object.freeze({
   appearance: Object.freeze({ surfaces: "default", opacity: null, blur: 12 }),
   startup: Object.freeze({ tab: "radar", viewport: "default", savedView: null }),
   menu: Object.freeze({ hidden: [], pinned: [] }),
-  controls: Object.freeze({ earthquakeFocus: true, earthquakeZoom: 7.4, tsunamiFocus: true, cameraSpeed: "standard" }),
+  controls: Object.freeze({ earthquakeFocus: true, earthquakeZoom: 7.4, tsunamiFocus: true, tsunamiTilt: true, cameraSpeed: "standard" }),
   information: Object.freeze({ stationNames: true, stationValues: true, markerScale: 1, boundaries: true, boundaryOpacity: 1 })
 });
 const TABS = ["amedas", "warnings", "radar", "typhoon", "earthquake"];
@@ -29,6 +29,7 @@ export function normalizeCustomization(value = {}) {
     controls: { earthquakeFocus: flag(controls?.earthquakeFocus, true),
       earthquakeZoom: choose(controls?.earthquakeZoom, [6, 7.4, 9], 7.4),
       tsunamiFocus: flag(controls?.tsunamiFocus, CUSTOMIZATION_DEFAULTS.controls.tsunamiFocus),
+      tsunamiTilt: flag(controls?.tsunamiTilt, CUSTOMIZATION_DEFAULTS.controls.tsunamiTilt),
       cameraSpeed: choose(controls?.cameraSpeed, ["slow", "standard", "fast", "instant"], "standard") },
     information: { stationNames: flag(information?.stationNames, true), stationValues: flag(information?.stationValues, true),
       markerScale: choose(information?.markerScale, [0.85, 1, 1.2], 1), boundaries: flag(information?.boundaries, true),

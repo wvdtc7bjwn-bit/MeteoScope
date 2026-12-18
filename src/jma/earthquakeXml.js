@@ -19,6 +19,9 @@ import {
 } from "./earthquakeStationLookup.js";
 import {
   formatTsunamiHeight,
+  getTsunamiForecastHeight,
+  formatTsunamiObservationHeight,
+  getTsunamiObservedFirstWaveDetail,
   getTsunamiLevelColor,
   getTsunamiLevelLineWidth,
   getTsunamiLevelRank,
@@ -422,7 +425,8 @@ export function parseTsunamiReport(text, entry = {}) {
   const forecast = getFirstChild(tsunami, "Forecast");
   const observation = getFirstChild(tsunami, "Observation");
   const areas = getChildren(forecast, "Item").map(parseTsunamiForecastItem).filter(Boolean);
-  const isOffshore = entry.code === "VTSE52";
+  const xmlCode = entry.code || getXmlCodeFromUrl(entry.url);
+  const isOffshore = xmlCode === "VTSE52";
   const parsedObservations = getChildren(observation, "Item")
     .flatMap((item) => parseTsunamiObservationItem(item, isOffshore));
   const earthquakes = getChildren(body, "Earthquake").flatMap((earthquake) => {
@@ -443,7 +447,7 @@ export function parseTsunamiReport(text, entry = {}) {
     id: entry.id || `${eventId}:${entry.code}:${reportTimeRaw}`,
     eventId,
     eventIds,
-    xmlCode: entry.code || getXmlCodeFromUrl(entry.url),
+    xmlCode,
     status,
     training: /訓練|試験/u.test(getText(getFirstChild(control, "Status"))),
     issuedAtRaw: getText(getFirstChild(control, "DateTime")),
@@ -456,6 +460,8 @@ export function parseTsunamiReport(text, entry = {}) {
     validDateTimeRaw: validDateTime,
     earthquakes,
     areas,
+    forecastAreas: ["VTSE51","VTSE53"].includes(xmlCode) ? areas.map(area => ({areaCode:area.code,areaName:area.name,stations:area.stations})) : [],
+    estimatedAreas: getChildren(getFirstChild(tsunami, "Estimation"), "Item").map(parseTsunamiEstimationItem).filter(Boolean),
     observations: isOffshore ? [] : parsedObservations,
     offshoreObservations: isOffshore ? parsedObservations : [],
     url: entry.url || ""
@@ -478,14 +484,37 @@ function parseTsunamiForecastItem(item) {
   return {
     code,
     name: name || code || "津波予報区",
+    areaDetail: getText(getFirstChild(area, "AreaDetail")),
+    cities: getChildren(area, "City").map(city => ({ name: getText(getFirstChild(city, "Name")), code: getText(getFirstChild(city, "Code")) })).filter(city => city.name || city.code),
     grade: grade || "発表内容不明",
     gradeCode,
     level: getTsunamiLevel(grade, gradeCode),
     lastGrade: getText(getFirstChild(lastKind, "Name")),
+    lastGradeCode: getText(getFirstChild(lastKind, "Code")),
     arrivalTime: formatTsunamiTime(getText(getFirstChild(firstHeight, "ArrivalTime"))),
     arrivalCondition: getText(getFirstChild(firstHeight, "Condition")),
     height: getTsunamiHeight(maxHeight),
-    heightCondition: getText(getFirstChild(maxHeight, "Condition"))
+    maxWaveData: getTsunamiHeightData(maxHeight),
+    heightCondition: getText(getFirstChild(maxHeight, "Condition")),
+    stations: getChildren(item, "Station").map(station => ({
+      code: getText(getFirstChild(station, "Code")), name: getText(getFirstChild(station, "Name")),
+      highTideTime: formatTsunamiTime(getText(getFirstChild(station, "HighTideDateTime"))),
+      arrivalTime: formatTsunamiTime(getText(getFirstChild(getFirstChild(station, "FirstHeight"), "ArrivalTime"))),
+      arrivalCondition: getText(getFirstChild(getFirstChild(station, "FirstHeight"), "Condition"))
+    })).filter(station => station.code || station.name)
+  };
+}
+
+function parseTsunamiEstimationItem(item) {
+  const area = getFirstChild(item, "Area");
+  const firstHeight = getFirstChild(item, "FirstHeight");
+  const maxHeight = getFirstChild(item, "MaxHeight");
+  return {
+    code: normalizeTsunamiAreaCode(getText(getFirstChild(area, "Code"))), name: getText(getFirstChild(area, "Name")),
+    arrivalTime: formatTsunamiTime(getText(getFirstChild(firstHeight, "ArrivalTime"))),
+    arrivalCondition: getText(getFirstChild(firstHeight, "Condition")),
+    height: getTsunamiHeight(maxHeight), heightCondition: getText(getFirstChild(maxHeight, "Condition")),maxWaveData:getTsunamiHeightData(maxHeight),
+    maxHeightTime: formatTsunamiTime(getText(getFirstChild(maxHeight, "DateTime")))
   };
 }
 
@@ -511,7 +540,11 @@ function parseTsunamiObservationItem(item, offshore) {
       arrivalCondition: getText(getFirstChild(firstHeight, "Condition")),
       maxHeightTime: formatTsunamiTime(getText(getFirstChild(maxHeight, "DateTime"))),
       maxHeight: getTsunamiHeight(maxHeight),
-      maxHeightCondition: getText(getFirstChild(maxHeight, "Condition"))
+      maxWaveData: getTsunamiHeightData(maxHeight),
+      maxHeightCondition: getText(getFirstChild(maxHeight, "Condition")),
+      maxHeightTrend: getFirstChild(maxHeight, "TsunamiHeight")?.getAttribute("condition") === "上昇中" ? "上昇中" : "",
+      firstWaveHeight: getTsunamiHeight(firstHeight),firstWaveData:getTsunamiHeightData(firstHeight),
+      firstWavePolarity: getText(getFirstChild(firstHeight, "Initial"))
     }];
   });
 }
@@ -598,6 +631,9 @@ function mergeTsunamiObservations(observations) {
 }
 
 function getTsunamiLevel(name, code) {
+  const byCode = { "00": "none", "50": "none", "51": "warning", "52": "major-warning", "53": "major-warning",
+    "60": "none", "62": "advisory", "71": "forecast", "72": "forecast", "73": "forecast" };
+  if (Object.hasOwn(byCode, code)) return byCode[code];
   const value = `${name ?? ""} ${code ?? ""}`;
   if (/解除/u.test(value)) return "none";
   if (/大津波警報/u.test(value)) return "major-warning";
@@ -612,9 +648,23 @@ function getTsunamiHeight(node) {
   const description = height?.getAttribute("description") ?? "";
   const value = getText(height);
   if (description) return description;
-  if (!value) return "";
+  if (!value || value === "NaN") return "";
   const numeric = Number(value);
   return Number.isFinite(numeric) ? `${numeric}m` : value;
+}
+
+function getTsunamiHeightData(node) {
+  const height = getFirstChild(node, "TsunamiHeight");
+  const raw = getText(height);
+  const numeric = Number(raw);
+  return {
+    reportedValueMeters: raw && Number.isFinite(numeric) && numeric >= 0 ? numeric : null,
+    unit: height?.getAttribute("unit") ?? "",
+    type: height?.getAttribute("type") ?? "",
+    description: height?.getAttribute("description") ?? "",
+    condition: height?.getAttribute("condition") ?? "",
+    heightCondition: getText(getFirstChild(node, "Condition"))
+  };
 }
 
 function formatTsunamiTime(value) {
@@ -1081,7 +1131,7 @@ function buildTsunamiAreaPopup(area) {
   return buildEarthquakeMapCard({
     title: area.name ?? "津波予報区",
     description: area.grade ?? "津波情報",
-    facts: [["第1波", arrival], ["予想最大波", formatTsunamiHeight(area.heightCondition || area.height)]],
+    facts: [["第1波", arrival], ["予想最大波", getTsunamiForecastHeight(area) || "高さ未発表"]],
     note: "気象庁発表"
   });
 }
@@ -1106,11 +1156,18 @@ function buildTsunamiObservationMapFeature(observation) {
   const pendingStatus = [observation.maxHeightCondition, observation.maxHeight, observation.arrivalCondition]
     .find(isTsunamiObservationPending);
   const height = reportedHeight === "微弱" ? reportedHeight : pendingStatus || reportedHeight;
+  const rising = observation.maxHeightTrend === "上昇中" && (!observation.maxHeightCondition || observation.maxHeightCondition === "重要")
+    && !isTsunamiObservationPending(height)
+    && getTsunamiObservationMarkerStyle(height).barHeight > 0;
+  const pointed = rising || /(?:以上|超)$/u.test(String(height ?? "").trim());
   return [{
     type: "Feature",
     geometry: { type: "Point", coordinates: observation.coordinates },
     properties: {
       ...buildTsunamiPointProperties(height, style.markerType, observation.offshore),
+      tsunamiObservationRising: rising,
+      tsunamiObservationPointed: pointed,
+      ...(rising ? { label: formatTsunamiObservationHeight(observation) } : {}),
       popup: buildTsunamiObservationPopup(observation, style.label)
     }
   }];
@@ -1128,17 +1185,18 @@ function buildTsunamiPointProperties(height, markerType, offshore) {
     sortKey: offshore ? 2100 : 2000,
     tsunamiObservationBarHeight: barHeight,
     tsunamiObservationPending: isTsunamiObservationPending(height),
+      tsunamiObservationMissing: String(height ?? "").trim() === "欠測",
     label: height ? formatTsunamiHeight(height) : ""
   };
 }
 
 function buildTsunamiObservationPopup(observation, typeLabel) {
-  const arrival = observation.arrivalTime || observation.arrivalCondition;
+  const arrival = getTsunamiObservedFirstWaveDetail(observation);
   return buildEarthquakeMapCard({
     title: observation.stationName ?? typeLabel,
     description: typeLabel,
     facts: [
-      ["最大波", formatTsunamiHeight(observation.maxHeightCondition || observation.maxHeight)],
+      ["最大波", formatTsunamiObservationHeight(observation)],
       ...(observation.maxHeightTime ? [["最大波の観測時刻", observation.maxHeightTime]] : []),
       ...(arrival ? [["第1波", arrival]] : [])
     ],

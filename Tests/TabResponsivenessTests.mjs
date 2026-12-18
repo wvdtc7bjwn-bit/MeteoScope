@@ -265,6 +265,7 @@ const renderCtx = vm.createContext({
   hypocenterAreaPolygon: [],
   setHypocenterAreaSelection: polygon => { renderCtx.hypocenterAreaPolygon = polygon; },
   activeEews: [], activeMode: 'earthquake', sampleDataMode: null, recentEarthquakeCollectionCache: null, tsunamiCoastAvailable: false,
+  hypocenter3DEnabled: false,
   skiResortsVisible: false,
   lastRenderedMode: null, lastRenderedData: null, buildEarthquakePopup: event => event.id,
   isDistantEarthquakeReport: event => event?.isDistant === true,
@@ -273,6 +274,7 @@ const renderCtx = vm.createContext({
   createSampleFeatureCollection: () => { generated++; return { type: 'FeatureCollection', features: [] }; },
   setGeoJsonSourceData: (target, data) => { if (sourceCache.get(target) !== data) { target.setData(data); sourceCache.set(target, data); } },
   ...Object.fromEntries(['syncAmedasValueMarkerVisibility','setupAmedasValueMarkerImages','hideMapInfo','syncTsunamiCoastBlink','updateHypocenter3D','updateTyphoonLayers',
+    'updateTsunamiCameraPitch',
     'updateWarningAreaLookup','updateRadarLayer','updateWeatherDistributionLayer','updateLightningLayer',
     'updateLightningObservationLayer','updateWeatherChartSatelliteLayer','updateWeatherChartLayer',
     'scheduleWorldEarthquakeColorChange','setRadarOverlayZoomLimit','updateKikikuruLayer','updateEstimatedIntensityLayer','updateRiverFloodLayer',
@@ -490,3 +492,47 @@ renderCtx.renderData("earthquake", {earthquakeMapView:"distribution",distributio
 assert.equal(renderCtx.hypocenterAreaPolygon.length, 0, "history polygon must not leak into distribution");
 renderCtx.renderData("earthquake", {earthquakeMapView:"history",earthquakeArchiveFilters:{areaPolygon:polygon}});
 assert.deepEqual(renderCtx.hypocenterAreaPolygon, polygon, "returning to history restores its boundary");
+
+// The tsunami camera applies its default once and restores the prior pitch on exit.
+const pitchMoves = [];
+const pitchCtx = vm.createContext({
+  previousTsunamiPitch: null,
+  TSUNAMI_DEFAULT_PITCH: 30,
+  tsunamiTiltApplied: null,
+  map: { getPitch: () => 12, easeTo: options => pitchMoves.push(options) },
+  customization: { controls: { cameraSpeed: 'normal', tsunamiTilt: true } },
+  cameraDuration: (_speed, duration) => duration,
+  window: { matchMedia: () => ({ matches: false }) }
+});
+vm.runInContext(mapSource.slice(mapSource.indexOf('  function updateTsunamiCameraPitch('),
+  mapSource.indexOf('  function updateHypocenter3DPresentation(')), pitchCtx);
+pitchCtx.updateTsunamiCameraPitch(true);
+pitchCtx.updateTsunamiCameraPitch(true);
+assert.equal(pitchMoves.length, 1, 'data refresh must not override manual camera movement');
+assert.equal(pitchMoves[0].pitch, 30);
+pitchCtx.customization.controls.tsunamiTilt = false;
+pitchCtx.updateTsunamiCameraPitch(true);
+assert.equal(pitchMoves[1].pitch, 0, 'disabling tilt flattens the tsunami view');
+pitchCtx.customization.controls.tsunamiTilt = true;
+pitchCtx.updateTsunamiCameraPitch(true);
+assert.equal(pitchMoves[2].pitch, 30, 'enabling tilt restores the default angle');
+pitchCtx.updateTsunamiCameraPitch(false);
+assert.equal(pitchMoves[3].pitch, 12, 'leaving tsunami restores the previous pitch');
+
+// A coastline focus must carry the pitch through fitBounds, which cancels easeTo.
+const tsunamiFocusTestMoves = [];
+const tsunamiFocusTestContext = vm.createContext({
+  map: { fitBounds: (_bounds, options) => tsunamiFocusTestMoves.push(options) },
+  maplibregl: { LngLatBounds: class { extend() { return this; } } },
+  initialLocationPrefetch: null,
+  showJapanOverview: false,
+  viewportFocus: { clear() {}, remember() {} },
+  getFocusPadding: () => 0,
+  cameraDuration: (_speed, duration) => duration,
+  customization: { controls: { cameraSpeed: 'normal' } },
+  window: { matchMedia: () => ({ matches: false }) }
+});
+vm.runInContext(mapSource.slice(mapSource.indexOf('  function fitToCoordinates('),
+  mapSource.indexOf('  function setupSampleLayers(')), tsunamiFocusTestContext);
+tsunamiFocusTestContext.fitToCoordinates([[140, 35], [141, 36]], { pitch: 30 });
+assert.equal(tsunamiFocusTestMoves[0].pitch, 30, 'coast focus must preserve the requested pitch');

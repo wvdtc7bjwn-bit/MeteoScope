@@ -196,16 +196,23 @@
 }
 
 .tsunami-level-badge {
-  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: #fff;
   font-size: 11px;
   font-weight: 800;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
-.tsunami-area-row.level-major-warning .tsunami-level-badge { color: #dd8cff; }
-.tsunami-area-row.level-warning .tsunami-level-badge { color: #ff7060; }
-.tsunami-area-row.level-advisory .tsunami-level-badge { color: #f4d000; }
-.tsunami-area-row.level-forecast .tsunami-level-badge { color: #67c8ff; }
+.tsunami-area-row.level-major-warning .tsunami-level-badge { background: #b400ff; }
+.tsunami-area-row.level-warning .tsunami-level-badge { background: #ff2b12; }
+.tsunami-area-row.level-advisory .tsunami-level-badge { background: #f4d000; color: #17191c; }
+.tsunami-area-row.level-forecast .tsunami-level-badge { background: #50c7ef; color: #17191c; }
 
 .tsunami-area-metrics {
   display: grid;
@@ -215,21 +222,34 @@
 }
 
 .tsunami-area-metrics > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 5px;
   min-width: 0;
 }
 
+.tsunami-area-metrics > div:nth-child(2) {
+  justify-content: flex-end;
+}
+
 .tsunami-area-metrics dt {
+  flex: 0 0 auto;
   color: var(--muted);
   font-size: 10px;
+  white-space: nowrap;
 }
 
 .tsunami-area-metrics dd {
-  margin: 2px 0 0;
+  min-width: 0;
+  margin: 0;
   color: var(--text);
   font-size: 12px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tsunami-observations {

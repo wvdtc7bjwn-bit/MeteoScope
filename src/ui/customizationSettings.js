@@ -17,6 +17,7 @@ export function customizationSettingsMarkup() {
       select("controls", "earthquakeZoom", "地震フォーカスの拡大率", [[6, "広め"], [7.4, "標準"], [9, "詳しく"]]),
       '<p class="settings-theme-help">震源と観測点が収まる範囲で拡大します。緊急地震速報の自動フォーカスは地震設定で管理します。</p>',
       toggle("controls", "tsunamiFocus", "津波情報を開くと発表沿岸に移動"),
+      toggle("controls", "tsunamiTilt", "津波情報で地図を傾ける"),
       select("controls", "cameraSpeed", "地図移動の速さ", [["slow", "ゆっくり"], ["standard", "標準"], ["fast", "速い"], ["instant", "アニメーションなし"]])
     ].join("")) + group("information", "地図の情報量", "AMeDASの表示・行政界", [
       toggle("information", "stationNames", "AMeDASの地点名を表示"),
