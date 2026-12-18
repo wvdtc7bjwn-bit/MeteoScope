@@ -1,5 +1,7 @@
 import * as maplibregl from "maplibre-gl";
-import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+// Preserve MapLibre's prebundled worker. Rebundling it as a Vite worker can
+// introduce invalid references in production builds.
+import mapWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?url";
 
 // MapLibre's default worker URL is relative to its own unbundled module.
 maplibregl.setWorkerUrl(mapWorkerUrl);
