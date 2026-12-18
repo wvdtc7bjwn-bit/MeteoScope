@@ -2087,13 +2087,15 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         ["==", ["get", "tsunamiObservationPending"], true],
         ["!=", ["get", "tsunamiObservationMissing"], true]
       ],
-      layout: { "circle-sort-key": ["coalesce", ["get", "sortKey"], 0], "circle-pitch-alignment": "map", "circle-pitch-scale": "map" },
+      layout: { "circle-sort-key": ["coalesce", ["get", "sortKey"], 0] },
       paint: {
         "circle-color": ["get", "color"],
         "circle-opacity": ["coalesce", ["get", "opacity"], 0.92],
         "circle-radius": buildTsunamiPendingPointSizeExpression(SAMPLE_CIRCLE_BASE_RADIUS),
         "circle-stroke-color": "#050505",
-        "circle-stroke-width": buildTsunamiPendingPointSizeExpression(["coalesce", ["get", "strokeWidth"], 2])
+        "circle-stroke-width": buildTsunamiPendingPointSizeExpression(["coalesce", ["get", "strokeWidth"], 2]),
+        "circle-pitch-alignment": "map",
+        "circle-pitch-scale": "map"
       }
     });
     map.addLayer({
