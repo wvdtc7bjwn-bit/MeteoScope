@@ -179,7 +179,7 @@ const TSUNAMI_MISSING_LAYER_ID = "sample-tsunami-missing";
 const TSUNAMI_POINT_LAYER_ID = "sample-tsunami-point";
 const TIDE_STATION_HIT_LAYER_ID = "sample-tide-station-hit";
 const WORLD_EARTHQUAKE_SELECTION_LAYER_ID = "sample-world-earthquake-selection";
-const TSUNAMI_OBSERVATION_LAYERS = [TSUNAMI_POINT_LAYER_ID, TSUNAMI_OBSERVATION_BAR_LAYER_ID];
+const TSUNAMI_OBSERVATION_LAYERS = [TSUNAMI_POINT_LAYER_ID, TSUNAMI_MISSING_LAYER_ID, TSUNAMI_OBSERVATION_BAR_LAYER_ID];
 const COASTAL_OBSERVATION_LAYERS = [TIDE_STATION_HIT_LAYER_ID, ...TSUNAMI_OBSERVATION_LAYERS];
 const SAMPLE_LAYERS = ["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", TSUNAMI_COAST_LINE_LAYER_ID, "sample-line-dashed", "sample-circle", WORLD_EARTHQUAKE_SELECTION_LAYER_ID, ...COASTAL_OBSERVATION_LAYERS, "hypocenter-distribution-count", "earthquake-area-intensity-marker", "earthquake-station-intensity-marker", "sample-wind-arrow", "sample-cross", "sample-volcano-selection", "sample-volcano-hit", "sample-volcano", "sample-volcano-label"];
 const AMEDAS_INTERACTIVE_LAYERS = ["sample-circle", "sample-wind-arrow", AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, "sample-amedas-value", "sample-label", AMEDAS_BAR_LAYER_ID, AMEDAS_BAR_LABEL_LAYER_ID];
@@ -2087,15 +2087,13 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         ["==", ["get", "tsunamiObservationPending"], true],
         ["!=", ["get", "tsunamiObservationMissing"], true]
       ],
-      layout: { "circle-sort-key": ["coalesce", ["get", "sortKey"], 0] },
+      layout: { "circle-sort-key": ["coalesce", ["get", "sortKey"], 0], "circle-pitch-alignment": "map", "circle-pitch-scale": "map" },
       paint: {
         "circle-color": ["get", "color"],
         "circle-opacity": ["coalesce", ["get", "opacity"], 0.92],
         "circle-radius": buildTsunamiPendingPointSizeExpression(SAMPLE_CIRCLE_BASE_RADIUS),
         "circle-stroke-color": "#050505",
-        "circle-stroke-width": buildTsunamiPendingPointSizeExpression(["coalesce", ["get", "strokeWidth"], 2]),
-        "circle-pitch-alignment": "map",
-        "circle-pitch-scale": "map"
+        "circle-stroke-width": buildTsunamiPendingPointSizeExpression(["coalesce", ["get", "strokeWidth"], 2])
       }
     });
     map.addLayer({
@@ -3501,9 +3499,9 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     });
   }
 
+  function buildEewForecastAreaPopup(properties = {}) {
     const areaName = properties.areaName ?? "EEW予報区";
     const intensity = properties.intensityRange ?? properties.intensity ?? "不明";
-  function buildEewForecastAreaPopup(properties = {}) {
     const note = properties.isSimulation
       ? "シミュレーション（実際の発表ではありません）"
       : "緊急地震速報（予報・警報）の予測値";
@@ -3641,8 +3639,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   }
 
   function setCustomization(value) {
-    if (previousTsunamiPitch !== null) updateTsunamiCameraPitch(true);
     customization = normalizeCustomization(value);
+    if (previousTsunamiPitch !== null) updateTsunamiCameraPitch(true);
     if (!customization.controls.earthquakeFocus) viewportFocus.clear();
     if (map?.getSource(SAMPLE_SOURCE_ID)) syncSampleVisibility();
     else syncMapInformation();
