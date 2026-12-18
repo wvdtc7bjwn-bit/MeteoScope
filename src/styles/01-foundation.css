@@ -1659,6 +1659,7 @@ html[data-theme="light"] .settings-filter-empty {
 #settings-modal .settings-filter input:focus { border-color: var(--settings-accent); }
 
 .settings-navigation-list { display: grid; flex: 0 0 auto; gap: 20px; }
+.settings-navigation-group > h3 { margin: 0 0 8px 16px; color: var(--settings-muted); font-size: 13px; font-weight: 600; line-height: 1.4; }
 .settings-navigation-section { overflow: hidden; border-radius: 18px; background: var(--settings-surface); }
 .settings-navigation-section:empty { display: none; }
 .settings-navigation-row {

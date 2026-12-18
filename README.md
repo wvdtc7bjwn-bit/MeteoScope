@@ -115,7 +115,7 @@ npm ci
 npm run dev
 ```
 
-ローカルのアプリは `http://localhost:5173/` で開けます。テストは `npm test`、配信用のビルドは `npm run build` で実行します。[開発・保守ガイド](docs/maintenance.md)
+ローカルのアプリは `http://localhost:5173/` で開けます。テストは `npm test`、配信用のビルドは `npm run build` で実行します。[開発・保守ガイド](docs/maintenance.md) · [Cloudflare 公開手順](docs/deployment.md)
 
 ### 謝辞
 

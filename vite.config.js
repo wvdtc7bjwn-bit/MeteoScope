@@ -24,8 +24,8 @@ function isLoopbackRequest(request) {
 }
 
 export default defineConfig({
-  plugins: [inlineStartupTheme(), githubPagesContentSecurityPolicy(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi()],
-  base: process.env.GITHUB_PAGES === "true" ? "/MeteoScope/" : "/",
+  plugins: [inlineStartupTheme(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi()],
+  base: "/",
   server: {
     fs: { deny: [".env", ".env.*", ".dev.vars", ".dev.vars.*", ".npmrc", "*.{crt,pem,key,p12,pfx}", "**/.git/**", "**/.cache/early-access/**", "**/.private-data/**"] },
     watch: { ignored: ["**/.cache", "**/.cache/**"] },

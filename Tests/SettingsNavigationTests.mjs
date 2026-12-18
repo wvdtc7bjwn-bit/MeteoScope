@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createSettingsNavigationState, SETTINGS_CATEGORIES } from "../src/ui/settingsNavigation.js";
+import { UI_EN_TRANSLATIONS } from "../src/ui/localeUiEn.js";
+
+assert.deepEqual(SETTINGS_CATEGORIES.filter(item => item.section === "display").map(item => item.id),
+  ["general", "navigation", "map", "camera", "earthquake", "amedas"]);
+assert.deepEqual(SETTINGS_CATEGORIES.filter(item => item.section === "personal").map(item => item.id), ["area", "account"]);
+assert.deepEqual(SETTINGS_CATEGORIES.filter(item => item.section === "about").map(item => item.id), ["support", "legal"]);
+for (const item of SETTINGS_CATEGORIES) {
+  for (const text of [item.title, item.description, item.summary]) {
+    assert.ok(UI_EN_TRANSLATIONS.has(text), `English settings copy: ${text}`);
+  }
+}
 
 const navigation = createSettingsNavigationState();
 assert.equal(navigation.back(), null);

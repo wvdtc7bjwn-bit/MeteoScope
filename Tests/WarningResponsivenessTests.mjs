@@ -497,7 +497,7 @@ assert.doesNotMatch(
 );
 assert.match(
   appSource,
-  /const startUserServices = \(\) => \{[\s\S]*?scheduleCriticalWarningPrefetch\(\);[\s\S]*?selectTab\(activeTab, \{\s*focusInitialEarthquake: activeTab === "earthquake" && !launchOptions\.initialView && currentLocationInfo\.status === "found"\s*\}\)/
+  /const startUserServices = \(\) => \{[\s\S]*?scheduleCriticalWarningPrefetch\(\);[\s\S]*?selectTab\(activeTab, \{\s*focusInitialEarthquake: activeTab === "earthquake" && !launchOptions\.initialView\s*\}\)/
 );
 assert.doesNotMatch(
   appSource,

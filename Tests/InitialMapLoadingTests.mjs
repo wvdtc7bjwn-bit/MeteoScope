@@ -251,7 +251,8 @@ assert.match(app, /classList\.remove\("app-initializing"\)/);
 assert.match(app, /loader\.hidden = true/);
 assert.match(app, /function showInitialMapLoadingError\(reset = false\)/);
 assert.match(app, /function startLocationWatchOnLaunch\(\)/);
-assert.match(app, /requestAndFocusCurrentPosition\(\{ announceLoading: false, setBusy: false, initialFocus: true \}\)/);
+assert.match(app, /requestAndFocusCurrentPosition\(\{\s*announceLoading: false, setBusy: false, initialFocus: true, flyTo: !preferInitialEarthquakeFocus\s*\}\)/);
+assert.match(app, /focusInitialEarthquake: activeTab === "earthquake" && !launchOptions\.initialView/);
 assert.match(app, /flyToLocation\(coordinates, \{ prefetchBasemap: options\.initialFocus \}\)/);
 assert.match(app, /void startLocationWatchOnLaunch\(\)/);
 

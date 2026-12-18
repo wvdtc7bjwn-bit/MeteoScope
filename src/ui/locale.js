@@ -337,6 +337,7 @@ const EXACT_TRANSLATIONS = new Map(Object.entries({
   "地震情報へ切り替え": "Show earthquake summary",
   "津波情報へ切り替え": "Show tsunami summary",
   "津波情報を開くと発表沿岸に移動": "Focus on affected coasts when opening tsunami information",
+  "津波情報で地図を傾ける": "Tilt the map for tsunami information",
   "自動フォーカス・地図移動の速さ": "Auto-focus and map movement speed",
   "潮位観測へ切り替え": "Show tide observations",
   "地震情報を画像で共有": "Share earthquake image",
