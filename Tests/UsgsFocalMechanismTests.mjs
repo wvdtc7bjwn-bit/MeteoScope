@@ -7,6 +7,21 @@ const fixture=JSON.parse(readFileSync(new URL('./fixtures/focal-mechanism/usgs-u
 const event={originTime:'2024-01-01T07:10:00Z',coordinates:[137.3,37.5]};
 const target={time:Date.parse(event.originTime),coordinates:event.coordinates};
 const summary={...fixture,properties:{...fixture.properties,types:',moment-tensor,'}};
+
+test('large offshore event matches differing agency hypocenters with magnitude agreement', async () => {
+ const target = { originTime:'2026-12-18T12:55:00Z', coordinates:[147,43.7], magnitude:7.2 };
+ const feature = { type:'Feature', id:'us7000u727', properties:{time:Date.parse('2026-12-18T12:54:45.853Z'),mag:7.1,types:',moment-tensor,'}, geometry:{coordinates:[147.6085,44.0264,79.744]} };
+ const matchTarget = {...target, time:Date.parse(target.originTime)};
+ assert.equal(matchUsgsEvent([feature],matchTarget)?.id,feature.id);
+ assert.equal(matchUsgsEvent([feature],{...matchTarget,magnitude:5}),null);
+ assert.equal(matchUsgsEvent([feature],{...matchTarget,magnitude:8.5}),null);
+ assert.equal(matchUsgsEvent([feature,{...feature,id:'other'}],matchTarget),null);
+ const requested=[];
+ const client=createUsgsMechanismClient(async url=>{ requested.push(url); return {ok:true,json:async()=>url.includes('eventid=')?{...fixture,id:feature.id}:{features:[feature]}}; });
+ assert.equal((await client(target))?.id,feature.id);
+ assert.match(requested[0],/maxradiuskm=100/);
+ assert.match(requested[1],/eventid=us7000u727/);
+});
 test('USGS observed Noto product: nodal planes, tensor, centroid distinct from origin',()=>{
  const r=parseUsgsMechanism(fixture);
  assert.equal(r.mw,7.5); assert.deepEqual(r.planes[0],[49.23,41.32,102.5]);

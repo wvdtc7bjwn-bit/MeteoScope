@@ -1,6 +1,7 @@
 import { getEarthquakeHistoryStatus } from "./earthquakeHistoryStatus.js";
 import { buildLocalTemperatureButton, updateLocalTemperatureView } from "./localTemperatureView.js";
 import { renderMobileWeatherTimelineToolbar, getMobileWeatherFocusSelector } from "./mobileWeatherTimeline.js";
+import { setupSatellitePressSlide } from "./satellitePressSlide.js";
 import { getHimawariCredit, HIMAWARI_PRODUCTS } from "../jma/himawariSatellite.js";
 import { renderLightningLegendSymbol } from "./lightningLegend.js";
 import { buildRecentEarthquakeScopeToggle, buildWorldEarthquakesList, getWorldEarthquakeStatusText } from "./panels/worldEarthquakesPanel.js";
@@ -37,13 +38,13 @@ import {
 import { getDistanceKm } from "../location/distance.js";
 import {
   classifyEarthquakeTsunamiComment,
-  formatTsunamiHeight,
-  getTsunamiForecastHeight,
+  formatTsunamiForecastHeight,
   formatTsunamiObservationHeight,
   formatTsunamiObservedFirstWaveLabel,
   getTsunamiLevelColor,
   getTsunamiLevelLabel,
   getTsunamiLevelRank,
+  getTsunamiAreaChangeLabel,
   TSUNAMI_OBSERVATION_COLOR,
   TSUNAMI_OBSERVING_COLOR
 } from "../tsunami.js";
@@ -1060,7 +1061,7 @@ export function setupMobileWeatherTimelineControls({ onStep, onTogglePlay, onGoL
   });
 }
 
-export function setupRadarOverlayToggle({ onChange, onSatelliteProductNext, onSatelliteAreaChange }) {
+export function setupRadarOverlayToggle({ onChange, onSatelliteProductNext, onSatelliteProductChange, onSatelliteAreaChange }) {
   const handleClick = (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest("[data-radar-overlay]");
@@ -1082,7 +1083,9 @@ export function setupRadarOverlayToggle({ onChange, onSatelliteProductNext, onSa
   const detailTabs = document.getElementById("radar-overlay-tabs");
   setupSegmentedControls(detailTabs);
   detailTabs?.addEventListener("click", handleClick);
-  document.getElementById("mobile-context-dock")?.addEventListener("click", handleClick);
+  const mobileDock = document.getElementById("mobile-context-dock");
+  mobileDock?.addEventListener("click", handleClick);
+  setupSatellitePressSlide(mobileDock, { onProduct: onSatelliteProductChange, onArea: onSatelliteAreaChange });
 }
 export function setupWeatherChartControls({
   onSeek, onPreview, onStep, onGoLatest, onTogglePlay,
@@ -2112,7 +2115,10 @@ if (tabId === "warnings" && warningView === "early") {
       ...(!isTsunamiView && earthquakeMapView !== "world" && data?.selectedEarthquake?.estimatedIntensity && data?.estimatedIntensityVisible !== false
         ? [["推計震度分布（250mメッシュ）", "legend-estimated-intensity"]]
         : []),
-      ...(data?.activeFaultVisible !== false ? [["主要活断層帯", "legend-active-fault"]] : []),
+      ...(!isTsunamiView && data?.activeFaultVisible !== false ? [[
+        data?.activeFaultSource === "gsj" ? "活断層（産総研・MeteoScope加工）" : data?.activeFaultSource === "jma" ? "活断層（気象庁・MeteoScope加工）" : "主要活断層帯（J-SHIS）",
+        "legend-active-fault"
+      ]] : []),
       ...(data?.plateBoundaryVisible !== false ? [
         ["収束境界", "legend-plate-convergent"],
         ["横ずれ境界", "legend-plate-transform"],
@@ -3621,19 +3627,21 @@ function getEarthquakeIntensityBadge(earthquake, intensity, textClass) {
 }
 
 function getEarthquakeDepthMetric(depth) {
-  return depth === "調査中" ? { text: "深さ —", title: ' title="深さ調査中"' } : { text: depth, title: "" };
+  return depth === "調査中" ? { text: "調査中", title: ' title="深さ調査中"' } : { text: depth, title: "" };
 }
 
 function buildMobileEarthquakeEventText({ statusLabel, time, place, magnitude, depth, actionMarkup = "", tsunamiMarkup = "", longPeriodMarkup = "" }) {
   const magnitudePending = magnitude === "調査中";
-  const magnitudeValue = magnitudePending ? "—" : magnitude && magnitude !== "--" ? String(magnitude).replace(/^M\s*/u, "") : "詳細確認中";
+  const magnitudeValue = magnitudePending ? "調査中" : magnitude && magnitude !== "--" ? String(magnitude).replace(/^M\s*/u, "") : "調査中";
   const depthMetric = getEarthquakeDepthMetric(depth);
   const depthLabel = depthMetric.title || depth === "ごく浅い" ? depthMetric.text : depth && depth !== "--" ? `深さ${depth}` : "";
-  const magnitudeMarkup = magnitudeValue === "詳細確認中"
-    ? `<span class="mobile-dock-earthquake-fact-fallback">${escapeHtml(magnitudeValue)}</span>`
-    : `<span class="mobile-dock-earthquake-fact-label">M</span><strong class="mobile-dock-earthquake-fact-value">${escapeHtml(magnitudeValue)}</strong>`;
+  const magnitudeMarkup = magnitudeValue === "調査中"
+    ? `<span class="mobile-dock-earthquake-fact-label">規模</span><strong class="mobile-dock-earthquake-fact-value">調査中</strong>`
+      : `<span class="mobile-dock-earthquake-fact-label">M</span><strong class="mobile-dock-earthquake-fact-value">${escapeHtml(magnitudeValue)}</strong>`;
   const depthValue = depthLabel.match(/^深さ\s*(\d+(?:\.\d+)?)\s*(km|㎞)$/iu);
-  const depthMarkup = depthValue
+  const depthMarkup = depthMetric.title
+    ? `<span class="mobile-dock-earthquake-depth-label">深さ</span><strong class="mobile-dock-earthquake-depth-value">調査中</strong>`
+    : depthValue
     ? `<span class="mobile-dock-earthquake-depth-label">深さ</span><strong class="mobile-dock-earthquake-depth-value">${escapeHtml(depthValue[1])}</strong><small class="mobile-dock-earthquake-depth-unit">km</small>`
     : depthLabel === "ごく浅い"
       ? `<span class="mobile-dock-earthquake-depth-label">深さ</span><strong class="mobile-dock-earthquake-depth-value">${escapeHtml(depthLabel)}</strong>`
@@ -3839,7 +3847,7 @@ function buildMobileTsunamiSummaryMarkup(earthquake, tsunami, tsunamiStatus) {
 }
 
 function getMobileTsunamiForecastHeight(area) {
-  return getTsunamiForecastHeight(area);
+  return formatTsunamiForecastHeight(area);
 }
 
 function stepMobileTsunamiSummaryArea(button) {
@@ -4323,7 +4331,7 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
   const loadingMarkup = loadingLabel ? buildMobileDockLoadingStatus(loadingLabel) : "";
   const timelineUnavailable = Boolean(loadingLabel) || (isChartMode ? state.weatherChartStatus : isSatelliteMode ? satellite.status : isLightningMode ? state.lightningStatus : isDistributionMode ? state.weatherDistributionStatus : status) === "error";
   const toolbar = renderMobileWeatherTimelineToolbar({ date: activeDate, time: compactWeatherTimeLabel(activeMeta?.title || "--:--", isSatelliteMode), kind: isSatelliteMode ? satelliteKind : (activeMeta?.meta || "--"), fullTime: activeMeta?.title || "--",
-    playing, disabled: length < 2 || timelineUnavailable, index: activeIndex, length, currentIndex, satelliteArea: satellite.area,
+    playing, disabled: length < 2 || timelineUnavailable, index: activeIndex, length, currentIndex, satelliteArea: satellite.area, satelliteProduct: satellite.product ?? "infrared",
     mode: isChartMode ? "weather-chart" : isSatelliteMode ? "satellite" : isDistributionMode ? "weather-distribution" : "radar", loadingMarkup: activeMeta ? "" : loadingMarkup });
   const range = length > 1
     ? buildWeatherTimeTimelineMarkup(
@@ -6164,7 +6172,7 @@ function renderEarthquakeList(tab, state) {
         selectedEarthquake.eventTime ?? selectedEarthquake.reportTime
       ),
       coordinates: selectedEarthquake.coordinates,
-      hypocenter: formatEarthquakeHypocenterText(selectedEarthquake, "震央調査中"),
+      hypocenter: formatEarthquakeHypocenterText(selectedEarthquake),
       magnitude: formatEarthquakeMagnitude(selectedEarthquake.magnitude, {
         prefix: true,
         unknownText
@@ -6294,7 +6302,7 @@ function renderEarthquakeList(tab, state) {
           <span class="earthquake-card-chevron" aria-hidden="true"></span>
         </button>
         ${Array.isArray(earthquake.coordinates) && earthquake.coordinates.length === 2
-          ? `<button type="button" class="earthquake-nearby-search-button" data-mobile-dock-control data-earthquake-nearby-search="${escapeHtml(earthquake.id)}">この震源の近傍を検索</button>` : ""}
+          ? `<div class="earthquake-nearby-search-row"><button type="button" class="earthquake-nearby-search-button" data-mobile-dock-control data-earthquake-nearby-search="${escapeHtml(earthquake.id)}">この震源の近傍を検索</button></div>` : ""}
         ${isExpanded ? renderFocalMechanism(earthquake) : ""}
         ${isExpanded ? renderLongPeriodGroundMotion(earthquake.longPeriod) : ""}
         ${isExpanded ? renderEarthquakeObservations(observations, observationsId, { showShareButton: true }) : ""}
@@ -6449,7 +6457,7 @@ function buildEarthquakeArchiveMarkup(data) {
   const form = `
     <form class="earthquake-archive-search" data-earthquake-archive-form data-include-recent="${includeRecent}" aria-label="過去の地震検索">
       <div class="earthquake-archive-head">
-        <div><strong>気象庁 震度データベース</strong><span>${includeRecent ? "1919年〜今日・最新情報はP2Pで補完" : "1919年〜公開済みの最新日・震度1以上を検索"}</span></div>
+        <div><strong>気象庁 震度データベース</strong><span>${localizeText(includeRecent ? "1919年〜今日・最新情報はP2Pで補完" : "1919年〜公開済みの最新日・震度1以上を検索")}</span></div>
         <a href="https://www.data.jma.go.jp/eqdb/data/shindo/" target="_blank" rel="noopener noreferrer">気象庁 ↗</a>
       </div>
       <div class="earthquake-archive-periods earthquake-distribution-range-presets" role="group" aria-label="検索期間（終了日を基準）">
@@ -6461,7 +6469,7 @@ function buildEarthquakeArchiveMarkup(data) {
       </div>
       <div class="earthquake-archive-filter-grid">
         ${buildArchiveSelect("minIntensity", "最大震度", filters.minIntensity ?? "1", EARTHQUAKE_HISTORY_INTENSITY_OPTIONS)}
-        <label><span>マグニチュード（M以上）</span><input type="number" name="minMagnitude" min="0" max="9" step="1" inputmode="numeric" placeholder="指定なし" value="${escapeHtml(Number(filters.minMagnitude) > 0 ? filters.minMagnitude : "")}"></label>
+        <label><span>マグニチュード（≥指定値）</span><input type="number" name="minMagnitude" min="0" max="9" step="1" inputmode="numeric" placeholder="指定なし" value="${escapeHtml(Number(filters.minMagnitude) > 0 ? filters.minMagnitude : "")}"></label>
         <label><span>深さ（km以内）</span><input type="number" name="maxDepth" min="0" max="999" step="1" inputmode="numeric" placeholder="指定なし" value="${escapeHtml(filters.maxDepth == null || filters.maxDepth === "all" ? "" : filters.maxDepth)}"></label>
         ${buildArchiveSelect("sort", "並び順", filters.sort ?? "newest", EARTHQUAKE_HISTORY_SORT_OPTIONS)}
       </div>
@@ -6860,7 +6868,7 @@ function getChartAxisMaximum(value) {
 function buildDistributionSelect(key, label, selectedValue, choices) {
   return `
     <label><span>${escapeHtml(label)}</span><select data-earthquake-distribution-filter="${escapeHtml(key)}">
-      ${choices.map(([value, text]) => `<option value="${escapeHtml(value)}"${String(value) === String(selectedValue) ? " selected" : ""}>${escapeHtml(text)}</option>`).join("")}
+      ${choices.map(([value, text]) => `<option value="${escapeHtml(value)}"${String(value) === String(selectedValue) ? " selected" : ""}>${escapeHtml(localizeText(text))}</option>`).join("")}
     </select></label>
   `;
 }
@@ -7000,7 +7008,7 @@ function buildEarthquakeCrossSection(crossSection, plateDataStatus, plateSource)
     `;
   }
   if (!crossSection.available) {
-    return '<div class="earthquake-analysis-section-empty">断面図は、位置と深さがそろう2件以上の地震で表示します。</div>';
+    return `<div class="earthquake-analysis-section-empty">${localizeText("断面図は、位置と深さがそろう2件以上の地震で表示します。")}</div>`;
   }
   const width = 320;
   const height = 146;
@@ -7127,7 +7135,7 @@ function buildEarthquakeArchiveMobileContextMarkup(data) {
     ${buildEarthquakeMobileViewSwitch("history")}
     <div class="mobile-dock-earthquake-distribution-summary is-archive-summary">
       <div class="mobile-dock-archive-period">
-        ${hasSearchPeriod ? `<span class="mobile-dock-kicker">${data.earthquakeNearbySearchActive ? "震源近傍・震度3以上" : "検索期間"}</span>
+        ${hasSearchPeriod ? `<span class="mobile-dock-kicker">${localizeText(data.earthquakeNearbySearchActive ? "震源近傍・震度3以上" : "検索期間")}</span>
         <strong>${escapeHtml(formatArchiveDate(filters.startDate))}〜${escapeHtml(formatArchiveDate(filters.endDate))}</strong>` : ""}
       </div>
       <div class="mobile-dock-archive-count">
@@ -7234,7 +7242,8 @@ function getEarthquakeTsunamiMetricText(state) {
     return state?.label === "解除" ? "解除" : "津波の心配なし";
   }
   if (state?.level === "forecast") return "若干の海面変動";
-  return state?.label || "津波情報未確認";
+  if (!state || state.level === "unknown" || state.label === "津波調査中") return "調査中";
+  return state.label || "調査中";
 }
 
 function formatEarthquakeUnknownMetric(value, unknownText = "調査中") {
@@ -7425,7 +7434,7 @@ function buildTsunamiEstimatedSection(estimatedAreas) {
     <header class="tsunami-dedicated-section-header"><h3 id="tsunami-estimated-heading">沖合観測に基づく沿岸推定</h3></header>
     <div class="tsunami-dedicated-observation-list">${estimatedAreas.map(area => `<article class="tsunami-observation-row tsunami-estimated-row">
       <strong class="tsunami-observation-station-name">${escapeHtml(area.areaName || area.name || area.areaCode || area.code)}</strong>
-      <span class="tsunami-observation-measurement"><small class="tsunami-observation-height-label">推定最大波</small><strong class="tsunami-observation-value">${escapeHtml(formatTsunamiHeight(area.maxHeight || area.height || area.maxHeightCondition || area.heightCondition))}</strong></span>
+      <span class="tsunami-observation-measurement"><small class="tsunami-observation-height-label">推定最大波</small><strong class="tsunami-observation-value">${escapeHtml(formatTsunamiObservationHeight({ maxHeight: area.maxHeight || area.height, maxHeightCondition: area.maxHeightCondition || area.heightCondition }))}</strong></span>
       <span class="tsunami-observation-meta"><small>${area.reportTime ? `発表 ${escapeHtml(area.reportTime)}` : ""}</small></span>
       <small class="tsunami-observation-first-wave">第1波 ${escapeHtml(area.arrivalCondition || area.arrivalTime || "未発表")}</small>
       <small class="tsunami-observation-max-time">${escapeHtml(area.maxHeightTime || "")}</small>
@@ -7480,11 +7489,7 @@ function buildTsunamiAreaList(areas) {
         : /津波予報/u.test(area.lastGrade || "") ? "forecast"
         : /津波なし/u.test(area.lastGrade || "") ? "none"
         : ({"53":"major-warning","52":"major-warning","51":"warning","62":"advisory","71":"forecast","00":"none"})[previousCode];
-      const change = previousLevel && previousLevel !== area.level
-        ? area.level === "none" ? "解除"
-          : previousLevel === "none" ? "新規発表"
-          : getTsunamiLevelRank(area.level) > getTsunamiLevelRank(previousLevel) ? "引き上げ" : "引き下げ"
-        : "";
+      const change = getTsunamiAreaChangeLabel(previousLevel, area.level);
       return `<article class="tsunami-area-row level-${escapeHtml(area.level)}">
         <div class="tsunami-area-heading">
           <strong>${escapeHtml(area.name)}</strong>
@@ -7493,7 +7498,7 @@ function buildTsunamiAreaList(areas) {
         ${change ? `<small class="tsunami-area-change">${escapeHtml(change)} · ${escapeHtml(getTsunamiLevelLabel(previousLevel))} → ${escapeHtml(getTsunamiLevelLabel(area.level))}</small>` : ""}
         <dl class="tsunami-area-metrics">
           <div><dt>第1波</dt><dd>${escapeHtml(arrival)}</dd></div>
-          <div><dt>予想最大波</dt><dd>${escapeHtml(getTsunamiForecastHeight(area) || "高さ未発表")}</dd></div>
+          <div><dt>予想最大波</dt><dd>${escapeHtml(formatTsunamiForecastHeight(area) || "高さ未発表")}</dd></div>
         </dl>
       </article>`;
     }).join("")}

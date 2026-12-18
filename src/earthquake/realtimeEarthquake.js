@@ -8,6 +8,8 @@ const P2P_WEBSOCKET_URL = "wss://api.p2pquake.net/v2/ws";
 const HISTORY_LIMIT = 50;
 const RECONNECT_MIN_MS = 2_000;
 const RECONNECT_MAX_MS = 30_000;
+const HISTORY_RECONCILE_MS = 60_000;
+const HISTORY_TIMEOUT_MS = 15_000;
 
 const ISSUE_PRIORITIES = Object.freeze({
   ScalePrompt: 1,
@@ -205,24 +207,31 @@ function completeness(item) {
 }
 
 function sourcePriority(item) {
-  return item?.source === "xml" || item?.xmlCode ? 3 : item?.source === "p2p" ? 2 : 1;
+  return item?.source === "p2p" ? 3 : item?.source === "xml" || item?.xmlCode ? 2 : 1;
 }
 
 function choosePrimary(left, right) {
   const reportDelta = getEarthquakeReportStage(left) - getEarthquakeReportStage(right);
   if (reportDelta) return reportDelta > 0 ? left : right;
+  if (left.source === "p2p" && right.source === "wolfx") return left;
+  if (right.source === "p2p" && left.source === "wolfx") return right;
   const timeDelta = dateMs(left.reportTimeRaw) - dateMs(right.reportTimeRaw);
   if (timeDelta) return timeDelta > 0 ? left : right;
-  const completenessDelta = completeness(left) - completeness(right);
-  if (completenessDelta) return completenessDelta > 0 ? left : right;
   const sourceDelta = sourcePriority(left) - sourcePriority(right);
   if (sourceDelta) return sourceDelta > 0 ? left : right;
+  const completenessDelta = completeness(left) - completeness(right);
+  if (completenessDelta) return completenessDelta > 0 ? left : right;
   return dateMs(left.reportTimeRaw) >= dateMs(right.reportTimeRaw) ? left : right;
 }
 
 function mergeEarthquake(left, right) {
   const primary = choosePrimary(left, right);
   const fallback = primary === left ? right : left;
+  // The earthquakes already matched, but providers may use different event IDs.
+  const alignLongPeriod = report => {
+    const eventId = primary.eventId || fallback.eventId;
+    return report && eventId && report.eventId !== eventId ? { ...report, eventId } : report;
+  };
   return {
     ...fallback,
     ...primary,
@@ -243,7 +252,7 @@ function mergeEarthquake(left, right) {
     intensityAreas: primary.intensityAreas?.length ? primary.intensityAreas : (fallback.intensityAreas ?? []),
     intensityCities: primary.intensityCities?.length ? primary.intensityCities : (fallback.intensityCities ?? []),
     intensityStations: primary.intensityStations?.length ? primary.intensityStations : (fallback.intensityStations ?? []),
-    longPeriod: selectLatestLongPeriodReport(primary.longPeriod, fallback.longPeriod),
+    longPeriod: selectLatestLongPeriodReport(alignLongPeriod(primary.longPeriod), alignLongPeriod(fallback.longPeriod)),
     headline: primary.headline || fallback.headline,
     tsunamiComment: primary.tsunamiComment || fallback.tsunamiComment,
     url: primary.url || fallback.url
@@ -251,13 +260,10 @@ function mergeEarthquake(left, right) {
 }
 
 export function reconcileEarthquakeSources(xmlItems, currentItems, realtimeItems, connection) {
-  // P2P正常時はXMLの震度速報・震源情報を採用せず、確定震度のみ照合する。
-  // 接続断時はXMLの全段階を利用する。取得済みの新報は必ず保持する。
-  const allowedXml = (xmlItems ?? []).filter((item) =>
-    connection?.status !== "connected" || getEarthquakeReportStage(item) >= 30
-  );
+  // XMLの震度速報・震源情報・震源震度情報を接続状態にかかわらず照合する。
+  // 同一地震の新旧は mergeRealtimeEarthquakes が報種別と発表時刻で判定する。
   return mergeRealtimeEarthquakes(
-    mergeRealtimeEarthquakes(currentItems, allowedXml), realtimeItems
+    mergeRealtimeEarthquakes(currentItems, xmlItems), realtimeItems
   );
 }
 
@@ -294,7 +300,9 @@ export function createRealtimeEarthquakeClient({
   onTsunami = () => {},
   fetchImpl = globalThis.fetch?.bind(globalThis),
   WebSocketImpl = globalThis.WebSocket,
-  now = () => Date.now()
+  now = () => Date.now(),
+  historyReconcileMs = HISTORY_RECONCILE_MS,
+  isVisible = () => globalThis.document?.hidden !== true
 } = {}) {
   let running = false;
   let generation = 0;
@@ -302,6 +310,9 @@ export function createRealtimeEarthquakeClient({
   let reconnectTimer = null;
   let reconnectAttempt = 0;
   let historyAbortController = null;
+  let historyRequest = null;
+  let historyTimer = null;
+  let historyInitialized = false;
   let tsunamiHistoryController = null;
   let connection = { status: "stopped", source: "", lastMessageAt: null, error: "" };
   let earthquakes = [];
@@ -326,22 +337,44 @@ export function createRealtimeEarthquakeClient({
     emit(incoming);
   };
 
-  async function fetchP2pHistory(expectedGeneration = generation) {
-    if (!fetchImpl) throw new Error("fetch unavailable");
-    historyAbortController?.abort();
+  function fetchP2pHistory(expectedGeneration = generation) {
+    if (!fetchImpl) return Promise.reject(new Error("fetch unavailable"));
+    if (historyRequest) return historyRequest;
     const controller = new AbortController();
     historyAbortController = controller;
-    try {
+    const timeout = setTimeout(() => controller.abort(), HISTORY_TIMEOUT_MS);
+    const request = (async () => {
       const response = await fetchImpl(P2P_HISTORY_URL, { cache: "no-store", signal: controller.signal });
       if (!response.ok) throw new Error(`P2P history HTTP ${response.status}`);
       const payload = await response.json();
-      if (!running || expectedGeneration !== generation) return;
+      if (!running || expectedGeneration !== generation || controller.signal.aborted) return;
       const items = (Array.isArray(payload) ? payload : []).map(normalizeP2pEarthquake).filter(Boolean);
+      // A socket can remain open after the browser has stopped receiving frames.
+      // Surface a genuinely new report recovered by the periodic history check.
+      const latest = mergeRealtimeEarthquakes(earthquakes, items)[0];
+      const incoming = historyInitialized && latest && isNewEarthquakeReport(latest, earthquakes)
+        ? latest : null;
       for (const entry of Array.isArray(payload) ? payload : []) if (entry?.id) seenP2pIds.add(String(entry.id));
-      accept(items);
-    } finally {
+      historyInitialized = true;
+      accept(items, incoming);
+    })().finally(() => {
+      clearTimeout(timeout);
       if (historyAbortController === controller) historyAbortController = null;
-    }
+      if (historyRequest === request) historyRequest = null;
+    });
+    historyRequest = request;
+    return request;
+  }
+
+  function scheduleHistoryReconciliation(expectedGeneration) {
+    if (!running || generation !== expectedGeneration || historyTimer) return;
+    historyTimer = setTimeout(async () => {
+      historyTimer = null;
+      try {
+        if (isVisible()) await fetchP2pHistory(expectedGeneration);
+      } catch { /* Keep the socket and retry on the next interval. */ }
+      finally { scheduleHistoryReconciliation(expectedGeneration); }
+    }, historyReconcileMs);
   }
 
   async function fetchTsunamiHistory(expectedGeneration = generation) {
@@ -444,6 +477,7 @@ export function createRealtimeEarthquakeClient({
     generation += 1;
     connectP2p(generation);
     void fetchP2pHistory(generation).catch(() => {});
+    scheduleHistoryReconciliation(generation);
     void fetchTsunamiHistory(generation);
   }
 
@@ -452,6 +486,9 @@ export function createRealtimeEarthquakeClient({
     generation += 1;
     historyAbortController?.abort();
     historyAbortController = null;
+    historyRequest = null;
+    clearTimeout(historyTimer);
+    historyTimer = null;
     tsunamiHistoryController?.abort(); tsunamiHistoryController = null;
     clearTimeout(reconnectTimer);
     reconnectTimer = null;

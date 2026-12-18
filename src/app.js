@@ -129,6 +129,7 @@ import { recordDiagnostic } from "./runtimeDiagnostics.js";
 import { createWolfxEewClient } from "./eew/wolfxEew.js";
 import { createTsunamiSourceStore } from "./tsunami/sourceStore.js";
 import { createWolfxTsunamiObservationClient } from "./tsunami/wolfxObservations.js";
+import { createWolfxEarthquakeClient } from "./earthquake/wolfxEarthquake.js";
 import { createLocalEewTestEvent, createLocalEewTestEvents, isLocalEewTestEnvironment } from "./eew/localEewTest.js";
 import { createEewWaveEventSelector } from "./eew/waveEvents.js";
 import {
@@ -371,6 +372,7 @@ export function createWeatherApp() {
   let eewXmlReports = [];
   let eewClient = null;
   let realtimeEarthquakeClient = null;
+  let wolfxEarthquakeClient = null;
   let realtimeEarthquakeState = {
     earthquakes: [],
     connection: { status: "stopped", source: "" },
@@ -763,15 +765,20 @@ export function createWeatherApp() {
   async function mergeEarthquakeRealtimeData(data = {}, realtimeItems = realtimeEarthquakeState.earthquakes, { fromXml = false } = {}) {
     const previousData = latestDataByTab.earthquake;
     const revision = realtimeEarthquakeUpdateId;
-    const previousItems = previousData?.earthquakes ?? [];
-    const merged = fromXml
+    const previousItems = (previousData?.earthquakes ?? []).filter(item =>
+      item.source !== "wolfx" || !wolfxEarthquakeClient?.isCancelled(item.eventId));
+    let merged = fromXml
       ? reconcileEarthquakeSources(data.earthquakes, previousItems, realtimeItems, realtimeEarthquakeState.connection)
       : mergeRealtimeEarthquakes(previousItems, mergeRealtimeEarthquakes(data.earthquakes ?? [], realtimeItems));
+    if (realtimeEarthquakeState.connection.status !== "connected") {
+      merged = mergeRealtimeEarthquakes(merged, wolfxEarthquakeClient?.getEarthquakes() ?? []);
+    }
     if (fromXml) {
       eewXmlReports = data.earthquakes ?? [];
       syncEewWaveAnimation();
     }
-    const earthquakes = await attachEarthquakeMapDataList(merged);
+    const mappedEarthquakes = await attachEarthquakeMapDataList(merged);
+    const earthquakes = wolfxEarthquakeClient?.attachLongPeriod(mappedEarthquakes) ?? mappedEarthquakes;
     const tsunamiData = await mergeTsunamiSourceData(data,{fromXml});
     // 地図データの非同期準備中に届いた続報・接続状態を取りこぼさない。
     if (revision !== realtimeEarthquakeUpdateId || previousData !== latestDataByTab.earthquake) {
@@ -1197,15 +1204,21 @@ export function createWeatherApp() {
   }
 
   function canChooseActiveFaultSource() {
-    return earlyAccessEnabled && earlyAccessState.activeFaultSource === "gsj";
+    return earlyAccessEnabled;
   }
 
   function getEffectiveActiveFaultSource() {
-    return canChooseActiveFaultSource() ? activeFaultSourcePreference : "jshis";
+    return canChooseActiveFaultSource() && (activeFaultSourcePreference !== "gsj" || earlyAccessState.activeFaultSource === "gsj")
+      ? activeFaultSourcePreference : "jshis";
+  }
+
+  function getDisplayedActiveFaultSource() {
+    const source = getEffectiveActiveFaultSource();
+    return source === "gsj" && earlyAccessActiveFaultDataState.status !== "ready" ? "jshis" : source;
   }
 
   function setActiveFaultSourcePreference(source) {
-    if (!canChooseActiveFaultSource() || !["gsj", "jshis"].includes(source)) return;
+    if (!canChooseActiveFaultSource() || !["jshis", "jma", ...(earlyAccessState.activeFaultSource === "gsj" ? ["gsj"] : [])].includes(source)) return;
     activeFaultSourcePreference = source;
     saveActiveFaultSourcePreference(source);
     void applyActiveFaultDataSource();
@@ -1218,8 +1231,8 @@ export function createWeatherApp() {
       earlyAccessActiveFaultDataRequest = null;
       earlyAccessActiveFaultDataState = { status: "idle", data: null, error: "" };
       weatherMap?.setGsjActiveFaultData(null);
-      weatherMap?.setActiveFaultDataSource("jshis");
-      return "jshis";
+      weatherMap?.setActiveFaultDataSource(source);
+      return source;
     }
 
     if (earlyAccessActiveFaultDataState.data) {
@@ -2882,7 +2895,7 @@ if (layerId === "river") {
         earthquakeHistoryLoadingMore,
         earthquakeHistoryLoadMoreError,
         activeFaultVisible: earthquakeActiveFaultVisible,
-        activeFaultSource: getEffectiveActiveFaultSource(),
+        activeFaultSource: getDisplayedActiveFaultSource(),
         plateBoundaryVisible: earthquakePlateBoundaryVisible,
         plateDepthContoursVisible: earthquakePlateDepthContoursVisible,
         estimatedIntensityVisible: earthquakeEstimatedIntensityVisible,
@@ -2900,7 +2913,7 @@ if (layerId === "river") {
       ...archiveData,
       ...tideData,
       activeFaultVisible: earthquakeActiveFaultVisible,
-      activeFaultSource: getEffectiveActiveFaultSource(),
+      activeFaultSource: getDisplayedActiveFaultSource(),
       plateBoundaryVisible: earthquakePlateBoundaryVisible,
       plateDepthContoursVisible: earthquakePlateDepthContoursVisible,
       estimatedIntensityVisible: earthquakeEstimatedIntensityVisible,
@@ -4608,7 +4621,8 @@ if (layerId === "river") {
       temperatureSource,
       earthquakeDistributionRecentXmlVisible,
       earthquakeHistoryRecentEnabled,
-      activeFaultSourceChoice: canChooseActiveFaultSource() ? activeFaultSourcePreference : null,
+      activeFaultSourceChoice: canChooseActiveFaultSource() ? getEffectiveActiveFaultSource() : null,
+      activeFaultGsjAllowed: earlyAccessState.activeFaultSource === "gsj",
       activeFaultSourceStatus: earlyAccessActiveFaultDataState.status,
       eewAutoFocusEnabled: eewAutoFocus.enabled,
       earlyAccessEnabled,
@@ -4922,6 +4936,13 @@ if (layerId === "river") {
         recordDiagnostic("earthquake-realtime-status", status);
       }
     });
+    wolfxEarthquakeClient = createWolfxEarthquakeClient({
+      onUpdate: () => {
+        const incoming = realtimeEarthquakeState.connection.status === "connected"
+          ? null : wolfxEarthquakeClient?.getEarthquakes()[0] ?? null;
+        void handleRealtimeEarthquakeUpdate({ ...realtimeEarthquakeState, incoming });
+      }
+    });
     wolfxTsunamiClient = createWolfxTsunamiObservationClient({
       onUpdate: handleWolfxTsunamiUpdate,
       onStatus: status => {
@@ -4930,11 +4951,13 @@ if (layerId === "river") {
       }
     });
     realtimeEarthquakeClient.start();
+    wolfxEarthquakeClient.start();
     wolfxTsunamiClient.start();
     syncEewEarlyAccess();
     window.addEventListener("pagehide", () => {
       eewClient?.stop({ clear: false });
       realtimeEarthquakeClient?.stop({ clear: false });
+      wolfxEarthquakeClient?.stop();
       wolfxTsunamiClient?.stop();
       clearTimeout(tsunamiDeadlineTimer);
       tsunamiDeadlineTimer = null;
@@ -4945,6 +4968,7 @@ if (layerId === "river") {
     window.addEventListener("pageshow", (event) => {
       if (!event.persisted) return;
       if (!userServicesStarted) realtimeEarthquakeClient?.start();
+      wolfxEarthquakeClient?.start();
       tsunamiSourceStore.invalidateTime();
       handleTsunamiSourceChange();
       wolfxTsunamiClient?.start();
@@ -5137,6 +5161,7 @@ if (layerId === "river") {
     setupRadarOverlayToggle({
       onChange: selectRadarOverlay,
       onSatelliteAreaChange: area => selectWeatherChartSatelliteView(area, weatherChartSatelliteProduct),
+      onSatelliteProductChange: product => selectWeatherChartSatelliteView(weatherChartSatelliteArea, product),
       onSatelliteProductNext: () => {
         const products = Object.keys(HIMAWARI_PRODUCTS);
         const nextIndex = (products.indexOf(weatherChartSatelliteProduct) + 1) % products.length;

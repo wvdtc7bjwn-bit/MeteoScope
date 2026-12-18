@@ -373,7 +373,7 @@
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors (ODbL)</a> ·
         Skimap.org · Who’s On First · © Mapterhorn
       </span>
-      <div id="map-attribution"><a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>の公開データをMeteoScopeが加工・可視化 / <a href="https://www.p2pquake.net/develop/json_api_v2/" target="_blank" rel="noopener noreferrer">地震情報取得: P2P地震情報</a> / <a href="https://xml.kishou.go.jp/" target="_blank" rel="noopener noreferrer">地震・津波: 気象庁防災情報XML</a> / <a href="https://wolfx.jp/docs/open-api/" target="_blank" rel="noopener noreferrer">緊急地震速報取得: Wolfx</a> / <a href="https://www.jma.go.jp/bosai/map.html#contents=estimated_intensity_map" target="_blank" rel="noopener noreferrer">推計震度分布: 気象庁</a> / <a href="https://www.jma.go.jp/bosai/volcano/" target="_blank" rel="noopener noreferrer">火山: 気象庁 火山情報</a> / <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">背景地図: 国土地理院</a> / <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener noreferrer">湖沼: 国土数値情報（2005年・MeteoScope加工）</a> / <a href="https://www.arcgis.com/home/item.html?id=dd9f222b9b61428abd2d26414c10928f&amp;sublayer=0" target="_blank" rel="noopener noreferrer">河川形状: ESRIジャパン株式会社・気象庁</a> / <a href="https://www.j-shis.bosai.go.jp/" target="_blank" rel="noopener noreferrer">主要活断層帯: J-SHIS（防災科研）</a> / <a href="https://gbank.gsj.jp/activefault/" target="_blank" rel="noopener noreferrer">活動セグメント: 産総研地質調査総合センター 活断層データベース（MeteoScope加工）</a> / <a href="https://earthquake.usgs.gov/arcgis/rest/services/eq/map_plateboundaries/MapServer" target="_blank" rel="noopener noreferrer">プレート境界: USGS</a> / <a href="https://www.usgs.gov/data/slab2-a-comprehensive-subduction-zone-geometry-model" target="_blank" rel="noopener noreferrer">プレート面・等深線: USGS Slab2</a> / MapLibre GL JS</div>
+      <div id="map-attribution"><a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>の公開データをMeteoScopeが加工・可視化 / <a href="https://www.p2pquake.net/develop/json_api_v2/" target="_blank" rel="noopener noreferrer">地震情報取得: P2P地震情報</a> / <a href="https://xml.kishou.go.jp/" target="_blank" rel="noopener noreferrer">地震・津波: 気象庁防災情報XML</a> / <a href="https://wolfx.jp/docs/open-api/" target="_blank" rel="noopener noreferrer">緊急地震速報取得: Wolfx</a> / <a href="https://www.jma.go.jp/bosai/map.html#contents=estimated_intensity_map" target="_blank" rel="noopener noreferrer">推計震度分布: 気象庁</a> / <a href="https://www.jma.go.jp/bosai/volcano/" target="_blank" rel="noopener noreferrer">火山: 気象庁 火山情報</a> / <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">背景地図: 国土地理院</a> / <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener noreferrer">湖沼: 国土数値情報（2005年・MeteoScope加工）</a> / <a href="https://www.arcgis.com/home/item.html?id=dd9f222b9b61428abd2d26414c10928f&amp;sublayer=0" target="_blank" rel="noopener noreferrer">河川形状: ESRIジャパン株式会社・気象庁</a> / <a href="https://www.jma.go.jp/bosai/map.html#contents=hypo" target="_blank" rel="noopener noreferrer">活断層（気象庁・MeteoScope加工）</a> / <a href="https://gbank.gsj.jp/activefault/" target="_blank" rel="noopener noreferrer">活動セグメント: 産総研地質調査総合センター 活断層データベース（MeteoScope加工）</a> / <a href="https://earthquake.usgs.gov/arcgis/rest/services/eq/map_plateboundaries/MapServer" target="_blank" rel="noopener noreferrer">プレート境界: USGS</a> / <a href="https://www.usgs.gov/data/slab2-a-comprehensive-subduction-zone-geometry-model" target="_blank" rel="noopener noreferrer">プレート面・等深線: USGS Slab2</a> / MapLibre GL JS</div>
     </main>
 
     <div id="warning-modal" class="warning-modal" hidden>
@@ -745,8 +745,9 @@
                 <label class="settings-customization-field">
                   <span>主要活断層のデータ</span>
                   <select id="settings-active-fault-source" aria-describedby="settings-active-fault-status">
-                    <option value="gsj">産総研（GSJ）</option>
-                    <option value="jshis">J-SHIS</option>
+                    <option value="jshis">防災科研（J-SHIS）</option>
+                    <option value="jma">気象庁（震央分布）</option>
+                    <option value="gsj" hidden>産総研（GSJ）</option>
                   </select>
                 </label>
                 <p id="settings-active-fault-status" class="settings-item-note" role="status" hidden></p>
@@ -756,18 +757,25 @@
           <section class="settings-group settings-feedback-group" data-settings-section="support">
             <button class="settings-group-title settings-group-toggle" type="button" aria-expanded="false" data-settings-group-toggle><span class="settings-group-title-copy"><strong>サポート・ご意見</strong><small>使い方・不具合・改善要望を送信</small></span></button>
             <div class="settings-group-content" hidden>
-              <div class="settings-feedback-row">
-                <p>操作の相談、不具合、改善要望を受け付けます。緊急時は気象庁・自治体へ連絡してください。</p>
-                <button id="feedback-open" class="settings-feedback-open" type="button" aria-haspopup="dialog" aria-controls="feedback-modal">サポートを開く</button>
+              <div class="settings-help-page">
+                <h3>お問い合わせ</h3>
+                <p>操作の相談、不具合報告、改善要望を送信できます。</p>
+                <button id="feedback-open" class="settings-help-action" type="button" aria-haspopup="dialog" aria-controls="feedback-modal">サポートを開く</button>
+                <p class="settings-help-note">緊急時は気象庁・自治体などの公式窓口へ連絡してください。</p>
               </div>
             </div>
           </section>
           <section class="settings-group settings-guide-group" data-settings-section="support">
             <button class="settings-group-title settings-group-toggle" type="button" aria-expanded="false" data-settings-group-toggle><span class="settings-group-title-copy"><strong>使い方</strong><small>基本操作を確認</small></span></button>
             <div class="settings-group-content" hidden>
-              <div class="settings-feedback-row">
-                <p>地図、表示切替、要約バー、現在地と通知の基本操作を確認できます。</p>
-                <button class="settings-feedback-open" type="button" data-settings-open-guide aria-haspopup="dialog" aria-controls="onboarding-modal">使い方を見る</button>
+              <div class="settings-help-page">
+                <h3>操作ガイド</h3>
+                <p>確認したい項目を選んでください。</p>
+                <div class="settings-help-topics">
+                  <button type="button" data-settings-open-guide="map" aria-haspopup="dialog" aria-controls="onboarding-modal">地図と表示切替</button>
+                  <button type="button" data-settings-open-guide="details" aria-haspopup="dialog" aria-controls="onboarding-modal">要約パネルと詳細</button>
+                  <button type="button" data-settings-open-guide="notifications" aria-haspopup="dialog" aria-controls="onboarding-modal">お知らせ通知</button>
+                </div>
               </div>
             </div>
           </section>
@@ -786,7 +794,7 @@
                 <p><strong>震度観測点</strong><br>気象庁の<a href="https://www.data.jma.go.jp/eqev/data/intens-st/" target="_blank" rel="noopener noreferrer">震度観測点</a>で公開されている、気象庁・地方公共団体・防災科研の観測点名称、表示用座標、所属区分を加工して利用しています。</p>
                 <p><strong>湖と貯水池</strong><br><a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener noreferrer">国土数値情報（湖沼データ）・国土交通省</a>（2005年9月時点、商用可）をMeteoScopeが加工しています。全ての池や現在の湖岸を網羅せず、原典由来の時間的・空間的誤差があります。測量・航行・浸水範囲の判定には使用しないでください。<a href="https://nlftp.mlit.go.jp/ksj/other/agreement_02.html" target="_blank" rel="noopener noreferrer">データの利用条件</a>をご確認ください。</p>
                 <p><strong>背景地図と地形</strong><br>日本の区域には気象庁由来の形状、世界の陸地・国境にはNatural Earthのデータを使います。地形の画像は<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">国土地理院の地理院タイル</a>から取得します。</p>
-                <p><strong>活断層</strong><br>通常表示には防災科学技術研究所の<a href="https://www.j-shis.bosai.go.jp/api-vectortile-majorfault" target="_blank" rel="noopener noreferrer">J-SHIS主要活断層帯（2022年版・最大ケース）</a>を利用しています。管理者が個別に許可したアカウントでは、<a href="https://gbank.gsj.jp/activefault/" target="_blank" rel="noopener noreferrer">産業技術総合研究所 地質調査総合センター「活断層データベース」</a>の活動セグメントをMeteoScopeがGeoJSONへ変換・表示用に加工したデータを表示します。アカウントがない場合や許可されていない場合はJ-SHISを表示します。</p>
+                <p><strong>活断層</strong><br>通常の活断層表示には<a href="https://www.jma.go.jp/bosai/map.html#contents=hypo" target="_blank" rel="noopener noreferrer">気象庁「震央分布」</a>のGeoJSON（<a href="https://www.jishin.go.jp/evaluation/long_term_evaluation/" target="_blank" rel="noopener noreferrer">地震調査研究推進本部の長期評価</a>に基づく）を使用し、MeteoScopeが地図上の配色・線幅と詳細表示を加工しています。管理者が個別に許可したアカウントでは、<a href="https://gbank.gsj.jp/activefault/" target="_blank" rel="noopener noreferrer">産業技術総合研究所 地質調査総合センター「活断層データベース」</a>の活動セグメントをMeteoScopeがGeoJSONへ変換・表示用に加工したデータに切り替えられます。</p>
                 <p><strong>プレート境界</strong><br><a href="https://earthquake.usgs.gov/arcgis/rest/services/eq/map_plateboundaries/MapServer" target="_blank" rel="noopener noreferrer">U.S. Geological Survey（USGS）のTectonic Plate Boundaries</a>（境界モデル: Bird, 2003）から日本周辺を抽出し、収束境界・横ずれ境界・その他をMeteoScopeが配色して地震タブへ重ねています。境界線は科学モデルに基づく概略位置で、個別地点の危険度や断層位置を示すものではありません。</p>
                 <p><strong>プレート面・等深線</strong><br><a href="https://www.usgs.gov/data/slab2-a-comprehensive-subduction-zone-geometry-model" target="_blank" rel="noopener noreferrer">U.S. Geological Survey（USGS）のSlab2</a>から日本周辺の沈み込むプレート上面の深さを20km間隔で抽出し、浅い側を赤、深い側を青の連続色で地震タブへ重ねています。立体表示の面は、USGSの収束境界を0km側の端とし、隣接する等深線間をMeteoScopeが補間した概略表現です。距離が離れた箇所やデータの裏付けがない隙間には面を張りません。CC0の静的データを使用し、Web版で3D表示します。モデル値・補間表示であり、地下の境界位置や危険度を地点単位で確定するものではありません。</p>
                 <p><strong>指定河川の形状</strong><br><a href="https://www.arcgis.com/home/item.html?id=dd9f222b9b61428abd2d26414c10928f&amp;sublayer=0" target="_blank" rel="noopener noreferrer">ESRIジャパン「指定河川洪水予報河川および洪水予報河川」</a>を利用しています。原典は気象業務支援センターが公開する流路データと河川名対応表、気象庁の個別コード表です。MeteoScopeが気象庁XMLの発表情報と照合し、地図上の配色と表示を加工しています。</p>

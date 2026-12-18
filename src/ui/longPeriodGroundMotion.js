@@ -3,9 +3,9 @@ import { getLongPeriodClassLabel, normalizeLongPeriodClass } from "../earthquake
 import { localizeText } from "./locale.js";
 
 const text = value => escapeHtml(localizeText(value));
-function classMarkup(value) {
+function classMarkup(value, maximum = false) {
   const grade = normalizeLongPeriodClass(value);
-  return `<span class="long-period-class${grade === null ? "" : ` grade-${grade}`}">${text(getLongPeriodClassLabel(value))}</span>`;
+  return `<span class="long-period-class${grade === null ? "" : ` grade-${grade}`}">${maximum ? text("最大") : ""}${text(getLongPeriodClassLabel(value))}</span>`;
 }
 
 export function renderLongPeriodSummary(report) {
@@ -24,8 +24,8 @@ export function renderLongPeriodGroundMotion(report) {
     .sort((a, b) => (b.class ?? -1) - (a.class ?? -1));
   const rows = (items, cells) => items.map(item => `<tr>${cells(item)}</tr>`).join("");
   return `<section class="earthquake-long-period" aria-label="${text("長周期地震動")}">
-    <header><h4>${text("長周期地震動")}</h4>${cancelled ? `<strong>${text("取消")}</strong>` : `<strong>${text("最大")} ${classMarkup(report.maxClass)}</strong>`}</header>
-    <p>${report.source === "jma-history-csv" ? text("気象庁の過去観測データ") : `${text("気象庁発表")} · ${escapeHtml(report.reportTime || "--")}`}${report.status === "corrected" ? ` · ${text("訂正")}` : ""}</p>
+    <header><h4>${text("長周期地震動")}</h4>${cancelled ? `<strong>${text("取消")}</strong>` : `<strong>${classMarkup(report.maxClass, true)}</strong>`}</header>
+    <p>${report.source === "jma-history-csv" ? text("気象庁の過去観測データ") : report.source === "wolfx" ? `Wolfx · ${escapeHtml(report.reportTime || "--")}` : `${text("気象庁発表")} · ${escapeHtml(report.reportTime || "--")}`}${report.status === "corrected" ? ` · ${text("訂正")}` : ""}</p>
     ${cancelled ? `<p>${text("この地震の長周期地震動に関する観測情報は取り消されました。")}</p>` : `
       <p>${text("長周期地震動階級は震度とは異なる指標です。")}</p>
       ${areas.length ? `<details><summary>${text("地域別")} (${areas.length})</summary><div class="long-period-table-scroll"><table><thead><tr><th scope="col">${text("地域")}</th><th scope="col">${text("長周期地震動階級")}</th></tr></thead><tbody>${rows(areas, area => `<th scope="row">${escapeHtml(area.areaName || area.code)}<small>${escapeHtml(area.prefecture)}</small></th><td>${classMarkup(area.maxClass)}</td>`)}</tbody></table></div></details>` : ""}

@@ -258,9 +258,10 @@ export function setupSettingsModal(options = {}) {
       return;
     }
 
-    if (event.target.closest("[data-settings-open-guide]")) {
+    const guideButton = event.target.closest("[data-settings-open-guide]");
+    if (guideButton) {
       closeSettingsModal();
-      settingsOptions.onOpenGuide?.();
+      settingsOptions.onOpenGuide?.(guideButton.dataset.settingsOpenGuide);
       return;
     }
 
@@ -378,11 +379,13 @@ function renderSettingsEarthquake() {
   if (faultSource) {
     const source = state.activeFaultSourceChoice;
     document.getElementById("settings-active-fault-choice").hidden = !source;
+    const gsjOption = faultSource.querySelector('option[value="gsj"]');
+    if (gsjOption) gsjOption.hidden = state.activeFaultGsjAllowed !== true;
     if (source) faultSource.value = source;
     const status = document.getElementById("settings-active-fault-status");
     const messages = {
       loading: "産総研の断層データを読み込み中です。",
-      error: "産総研の断層データを読み込めなかったため、J-SHISを表示しています。"
+      error: "産総研の断層データを読み込めなかったため、気象庁の活断層を表示しています。"
     };
     const message = source === "gsj" ? messages[state.activeFaultSourceStatus] : "";
     status.textContent = message ?? "";

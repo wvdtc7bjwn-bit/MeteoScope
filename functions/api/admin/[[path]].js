@@ -11,7 +11,7 @@ import { constantTimeEqual } from "../../_shared/quizSecurity.js";
 import { requestRateLimit } from "../../_shared/requestRateLimit.js";
 import { readBoundedBody, readBoundedJson, RequestBodyError } from "../../_shared/requestBody.js";
 import {
-  deleteAdminPushBroadcast, listAdminPushBroadcasts, queueAdminPushBroadcast
+  deleteAdminPushBroadcast, listAdminPushBroadcasts, queueAdminPushBroadcast, runAdminPushBroadcasts
 } from "../push/[[path]].js";
 import {
   isFeedbackId, normalizeFeedbackRecord, updateFeedbackRecord
@@ -33,7 +33,8 @@ const DEFAULT_CONFIG = {
   settings: {}
 };
 
-export async function onRequest({ request, env }) {
+export async function onRequest(context) {
+  const { request, env } = context;
   try {
     const url = new URL(request.url);
     const route = url.pathname.replace(/^\/api\/admin\/?/, "");
@@ -65,7 +66,7 @@ export async function onRequest({ request, env }) {
       return await deleteAccount(route.slice("accounts/".length), env);
     }
     if (route === "push/broadcasts" && method === "GET") return await getPushBroadcasts(env);
-    if (route === "push/broadcasts" && method === "POST") return await postPushBroadcast(request, env);
+    if (route === "push/broadcasts" && method === "POST") return await postPushBroadcast(request, env, context);
     if (route === "discord/test" && method === "POST") return await postDiscordTest(env);
     if (route.startsWith("push/broadcasts/") && method === "DELETE") {
       return await deletePushBroadcast(route.slice("push/broadcasts/".length), env);
@@ -300,9 +301,14 @@ async function deleteAccount(accountID, env) {
   }
 }
 
-async function postPushBroadcast(request, env) {
+async function postPushBroadcast(request, env, context) {
   const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
   const broadcast = await queueAdminPushBroadcast(env, payload);
+  if (broadcast?.status === "queued" && typeof context.waitUntil === "function") {
+    context.waitUntil(runAdminPushBroadcasts(env, { broadcastID: broadcast.id }).catch(() => {
+      console.error("[Admin API] background push processing failed");
+    }));
+  }
   const broadcasts = await listAdminPushBroadcasts(env, 50);
   return json({ broadcast, broadcasts }, { status: 202 });
 }

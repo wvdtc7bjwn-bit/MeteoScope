@@ -63,6 +63,7 @@ assert.match(renderLongPeriodSummary(report), /aria-label="長周期地震動 �
 for (const hidden of [null, { maxClass: 0 }, { maxClass: null }, cancelled]) assert.equal(renderLongPeriodSummary(hidden), "");
 const markup = renderLongPeriodGroundMotion(report);
 assert.match(markup, /最大[\s\S]*階級3/);
+assert.match(markup, /<span class="long-period-class grade-3">最大階級3<\/span>/u);
 assert.match(markup, /登米市中田町/);
 assert.match(markup, /地域別/);
 const belowClassOne = { ...report,

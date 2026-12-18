@@ -1,6 +1,7 @@
 import { formatWorldEarthquakeDepth, getWorldEarthquakePlace, WORLD_EARTHQUAKE_MIN_MAGNITUDE, WORLD_EARTHQUAKE_SOURCE_URL } from "../../earthquake/worldEarthquakes.js";
 import { escapeHtmlString as escapeHtml } from "../../utils/html.js";
 import { getCurrentLanguage } from "../locale.js";
+import { formatComparisonNotation } from "../../utils/comparisonNotation.js";
 
 export function buildRecentEarthquakeScopeToggle(scope, compact = false) {
   const en = getCurrentLanguage() === "en";
@@ -48,7 +49,7 @@ export function buildWorldEarthquakesList(state, selectedId) {
   }).join("");
   return `<section class="earthquake-world-catalog" aria-label="${en ? "World earthquakes" : "世界の地震"}">
     <div class="earthquake-world-heading">
-      <span>${period} · M${WORLD_EARTHQUAKE_MIN_MAGNITUDE}${en ? "+" : "以上"}${events.length ? ` · ${count}` : ""}</span>
+      <span>${period} · ${en ? `M${WORLD_EARTHQUAKE_MIN_MAGNITUDE}+` : formatComparisonNotation(`M${WORLD_EARTHQUAKE_MIN_MAGNITUDE}以上`)}${events.length ? ` · ${count}` : ""}</span>
       <a href="${WORLD_EARTHQUAKE_SOURCE_URL}" target="_blank" rel="noopener noreferrer" title="${source}">${en ? "Source" : "出典"} USGS ↗</a>
     </div>
     ${notice}

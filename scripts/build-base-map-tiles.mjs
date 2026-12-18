@@ -44,11 +44,64 @@ export function getBaseMapBuildVersion(inputTexts, buildOptions) {
 export function createBaseMapIndexes(collections) {
   return Object.fromEntries(Object.entries(collections).map(([name, data]) => [name, new GeoJSONVT(data, BASE_MAP_TILING)]));
 }
+
+function signedRingArea(ring) {
+  let area = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  }
+  return area;
+}
+
+function ringContainsPoint(ring, [x, y]) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[j], [bx, by] = ring[i];
+    const cross = (x - ax) * (by - ay) - (y - ay) * (bx - ax);
+    if (cross === 0 && x >= Math.min(ax, bx) && x <= Math.max(ax, bx)
+      && y >= Math.min(ay, by) && y <= Math.max(ay, by)) return true;
+    if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+  }
+  return inside;
+}
+
+// Clipping can leave a hole from one polygon before the exterior of another.
+// MapLibre determines winding from the first nonzero ring, so that ordering
+// can turn an entire municipality into a hole. Keep coordinates unchanged.
+export function normalizeTilePolygonRings(feature) {
+  if (feature.type !== 3) return feature;
+  const rings = feature.geometry;
+  const areas = rings.map(signedRingArea);
+  const first = areas.findIndex(area => area !== 0);
+  const exterior = areas.findIndex(area => area > 0);
+  if (first < 0 || areas[first] > 0 || exterior < 0) return feature;
+  const prefix = rings.slice(0, exterior);
+  const remaining = rings.slice(exterior);
+  const holesByExterior = new Map();
+  for (const hole of prefix) {
+    if (signedRingArea(hole) >= 0) continue;
+    let owner = -1, smallest = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const area = areas[exterior + i];
+      if (area > 0 && area < smallest && hole.every(point => ringContainsPoint(remaining[i], point))) {
+        owner = i;
+        smallest = area;
+      }
+    }
+    if (owner >= 0) {
+      if (!holesByExterior.has(owner)) holesByExterior.set(owner, []);
+      holesByExterior.get(owner).push(hole);
+    }
+    // An uncontained clipped hole has no exterior in this tile.
+  }
+  return { ...feature, geometry: remaining.flatMap((ring, i) => [ring, ...(holesByExterior.get(i) ?? [])]) };
+}
+
 export function encodeBaseMapTile(indexes, z, x, y) {
   const layers = {};
   for (const [name, index] of Object.entries(indexes)) {
     const tile = index.getTile(z, x, y);
-    if (tile?.features.length) layers[name] = tile;
+    if (tile?.features.length) layers[name] = { ...tile, features: tile.features.map(normalizeTilePolygonRings) };
   }
   return Object.keys(layers).length ? fromGeojsonVt(layers, { version: 2, extent: 8192 }) : null;
 }
@@ -57,7 +110,7 @@ export async function buildBaseMapTiles() {
   const collections = {};
   const inputTexts = {};
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  const buildOptions = { format: 2, geometryFixCodes: WARNING_GEOMETRY_FIX_CODES, maxZoom: 10, tiling: BASE_MAP_TILING, encoders: [packageJson.devDependencies["@maplibre/geojson-vt"], packageJson.devDependencies["@maplibre/vt-pbf"]] };
+  const buildOptions = { format: 2, ringOrderVersion: 1, geometryFixCodes: WARNING_GEOMETRY_FIX_CODES, maxZoom: 10, tiling: BASE_MAP_TILING, encoders: [packageJson.devDependencies["@maplibre/geojson-vt"], packageJson.devDependencies["@maplibre/vt-pbf"]] };
   const inputHashes = {};
   for (const [name, file] of Object.entries(files)) {
     const text = await readFile(new URL(`../public/data/${file}`, import.meta.url), "utf8");

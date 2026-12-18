@@ -1,4 +1,5 @@
 import { AMEDAS_PRECIPITATION_LEVELS } from "../config.js";
+import { formatComparisonNotation } from "../utils/comparisonNotation.js";
 
 const RADAR_SAMPLE_ZOOM = 8;
 const TILE_SIZE = 256;
@@ -73,7 +74,7 @@ export function formatRadarIntensityBand(intensity, language = "ja") {
   const minimum = levels[index].min;
   if (index === 0) return language === "en"
     ? `${minimum}mm/h or more`
-    : `${minimum}mm/h以上`;
+    : formatComparisonNotation(`${minimum}mm/h以上`);
   const maximum = levels[index - 1].min;
   return language === "en"
     ? `${minimum}–${maximum}mm/h`

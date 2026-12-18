@@ -128,13 +128,14 @@ function createController({ onOpenSettings } = {}) {
     if (focus) article.querySelector("h3")?.focus({ preventScroll: true });
   }
 
-  function open() {
+  function open(topicId) {
     window.clearTimeout(firstRunTimer);
     if (!modal.hidden) return;
     returnFocus = document.activeElement;
     modal.hidden = false;
     document.body.classList.add("modal-open");
-    setPage(0, { focus: true });
+    const topicIndex = ONBOARDING_TOPICS.findIndex(topic => topic.id === topicId);
+    setPage(topicIndex >= 0 ? topicIndex : 0, { focus: true });
   }
 
   function close({ restoreFocus = true } = {}) {

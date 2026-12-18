@@ -201,6 +201,7 @@ function sliderFixture(selected = "weather-distribution", inDetailPanel = false)
   doc.getElementById = id => id === (inDetailPanel ? "radar-overlay-tabs" : "mobile-context-dock") ? root : null;
   const ctx = vm.createContext({ Element: Node, window: win, document: doc,
     createSegmentDrag, shouldCommitCanceledSegmentDrag,
+    setupSatellitePressSlide() {},
     syncMobileDockSegmentIndicators() {}, syncMobileDockSegmentIndicator() {},
     isSegmentButtonActive: button => button.classList.contains("active") });
   vm.runInContext(panel.slice(panel.indexOf("function setupSegmentedControls(root)"), panel.indexOf("export function setupMobileDockSegmentedControls")), ctx);

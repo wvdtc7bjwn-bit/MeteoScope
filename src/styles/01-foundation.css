@@ -1697,6 +1697,72 @@ html[data-theme="light"] .settings-filter-empty {
 .settings-overview h3 { margin: 0 0 6px; color: var(--settings-ink); font-size: 23px; font-weight: 650; line-height: 1.35; }
 .settings-overview p { margin: 0; color: var(--settings-muted); font-size: 14px; font-weight: 400; line-height: 1.6; }
 
+#settings-modal .settings-tab-order-reset {
+  border-color: var(--settings-divider);
+  background: transparent;
+  color: var(--settings-muted);
+  border-radius: 9px;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 500;
+}
+#settings-modal .settings-tab-order-reset:hover { background: var(--settings-surface); color: var(--settings-ink); }
+.settings-help-page { display: grid; gap: 14px; color: var(--settings-ink); }
+.settings-help-page h3 { margin: 0; font-size: 21px; font-weight: 650; }
+.settings-help-page p { margin: 0; color: var(--settings-muted); font-size: 14px; line-height: 1.65; }
+.settings-help-page .settings-help-note { padding-top: 14px; border-top: 1px solid var(--settings-divider); font-size: 13px; }
+.settings-help-action, .settings-help-topics button {
+  font: inherit;
+  color: var(--settings-ink);
+  cursor: pointer;
+}
+.settings-help-action {
+  justify-self: start;
+  min-height: 42px;
+  padding: 9px 16px;
+  border: 1px solid var(--settings-divider);
+  border-radius: 10px;
+  background: var(--settings-surface);
+  font-weight: 600;
+}
+.settings-help-topics { display: grid; overflow: hidden; border-radius: 14px; background: var(--settings-surface); }
+.settings-help-topics button { min-height: 44px; padding: 10px 14px; border: 0; background: transparent; text-align: start; }
+.settings-help-topics button + button { border-top: 1px solid var(--settings-divider); }
+.settings-help-page button:hover { filter: brightness(1.08); }
+.settings-help-page button:focus-visible, #settings-modal .settings-tab-order-reset:focus-visible {
+  outline: 2px solid var(--settings-accent);
+  outline-offset: 2px;
+}
+#settings-modal .settings-group-content a,
+#settings-modal .local-temperature-terms-link { color: var(--settings-ink); text-underline-offset: 3px; }
+
+#settings-modal :is(#settings-account-refresh, #settings-account-profile .settings-account-action) {
+  border: 1px solid var(--settings-divider);
+  background: var(--settings-surface);
+  color: var(--settings-ink);
+}
+#settings-modal #settings-account-profile .settings-account-submit {
+  border-color: var(--settings-ink);
+  background: var(--settings-ink);
+  color: var(--modal-surface);
+}
+#settings-modal #settings-my-area-count {
+  border: 1px solid var(--settings-divider);
+  background: var(--settings-surface);
+  color: var(--settings-ink);
+  font-variant-numeric: tabular-nums;
+}
+#settings-modal #settings-my-area-current {
+  border-color: var(--settings-divider);
+  background: var(--settings-surface);
+  color: var(--settings-ink);
+}
+#settings-modal #settings-my-area-current:disabled {
+  background: transparent;
+  color: var(--settings-muted);
+  opacity: 0.65;
+}
+
 #settings-modal[data-settings-view="detail"] .settings-group.is-expanded { padding: 0; gap: 0; border: 0; border-radius: 0; background: transparent; }
 #settings-modal[data-settings-view="detail"] .settings-group-content { padding-top: 0; border-top: 0; gap: 24px; }
 /* Divide adjacent logical sections; explanatory notes stay with their controls. */

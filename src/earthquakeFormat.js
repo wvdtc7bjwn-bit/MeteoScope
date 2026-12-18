@@ -53,7 +53,7 @@ export function formatEarthquakeDepthText(value, options = {}) {
 
 export function formatEarthquakeMagnitude(value, options = {}) {
   const text = String(value ?? "").trim();
-  if (!text || text === "--" || text === "-") return options.unknownText ?? "--";
+  if (!text || /^(?:--|-|不明|未確認|調査中|規模調査中)$/u.test(text)) return options.unknownText ?? "--";
   const magnitude = text.replace(/^M\s*/i, "");
   if (!options.prefix) return magnitude;
   return options.compact ? `M${magnitude}` : `M ${magnitude}`;

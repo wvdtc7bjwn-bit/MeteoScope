@@ -48,8 +48,9 @@ function catalogue(month, type) {
 
 export function renderFocalMechanism(event) {
   const target = mechanismEvent(event);
+  const magnitude = event?.magnitude != null && String(event.magnitude).trim() !== "" ? Number(event.magnitude) : NaN;
   // Attributes contain only validated numbers, never external HTML or place names.
-  return `<focal-mechanism${target ? ` data-time="${target.time}" data-lon="${target.coordinates[0]}" data-lat="${target.coordinates[1]}"` : ""}></focal-mechanism>`;
+  return `<focal-mechanism${target ? ` data-time="${target.time}" data-lon="${target.coordinates[0]}" data-lat="${target.coordinates[1]}"${Number.isFinite(magnitude) && magnitude >= 0 && magnitude <= 10 ? ` data-magnitude="${magnitude}"` : ""}` : ""}></focal-mechanism>`;
 }
 
 function textElement(tag, text) {
@@ -174,7 +175,7 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
         body.setAttribute("aria-busy", "true");
         body.replaceChildren(textElement("p", "解析結果を確認しています…"));
         const time = Number(this.dataset.time);
-        const event = { originTime: new Date(time).toISOString(), coordinates: [Number(this.dataset.lon), Number(this.dataset.lat)] };
+        const event = { originTime: new Date(time).toISOString(), coordinates: [Number(this.dataset.lon), Number(this.dataset.lat)], magnitude: this.dataset.magnitude };
         const results = await Promise.all([...Object.entries(MECHANISM_TYPES).map(async ([type, definition]) => {
           try {
             const pages = await Promise.all(mechanismMonths(time).map(month => catalogue(month, type)));

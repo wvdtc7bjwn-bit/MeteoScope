@@ -1,15 +1,13 @@
 import {VectorTile} from "@mapbox/vector-tile";
 import Pbf from "pbf";
-import {MAP_DATA_ENDPOINTS} from "../config.js";
 import {normalizeActiveFault, normalizeActiveFaultSelection} from "./activeFault.js";
+import {MAP_DATA_ENDPOINTS} from "../config.js";
 import {validateJshisMetadata} from "./jshisModel.js";
 export {groupActiveFaultModels} from "./activeFault.js";
 
-// Four zoom-4 tiles cover the Japanese inland fault catalogue and map overview.
-const TILES = [[13,5],[14,5],[13,6],[14,6]];
 const MAX_BYTES = 2 * 1024 * 1024;
-let cached = null;
 const modelCache = new Map();
+let catalogCache = null;
 
 async function readFaultBytes(response, label) {
   if (!response.ok) throw new Error(`${label} HTTP ${response.status}`);
@@ -73,6 +71,7 @@ function readMajorFaultTileLayer(bytes) {
   return layer;
 }
 
+const TILES = [[13,5],[14,5],[13,6],[14,6]];
 async function fetchRegionalFaultTiles({ signal, fetcher = fetch } = {}) {
   signal?.throwIfAborted();
   const timeout = AbortSignal.timeout(15000);
@@ -100,11 +99,12 @@ export async function loadActiveFaultOverview(options) {
 
 export async function loadActiveFaultCatalog({signal, fetcher = fetch} = {}) {
   signal?.throwIfAborted();
-  if (cached && fetcher === fetch) return cached;
+  if (catalogCache && fetcher === fetch) return catalogCache;
   const tiles = await fetchRegionalFaultTiles({ signal, fetcher });
   const unique = new Map(tiles.flatMap(({ bytes }) => readActiveFaultTile(bytes)).map(fault => [fault.FLT_ID, fault]));
   const faults = [...unique.values()].sort((a,b) => b.LAT - a.LAT || a.LTENAME.localeCompare(b.LTENAME, "ja") || a.FLT_ID.localeCompare(b.FLT_ID));
   if (!faults.length) throw new Error("No usable active fault models");
-  if (fetcher === fetch) cached = faults;
+  if (fetcher === fetch) catalogCache = faults;
   return faults;
 }
+

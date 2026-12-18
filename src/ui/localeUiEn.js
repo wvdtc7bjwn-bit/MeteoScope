@@ -1,6 +1,7 @@
 // Reviewed application copy. Exact messages are translated as units so safety
 // notices do not become a mixture of translated words and Japanese grammar.
 export const UI_EN_ENTRIES = `
+防災科研（J-SHIS）|NIED (J-SHIS)
 表示と操作|Display and controls
 地震|Earthquakes
 AMeDAS|AMeDAS
@@ -351,7 +352,7 @@ WE-Simulatorを開く ↗|Open WE-Simulator ↗
 主要活断層のデータ|Active fault data
 産総研（GSJ）|Geological Survey of Japan (GSJ)
 産総研の断層データを読み込み中です。|Loading GSJ active fault data.
-産総研の断層データを読み込めなかったため、J-SHISを表示しています。|GSJ active fault data could not be loaded. Showing J-SHIS.
+産総研の断層データを読み込めなかったため、気象庁の活断層を表示しています。|GSJ active fault data could not be loaded. Showing JMA active faults.
 ソースコード ↗|Source code ↗
 地盤補正なし|Without ground correction
 解析中|Analyzing
@@ -841,9 +842,7 @@ Wolfxの速報を表示しています。気象庁XMLで照合中です。|Showi
 リアルタイム受信を確認中です。最後に受信した発表を表示しています。|Checking the real-time connection. Showing the last received bulletin.
 津波情報が取り消されています。最新の発表を確認してください。|The tsunami bulletin has been withdrawn. Check the latest official information.
 津波予報の有効期限を過ぎています。解除を意味しません。|The tsunami forecast has expired. This does not mean it has been lifted.
-の活動セグメントをMeteoScopeがGeoJSONへ変換・表示用に加工したデータを表示します。アカウントがない場合や許可されていない場合はJ-SHISを表示します。|active segments converted to GeoJSON and processed for display by MeteoScope. Users without an account or individual permission see J-SHIS instead.
 の公開情報・データを利用しています。個別の出典・利用条件は「情報出典・加工」に記載しています。|public information and data. Individual sources and terms are listed under Sources and processing.
-を利用しています。管理者が個別に許可したアカウントでは、|is used by default. Accounts individually permitted by the administrator can view
 を利用しています。色別標高図の海域部は海上保安庁海洋情報部の資料を使用して作成されています。|are used. Offshore elevation tint is based on materials from the Japan Coast Guard’s Hydrographic and Oceanographic Department.
 地形には国土地理院の地理院タイルを使用します。色別標高図の海域部は海上保安庁海洋情報部の資料を使用して作成されています。|Terrain uses GSI Tiles. Offshore elevation tint is based on Japan Coast Guard hydrographic materials.
 経由で取得します。P波・S波の円は震源時刻・深さとJMA2001走時表から算出した概算表示で、気象庁が発表した到達予想ではありません。仮定震源要素やPLUM法など、震源情報が不確かな場合は円を表示しません。通信遅延や欠測があり得るため、重要な判断では気象庁などの公式情報を確認してください。|feeds. P/S wave circles are estimates using origin time, depth and JMA2001 travel-time tables, not official JMA arrival forecasts. Circles are not displayed for uncertain source information, including assumed source parameters or PLUM. Delays or missing data can occur; confirm important information with official sources such as JMA.

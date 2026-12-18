@@ -1,4 +1,4 @@
-import { readJson, writeJson } from "../../_shared/d1Store.js";
+import { readJson } from "../../_shared/d1Store.js";
 import { cleanupExpiredCommunityReports } from "../../_shared/communityReports.js";
 import { isAuthorizedPushCheck, parseWebPushEndpoint } from "../../_shared/pushSecurity.js";
 import { readBoundedJson, RequestBodyError } from "../../_shared/requestBody.js";
@@ -8,8 +8,9 @@ const PUSH_TTL_SECONDS = 60;
 const PUSH_REQUEST_TIMEOUT_MS = 8000;
 const MAX_PENDING_MESSAGES = 6;
 const ADMIN_BROADCAST_BATCH_SIZE = 4;
-const ADMIN_BROADCAST_IMMEDIATE_BATCHES = 5;
 const ADMIN_BROADCAST_MAX_ATTEMPTS = 3;
+const ADMIN_BROADCAST_LOCK_KEY = "admin-broadcast:processing";
+const ADMIN_BROADCAST_LOCK_MS = 90_000;
 const RETENTION_DAYS = 30;
 // A Web Push endpoint has no reliable "PWA uninstalled" callback.  Keep it only
 // while the browser has checked in recently; opening the app refreshes this via
@@ -102,7 +103,8 @@ export async function queueAdminPushBroadcast(env, input) {
       && subscription?.preferences?.adminBroadcast !== false
     ));
   const now = new Date().toISOString();
-  const status = subscriptions.length ? "queued" : "completed";
+  // The cron must not see a broadcast until all delivery rows exist.
+  const status = subscriptions.length ? "building" : "completed";
 
   await env.NOTIFICATIONS_DB.prepare(
     `INSERT INTO admin_push_broadcasts
@@ -119,19 +121,33 @@ export async function queueAdminPushBroadcast(env, input) {
     status === "completed" ? now : null
   ).run();
 
-  for (let index = 0; index < subscriptions.length; index += 50) {
-    const statements = subscriptions.slice(index, index + 50).map((subscription) =>
+  try {
+    for (let index = 0; index < subscriptions.length; index += 50) {
+      const statements = subscriptions.slice(index, index + 50).map((subscription) =>
+        env.NOTIFICATIONS_DB.prepare(
+          `INSERT OR IGNORE INTO admin_push_deliveries
+            (broadcast_id, subscription_id, status, attempts, enqueued, last_error, updated_at)
+           VALUES (?, ?, 'pending', 0, 0, '', ?)`
+        ).bind(broadcast.id, String(subscription.id || ""), now)
+      );
+      if (statements.length) await env.NOTIFICATIONS_DB.batch(statements);
+    }
+    if (status === "building") {
+      await env.NOTIFICATIONS_DB.prepare(
+        "UPDATE admin_push_broadcasts SET status = 'queued' WHERE id = ? AND status = 'building'"
+      ).bind(broadcast.id).run();
+    }
+  } catch (error) {
+    await env.NOTIFICATIONS_DB.batch([
       env.NOTIFICATIONS_DB.prepare(
-        `INSERT OR IGNORE INTO admin_push_deliveries
-          (broadcast_id, subscription_id, status, attempts, enqueued, last_error, updated_at)
-         VALUES (?, ?, 'pending', 0, 0, '', ?)`
-      ).bind(broadcast.id, String(subscription.id || ""), now)
-    );
-    if (statements.length) await env.NOTIFICATIONS_DB.batch(statements);
+        "UPDATE admin_push_deliveries SET status = 'failed', last_error = 'queue creation failed' WHERE broadcast_id = ?"
+      ).bind(broadcast.id),
+      env.NOTIFICATIONS_DB.prepare(
+        "UPDATE admin_push_broadcasts SET status = 'completed', failed_count = total_count, completed_at = ? WHERE id = ?"
+      ).bind(now, broadcast.id)
+    ]);
+    throw error;
   }
-
-  await runNotificationRetentionCleanup(env);
-  await drainNewAdminPushBroadcast(env, broadcast.id);
   return getAdminPushBroadcast(env, broadcast.id);
 }
 
@@ -182,6 +198,27 @@ export async function deleteAdminPushBroadcast(env, broadcastID) {
 export async function runAdminPushBroadcasts(env, options = {}) {
   requireNotificationStorage(env);
   await ensureAdminBroadcastTables(env);
+  const ready = await env.NOTIFICATIONS_DB.prepare(
+    "SELECT id FROM admin_push_broadcasts WHERE status IN ('queued', 'sending') LIMIT 1"
+  ).first();
+  if (!ready) return { processed: 0, sent: 0, removed: 0, failed: 0 };
+  const now = Date.now();
+  const lease = `${now + ADMIN_BROADCAST_LOCK_MS}:${crypto.randomUUID()}`;
+  const acquired = await env.NOTIFICATIONS_DB.prepare(
+    `INSERT INTO push_meta (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value
+     WHERE CAST(push_meta.value AS INTEGER) < ?`
+  ).bind(ADMIN_BROADCAST_LOCK_KEY, lease, now).run();
+  if (!getD1Changes(acquired)) return { processed: 0, sent: 0, removed: 0, failed: 0, busy: true };
+  try {
+    return await processAdminPushBroadcasts(env, options);
+  } finally {
+    await env.NOTIFICATIONS_DB.prepare("DELETE FROM push_meta WHERE key = ? AND value = ?")
+      .bind(ADMIN_BROADCAST_LOCK_KEY, lease).run();
+  }
+}
+
+async function processAdminPushBroadcasts(env, options) {
   const broadcastID = String(options.broadcastID || "").trim();
   const broadcastSelect = `SELECT id, title, body, url, status, total_count, sent_count, removed_count,
                                   failed_count, created_at, completed_at
@@ -200,13 +237,11 @@ export async function runAdminPushBroadcasts(env, options = {}) {
     "UPDATE admin_push_broadcasts SET status = 'sending' WHERE id = ?"
   ).bind(broadcast.id).run();
 
-  const unattemptedFilter = options.onlyUnattempted ? "AND d.attempts = 0" : "";
   const deliveryResult = await env.NOTIFICATIONS_DB.prepare(
     `SELECT d.subscription_id, d.attempts, d.enqueued, s.data
      FROM admin_push_deliveries d
      LEFT JOIN push_subscriptions s ON s.id = d.subscription_id
      WHERE d.broadcast_id = ? AND d.status = 'pending'
-       ${unattemptedFilter}
      ORDER BY d.updated_at ASC LIMIT ?`
   ).bind(broadcast.id, ADMIN_BROADCAST_BATCH_SIZE).all();
   const deliveries = deliveryResult.results || [];
@@ -215,7 +250,7 @@ export async function runAdminPushBroadcasts(env, options = {}) {
   let removed = 0;
   let failed = 0;
 
-  for (const delivery of deliveries) {
+  const outcomes = await Promise.allSettled(deliveries.map(async (delivery) => {
     const subscription = parseJson(delivery.data, null);
     const subscriptionId = String(delivery.subscription_id || "");
     const endpoint = parseWebPushEndpoint(subscription?.pushSubscription?.endpoint);
@@ -223,7 +258,7 @@ export async function runAdminPushBroadcasts(env, options = {}) {
       if (subscription) await deleteSubscription(env, subscriptionId);
       await markAdminDelivery(env, broadcast.id, subscriptionId, "removed", delivery.attempts, "購読情報がありません。", now);
       removed += 1;
-      continue;
+      return;
     }
 
     const message = buildAdminBroadcastMessage(broadcast);
@@ -235,13 +270,13 @@ export async function runAdminPushBroadcasts(env, options = {}) {
       await touchSubscription(env, subscriptionId, now);
       await markAdminDelivery(env, broadcast.id, subscriptionId, "sent", Number(delivery.attempts) + 1, "", now);
       sent += 1;
-      continue;
+      return;
     }
     if (pushResult.status === 404 || pushResult.status === 410) {
       await deleteSubscription(env, subscriptionId);
       await markAdminDelivery(env, broadcast.id, subscriptionId, "removed", Number(delivery.attempts) + 1, pushResult.statusText, now);
       removed += 1;
-      continue;
+      return;
     }
 
     const attempts = Number(delivery.attempts) + 1;
@@ -251,7 +286,9 @@ export async function runAdminPushBroadcasts(env, options = {}) {
       await deleteAdminPendingMessage(env, subscriptionId, message.id);
       failed += 1;
     }
-  }
+  }));
+  const rejected = outcomes.find(outcome => outcome.status === "rejected");
+  if (rejected) throw rejected.reason;
 
   const updated = await refreshAdminBroadcastCounts(env, broadcast.id);
   return {
@@ -262,17 +299,6 @@ export async function runAdminPushBroadcasts(env, options = {}) {
     failed,
     status: updated?.status || "queued"
   };
-}
-
-async function drainNewAdminPushBroadcast(env, broadcastID) {
-  for (let batchIndex = 0; batchIndex < ADMIN_BROADCAST_IMMEDIATE_BATCHES; batchIndex += 1) {
-    const result = await runAdminPushBroadcasts(env, {
-      broadcastID,
-      onlyUnattempted: true
-    });
-    if (!result.processed || result.status === "completed") return result;
-  }
-  return getAdminPushBroadcast(env, broadcastID);
 }
 
 async function getPushConfig(env) {
@@ -663,8 +689,14 @@ async function getVapidKeys(env, options = {}) {
     privateKey: generated.privateKey,
     createdAt: new Date().toISOString()
   };
-  await writeJson(env.NOTIFICATIONS_DB, VAPID_KEYS_KEY, record);
-  return { ...record, source: "d1" };
+  // Concurrent first requests must all use the same key pair.
+  await env.NOTIFICATIONS_DB.prepare(
+    "INSERT OR IGNORE INTO app_records (key, value, updated_at) VALUES (?, ?, ?)"
+  ).bind(VAPID_KEYS_KEY, JSON.stringify(record), record.createdAt).run();
+  const canonical = await readJson(env.NOTIFICATIONS_DB, VAPID_KEYS_KEY, null);
+  return canonical?.publicKey && canonical?.privateKey
+    ? { publicKey: String(canonical.publicKey), privateKey: String(canonical.privateKey), source: "d1" }
+    : null;
 }
 
 async function generateVapidKeys() {

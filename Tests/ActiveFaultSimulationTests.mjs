@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {fromGeojsonVt} from "@maplibre/vt-pbf";
 import {normalizeActiveFault, buildActiveFaultPreset, isInterplateSimulation} from "../src/simulation/activeFault.js";
-import {loadActiveFaultCatalog, loadActiveFaultOverview, readActiveFaultTile} from "../src/simulation/activeFaultCatalog.js";
+import {readActiveFaultTile} from "../src/simulation/activeFaultCatalog.js";
+import {getJmaFaultModelSelection, JSHIS_ACTIVE_FAULT_MODELS} from "../src/simulation/jshisActiveFaultIndex.js";
+import index from "../src/simulation/jshisActiveFaultIndex.json" with {type: "json"};
 import {normalizeSimulationOptions, buildSimulationSources, prepareEarthquakeSimulation} from "../src/simulation/earthquakeSimulation.js";
 import {estimateSimulationIntensity} from "../src/simulation/intensityModel.js";
 import {rectangularFaultDistance} from "../src/simulation/sourceDistance.js";
@@ -9,6 +12,25 @@ import {getDistanceKm} from "../src/location/distance.js";
 
 // Synthetic records, not a reproduction of the provider's catalogue.
 const fault = {FLT_ID:"F01220C_00002",LTENAME:"試験断層",LON:"135.5",LAT:"34.5",DEP:"2",LEN:"40",WID:"18",STR:"20",DIP:"60",MAG:"-7"};
+const features = JSON.parse(readFileSync(new URL("../public/data/jma-active-faults.geojson", import.meta.url), "utf8")).features;
+const featureIds = new Set(features.map(feature => feature.properties.id));
+assert.equal(JSHIS_ACTIVE_FAULT_MODELS.length, 360);
+assert.ok(JSHIS_ACTIVE_FAULT_MODELS.every(model => /^F[0-9A-Z]{6}$/u.test(model.id) && model.name));
+for (const [featureId, ids] of Object.entries({...index.mapCases, ...index.referenceCases})) {
+  assert.ok(featureIds.has(featureId), `Unknown JMA feature ${featureId}`);
+  assert.ok(ids.length > 0 && new Set(ids).size === ids.length);
+  assert.ok(ids.every(id => Object.hasOwn(index.models, id)), `Unknown model for ${featureId}`);
+  assert.ok(!(Object.hasOwn(index.mapCases, featureId) && Object.hasOwn(index.referenceCases, featureId)));
+}
+const modelIds = id => getJmaFaultModelSelection(id)?.models.map(model => model.id);
+assert.deepEqual(modelIds("0310101"), ["F014721"], "Fukaya retains its existing mapping");
+assert.deepEqual(modelIds("4430102"), ["F007501"], "southern Kyoto–Nara uses the Nara Basin model");
+assert.equal(getJmaFaultModelSelection("4430101"), null, "the northern section must not use the Nara model");
+assert.deepEqual(modelIds("0300101"), ["F014121"], "Sekiya resolves its alternate name");
+assert.deepEqual(modelIds("0900102"), ["F018201"], "the 2024 index includes central Kikugawa");
+assert.deepEqual(modelIds("0810102"), ["FM20102", "FH20102"], "single-section MTL models differ by dip");
+assert.deepEqual(modelIds("3160101"), ["F017001", "F017101"], "both Shinji cases are available");
+assert.equal(getJmaFaultModelSelection("4330101").reference, true, "the older Arima–Takatsuki extent requires an explicit choice");
 const preset=buildActiveFaultPreset(fault);
 assert.equal(preset.magnitudeValue,7);
 assert.equal(preset.depthKm,10);
@@ -42,21 +64,4 @@ assert.equal(vertical.frame(0).fault.features[0].geometry.type,"LineString","ver
 const tile=(properties)=>fromGeojsonVt({major_fault:{features:properties.map(tags=>({type:3,geometry:[[[0,0],[10,0],[10,10],[0,0]]],tags}))}});
 const bytes=tile([fault,fault,{...fault,FLT_ID:"F000001_00001",LTENAME:"北の試験断層",LAT:43},{...fault,DEP:""}]);
 assert.equal(readActiveFaultTile(bytes).length,3);
-let requests=0;
-const fetcher=async url=>{requests++;assert.match(url,/^https:\/\/www\.j-shis\.bosai\.go\.jp\/map\/xyz\/major_fault\/Y2022\/MAX\/4\/1[34]\/[56]\.mvt\?lang=ja$/);return new Response(bytes);};
-const catalog=await loadActiveFaultCatalog({fetcher});
-assert.equal(requests,4);assert.equal(catalog.length,2,"one tile feature per FLT_ID, regardless of tile clipping or duplicates");
-assert.equal(catalog[0].LTENAME,"北の試験断層");
-const overview = await loadActiveFaultOverview({ fetcher });
-assert.equal(requests, 8);
-assert.equal(overview.type, "FeatureCollection");
-assert.equal(overview.features.length, 16, "Keep the official geometry from all four coverage tiles");
-assert.equal(overview.features[0].properties.FLT_ID, fault.FLT_ID);
-assert.equal(overview.features[0].geometry.type, "Polygon");
-await assert.rejects(loadActiveFaultCatalog({fetcher:async()=>new Response("unavailable",{status:503})}),/503/);
-await assert.rejects(loadActiveFaultCatalog({fetcher:async()=>new Response(new Uint8Array(2*1024*1024+1))}),/too large/);
-await assert.rejects(loadActiveFaultCatalog({fetcher:async()=>new Response(tile([]))}),/No usable/);
-const aborted=new AbortController();aborted.abort();
-await assert.rejects(loadActiveFaultCatalog({signal:aborted.signal,fetcher}));
-assert.equal((await loadActiveFaultCatalog({fetcher})).length,2,"a failed request must not poison later retries");
-console.log("Active-fault simulation: official attributes, Mw/Mj, dip direction, finite source, crustal intensity/EEW, bounded tile loading, deduplication and retry passed.");
+console.log("Active-fault simulation: nationwide feature-to-model index, case variants, Mw/Mj, dip direction, finite source, crustal intensity/EEW and archive tile parsing passed.");

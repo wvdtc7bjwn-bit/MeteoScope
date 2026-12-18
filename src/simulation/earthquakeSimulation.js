@@ -21,6 +21,7 @@ import {createPublicScenarioLookup, validatePublicScenarioData} from "./scenario
 export {validatePublicScenarioData, scenarioMatchesOptions} from "./scenarioIntensity.js";
 export {buildActiveFaultPreset} from "./activeFault.js";
 export {activeFaultCaseId,groupActiveFaultModels} from "./activeFault.js";
+export { getJmaFaultModelSelection, getJshisFaultModelSelection, JSHIS_ACTIVE_FAULT_MODELS } from "./jshisActiveFaultIndex.js";
 import { findSimulationEpicenterName, createSimulationRegionLookup } from "./epicenterRegion.js";
 export { loadSimulationGroundModel } from "./groundModel.js";
 export { loadSimulationDetectionStations } from "./detectionStations.js";
