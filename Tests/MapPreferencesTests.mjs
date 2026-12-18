@@ -44,8 +44,8 @@ try {
     assert.equal(preferences.loadEarthquakeLayerVisibility(layer), false);
   }
   assert.equal(preferences.loadOptionalLayerVisibility("community"), false);
-  assert.equal(preferences.loadActiveFaultSourcePreference(), "gsj");
-  for (const source of ["jshis", "gsj"]) {
+  assert.equal(preferences.loadActiveFaultSourcePreference(), "jshis");
+  for (const source of ["jshis", "jma", "gsj"]) {
     preferences.saveActiveFaultSourcePreference(source);
     assert.equal(preferences.loadActiveFaultSourcePreference(), source);
   }
@@ -65,7 +65,7 @@ try {
   Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get() { throw Error("denied"); } });
   assert.deepEqual(preferences.loadTerrainLayerSettings(), { visible: false, opacity: 0.48, colorMode: "color", coverage: "auto" });
   assert.equal(preferences.loadEarthquakeLayerVisibility("activeFault"), true);
-  assert.equal(preferences.loadActiveFaultSourcePreference(), "gsj");
+  assert.equal(preferences.loadActiveFaultSourcePreference(), "jshis");
   assert.equal(preferences.loadOptionalLayerVisibility("community"), false);
   assert.equal(preferences.loadEarthquakeDistributionRecentXmlVisibility(), true);
   assert.equal(preferences.loadAmedasPrecipitationPeriod(), defaultPeriod);

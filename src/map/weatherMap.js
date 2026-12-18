@@ -324,13 +324,14 @@ const JSHIS_MAJOR_FAULT_SOURCE_ID = "jshis-major-faults";
 const JSHIS_MAJOR_FAULT_FILL_LAYER_ID = "jshis-major-fault-fill";
 const JSHIS_MAJOR_FAULT_LINE_LAYER_ID = "jshis-major-fault-line";
 const JSHIS_FAULT_OVERVIEW_ID = "jshis-major-fault-overview";
+const JMA_ACTIVE_FAULT_LAYER_ID = "jma-active-faults";
 const GSJ_ACTIVE_FAULT_SOURCE_ID = "gsj-active-faults";
 const GSJ_ACTIVE_FAULT_LINE_LAYER_ID = "gsj-active-fault-line";
 const ACTIVE_FAULT_LAYERS = [
   JSHIS_MAJOR_FAULT_FILL_LAYER_ID,
   JSHIS_MAJOR_FAULT_LINE_LAYER_ID,
   JSHIS_FAULT_OVERVIEW_ID,
-  GSJ_ACTIVE_FAULT_LINE_LAYER_ID
+  GSJ_ACTIVE_FAULT_LINE_LAYER_ID, JMA_ACTIVE_FAULT_LAYER_ID
 ];
 const JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS = [
   JSHIS_MAJOR_FAULT_FILL_LAYER_ID, JSHIS_MAJOR_FAULT_LINE_LAYER_ID, JSHIS_FAULT_OVERVIEW_ID
@@ -962,7 +963,7 @@ export function createWeatherMap(elementId, options = {}) {
   }
 
   function setActiveFaultDataSource(source) {
-    const nextSource = source === "gsj" ? "gsj" : "jshis";
+    const nextSource = ["gsj", "jma"].includes(source) ? source : "jshis";
     if (activeFaultDataSource === nextSource) {
       syncActiveFaultVisibility();
       return;
@@ -1009,9 +1010,9 @@ export function createWeatherMap(elementId, options = {}) {
     if (shouldShow && map.getSource(SAMPLE_SOURCE_ID)) ensureActiveFaultLayers();
     ACTIVE_FAULT_LAYERS.forEach((layerId) => {
       if (!map.getLayer(layerId)) return;
-      const matchesSource = activeFaultDataSource === "gsj"
-        ? layerId === GSJ_ACTIVE_FAULT_LINE_LAYER_ID
-        : layerId !== GSJ_ACTIVE_FAULT_LINE_LAYER_ID;
+      const matchesSource = activeFaultDataSource === "gsj" ? layerId === GSJ_ACTIVE_FAULT_LINE_LAYER_ID
+        : activeFaultDataSource === "jma" ? layerId === JMA_ACTIVE_FAULT_LAYER_ID
+        : JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS.includes(layerId);
       map.setLayoutProperty(layerId, "visibility", shouldShow && matchesSource ? "visible" : "none");
     });
     if (shouldShow && map.getSource(SAMPLE_SOURCE_ID)) loadJshisFaultOverviewIfNeeded();
@@ -1021,6 +1022,21 @@ export function createWeatherMap(elementId, options = {}) {
     if (!map) return;
     ensureJshisActiveFaultLayers();
     ensureGsjActiveFaultLayers();
+    if (activeFaultDataSource === "jma") ensureJmaActiveFaultLayer();
+  }
+
+  function ensureJmaActiveFaultLayer() {
+    if (map.getLayer(JMA_ACTIVE_FAULT_LAYER_ID)) return;
+    const colors = MAP_THEME_COLORS[activeTheme] ?? MAP_THEME_COLORS.dark;
+    const before = map.getLayer("sample-circle") ? "sample-circle" : undefined;
+    map.addSource(JMA_ACTIVE_FAULT_LAYER_ID, { type: "geojson", data: MAP_DATA_ENDPOINTS.jmaActiveFaults });
+    map.addLayer({
+      id: JMA_ACTIVE_FAULT_LAYER_ID, type: "line", source: JMA_ACTIVE_FAULT_LAYER_ID,
+      layout: { visibility: "visible", "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": colors.activeFault,
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 0, 0.68, 4, 0.76, 8, 0.9, 12, 0.98],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 0, 0.8, 4, 1.2, 8, 2.1, 12, 3.4] }
+    }, before);
   }
 
   function ensureJshisActiveFaultLayers() {
@@ -3095,9 +3111,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         hideMapInfo("active-fault");
         return;
       }
-      const interactiveLayers = activeFaultDataSource === "gsj"
-        ? GSJ_ACTIVE_FAULT_INTERACTIVE_LAYERS
-        : JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS;
+      const interactiveLayers = activeFaultDataSource === "gsj" ? GSJ_ACTIVE_FAULT_INTERACTIVE_LAYERS
+        : activeFaultDataSource === "jma" ? [JMA_ACTIVE_FAULT_LAYER_ID] : JSHIS_MAJOR_FAULT_INTERACTIVE_LAYERS;
       const layers = interactiveLayers.filter((layerId) => map.getLayer(layerId));
       const feature = layers.length > 0
         ? map.queryRenderedFeatures(event.point, { layers })[0]
@@ -3108,7 +3123,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       }
       const popup = activeFaultDataSource === "gsj"
         ? buildGsjActiveFaultPopup(feature.properties)
-        : buildJshisMajorFaultPopup(feature.properties);
+        : activeFaultDataSource === "jma" ? buildJmaActiveFaultPopup(feature.properties) : buildJshisMajorFaultPopup(feature.properties);
       showMapInfo("active-fault", event.lngLat, popup);
     });
 
@@ -3863,6 +3878,15 @@ function communityHazardLabel(value) {
   return ({ "flooded-road": "道路冠水", "strong-wind": "強風", "poor-visibility": "視界不良", thunder: "雷", slippery: "路面凍結・滑りやすい" })[value] || "";
 }
 
+function buildJmaActiveFaultPopup(properties = {}) {
+  const facts = [["区間", properties.name1], ["想定規模", properties.size], ["評価ランク", properties.rank]]
+    .filter(([, value]) => value && value !== "-");
+  return buildEarthquakeMapCard({
+    title: properties.name || "主要活断層帯", facts,
+    note: "気象庁「震央分布」（地震本部の長期評価）をMeteoScopeが加工"
+  });
+}
+
 function buildJshisMajorFaultPopup(properties = {}) {
   return buildEarthquakeMapCard({
     title: properties.LTENAME || "主要活断層帯",
@@ -4253,6 +4277,7 @@ function applyMapTheme(map, theme) {
     [JSHIS_MAJOR_FAULT_LINE_LAYER_ID, "line-color", colors.activeFault],
     [JSHIS_FAULT_OVERVIEW_ID, "line-color", colors.activeFault],
     [GSJ_ACTIVE_FAULT_LINE_LAYER_ID, "line-color", colors.activeFault],
+    [JMA_ACTIVE_FAULT_LAYER_ID, "line-color", colors.activeFault],
     [PLATE_BOUNDARY_LAYER_IDS.convergent, "line-color", colors.plateConvergent],
     [PLATE_BOUNDARY_LAYER_IDS.transform, "line-color", colors.plateTransform],
     [PLATE_BOUNDARY_LAYER_IDS.other, "line-color", colors.plateOther],

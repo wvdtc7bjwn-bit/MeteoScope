@@ -2112,7 +2112,9 @@ if (tabId === "warnings" && warningView === "early") {
       ...(!isTsunamiView && earthquakeMapView !== "world" && data?.selectedEarthquake?.estimatedIntensity && data?.estimatedIntensityVisible !== false
         ? [["推計震度分布（250mメッシュ）", "legend-estimated-intensity"]]
         : []),
-      ...(data?.activeFaultVisible !== false ? [["主要活断層帯", "legend-active-fault"]] : []),
+        ...(data?.activeFaultVisible !== false ? [[data?.activeFaultSource === "jma"
+          ? "活断層（気象庁・MeteoScope加工）"
+          : data?.activeFaultSource === "gsj" ? "活断層（産総研・MeteoScope加工）" : "主要活断層帯（J-SHIS）", "legend-active-fault"]] : []),
       ...(data?.plateBoundaryVisible !== false ? [
         ["収束境界", "legend-plate-convergent"],
         ["横ずれ境界", "legend-plate-transform"],

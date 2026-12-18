@@ -123,11 +123,12 @@ export function saveEarthquakeLayerVisibility(layerId, visible) {
 
 export function loadActiveFaultSourcePreference() {
   try {
-    if (localStorage.getItem(ACTIVE_FAULT_SOURCE_PREFERENCE_STORAGE_KEY) === "jshis") return "jshis";
+    const source = localStorage.getItem(ACTIVE_FAULT_SOURCE_PREFERENCE_STORAGE_KEY);
+    if (["jshis", "jma", "gsj"].includes(source)) return source;
   } catch {
     // Keep the default when storage is unavailable.
   }
-  return "gsj";
+  return "jshis";
 }
 
 export function saveActiveFaultSourcePreference(source) {
