@@ -18,11 +18,16 @@ const [html, app, weatherMap, main, serviceWorker, headers, manifestSource] = aw
 
 const manifest = JSON.parse(manifestSource);
 
-assert.equal(isConstrainedStartupDevice({ deviceMemory: 4, hardwareConcurrency: 4 }), true, "4GB端末を起動時の低負荷モード対象にする");
-assert.equal(isConstrainedStartupDevice({ deviceMemory: 8, hardwareConcurrency: 8 }), false, "余力のある端末では現在の起動動作を維持する");
-assert.equal(isConstrainedStartupDevice({ hardwareConcurrency: 2 }), true, "低コア数端末を対象にする");
-assert.equal(isConstrainedStartupDevice({ connection: { saveData: true } }), true, "通信節約設定を尊重する");
-assert.equal(isConstrainedStartupDevice({}), false, "性能情報が取得できない場合は既存動作を維持する");
+assert.equal(isConstrainedStartupDevice({ deviceMemory: 4, hardwareConcurrency: 4 }), true,
+  "4GB端末を起動時の低負荷モード対象にする");
+assert.equal(isConstrainedStartupDevice({ deviceMemory: 8, hardwareConcurrency: 8 }), false,
+  "余力のある端末では現在の起動動作を維持する");
+assert.equal(isConstrainedStartupDevice({ hardwareConcurrency: 2 }), true,
+  "低コア数端末を対象にする");
+assert.equal(isConstrainedStartupDevice({ connection: { saveData: true } }), true,
+  "通信節約設定を尊重する");
+assert.equal(isConstrainedStartupDevice({}), false,
+  "性能情報が取得できない場合は既存動作を維持する");
 
 assert.match(html, /<html lang="ja" class="app-initializing">/);
 assert.match(html, /html\.app-initializing #app\s*{\s*visibility: hidden;/);

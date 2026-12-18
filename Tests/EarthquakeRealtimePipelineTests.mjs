@@ -165,7 +165,7 @@ assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment), /level-un
 assert.match(ctx.buildEarthquakeMobileContextMarkup(noTsunamiComment, null, "unavailable"), /level-unavailable">津波情報を確認できません</u);
 assert.match(ctx.buildEarthquakeMobileContextMarkup(incomplete, null, "unavailable"), /level-unknown">津波調査中</u);
 assert.match(ctx.buildEarthquakeMobileContextMarkup({ ...incomplete, tsunamiComment: "津波の心配はありません" }), /level-none">津波の心配なし</u);
-assert.match(ctx.buildEarthquakeMobileContextMarkup({ ...incomplete, tsunamiComment: "津波警報等発表中" }), /level-warning">津波警報等発表中</u);
+assert.match(ctx.buildEarthquakeMobileContextMarkup({ ...incomplete, tsunamiComment: "津波警報等発表中" }), /is-summary-badge level-warning">津波警報</u);
 const renderDetailBadge = earthquake => ctx.renderExpandedEarthquakeSummary({
   earthquake, intensityColor: "#4b5563", intensityTextClass: "is-bright-text",
   magnitude: "M7.5", depthText: "調査中", displayTime: "2026/11/13 10:52頃",

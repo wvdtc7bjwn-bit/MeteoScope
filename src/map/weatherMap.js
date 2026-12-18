@@ -24,6 +24,7 @@ import { createSimulationWaveCanvas } from "./simulationWaveCanvas.js";
 import { formatWorldEarthquakeDepth, getNextWorldEarthquakeColorChange, getWorldEarthquakePlace, isRecentWorldEarthquake, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
 import { syncTsunamiInundationLayer } from "./tsunamiInundationLayer.js";
 import { EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID } from "./earthquakeMarkerIds.js";
+export const TSUNAMI_DEFAULT_PITCH = 30;
 import { exposedWavefrontArcs } from "../simulation/wavefrontGeometry.js";
 import {
   formatTyphoonForecastCenter,
@@ -174,6 +175,7 @@ const HYPOCENTER_CROSS_PAINT = {
 };
 let jma2001WaveDistanceCalculator = null;
 let jma2001WaveDistanceLoadPromise = null;
+const TSUNAMI_MISSING_LAYER_ID = "sample-tsunami-missing";
 const TSUNAMI_POINT_LAYER_ID = "sample-tsunami-point";
 const TIDE_STATION_HIT_LAYER_ID = "sample-tide-station-hit";
 const WORLD_EARTHQUAKE_SELECTION_LAYER_ID = "sample-world-earthquake-selection";
@@ -558,6 +560,8 @@ export function createWeatherMap(elementId, options = {}) {
   let hypocenterAreaOverlay = null;
   let hypocenterAreaCleanup = null;
   let hypocenter3DEnabled = false;
+  let previousTsunamiPitch = null;
+  let tsunamiTiltApplied = null;
   let previousHypocenterCamera = null;
   let plateDepth3DLayerAvailable = false;
   let plateDepthSurface3DLayerAvailable = false;
@@ -688,6 +692,7 @@ export function createWeatherMap(elementId, options = {}) {
     });
   }
 
+    if (mode !== "earthquake") updateTsunamiCameraPitch(false);
   function setMode(mode) {
     if (mode !== activeMode) viewportFocus.clear();
     earthquakeFaultsSuppressedForTabTransition = mode !== "earthquake";
@@ -1398,7 +1403,14 @@ export function createWeatherMap(elementId, options = {}) {
       }
       sampleDataMode = mode;
     }
+    const tsunamiCameraActive = mode === "earthquake" && earthquakeMapView === "tsunami"
+      && data?.earthquakeContentMode !== "volcano";
+    const returningHypocenterCamera = tsunamiCameraActive && hypocenter3DEnabled
+      ? previousHypocenterCamera : null;
+    if (!tsunamiCameraActive) updateTsunamiCameraPitch(false, null,
+      mode === "earthquake" && earthquakeMapView === "distribution" && data?.distribution3DEnabled === true);
     syncSampleVisibility();
+    if (tsunamiCameraActive) updateTsunamiCameraPitch(true, returningHypocenterCamera);
     updateHypocenter3D(mode, data);
     const typhoonCollection = updateTyphoonLayers(mode, data);
     updateWarningAreaLookup(mode, data);
@@ -1488,7 +1500,10 @@ export function createWeatherMap(elementId, options = {}) {
     const initialFocus = options.prefetchBasemap && showJapanOverview && !satelliteGlobePreviousView;
     const baseMapTiles = initialFocus ? registerBaseMapProtocol(maplibregl) : null;
     options = { ...options, focusCoordinates: [coordinates] };
-    if (options.followViewport) viewportFocus.remember([coordinates], options);
+    if (options.followViewport) {
+      const { pitch, ...focusOptions } = options;
+      viewportFocus.remember([coordinates], focusOptions);
+    }
     else viewportFocus.clear();
     const minZoom = Number.isFinite(options.minZoom) ? options.minZoom : 8.2;
     const zoom = Number.isFinite(options.zoom) ? options.zoom : Math.max(map.getZoom(), minZoom);
@@ -1499,6 +1514,7 @@ export function createWeatherMap(elementId, options = {}) {
       showJapanOverview = false;
       map.flyTo({
         center: coordinates,
+        ...(Number.isFinite(options.pitch) ? { pitch: options.pitch } : {}),
         zoom: targetZoom,
         duration: travelTime,
         ...(initialFocus ? { easing } : {}),
@@ -1713,13 +1729,17 @@ export function createWeatherMap(elementId, options = {}) {
     }
 
     options = { ...options, focusCoordinates: validCoordinates };
-    if (options.followViewport) viewportFocus.remember(validCoordinates, options);
+    if (options.followViewport) {
+      const { pitch, ...focusOptions } = options;
+      viewportFocus.remember(validCoordinates, focusOptions);
+    }
     else viewportFocus.clear();
     const bounds = validCoordinates.slice(1).reduce(
       (nextBounds, point) => nextBounds.extend(point),
       new maplibregl.LngLatBounds(validCoordinates[0], validCoordinates[0])
     );
     map.fitBounds(bounds, {
+      ...(Number.isFinite(options.pitch) ? { pitch: options.pitch } : {}),
       padding: getFocusPadding(options),
       maxZoom: Number.isFinite(options.maxZoom) ? options.maxZoom : 7.2,
       duration: cameraDuration(customization.controls.cameraSpeed, Number.isFinite(options.duration) ? options.duration : 850, window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches),
@@ -2064,18 +2084,27 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       source: SAMPLE_SOURCE_ID,
       filter: ["all",
         ["==", ["geometry-type"], "Point"],
-        ["==", ["get", "tsunamiObservationPending"], true]
+        ["==", ["get", "tsunamiObservationPending"], true],
+        ["!=", ["get", "tsunamiObservationMissing"], true]
       ],
-      layout: {
-        "circle-sort-key": ["coalesce", ["get", "sortKey"], 0]
-      },
+      layout: { "circle-sort-key": ["coalesce", ["get", "sortKey"], 0] },
       paint: {
         "circle-color": ["get", "color"],
         "circle-opacity": ["coalesce", ["get", "opacity"], 0.92],
         "circle-radius": buildTsunamiPendingPointSizeExpression(SAMPLE_CIRCLE_BASE_RADIUS),
         "circle-stroke-color": "#050505",
-        "circle-stroke-width": buildTsunamiPendingPointSizeExpression(["coalesce", ["get", "strokeWidth"], 2])
+        "circle-stroke-width": buildTsunamiPendingPointSizeExpression(["coalesce", ["get", "strokeWidth"], 2]),
+        "circle-pitch-alignment": "map",
+        "circle-pitch-scale": "map"
       }
+    });
+    map.addLayer({
+      id: TSUNAMI_MISSING_LAYER_ID,
+      type: "symbol",
+      source: SAMPLE_SOURCE_ID,
+      filter: ["==", ["get", "tsunamiObservationMissing"], true],
+      layout: { "text-field": "×", "text-size": 20, "text-pitch-alignment": "map", "text-rotation-alignment": "map", "text-allow-overlap": true, "text-ignore-placement": true },
+      paint: { "text-color": "#b5bdc7", "text-halo-color": "#111827", "text-halo-width": 1 }
     });
 
     amedasBarLayer.setup(map, SAMPLE_SOURCE_ID);
@@ -2674,6 +2703,31 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     updateHypocenter3DPresentation(enabled);
     syncPlateDepthContourVisibility();
   }
+  function updateTsunamiCameraPitch(enabled, previousCamera = null, immediate = false) {
+    if (!map) return;
+    if (enabled) {
+      const tiltEnabled = customization.controls.tsunamiTilt;
+      if (previousTsunamiPitch !== null && tsunamiTiltApplied === tiltEnabled) return;
+      if (previousTsunamiPitch === null) previousTsunamiPitch = previousCamera?.pitch ?? map.getPitch();
+      tsunamiTiltApplied = tiltEnabled;
+      map.easeTo({
+        pitch: tiltEnabled ? TSUNAMI_DEFAULT_PITCH : 0,
+        ...(previousCamera ? { bearing: previousCamera.bearing } : {}),
+        duration: cameraDuration(customization.controls.cameraSpeed, 650,
+          window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+      });
+    } else if (previousTsunamiPitch !== null) {
+      const pitch = previousTsunamiPitch;
+      previousTsunamiPitch = null;
+      tsunamiTiltApplied = null;
+      map.easeTo({
+        pitch,
+        duration: immediate ? 0 : cameraDuration(customization.controls.cameraSpeed, 500,
+          window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)
+      });
+    }
+  }
+
 
   function updateHypocenter3DPresentation(enabled) {
     if (!map || hypocenter3DEnabled === enabled) return;
@@ -3447,13 +3501,15 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     });
   }
 
+    const areaName = properties.areaName ?? "EEW予報区";
+    const intensity = properties.intensityRange ?? properties.intensity ?? "不明";
   function buildEewForecastAreaPopup(properties = {}) {
     const note = properties.isSimulation
       ? "シミュレーション（実際の発表ではありません）"
       : "緊急地震速報（予報・警報）の予測値";
     return buildEarthquakeMapCard({
-      title: properties.areaName ?? "EEW予報区",
-      facts: [["予想震度", properties.intensityRange ?? properties.intensity ?? "不明"]],
+      title: areaName,
+      facts: [["予想震度", intensity]],
       note
     });
   }
@@ -3585,6 +3641,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
   }
 
   function setCustomization(value) {
+    if (previousTsunamiPitch !== null) updateTsunamiCameraPitch(true);
     customization = normalizeCustomization(value);
     if (!customization.controls.earthquakeFocus) viewportFocus.clear();
     if (map?.getSource(SAMPLE_SOURCE_ID)) syncSampleVisibility();

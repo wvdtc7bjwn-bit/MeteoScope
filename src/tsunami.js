@@ -1,6 +1,7 @@
 import { parseJstDateTime } from "./utils/jstDateTime.js";
 
 export const TSUNAMI_OBSERVATION_COLOR = "#50c7ef";
+export const TSUNAMI_OBSERVING_COLOR = "#ff2b12";
 export const MAX_TSUNAMI_OBSERVATION_BAR_HEIGHT = 80;
 const TSUNAMI_OBSERVATION_PIXELS_PER_METRE = 160;
 const WEAK_TSUNAMI_OBSERVATION_BAR_HEIGHT = 10;
@@ -51,12 +52,57 @@ export function formatTsunamiHeight(value) {
   return height.replace(/[０-９．ｍ]/gu, (character) => character.normalize("NFKC"));
 }
 
+// VTSE41 forecast heights use JMA's published categories. Observation values
+// have a separate formatter and may legitimately include a lower bound.
+export function getTsunamiForecastHeight(area) {
+  const raw = String(area?.height || area?.maxWaveData?.text || "").trim();
+  const condition = String(area?.heightCondition || area?.maxWaveData?.heightCondition || area?.maxWaveData?.condition || "").trim();
+  const qualifier = condition.normalize("NFKC");
+  let value = (raw || (["巨大", "高い"].includes(condition) ? condition : "")).normalize("NFKC").replace(/\s+/gu, "");
+  if (!value) return "";
+  if (["以上", "≧", "≥"].includes(qualifier)) return "高さ未確認";
+  if (["超", "未満"].includes(qualifier) && !value.endsWith(qualifier)) value += qualifier;
+  return /^(?:1m|3m|5m|10m|10m超|0\.2m未満|巨大|高い|若干の海面変動)$/u.test(value)
+    ? value : "高さ未確認";
+}
+
+// A missing first wave does not imply that the maximum wave is missing.
+export function getTsunamiObservedFirstWaveDetail(observation) {
+  const condition = String(observation?.arrivalCondition ?? "").trim();
+  const normalized = condition.normalize("NFKC").replace(/^(?:第1波|第一波)\s*/u, "");
+  if (["識別不能", "観測不能", "欠測"].includes(normalized)) return normalized;
+  const time = String(observation?.arrivalTime ?? "").trim();
+  if (time) return [time, observation?.firstWavePolarity].filter(Boolean).join(" · ");
+  return condition;
+}
+
+export function formatTsunamiObservedFirstWaveLabel(observation) {
+  const detail = getTsunamiObservedFirstWaveDetail(observation);
+  if (!detail) return "";
+  if (detail === "識別不能") return "第1波識別不能";
+  return detail === "観測不能" ? "第一波観測不能" : `第1波 ${detail}`;
+}
+
+export function formatTsunamiObservationHeight(observation) {
+  const height = formatTsunamiHeight(observation?.maxHeight).normalize("NFKC");
+  const condition = String(observation?.maxHeightCondition ?? "").trim();
+  const lowerBound = height.match(/^(?:[≥≧]\s*)?(\d+(?:\.\d+)?)\s*m\s*以上$/u)
+    || (/^(?:以上|≥|≧)$/u.test(condition)
+      ? height.match(/^(?:[≥≧]\s*)?(\d+(?:\.\d+)?)\s*m$/u) : null);
+  const base = lowerBound ? `≥${lowerBound[1]}m`
+    : height === "高さ未発表" ? condition || height
+      : condition && condition !== "重要" ? `${height} ${condition}` : height;
+  return observation?.maxHeightTrend === "上昇中" && base !== "観測中" && base !== "高さ未発表"
+    ? `${base} 上昇中` : base;
+}
+
 export function getTsunamiObservationMarkerStyle(value) {
   const height = formatTsunamiHeight(value);
+  if (height === "観測中") return { barHeight: 0, color: TSUNAMI_OBSERVING_COLOR };
   if (height === "微弱") {
     return { barHeight: WEAK_TSUNAMI_OBSERVATION_BAR_HEIGHT, color: TSUNAMI_OBSERVATION_COLOR };
   }
-  const metres = Number(height.match(/^(\d+(?:\.\d+)?)\s*(?:m|メートル)?\s*(?:以上)?$/u)?.[1]);
+  const metres = Number(height.match(/^(\d+(?:\.\d+)?)\s*(?:m|メートル)?\s*(?:以上|超)?$/u)?.[1]);
   if (!Number.isFinite(metres) || metres <= 0) return { barHeight: 0, color: TSUNAMI_OBSERVATION_COLOR };
   const level = metres > 3 ? "major-warning"
     : metres > 1 ? "warning"

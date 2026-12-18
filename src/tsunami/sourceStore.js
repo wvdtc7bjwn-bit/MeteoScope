@@ -9,10 +9,16 @@ export const tsunamiDisplayTime = value => {
 };
 const text = value => typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
 const waveHeight = wave => text(wave?.text) || (wave?.height != null && Number.isFinite(Number(wave.height)) && Number(wave.height) >= 0 ? `${Number(wave.height)}m` : "");
+const waveData = wave => ({
+  reportedValueMeters: wave?.height != null && Number.isFinite(Number(wave.height)) && Number(wave.height) >= 0 ? Number(wave.height) : null,
+  text: text(wave?.text), condition: text(wave?.condition), heightCondition: text(wave?.heightCondition)
+});
 const eventIds = value => (Array.isArray(value) ? value : [value]).map(text).filter(Boolean);
 const levels = {MajorWarning:"major-warning",Warning:"warning",Watch:"advisory"};
-const wolfxLevels = { major_warning: "major-warning", warning: "warning", advisory: "advisory", forecast: "forecast" };
+const wolfxLevels = { major_warning: "major-warning", warning: "warning", advisory: "advisory", forecast: "forecast", cleared: "none", none: "none" };
 const activeWolfxStatus = status => status === "active" || status === "forecast_only";
+// Display the official cancellation briefly; this never expires an active warning.
+const CANCELLATION_NOTICE_MS = 30 * 60 * 1000;
 export function isWolfxTsunamiPayload(payload) {
   return Array.isArray(payload?.observations)&&typeof payload.trusted==="boolean"
     && ["uninitialized","unknown","active","forecast_only","cleared","expired","none_reported"].includes(payload.status);
@@ -47,16 +53,31 @@ export function normalizeWolfxObservations(payload,{now=Date.now()}={}) {
   return payload.observations.flatMap(report=>{
     if(!report||!["VTSE51","VTSE52"].includes(report.product)||!tsunamiTime(report.time)||!["issued","corrected","cancelled"].includes(report.status))return [];
     const offshore=report.product==="VTSE52";
-    const observations=(Array.isArray(report.observed)?report.observed:[]).flatMap(area=>
-      (Array.isArray(area?.stations)?area.stations:[]).filter(station=>station&&(station.code||station.name)).map(station=>({
+    const normalizeArea = area =>
+      (Array.isArray(area?.stations)?area.stations:offshore?[area]:[]).filter(station=>station&&(station.code||station.name)).map(station=>({
         id:text(station.code)||`${text(area.code)}:${text(station.name)}`,stationCode:text(station.code),stationName:text(station.name)||text(station.code),
-        areaCode:text(area.code),areaName:text(area.name),offshore,
-        arrivalTime:tsunamiDisplayTime(station.firstWave?.time),arrivalCondition:text(station.firstWave?.text),
-        maxHeightTime:tsunamiDisplayTime(station.maxWave?.time),maxHeight:waveHeight(station.maxWave),maxHeightCondition:""
-      })));
+        areaCode:offshore?"":text(area.code),areaName:offshore?"":text(area.name),offshore,
+        arrivalTime:tsunamiDisplayTime(station.firstWave?.time),arrivalCondition:text(station.firstWave?.condition||station.firstWave?.text),
+        maxHeightTime:tsunamiDisplayTime(station.maxWave?.time),maxHeight:waveHeight(station.maxWave),
+        maxHeightCondition:text(station.maxWave?.condition)==="重要"?"":text(station.maxWave?.condition),
+        maxHeightTrend:text(station.maxWave?.heightCondition)==="上昇中"?"上昇中":"",
+        firstWaveHeight:waveHeight(station.firstWave),firstWaveData:waveData(station.firstWave),firstWavePolarity:text(station.firstWave?.initial),
+        maxWaveData:waveData(station.maxWave),
+        highTideTime:tsunamiDisplayTime(station.highTide),sensor:text(station.sensor),agency:text(station.agency)
+      }));
+    const observations=(Array.isArray(report.observed)?report.observed:[]).flatMap(area=>normalizeArea(area));
+    const estimated=(Array.isArray(report.estimated)?report.estimated:[]).map(area=>({
+      areaCode:text(area.code),areaName:text(area.name),arrivalTime:tsunamiDisplayTime(area.firstWave?.time),
+      arrivalCondition:text(area.firstWave?.condition||area.firstWave?.text),maxHeightTime:tsunamiDisplayTime(area.maxWave?.time),
+      maxHeight:waveHeight(area.maxWave),maxHeightCondition:text(area.maxWave?.condition),maxWaveData:waveData(area.maxWave),estimated:true
+    }));
     return [{id:text(report.id),source:"wolfx",xmlCode:report.product,reportTimeRaw:tsunamiTime(report.time),issuedAtRaw:tsunamiTime(report.issuedAt),
       eventIds:report.eventIds?eventIds(report.eventIds):contextIds,corrected:report.status==="corrected",cancelled:report.status==="cancelled",
-      observations:offshore?[]:observations,offshoreObservations:offshore?observations:[],validUntil:payload.validUntil}];
+      observations:offshore?[]:observations,offshoreObservations:offshore?observations:[],estimatedAreas:estimated,
+      forecastAreas:(Array.isArray(report.areas)?report.areas:[]).map(area=>({areaCode:text(area.code),areaName:text(area.name),
+        stations:(Array.isArray(area.stations)?area.stations:[]).map(station=>({code:text(station.code),name:text(station.name),
+          highTideTime:tsunamiDisplayTime(station.highTide),arrivalTime:tsunamiDisplayTime(station.firstWave?.time),
+          arrivalCondition:text(station.firstWave?.condition||station.firstWave?.text)}))})),validUntil:payload.validUntil}];
   });
 }
 
@@ -71,8 +92,13 @@ function normalizeWolfxForecast(payload, now) {
     const code = text(area?.code);
     const name = text(area?.name);
     if (!level || (!code && !name)) return [];
-    return [{ code, name, level, grade: getTsunamiLevelLabel(level), height: waveHeight(area.maxWave),
-      arrivalTime: tsunamiDisplayTime(area.firstWave?.time), arrivalCondition: text(area.firstWave?.text), heightCondition: "" }];
+    return [{ code, name, level, grade:getTsunamiLevelLabel(level), gradeCode:text(area.kind),
+      lastGradeCode:text(area.previousKind),height: waveHeight(area.maxWave),maxWaveData:waveData(area.maxWave),
+      arrivalTime: tsunamiDisplayTime(area.firstWave?.time), arrivalCondition: text(area.firstWave?.condition || area.firstWave?.text), heightCondition: "",
+      stations:(Array.isArray(area.stations)?area.stations:[]).map(station=>({
+        code:text(station.code),name:text(station.name),highTideTime:tsunamiDisplayTime(station.highTide),
+        arrivalTime:tsunamiDisplayTime(station.firstWave?.time),arrivalCondition:text(station.firstWave?.condition || station.firstWave?.text)
+      })).filter(station=>station.code||station.name) }];
   });
   const level = getHighestTsunamiLevel(areas);
   const consistent = payload.status === "forecast_only" ? level === "forecast"
@@ -85,6 +111,19 @@ function normalizeWolfxForecast(payload, now) {
     areas: consistent ? areas : [], sourceUrls: ["https://wolfx.jp/docs/open-api/"],
     headline: text(payload.comments?.warning)
   };
+}
+
+function normalizeWolfxClearance(payload, now) {
+  const report = payload.report;
+  const reportTimeRaw = tsunamiTime(report?.time);
+  if (payload.status !== "cleared" || report?.product !== "VTSE41"
+    || !["issued", "corrected"].includes(report.status) || !reportTimeRaw
+    || Date.parse(reportTimeRaw) > now + 120000 || !Array.isArray(payload.areas)
+    || payload.areas.some(area => !["cleared", "none"].includes(area?.level))) return null;
+  return {id:text(report.id),source:"wolfx",xmlCode:"VTSE41",reportTimeRaw,
+    issuedAtRaw:tsunamiTime(report.issuedAt),eventIds:eventIds(report.eventIds),
+    corrected:report.status==="corrected",status:"issued",isCancellation:true,areas:[],
+    title:"津波警報・注意報",headline:"津波警報・注意報を解除",sourceUrls:["https://wolfx.jp/docs/open-api/"]};
 }
 
 // Compare official publication times, never arrival order, observed wave time,
@@ -112,9 +151,13 @@ function matchesForecast(forecast, report) {
 }
 
 export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
-  let alert=null,cycleStart=-Infinity,connection="stopped",xmlStatus="loading",revision=0,wolfxVerifiedUntil=0,wolfxState="";
+  let alert=null,cycleStart=-Infinity,connection="stopped",wolfxConnection="loading",xmlStatus="loading",revision=0,wolfxVerifiedUntil=0,wolfxState="";
   let xmlForecast = null;
   let wolfxForecast = null;
+  let wolfxClearance = null;
+  let wolfxNoneConfirmed = false;
+  let wolfxNoneReportTime = NaN;
+  let rolledOverClearanceTime = NaN;
   let wolfxHasCurrentReport = false;
   const observationReports=new Map();
   function acceptAlert(next) {
@@ -125,19 +168,29 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
   }
   function acceptObservation(report) {
     if(!report||!["VTSE51","VTSE52"].includes(report.xmlCode)||!Number.isFinite(tsunamiTimestamp(report.reportTimeRaw))||tsunamiTimestamp(report.reportTimeRaw)>now()+120000)return false;
-    const key=`${report.xmlCode}:${[...(report.eventIds??[])].sort().join(",")}`;
-    const previous=observationReports.get(key);
-    if(!newer(report,previous)){
-      if(report.source==="wolfx"&&previous?.source==="wolfx"&&report.id===previous.id&&report.reportTimeRaw===previous.reportTimeRaw&&report.cancelled===previous.cancelled&&report.corrected===previous.corrected&&Date.parse(report.validUntil)>Date.parse(previous.validUntil)){
-        const wasStale=Date.parse(previous.validUntil)<=now();
-        previous.validUntil=report.validUntil;revision++;return wasStale;
+    const channels=["observations","offshoreObservations","estimatedAreas","forecastAreas"];
+    let changed=false;
+    for(const channel of channels){
+      if(!report.cancelled && !report[channel]?.length)continue;
+      const key=`${report.xmlCode}:${[...(report.eventIds??[])].sort().join(",")}:${channel}`;
+      const previous=observationReports.get(key);
+      if(!newer(report,previous)){
+        if(report.source==="wolfx"&&previous?.source==="wolfx"&&report.id===previous.id&&report.reportTimeRaw===previous.reportTimeRaw&&report.cancelled===previous.cancelled&&report.corrected===previous.corrected&&Date.parse(report.validUntil)>Date.parse(previous.validUntil)){
+          const wasStale=Date.parse(previous.validUntil)<=now();
+          previous.validUntil=report.validUntil;
+          if(wasStale){revision++;changed=true;}
+        }
+        continue;
       }
-      return false;
+      observationReports.set(key,{...report,channel,
+        observations:channel==="observations"?report.observations:[],
+        offshoreObservations:channel==="offshoreObservations"?report.offshoreObservations:[],
+        estimatedAreas:channel==="estimatedAreas"?report.estimatedAreas:[],
+        forecastAreas:channel==="forecastAreas"?report.forecastAreas:[]});
+      revision++;changed=true;
     }
-    observationReports.set(key,report);
-    revision++;
-    if(observationReports.size>64)observationReports.delete(observationReports.keys().next().value);
-    return true;
+    while(observationReports.size>128)observationReports.delete(observationReports.keys().next().value);
+    return changed;
   }
   return {
     get revision(){return revision;},
@@ -172,7 +225,8 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
     acceptWolfx(payload) {
       const receivedAt = now();
       if (!isWolfxTsunamiPayload(payload)) return false;
-      const report = normalizeWolfxForecast(payload, receivedAt);
+      const clearance = normalizeWolfxClearance(payload, receivedAt);
+      const report = clearance || normalizeWolfxForecast(payload, receivedAt);
       if (report && wolfxForecast && comparePublication(report, wolfxForecast) < 0) return false;
       const reports=normalizeWolfxObservations(payload,{now:receivedAt});
       if(!reports){
@@ -183,8 +237,16 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
         }
         return false;
       }
+      const noneConfirmed = payload.status === "none_reported" && Array.isArray(payload.areas)
+        && payload.areas.every(area => ["none", "cleared"].includes(area?.level));
+      const clearanceChanged = JSON.stringify(wolfxClearance) !== JSON.stringify(clearance)
+        || wolfxNoneConfirmed !== noneConfirmed || !Object.is(wolfxNoneReportTime, tsunamiTimestamp(payload.report?.time));
+      wolfxClearance = clearance;
+      wolfxNoneConfirmed = noneConfirmed;
+      wolfxNoneReportTime = tsunamiTimestamp(payload.report?.time);
+      const acceptedClearance = clearance ? acceptAlert(clearance) : false;
       const forecast = activeWolfxStatus(payload.status) ? report : null;
-      let changed=wolfxVerifiedUntil<=receivedAt||wolfxState!==payload.status||wolfxHasCurrentReport!==Boolean(forecast);
+      let changed=acceptedClearance||clearanceChanged||wolfxVerifiedUntil<=receivedAt||wolfxState!==payload.status||wolfxHasCurrentReport!==Boolean(forecast);
       if (forecast && JSON.stringify(forecast) !== JSON.stringify(wolfxForecast)) {
         wolfxForecast = forecast;
         changed = true;
@@ -200,6 +262,7 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
       for(const report of reports)changed=acceptObservation(report)||changed;return changed;
     },
     setConnection(status){if(connection!==status){connection=status;revision++;}},
+    setWolfxConnection(status){if(wolfxConnection!==status){wolfxConnection=status;revision++;return true;}return false;},
     invalidateTime() {revision++;},
     snapshot() {
       const timestamp = now();
@@ -222,11 +285,24 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
       const useWolfx = awaitingXml && wolfxHasCurrentReport && wolfxForecast.areas.length > 0;
       const showExpiredWolfx = unresolved && wolfxReportExpired && wolfxForecast.areas.length > 0 && !confirmedAlertActive;
       const currentAlert = useWolfx || showExpiredWolfx ? wolfxForecast : confirmed;
+      const cancellationDeadline = currentAlert?.isCancellation
+        ? tsunamiTimestamp(currentAlert.reportTimeRaw) + CANCELLATION_NOTICE_MS : NaN;
+      const clearanceTime = tsunamiTimestamp(wolfxClearance?.reportTimeRaw);
+      const confirmsCurrentClearance = wolfxCurrent && currentAlert?.isCancellation && !unresolved
+        && (wolfxState === "none_reported" && wolfxNoneConfirmed
+          && (!Number.isFinite(wolfxNoneReportTime) || wolfxNoneReportTime >= tsunamiTimestamp(currentAlert.reportTimeRaw)) || wolfxState === "cleared"
+          && clearanceTime >= tsunamiTimestamp(currentAlert.reportTimeRaw));
+      if (confirmsCurrentClearance && cancellationDeadline <= timestamp)
+        rolledOverClearanceTime = tsunamiTimestamp(currentAlert.reportTimeRaw);
+      const previouslyRolledOver = Boolean(currentAlert?.isCancellation
+        && rolledOverClearanceTime === tsunamiTimestamp(currentAlert.reportTimeRaw));
       const deadlines = [
         // Include cached official data while waiting on a newer report.
         confirmedDeadline,
         awaitingXml && wolfxHasCurrentReport ? wolfxReportExpiresAt : NaN,
-        awaitingXml ? wolfxVerifiedUntil : NaN
+        awaitingXml ? wolfxVerifiedUntil : NaN,
+        confirmsCurrentClearance ? cancellationDeadline : NaN,
+        confirmsCurrentClearance ? wolfxVerifiedUntil : NaN
       ].filter(deadline => deadline > timestamp);
       const state = {tsunamiRevision:revision,tsunamiAwaitingXml:awaitingXml,tsunamiNextDeadline:deadlines.length ? Math.min(...deadlines) : null};
       if (awaitingXml && !useWolfx && !confirmedAlertActive && (wolfxHasCurrentReport || alert)) {
@@ -247,9 +323,11 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
       const observationCycleStart = currentAlert?.source === "wolfx" ? tsunamiTimestamp(currentAlert.reportTimeRaw) : cycleStart;
       let originReport = forecast;
       const rows=new Map();
+      const estimatedRows=new Map();
+      const forecastRows=new Map();
       for(const report of observationReports.values()){
         if(report.cancelled)continue;
-        const superseded=[...observationReports.values()].some(other=>other!==report&&other.xmlCode===report.xmlCode&&newer(other,report)
+        const superseded=[...observationReports.values()].some(other=>other!==report&&other.xmlCode===report.xmlCode&&other.channel===report.channel&&newer(other,report)
           && (!(other.eventIds?.length&&report.eventIds?.length)||other.eventIds.some(id=>report.eventIds.includes(id))));
         if(superseded)continue;
         const known = alertEventIds.length && report.eventIds?.length;
@@ -263,29 +341,53 @@ export function createTsunamiSourceStore({now=()=>Date.now()}={}) {
           const previous=rows.get(key);
           if(!previous||newer(report,previous.report))rows.set(key,{row,report});
         }
+        for(const row of report.estimatedAreas??[]){
+          const key=row.areaCode||row.code||row.areaName||row.name;
+          const previous=estimatedRows.get(key);
+          if(key&&(!previous||newer(report,previous.report)))estimatedRows.set(key,{row,report});
+        }
+        for(const row of report.forecastAreas??[]){
+          const key=row.areaCode||row.areaName;
+          const previous=forecastRows.get(key);
+          if(key&&(!previous||newer(report,previous.report)))forecastRows.set(key,{row,report});
+        }
       }
       const observations=[...rows.values()].map(({row,report})=>({...row,reportTimeRaw:report.reportTimeRaw,reportTime:tsunamiDisplayTime(report.reportTimeRaw),source:report.source,
         stale:report.source==="wolfx"&&(!wolfxCurrent||Date.parse(report.validUntil)<=timestamp) || report.source==="xml"&&xmlStatus==="unavailable"}));
-      if(!currentAlert && !observations.length){
+      // An official cancellation is history after the notice period only when
+      // Wolfx still confirms the current state. Observation products stay visible.
+      if (confirmsCurrentClearance && cancellationDeadline <= timestamp) {
+        if (!observations.length && !estimatedRows.size && !forecastRows.size)
+          return {...state,tsunami:null,tsunamiStatus:"not-reported"};
+      }
+      if (previouslyRolledOver && !confirmsCurrentClearance && !observations.length && !estimatedRows.size && !forecastRows.size)
+        return {...state,tsunami:null,tsunamiStatus:"unavailable"};
+      if(!currentAlert && !observations.length && !estimatedRows.size && !forecastRows.size){
         const status=awaitingXml ? "checking"
-          : xmlStatus==="none"||wolfxCurrent&&["cleared","none_reported"].includes(wolfxState)?"not-reported":xmlStatus==="loading"?"loading":"unavailable";
+          : xmlStatus==="none"||wolfxCurrent&&(wolfxState==="none_reported"&&wolfxNoneConfirmed||wolfxState==="cleared"&&wolfxClearance)?"not-reported":xmlStatus==="loading"?"loading":"unavailable";
         return {...state,tsunami:null,tsunamiStatus:status};
       }
       const withdrawn=currentAlert?.status==="withdrawn";
       const areas=withdrawn?[]:(currentAlert?.areas??[]);
       const level=withdrawn||!currentAlert?"unknown":getHighestTsunamiLevel(areas);
+      const cancellationIsHistorical = previouslyRolledOver;
       const expired=showExpiredWolfx;
       const coastal=observations.filter(o=>!o.offshore),offshore=observations.filter(o=>o.offshore);
-      const updateNotice = useWolfx ? "Wolfxの速報を表示しています。気象庁XMLで照合中です。"
+      const updateNotice = previouslyRolledOver && !confirmsCurrentClearance ? "現在の発表状況を確認できません。観測情報は最終受信分です。"
+        : useWolfx ? "Wolfxの速報を表示しています。気象庁XMLで照合中です。"
         : awaitingXml ? "新しい津波情報を気象庁XMLで照合中です。"
+        : wolfxConnection==="error" ? "Wolfxのリアルタイム受信を再接続中です。気象庁XMLの取得は継続しています。"
         : connection!=="connected"&&currentAlert?.source==="p2p"?"リアルタイム受信を確認中です。最後に受信した発表を表示しています。":"";
       return {...state,tsunamiStatus:"available",tsunami:{...currentAlert,id:currentAlert?.id||"observations",eventId:alertEventIds[0]||"",title:currentAlert?.title||"津波観測情報",
         reportTime:tsunamiDisplayTime(currentAlert?.reportTimeRaw),reportTimeRaw:currentAlert?.reportTimeRaw||"",areas:expired?[]:areas,awaitingXml,
         earthquakes: withdrawn || expired || forecast?.status === "withdrawn" ? [] : originReport?.earthquakes ?? [],
-        highestLevel:expired?"unknown":level,expired,isActive:!expired&&["major-warning","warning","advisory"].includes(level),isCancellation:!expired&&Boolean(currentAlert?.isCancellation),
+        highestLevel:expired?"unknown":level,expired,isActive:!expired&&["major-warning","warning","advisory"].includes(level),isCancellation:!expired&&!cancellationIsHistorical&&Boolean(currentAlert?.isCancellation),
         headline:withdrawn?"津波情報が取り消されています。最新の発表を確認してください。":expired?"津波予報の有効期限を過ぎています。解除を意味しません。":currentAlert?.headline||"",
         updateNotice,
-        observations:coastal,offshoreObservations:offshore,mapFeatures:[]}};
+        observations:coastal,offshoreObservations:offshore,
+        estimatedAreas:[...estimatedRows.values()].map(({row,report})=>({...row,reportTime:tsunamiDisplayTime(report.reportTimeRaw)})),
+        forecastAreas:[...forecastRows.values()].map(({row,report})=>({...row,reportTime:tsunamiDisplayTime(report.reportTimeRaw)})),
+        mapFeatures:[]}};
     }
   };
 }
