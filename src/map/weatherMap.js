@@ -24,8 +24,8 @@ import { createSimulationWaveCanvas } from "./simulationWaveCanvas.js";
 import { formatWorldEarthquakeDepth, getNextWorldEarthquakeColorChange, getWorldEarthquakePlace, isRecentWorldEarthquake, WORLD_EARTHQUAKE_MARKER_COLOR, WORLD_EARTHQUAKE_RECENT_COLOR, WORLD_EARTHQUAKE_SELECTED_COLOR } from "../earthquake/worldEarthquakes.js";
 import { syncTsunamiInundationLayer } from "./tsunamiInundationLayer.js";
 import { EARTHQUAKE_STATION_INTENSITY_MARKER_IMAGE_ID } from "./earthquakeMarkerIds.js";
-export const TSUNAMI_DEFAULT_PITCH = 30;
 import { exposedWavefrontArcs } from "../simulation/wavefrontGeometry.js";
+export const TSUNAMI_DEFAULT_PITCH = 30;
 import {
   formatTyphoonForecastCenter,
   buildTyphoonPopup,
@@ -175,8 +175,8 @@ const HYPOCENTER_CROSS_PAINT = {
 };
 let jma2001WaveDistanceCalculator = null;
 let jma2001WaveDistanceLoadPromise = null;
-const TSUNAMI_MISSING_LAYER_ID = "sample-tsunami-missing";
 const TSUNAMI_POINT_LAYER_ID = "sample-tsunami-point";
+const TSUNAMI_MISSING_LAYER_ID = "sample-tsunami-missing";
 const TIDE_STATION_HIT_LAYER_ID = "sample-tide-station-hit";
 const WORLD_EARTHQUAKE_SELECTION_LAYER_ID = "sample-world-earthquake-selection";
 const TSUNAMI_OBSERVATION_LAYERS = [TSUNAMI_POINT_LAYER_ID, TSUNAMI_MISSING_LAYER_ID, TSUNAMI_OBSERVATION_BAR_LAYER_ID];
@@ -396,6 +396,7 @@ const WARNING_FIX_HATCH_LAYER_ID = "jma-warning-fix-emergency-hatch";
 const MUNICIPALITY_LINE_LAYER_ID = "jma-municipality-line";
 const MUNICIPALITY_FIX_LINE_LAYER_ID = "jma-municipality-fix-line";
 const INITIAL_GEOMETRY_LAYER_IDS = [
+  "japan-land-underlay",
   MUNICIPALITY_FILL_LAYER_ID,
   MUNICIPALITY_LINE_LAYER_ID,
   ...(!VECTOR_BASE_MAP_ENABLED ? [MUNICIPALITY_FIX_FILL_LAYER_ID, MUNICIPALITY_FIX_LINE_LAYER_ID] : []),
@@ -560,9 +561,9 @@ export function createWeatherMap(elementId, options = {}) {
   let hypocenterAreaOverlay = null;
   let hypocenterAreaCleanup = null;
   let hypocenter3DEnabled = false;
+  let previousHypocenterCamera = null;
   let previousTsunamiPitch = null;
   let tsunamiTiltApplied = null;
-  let previousHypocenterCamera = null;
   let plateDepth3DLayerAvailable = false;
   let plateDepthSurface3DLayerAvailable = false;
   let plateDepth3DReady = false;
@@ -813,7 +814,7 @@ export function createWeatherMap(elementId, options = {}) {
     });
     // Global mode uses the same raster on both sides of Japan's coast. Keep
     // warning/earthquake fills independent of this neutral basemap surface.
-    for (const id of [MUNICIPALITY_FILL_LAYER_ID, MUNICIPALITY_FIX_FILL_LAYER_ID]) {
+    for (const id of ["japan-land-underlay", MUNICIPALITY_FILL_LAYER_ID, MUNICIPALITY_FIX_FILL_LAYER_ID]) {
       if (map.getLayer(id)) map.setPaintProperty(id, "fill-opacity", terrainLayerVisible && terrainCoverage === "global" ? 0 : 1);
     }
     if (map.getLayer("japan-prefecture-line")) {
@@ -1403,15 +1404,15 @@ export function createWeatherMap(elementId, options = {}) {
       }
       sampleDataMode = mode;
     }
+    syncSampleVisibility();
     const tsunamiCameraActive = mode === "earthquake" && earthquakeMapView === "tsunami"
       && data?.earthquakeContentMode !== "volcano";
     const returningHypocenterCamera = tsunamiCameraActive && hypocenter3DEnabled
       ? previousHypocenterCamera : null;
     if (!tsunamiCameraActive) updateTsunamiCameraPitch(false, null,
       mode === "earthquake" && earthquakeMapView === "distribution" && data?.distribution3DEnabled === true);
-    syncSampleVisibility();
-    if (tsunamiCameraActive) updateTsunamiCameraPitch(true, returningHypocenterCamera);
     updateHypocenter3D(mode, data);
+    if (tsunamiCameraActive) updateTsunamiCameraPitch(true, returningHypocenterCamera);
     const typhoonCollection = updateTyphoonLayers(mode, data);
     updateWarningAreaLookup(mode, data);
     updateRadarLayer(map, mode, data);
@@ -1514,8 +1515,8 @@ export function createWeatherMap(elementId, options = {}) {
       showJapanOverview = false;
       map.flyTo({
         center: coordinates,
-        ...(Number.isFinite(options.pitch) ? { pitch: options.pitch } : {}),
         zoom: targetZoom,
+        ...(Number.isFinite(options.pitch) ? { pitch: options.pitch } : {}),
         duration: travelTime,
         ...(initialFocus ? { easing } : {}),
         padding: 0,
@@ -1739,8 +1740,8 @@ export function createWeatherMap(elementId, options = {}) {
       new maplibregl.LngLatBounds(validCoordinates[0], validCoordinates[0])
     );
     map.fitBounds(bounds, {
-      ...(Number.isFinite(options.pitch) ? { pitch: options.pitch } : {}),
       padding: getFocusPadding(options),
+      ...(Number.isFinite(options.pitch) ? { pitch: options.pitch } : {}),
       maxZoom: Number.isFinite(options.maxZoom) ? options.maxZoom : 7.2,
       duration: cameraDuration(customization.controls.cameraSpeed, Number.isFinite(options.duration) ? options.duration : 850, window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches),
       essential: true
@@ -2703,6 +2704,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     updateHypocenter3DPresentation(enabled);
     syncPlateDepthContourVisibility();
   }
+
   function updateTsunamiCameraPitch(enabled, previousCamera = null, immediate = false) {
     if (!map) return;
     if (enabled) {
@@ -2727,7 +2729,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       });
     }
   }
-
 
   function updateHypocenter3DPresentation(enabled) {
     if (!map || hypocenter3DEnabled === enabled) return;
@@ -4156,6 +4157,16 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
       }
     ]
   };
+  // A prefecture surface closes small gaps between independently tiled
+  // municipalities. Lake and warning layers remain above the land surface.
+  style.layers.splice(style.layers.findIndex(layer => layer.id === MUNICIPALITY_FILL_LAYER_ID), 0, {
+    id: "japan-land-underlay",
+    type: "fill",
+    source: VECTOR_BASE_MAP_ENABLED ? MUNICIPALITY_SOURCE_ID : PREFECTURE_SOURCE_ID,
+    ...baseMapSourceLayer("prefectures"),
+    layout: { visibility: "visible" },
+    paint: { "fill-color": colors.municipalityFill, "fill-antialias": false, "fill-opacity": 1 }
+  });
   if (VECTOR_BASE_MAP_ENABLED) {
     delete style.sources[MUNICIPALITY_FIX_SOURCE_ID];
     style.layers = style.layers.filter(layer => layer.source !== MUNICIPALITY_FIX_SOURCE_ID);
@@ -4207,6 +4218,7 @@ function applyMapTheme(map, theme) {
     ["japan-lake-fill", "fill-color", colors.background],
     ["world-country-line", "line-color", colors.worldCountryLine],
     [MUNICIPALITY_FILL_LAYER_ID, "fill-color", colors.municipalityFill],
+    ["japan-land-underlay", "fill-color", colors.municipalityFill],
     [MUNICIPALITY_FIX_FILL_LAYER_ID, "fill-color", colors.municipalityFill],
     [MUNICIPALITY_LINE_LAYER_ID, "line-color", colors.mapBoundaryLine],
     [MUNICIPALITY_FIX_LINE_LAYER_ID, "line-color", colors.mapBoundaryLine],

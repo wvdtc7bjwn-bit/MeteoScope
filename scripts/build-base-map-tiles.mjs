@@ -4,9 +4,8 @@ import { GeoJSONVT } from "@maplibre/geojson-vt";
 import { fromGeojsonVt } from "@maplibre/vt-pbf";
 import { WARNING_GEOMETRY_FIX_CODES } from "../src/map/warningGeometryFixCodes.js";
 
-// Match MapLibre 5.24's GeoJSON tiler: 512px tile, 8192 extent,
-// 128px buffer, 0.375px tolerance, maxZoom 18. No new simplification.
-export const BASE_MAP_TILING = Object.freeze({ extent: 8192, buffer: 2048, tolerance: 6, maxZoom: 18, promoteId: "code" });
+// Preserve detail when z10 tiles are overzoomed in the earthquake view.
+export const BASE_MAP_TILING = Object.freeze({ extent: 8192, buffer: 2048, tolerance: 1, maxZoom: 18, promoteId: "code" });
 export function applyMunicipalityGeometryFixes(collection, fixes, expectedCodes = WARNING_GEOMETRY_FIX_CODES) {
   const expected = new Set(expectedCodes);
   const replacements = new Map();
@@ -54,7 +53,7 @@ export function encodeBaseMapTile(indexes, z, x, y) {
   return Object.keys(layers).length ? fromGeojsonVt(layers, { version: 2, extent: 8192 }) : null;
 }
 export async function buildBaseMapTiles() {
-  const files = { municipalities: "jma-weather-warning-municipalities-map.geojson", prefectures: "japan-prefectures-map.geojson", municipalityFixes: "jma-weather-warning-municipality-fixes.geojson", lakes: "japan-lakes.geojson" };
+  const files = { municipalities: "jma-weather-warning-municipalities.geojson", prefectures: "japan-prefectures.geojson", municipalityFixes: "jma-weather-warning-municipality-fixes.geojson", lakes: "japan-lakes.geojson" };
   const collections = {};
   const inputTexts = {};
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));

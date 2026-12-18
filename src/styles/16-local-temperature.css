@@ -19,7 +19,7 @@
 .local-temperature-popover dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .local-temperature-popover ul { padding-left: 20px; }
 .local-temperature-popover summary { cursor: pointer; color: var(--blue); }
-.local-temperature-popover a { color: var(--blue); }
+.local-temperature-popover a { color: var(--text); }
 .local-temperature-caution { color: var(--warning); }
 html[data-theme="light"] .local-temperature-caution { color: #805500; }
 @media (max-width: 900px) { .local-temperature-summary { display: none; } }

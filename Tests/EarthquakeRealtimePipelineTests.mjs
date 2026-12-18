@@ -172,8 +172,8 @@ const renderDetailBadge = earthquake => ctx.renderExpandedEarthquakeSummary({
   tsunamiState: ctx.getEarthquakeTsunamiState(earthquake)
 });
 assert.match(renderDetailBadge(incomplete), /class="is-under-investigation"[^>]*>\s*<small>最大震度<\/small>\s*<span>調査中<\/span>/u);
-assert.match(renderDetailBadge(incomplete), /<strong title="深さ調査中">深さ —<\/strong>/u);
-assert.match(renderDetailBadge(incomplete), /earthquake-detail-tsunami level-unknown">津波調査中</u);
+assert.match(renderDetailBadge(incomplete), /<strong title="深さ調査中">\s*<small>深さ<\/small>\s*<span>深さ —<\/span>\s*<\/strong>/u);
+assert.match(renderDetailBadge(incomplete), /earthquake-detail-tsunami level-unknown">\s*<small>津波<\/small>\s*<span>津波調査中<\/span>/u);
 assert.doesNotMatch(renderDetailBadge({ ...incomplete, maxIntensityShort: "3" }), /is-under-investigation/u);
 const distant = {
   ...incomplete, title: "遠地地震に関する情報", reportTitle: "震源・震度に関する情報", source: "xml", xmlCode: "VXSE53",
@@ -184,7 +184,7 @@ assert.equal(format.isDistantEarthquakeReport({ issueType: "Foreign" }), true);
 assert.equal(format.isDistantEarthquakeReport({ ...distant, title: "震源・震度に関する情報" }), false);
 for (const distantMarkup of [ctx.buildEarthquakeMobileContextMarkup(distant), renderDetailBadge(distant)]) {
   assert.match(distantMarkup, /is-distant-earthquake"[^>]*>\s*<span>遠地<\/span>/u);
-  assert.match(distantMarkup, /title="深さ調査中">深さ —</u);
+  assert.match(distantMarkup, /title="深さ調査中">(?:深さ —|\s*<small>深さ<\/small>\s*<span>深さ —<\/span>)/u);
   assert.doesNotMatch(distantMarkup, /最大震度/u);
 }
 assert.match(renderDetailBadge({ ...distant, maxIntensity: "1", maxIntensityShort: "1" }), /<small>最大震度<\/small>\s*<span>1<\/span>/u);

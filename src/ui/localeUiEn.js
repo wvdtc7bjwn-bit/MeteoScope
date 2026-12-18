@@ -1,6 +1,28 @@
 // Reviewed application copy. Exact messages are translated as units so safety
 // notices do not become a mixture of translated words and Japanese grammar.
 export const UI_EN_ENTRIES = `
+表示と操作|Display and controls
+地震|Earthquakes
+AMeDAS|AMeDAS
+地域・アカウント|Areas and account
+ヘルプ・情報|Help and information
+外観・言語|Appearance and language
+テーマ・言語・アーリーアクセス|Theme, language and early access
+アプリの外観、表示言語、アーリーアクセスを設定します。|Set the app appearance, display language and early access.
+起動・メニュー|Startup and menus
+初期画面・ボタン・機能メニュー|Initial screen, buttons and feature menu
+起動時の画面と、よく使う機能の配置を設定します。|Choose the startup screen and arrange frequently used features.
+地図の表示|Map display
+情報量・地形・データの配色|Detail level, terrain and data colors
+地図の情報量、配色、地形の見え方を設定します。|Set map detail, colors and terrain appearance.
+自動フォーカス・傾き・移動速度|Auto focus, tilt and movement speed
+地震や津波の自動フォーカスと地図移動を設定します。|Configure earthquake and tsunami auto focus and map movement.
+ログイン状態と登録情報|Sign-in status and account details
+ヘルプ|Help
+使い方を確認し、ご意見の送信や更新履歴の確認ができます。|Read the guide, send feedback and view updates.
+出典・利用条件|Sources and terms
+情報出典・規約・ライセンス|Sources, terms and licenses
+データの出典、利用条件、プライバシーとライセンスを確認できます。|View data sources, terms, privacy and licenses.
 現在地の地域は特定できました。警報情報を取得できませんでした。|The local area is known, but warning information could not be loaded.
 現在地の座標は取得済みです。地域情報を取得できませんでした。|Location coordinates are available, but regional information could not be loaded.
 地域情報を取得できません|Regional information is unavailable
@@ -132,6 +154,7 @@ Wolfxへ再接続中|Reconnecting to Wolfx
 詳しく|Closer view
 震源と観測点が収まる範囲で拡大します。緊急地震速報の自動フォーカスは地震設定で管理します。|The map zooms to fit the epicenter and observation stations. Manage automatic focus for earthquake early warnings in Earthquake settings.
 津波情報を開くと発表沿岸に移動|Focus on affected coasts when opening tsunami information
+津波情報で地図を傾ける|Tilt the map for tsunami information
 地図移動の速さ|Map movement speed
 ゆっくり|Slow
 速い|Fast

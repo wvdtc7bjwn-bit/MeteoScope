@@ -1448,6 +1448,18 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   white-space: nowrap;
 }
 
+#typhoon-detail-grid .typhoon-empty {
+  border-color: var(--line);
+  background: var(--panel-soft);
+  color: var(--muted);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+#typhoon-detail-grid .typhoon-empty strong {
+  color: inherit;
+}
+
 .typhoon-detail-item {
   min-width: 0;
   padding: 10px;

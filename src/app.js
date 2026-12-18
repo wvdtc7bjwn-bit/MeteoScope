@@ -7,6 +7,7 @@ import { loadTemperatureSource, saveTemperatureSource, effectiveTemperatureSourc
 import { getAutoTemperatureFallbackReason, selectAutoTemperature } from "./location/autoTemperature.js";
 import { loadTemperatureEstimationEnabled, saveTemperatureEstimationEnabled } from "./location/temperatureEstimationPolicy.js";
 import {
+  JAPAN_FOCUS_BOUNDS,
   buildTyphoonFocusCoordinates,
   buildEarthquakeFocusCoordinates,
   buildTsunamiFocusCoordinates
@@ -50,8 +51,7 @@ import { setupNumericWeatherChartModal } from "./ui/numericWeatherChartModal.js"
 import { setupUpperAirModal } from "./ui/upperAirModal.js";
 import { setupCloudClassificationModal } from "./ui/cloudClassificationModal.js";
 import { setupNumericalCalculationModal } from "./ui/numericalCalculationModal.js";
-import { openDisasterQuizModal, setupDisasterQuizModal } from "./ui/disasterQuizModal.js";
-import { setupDisasterTimelineModal } from "./ui/disasterTimelineModal.js";
+import { openDisasterQuizModal, setupDisasterQuizModal, setupDisasterTimelineModal } from "./ui/lazyDisasterTools.js";
 import { setupJmaDisasterArchiveModal } from "./ui/jmaDisasterArchiveModal.js";
 import { setupOnboardingModal } from "./ui/onboardingModal.js";
 import { setupLegalConsentModal } from "./ui/legalConsentModal.js";
@@ -275,6 +275,8 @@ export function createWeatherApp() {
   applySurfaceAppearance(customization.appearance);
   const launchOptions = getLaunchOptions(customization);
   let activeTab = launchOptions.initialTab;
+  const preferInitialEarthquakeFocus = launchOptions.initialTab === "earthquake"
+    && !launchOptions.initialView && customization.controls.earthquakeFocus;
   let activeAmedasMetric = AMEDAS_METRICS[0].id;
   let activeAmedasPrecipitationPeriod = loadAmedasPrecipitationPeriod();
   let selectedAmedasStationId = "";
@@ -2418,7 +2420,14 @@ if (layerId === "river") {
     }
     const report = data.tsunami;
     if (!report?.areas?.some((area) => area.level && area.level !== "none")) {
-      if (report || ["not-reported", "unavailable"].includes(data.tsunamiStatus)) tsunamiCoastFocusPending = false;
+      const noBulletin = report?.highestLevel === "none" || report?.isCancellation === true
+        || ["not-reported", "unavailable"].includes(data.tsunamiStatus);
+      if (noBulletin && weatherMap && !getDisplayedEewEvents().length) {
+        tsunamiCoastFocusPending = false;
+        weatherMap.fitToCoordinates(JAPAN_FOCUS_BOUNDS, {
+          maxZoom: 6, followViewport: true, pitch: customization.controls.tsunamiTilt ? TSUNAMI_DEFAULT_PITCH : 0
+        });
+      } else if (report && !noBulletin) tsunamiCoastFocusPending = false;
       return;
     }
     const coordinates = buildTsunamiFocusCoordinates(report, data.earthquakes ?? []);
@@ -4013,7 +4022,9 @@ if (layerId === "river") {
   }
 
   async function startLocationWatchOnLaunch() {
-    await requestAndFocusCurrentPosition({ announceLoading: false, setBusy: false, initialFocus: true });
+    await requestAndFocusCurrentPosition({
+      announceLoading: false, setBusy: false, initialFocus: true, flyTo: !preferInitialEarthquakeFocus
+    });
   }
 
   async function requestAndFocusCurrentPosition({ announceLoading, setBusy, flyTo = true, initialFocus = false }) {
@@ -4080,7 +4091,8 @@ if (layerId === "river") {
 
     locationWatchId = navigator.geolocation.watchPosition(
       (position) => {
-        const shouldFocus = !launchOptions.initialView && !hasFocusedInitialLocation && Boolean(getPositionCoordinates(position));
+        const shouldFocus = !launchOptions.initialView && !preferInitialEarthquakeFocus
+          && !hasFocusedInitialLocation && Boolean(getPositionCoordinates(position));
         applyCurrentPosition(position, { flyTo: shouldFocus, initialFocus: shouldFocus }).catch((error) => {
           console.warn("[MeteoScope] current location watch update failed", error);
         });
@@ -5197,7 +5209,7 @@ if (layerId === "river") {
         void refreshEarlyAccess();
       };
       const loadSelectedTab = () => selectTab(activeTab, {
-        focusInitialEarthquake: activeTab === "earthquake" && !launchOptions.initialView && currentLocationInfo.status === "found"
+        focusInitialEarthquake: activeTab === "earthquake" && !launchOptions.initialView
       });
 
       if (isConstrainedStartupDevice()) {
@@ -5310,7 +5322,9 @@ if (layerId === "river") {
     setupCommunityReportModal({
       getContext: () => ({ currentLocation: currentLocationInfo }),
       onSubmitted: () => refreshCommunityReports({ force: true }),
-      onOpenAccount: openDisasterQuizModal
+      onOpenAccount: () => {
+        void openDisasterQuizModal().catch(error => console.warn("[MeteoScope] failed to open quiz", error));
+      }
     });
     setupFeedbackModal();
     setupClockShortcut();

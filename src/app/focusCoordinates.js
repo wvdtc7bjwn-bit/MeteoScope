@@ -180,6 +180,7 @@ function expandCircleBounds(center, radiusKm) {
 }
 
 export {
+  JAPAN_FOCUS_BOUNDS,
   buildTyphoonFocusCoordinates,
   buildEarthquakeFocusCoordinates,
   buildTsunamiFocusCoordinates

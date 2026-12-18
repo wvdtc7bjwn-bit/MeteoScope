@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { JMA_ENDPOINTS } from "../src/config.js";
 import { createWeatherBulletinReader, getWeatherBulletinOffice, parseWeatherBulletinFeed, parseWeatherBulletinReport } from "../src/jma/weatherBulletins.js";
+import { formatBulletinQuantity, renderQuantityGroups } from "../src/ui/panels/weatherBulletinsPanel.js";
 import { installXmlDom } from "./helpers/installXmlDom.mjs";
 
 installXmlDom();
@@ -76,6 +77,41 @@ test("reads structured commentary, old-format text, and timed observations", () 
   assert.equal(parsed.issuedAt, "2026-11-28T13:20:00+09:00");
   assert.equal(parsed.validUntil, "2026-11-28T14:30:00+09:00");
   assert.equal(parseWeatherBulletinReport(report({ status: "訓練" }), {}), null);
+});
+
+test("retains quantitative values, conditions, locations and forecast periods", () => {
+  const body = `<MeteorologicalInfos type="予想"><TimeSeriesInfo>
+    <TimeDefines><TimeDefine timeId="1"><Name>明日</Name></TimeDefine></TimeDefines>
+    <Item><Kind><Property><Type>雨の予想</Type><Text type="解説">大雨に注意</Text>
+      <PrecipitationPart>
+        <Base><Local><AreaName>東京地方</AreaName>
+          <Precipitation xmlns="http://xml.kishou.go.jp/jmaxml1/elementBasis1/"
+            type="２４時間雨量" unit="mm" condition="以上" refID="1" description="１００ミリ以上">100</Precipitation>
+        </Local></Base>
+      </PrecipitationPart></Property></Kind><Area><Name>関東地方</Name></Area></Item>
+    </TimeSeriesInfo></MeteorologicalInfos>`;
+  const { properties } = parseWeatherBulletinReport(report({ body }), {});
+  assert.deepEqual(properties[0].texts, [{ type: "解説", text: "大雨に注意", period: "" }]);
+  assert.equal(properties[0].location, "関東地方");
+  const quantity = properties[0].quantities[0];
+  assert.deepEqual(quantity, {
+    type: "２４時間雨量", value: "100", unit: "mm", condition: "以上",
+    description: "１００ミリ以上", period: "明日", local: "東京地方", change: ""
+  });
+  assert.equal(formatBulletinQuantity(quantity), "１００ミリ以上");
+  assert.equal(formatBulletinQuantity({ value: "", unit: "mm", condition: "値なし" }), "値なし");
+  assert.equal(formatBulletinQuantity({ value: "0", unit: "mm", condition: "" }), "0mm");
+});
+
+test("groups quantity rows by location and period without repeating the period", () => {
+  const html = renderQuantityGroups([
+    { local: "東部", period: "明日", type: "降雪量", description: "１センチ" },
+    { local: "東部", period: "明日", type: "降水量", description: "１０ミリ" },
+    { local: "西部", period: "明後日", type: "降雪量", description: "３センチ" }
+  ]);
+  assert.equal((html.match(/東部 · 明日/g) ?? []).length, 1);
+  assert.match(html, /<dt>降雪量<\/dt><dd>１センチ<\/dd>/);
+  assert.match(html, /西部 · 明後日/);
 });
 
 test("uses the selected region and prefers the new format without requesting its duplicate", async () => {

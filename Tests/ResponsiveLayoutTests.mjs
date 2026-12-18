@@ -365,7 +365,7 @@ assert.match(
   styles,
   /\.mobile-context-dock\s+\.mobile-dock-content:not\(\.mobile-dock-warning\):has\(\.mobile-dock-mode-switch\)\s*\{[\s\S]*?top:\s*-4px;/
 );
-assert.doesNotMatch(styles, /\.mobile-context-dock\[data-tab="typhoon"\]\s*\{/);
+assert.match(styles, /\.mobile-context-dock\[data-tab="typhoon"\]\s*\{[^}]*padding-top:\s*15px;[^}]*padding-bottom:\s*9px;/);
 assert.match(styles, /#map-attribution\s*\{[\s\S]*?max-height:\s*24px;[\s\S]*?white-space:\s*nowrap;/);
 assert.match(
   styles,
@@ -502,7 +502,7 @@ for (const modalId of ["settings", "feedback", "weekly-weather", "disaster-map",
 }
 assert.match(index, /<header class="settings-modal-header legal-consent-header">\s*<h2 id="legal-consent-title">/u);
 assert.match(index, /<header class="settings-modal-header onboarding-header">\s*<h2 id="onboarding-title">/u);
-assert.match(index, /プライバシーポリシー[\s\S]*?<\/section>\s*<section class="settings-group" data-settings-section="support">[\s\S]*?<strong>謝辞<\/strong>/u);
+assert.match(index, /プライバシーポリシー[\s\S]*?<\/section>\s*<section class="settings-group settings-legal-group" data-settings-section="support">[\s\S]*?<strong>謝辞<\/strong>/u);
 assert.match(index, /id="radar-time-timeline"\s+class="weather-time-timeline"/);
 assert.match(index, /id="radar-time-timeline"[\s\S]*?id="radar-location-insight-panel"[\s\S]*?class="weather-time-labels"/);
 assert.match(panel, /timeline\.points\.map\(\(point,\s*pointIndex\)[\s\S]*?--weather-time-index:\s*\$\{pointIndex\}/);
@@ -529,7 +529,8 @@ assert.doesNotMatch(panel, /mobile-dock-satellite-radar-timeline/);
 assert.match(panel, /export function setupTideObservationControls/);
 assert.match(panel, /data-tide-range-hours="\$\{nextRangeHours\}"/);
 assert.match(panel, /class="mobile-dock-earthquake-summary-page mobile-dock-tide"/);
-assert.match(styles, /\.mobile-dock-earthquake-summary-track\s*\{[\s\S]*?width:\s*300%;/);
+assert.match(styles, /\.mobile-dock-earthquake-summary-track\s*\{[^}]*width:\s*100%;/);
+assert.match(panel, /--mobile-earthquake-summary-position", `\$\{pageIndex \* -100\}%`/);
 assert.match(
   styles,
   /\.mobile-dock-earthquake-summary-viewport\s*\{[^}]*width:\s*calc\(100% \+ 36px\);[^}]*margin-inline:\s*-18px;/
@@ -585,7 +586,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /\.mobile-dock-typhoon-summary,\s*\.mobile-dock-earthquake-summary-page:is\(\[data-mobile-earthquake-summary="tsunami"\], \.mobile-dock-tide\)\s*\{[^}]*grid-template-rows:\s*var\(--mobile-dock-summary-heading-height\) minmax\(0, 1fr\);/
+  /\.mobile-dock-typhoon-summary,\s*\.mobile-dock-earthquake-summary-page:is\(\[data-mobile-earthquake-summary="tsunami"\], \.mobile-dock-tide\)\s*\{[^}]*grid-template-rows:\s*var\(--mobile-dock-info-heading-height\) minmax\(0, 1fr\);/
 );
 assert.match(styles, /\.mobile-context-dock\s*\{[^}]*--mobile-dock-summary-heading-height:\s*22px;/);
 assert.match(
@@ -745,7 +746,7 @@ assert.match(
 assert.doesNotMatch(tabs, /suppressClickUntil/);
 assert.match(
   styles,
-  /\.mobile-dock-earthquake-summary-track\s*\{[\s\S]*?transition:\s*transform 360ms cubic-bezier\(0\.22, 1, 0\.36, 1\);/
+  /\.mobile-dock-earthquake-summary-track\s*\{[^}]*transition:\s*left 360ms cubic-bezier\(0\.22, 1, 0\.36, 1\);/
 );
 assert.match(app, /tideStationsVisible:\s*earthquakeSummaryPage === "tide"/);
 assert.match(
