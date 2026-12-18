@@ -4,6 +4,15 @@ import vm from "node:vm";
 import { escapeHtml } from "../src/utils/html.js";
 import { renderMobileWeatherTimelineToolbar, getMobileWeatherFocusSelector } from "../src/ui/mobileWeatherTimeline.js";
 import { HIMAWARI_PRODUCTS } from "../src/jma/himawariSatellite.js";
+import { findSatelliteSlideChoice } from "../src/ui/satellitePressSlide.js";
+
+const slideRows = [
+  { value: "visible", rect: { left: 10, right: 110, top: 20, bottom: 45 } },
+  { value: "infrared", rect: { left: 10, right: 110, top: 45, bottom: 70 } }
+];
+assert.equal(findSatelliteSlideChoice(slideRows, 50, 50), "infrared");
+assert.equal(findSatelliteSlideChoice(slideRows, 5, 50), null);
+assert.equal(findSatelliteSlideChoice(slideRows, 50, 70), null);
 
 const panel = await readFile(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8");
 const clampIndex = (index, length) => Math.max(0, Math.min(length - 1, Number(index) || 0));

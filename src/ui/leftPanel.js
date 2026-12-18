@@ -1,6 +1,7 @@
 import { getEarthquakeHistoryStatus } from "./earthquakeHistoryStatus.js";
 import { buildLocalTemperatureButton, updateLocalTemperatureView } from "./localTemperatureView.js";
 import { renderMobileWeatherTimelineToolbar, getMobileWeatherFocusSelector } from "./mobileWeatherTimeline.js";
+import { setupSatellitePressSlide } from "./satellitePressSlide.js";
 import { getHimawariCredit, HIMAWARI_PRODUCTS } from "../jma/himawariSatellite.js";
 import { renderLightningLegendSymbol } from "./lightningLegend.js";
 import { buildRecentEarthquakeScopeToggle, buildWorldEarthquakesList, getWorldEarthquakeStatusText } from "./panels/worldEarthquakesPanel.js";
@@ -1060,7 +1061,7 @@ export function setupMobileWeatherTimelineControls({ onStep, onTogglePlay, onGoL
   });
 }
 
-export function setupRadarOverlayToggle({ onChange, onSatelliteProductNext, onSatelliteAreaChange }) {
+export function setupRadarOverlayToggle({ onChange, onSatelliteProductNext, onSatelliteProductChange, onSatelliteAreaChange }) {
   const handleClick = (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest("[data-radar-overlay]");
@@ -1082,7 +1083,9 @@ export function setupRadarOverlayToggle({ onChange, onSatelliteProductNext, onSa
   const detailTabs = document.getElementById("radar-overlay-tabs");
   setupSegmentedControls(detailTabs);
   detailTabs?.addEventListener("click", handleClick);
-  document.getElementById("mobile-context-dock")?.addEventListener("click", handleClick);
+  const mobileDock = document.getElementById("mobile-context-dock");
+  mobileDock?.addEventListener("click", handleClick);
+  setupSatellitePressSlide(mobileDock, { onProduct: onSatelliteProductChange, onArea: onSatelliteAreaChange });
 }
 export function setupWeatherChartControls({
   onSeek, onPreview, onStep, onGoLatest, onTogglePlay,
@@ -4325,7 +4328,7 @@ function buildRadarMobileContextMarkup(frames, index, status, state = {}) {
   const loadingMarkup = loadingLabel ? buildMobileDockLoadingStatus(loadingLabel) : "";
   const timelineUnavailable = Boolean(loadingLabel) || (isChartMode ? state.weatherChartStatus : isSatelliteMode ? satellite.status : isLightningMode ? state.lightningStatus : isDistributionMode ? state.weatherDistributionStatus : status) === "error";
   const toolbar = renderMobileWeatherTimelineToolbar({ date: activeDate, time: compactWeatherTimeLabel(activeMeta?.title || "--:--", isSatelliteMode), kind: isSatelliteMode ? satelliteKind : (activeMeta?.meta || "--"), fullTime: activeMeta?.title || "--",
-    playing, disabled: length < 2 || timelineUnavailable, index: activeIndex, length, currentIndex, satelliteArea: satellite.area,
+    playing, disabled: length < 2 || timelineUnavailable, index: activeIndex, length, currentIndex, satelliteArea: satellite.area, satelliteProduct: satellite.product ?? "infrared",
     mode: isChartMode ? "weather-chart" : isSatelliteMode ? "satellite" : isDistributionMode ? "weather-distribution" : "radar", loadingMarkup: activeMeta ? "" : loadingMarkup });
   const range = length > 1
     ? buildWeatherTimeTimelineMarkup(
