@@ -3873,7 +3873,7 @@ function applyMobileEarthquakeSummaryPage(root, { animate = true } = {}) {
   const pageIndex = pages.indexOf(page);
   root.dataset.mobileEarthquakeSummaryPage = page;
   root.classList.toggle("is-summary-snapping", animate);
-  root.style.setProperty("--mobile-earthquake-summary-position", `${pageIndex * (-100 / pages.length)}%`);
+  root.style.setProperty("--mobile-earthquake-summary-position", `${pageIndex * -100}%`);
   root.style.setProperty("--mobile-summary-drag-x", "0px");
   root.querySelectorAll("[data-mobile-earthquake-summary]").forEach((item) => {
     const hidden = item.dataset.mobileEarthquakeSummary !== page;
@@ -7222,9 +7222,9 @@ function renderExpandedEarthquakeSummary({
       </span>
     </span>
     <span class="earthquake-detail-metrics${showTsunami ? "" : " earthquake-detail-metrics-two"}">
-      <strong>${escapeHtml(magnitudeMetricText)}</strong>
-      <strong${depthMetric.title}>${escapeHtml(depthMetric.text)}</strong>
-      ${showTsunami ? `<strong class="earthquake-detail-tsunami level-${escapeHtml(tsunamiState?.level ?? "unknown")}">${escapeHtml(tsunamiMetricText)}</strong>` : ""}
+      <strong><small>規模</small><span>${escapeHtml(magnitudeMetricText)}</span></strong>
+      <strong${depthMetric.title}><small>深さ</small><span>${escapeHtml(depthMetric.text)}</span></strong>
+      ${showTsunami ? `<strong class="earthquake-detail-tsunami level-${escapeHtml(tsunamiState?.level ?? "unknown")}"><small>津波</small><span>${escapeHtml(tsunamiMetricText)}</span></strong>` : ""}
     </span>
   `;
 }

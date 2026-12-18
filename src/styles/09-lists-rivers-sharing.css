@@ -1113,6 +1113,30 @@ html[data-theme="light"] .river-affected-cities span {
   border-radius: 12px;
 }
 
+.social-share-trigger:is(.earthquake-share-button, .amedas-ranking-share, .typhoon-share-button) {
+  border-color: var(--line);
+  color: var(--text);
+  background: var(--panel-soft);
+}
+
+.social-share-trigger:is(.earthquake-share-button, .amedas-ranking-share, .typhoon-share-button):is(:hover, :focus-visible) {
+  border-color: var(--muted);
+  background: var(--glass-card-background);
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
+}
+
+html[data-theme="light"] .social-share-trigger:is(.earthquake-share-button, .amedas-ranking-share, .typhoon-share-button) {
+  border-color: var(--line);
+  color: var(--text);
+  background: var(--panel-soft);
+}
+
+html[data-theme="light"] .social-share-trigger:is(.earthquake-share-button, .amedas-ranking-share, .typhoon-share-button):is(:hover, :focus-visible) {
+  border-color: var(--muted);
+  background: var(--glass-card-background);
+}
+
 .earthquake-observations-heading .earthquake-share-button {
   flex: 0 0 30px;
   width: 30px;
@@ -1641,6 +1665,24 @@ html[data-theme="light"] .social-share-preview-shell {
   border-block-end: 1px solid var(--line);
 }
 
+.weather-bulletin-controls:has(> .weather-bulletin-scopes) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+}
+
+.weather-bulletin-controls > .weather-bulletin-scopes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  min-width: 0;
+}
+
+.weather-bulletin-controls > .weather-bulletin-scopes button {
+  padding-inline: 2px;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+
 .weather-bulletin-controls button {
   min-height: 32px;
   padding: 3px 10px;
@@ -1660,8 +1702,39 @@ html[data-theme="light"] .social-share-preview-shell {
 
 .weather-bulletin-controls .weather-bulletin-refresh {
   margin-inline-start: auto;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--choice-border);
+  border-radius: var(--select-radius);
+  background: var(--choice-surface);
+  color: var(--choice-text);
+  line-height: 0;
+}
+
+.weather-bulletin-refresh .disaster-dashboard-refresh-icon {
+  position: static;
+  margin: 0;
+  align-self: center;
+  justify-self: center;
+  transform: none;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.weather-bulletin-controls .weather-bulletin-refresh[hidden] {
+  display: none;
+}
+
+.weather-bulletin-controls .weather-bulletin-refresh:enabled:hover {
+  border-color: var(--choice-hover-border);
+}
+
+.weather-bulletin-controls .weather-bulletin-refresh:focus-visible {
+  outline: 2px solid var(--choice-focus);
+  outline-offset: 2px;
 }
 
 .weather-bulletin-refresh:disabled {
@@ -1684,6 +1757,25 @@ html[data-theme="light"] .social-share-preview-shell {
   margin: 0;
 }
 
+.weather-bulletin-section.is-flash .weather-bulletin-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 36px;
+  align-items: end;
+  gap: 6px;
+}
+
+.weather-bulletin-section.is-flash .weather-bulletin-region:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.weather-bulletin-section.is-flash .weather-bulletin-refresh {
+  grid-column: 2;
+  grid-row: 1;
+  margin-block-end: 4px;
+}
+
 .weather-bulletin-location {
   display: flex;
   align-items: center;
@@ -1700,30 +1792,74 @@ html[data-theme="light"] .social-share-preview-shell {
 .weather-bulletin-location button {
   min-height: 36px;
   padding: 4px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--panel-strong);
-  color: var(--text);
+  border: 1px solid var(--choice-border);
+  border-radius: var(--select-radius);
+  background: var(--choice-surface);
+  color: var(--choice-text);
   font: inherit;
   font-size: 13px;
+  cursor: pointer;
+}
+
+.weather-bulletin-location button:enabled:hover {
+  border-color: var(--choice-hover-border);
+}
+
+.weather-bulletin-location button:focus-visible {
+  outline: 2px solid var(--choice-focus);
+  outline-offset: 2px;
 }
 
 .weather-bulletin-location button:disabled {
   opacity: 0.6;
 }
 
-.weather-bulletin-region select {
-  padding: 6px 8px;
-  max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--panel-strong);
-  color: var(--text);
-  font: inherit;
-}
-
 .weather-bulletin-report {
   border-block-start: 1px solid var(--line);
+}
+
+.weather-bulletin-property {
+  min-width: 0;
+}
+
+.weather-bulletin-quantity-group {
+  margin: 6px 0 9px;
+}
+
+.weather-bulletin-report-body .weather-bulletin-quantity-context {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.weather-bulletin-quantities {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather-bulletin-quantities > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  border-block-end: 1px solid var(--line);
+}
+
+.weather-bulletin-quantities dt {
+  min-width: 0;
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.weather-bulletin-quantities dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+  text-align: end;
+  white-space: nowrap;
 }
 
 .weather-bulletin-report > summary {

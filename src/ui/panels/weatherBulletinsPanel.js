@@ -21,6 +21,44 @@ function sourceLink(url, label) {
   return `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)} ↗</a>`;
 }
 
+export function formatBulletinQuantity(quantity) {
+  const { value, unit, condition, description } = quantity;
+  if (description) return condition && !description.includes(condition) ? `${description}（${condition}）` : description;
+  const amount = [value, value ? unit : ""].filter(Boolean).join("");
+  return condition ? (amount ? `${amount}（${condition}）` : condition) : amount;
+}
+
+export function renderQuantityGroups(quantities) {
+  const groups = [];
+  for (const quantity of quantities) {
+    const context = [quantity.local, quantity.period].filter(Boolean).join(" · ");
+    let group = groups.at(-1);
+    if (!group || group.context !== context) {
+      group = { context, rows: [] };
+      groups.push(group);
+    }
+    const label = [quantity.change, quantity.type].filter(Boolean).join(" · ");
+    group.rows.push(`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(formatBulletinQuantity(quantity))}</dd></div>`);
+  }
+  return groups.map(({ context, rows }) => `<div class="weather-bulletin-quantity-group">
+    ${context ? `<p class="weather-bulletin-quantity-context" lang="ja" data-i18n-ignore>${escapeHtml(context)}</p>` : ""}
+    <dl class="weather-bulletin-quantities">${rows.join("")}</dl>
+  </div>`).join("");
+}
+
+function renderProperty(property) {
+  const heading = [property.type, property.location].filter(Boolean).join(" · ");
+  const quantities = renderQuantityGroups(property.quantities);
+  return `<section class="weather-bulletin-property">
+    ${heading ? `<h4>${escapeHtml(heading)}</h4>` : ""}
+    ${property.texts.map(({ type, text, period }) => `<p lang="ja" data-i18n-ignore>${escapeHtml([period, type === "解説" ? "" : type, text].filter(Boolean).join(" · "))}</p>`).join("")}
+    ${quantities}
+    ${!quantities && property.sentence ? `<p lang="ja" data-i18n-ignore>${escapeHtml(property.sentence)}</p>` : ""}
+    ${quantities && property.time && Number.isFinite(Date.parse(property.time)) ? `<p class="weather-bulletin-meta">${escapeHtml(dateLabel(property.time))}</p>` : ""}
+    ${property.remark ? `<p class="weather-bulletin-meta">${escapeHtml(property.remark)}</p>` : ""}
+  </section>`;
+}
+
 function renderReport(report, openUrls) {
   const validUntil = Number.isFinite(Date.parse(report.validUntil)) ? dateLabel(report.validUntil) : "";
   const expiry = report.scope === "flash" ? ` data-expires-at="${getWeatherFlashDisplayUntil(report)}"` : "";
@@ -29,6 +67,7 @@ function renderReport(report, openUrls) {
     ...report.paragraphs.map(({ title, text }) => `
       ${title ? `<h4>${escapeHtml(title)}</h4>` : ""}
       <p lang="ja" data-i18n-ignore>${escapeHtml(text)}</p>`),
+    ...(report.properties ?? []).map(renderProperty),
     ...report.events.map(({ name, areaName, time }) => `
       <p>${escapeHtml([name, areaName].filter(Boolean).join(" · "))}
       ${Number.isFinite(Date.parse(time)) ? `<time datetime="${escapeHtml(time)}">${escapeHtml(dateLabel(time))}</time>` : ""}</p>`),
@@ -68,7 +107,9 @@ function createSection(root, reader, flash, areaState) {
           ${flash ? regionControl : `<div role="group" aria-label="${title}" class="weather-bulletin-scopes">
             ${scopes.map(([scope, label], index) => `<button type="button" data-scope="${scope}" aria-pressed="${index === 0}">${label}</button>`).join("")}
           </div>`}
-          <button class="weather-bulletin-refresh" type="button">再読込</button>
+          <button class="weather-bulletin-refresh" type="button" aria-label="${escapeHtml(tr("再読込", "Reload"))}" title="${escapeHtml(tr("再読込", "Reload"))}">
+            <svg class="disaster-dashboard-refresh-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8"/><path d="M20 3v5h-5"/></svg>
+          </button>
         </div>
         ${flash ? "" : regionControl}
         ${flash ? "" : `<div class="weather-bulletin-location" hidden>
@@ -182,7 +223,9 @@ function createSection(root, reader, flash, areaState) {
     locationRow.hidden = false;
     locateButton.hidden = Boolean(office || (areaCode && !area));
     locateButton.disabled = loading;
-    refreshButton.hidden = !areaCode;
+    // Keep the control's space when location is unavailable so the scope
+    // buttons do not move as location state changes.
+    refreshButton.style.visibility = areaCode ? "" : "hidden";
 
     if (office) {
       locationMessage.textContent = [center, office].filter(Boolean)
@@ -280,6 +323,7 @@ function createSection(root, reader, flash, areaState) {
       regionLabel.hidden = true;
       locationRow.hidden = true;
       refreshButton.hidden = false;
+      refreshButton.style.visibility = "";
       buttons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
       void load();
     });

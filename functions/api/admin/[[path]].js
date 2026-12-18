@@ -1,3 +1,4 @@
+import { FEEDBACK_KEY, mutateFeedback } from "../../_shared/feedbackStore.js";
 import { readJson, writeJson, requireD1 } from "../../_shared/d1Store.js";
 import { readCloudflareFreeTierUsage } from "../../_shared/cloudflareFreeTierAnalytics.js";
 import { readWarningChatOperationalMetrics } from "../../_shared/warningChatQuota.js";
@@ -18,7 +19,6 @@ import {
 
 const CONFIG_KEY = "app-config";
 const NOTICES_KEY = "app-notices";
-const FEEDBACK_KEY = "user-feedback";
 const PDF_OBJECT_KEY = "admin/disaster-map.pdf";
 const SESSION_COOKIE = "weather_viewer_admin";
 const SESSION_TTL_SECONDS = 60 * 60 * 8;
@@ -334,28 +334,25 @@ async function getFeedback(env) {
 async function updateFeedback(request, env, id) {
   if (!isFeedbackId(id)) return json({ error: "Invalid feedback ticket." }, { status: 400 });
   const payload = await readBoundedJson(request, ADMIN_JSON_MAX_BYTES);
-  const feedback = await readJson(env.NOTIFICATIONS_DB, FEEDBACK_KEY, []);
-  const entries = Array.isArray(feedback) ? feedback : [];
-  const index = entries.findIndex((item) => String(item?.id || "") === id);
-  if (index < 0) return json({ error: "Feedback ticket was not found." }, { status: 404 });
-
-  const next = [...entries];
-  next[index] = updateFeedbackRecord(next[index], payload, new Date().toISOString());
-  await writeJson(env.NOTIFICATIONS_DB, FEEDBACK_KEY, next);
-  return json({ feedback: normalizeFeedbackRecord(next[index]) });
+  const result = await mutateFeedback(env.NOTIFICATIONS_DB, entries => {
+    const index = entries.findIndex(item => String(item?.id || "") === id);
+    if (index < 0) return {};
+    const next = [...entries];
+    next[index] = updateFeedbackRecord(next[index], payload, new Date().toISOString());
+    return { next, feedback: normalizeFeedbackRecord(next[index]) };
+  });
+  return result.feedback ? json({ feedback: result.feedback })
+    : json({ error: "Feedback ticket was not found." }, { status: 404 });
 }
 
 async function deleteFeedback(env, id) {
   if (!isFeedbackId(id)) return json({ error: "Invalid feedback ticket." }, { status: 400 });
-  const feedback = await readJson(env.NOTIFICATIONS_DB, FEEDBACK_KEY, []);
-  const entries = Array.isArray(feedback) ? feedback : [];
-  const next = entries.filter((item) => String(item?.id || "") !== id);
-  if (next.length === entries.length) {
-    return json({ error: "Feedback ticket was not found." }, { status: 404 });
-  }
-
-  await writeJson(env.NOTIFICATIONS_DB, FEEDBACK_KEY, next);
-  return json({ ok: true, id });
+  const result = await mutateFeedback(env.NOTIFICATIONS_DB, entries => {
+    const next = entries.filter((item) => String(item?.id || "") !== id);
+    return next.length === entries.length ? {} : { next };
+  });
+  return result.next ? json({ ok: true, id })
+    : json({ error: "Feedback ticket was not found." }, { status: 404 });
 }
 
 async function getDisasterMapInfo(env) {

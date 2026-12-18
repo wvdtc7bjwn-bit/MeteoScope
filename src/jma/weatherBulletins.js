@@ -2,6 +2,7 @@ import { JMA_ENDPOINTS } from "../config.js";
 import { fetchJson, fetchText } from "./jmaClient.js";
 
 const ATOM = "http://www.w3.org/2005/Atom";
+const ELEMENT_BASIS = "http://xml.kishou.go.jp/jmaxml1/elementBasis1/";
 const PRODUCTS = {
   VPZJ51: ["national", "weather-national", 2], VPZJ50: ["national", "weather-national", 1],
   VPCJ51: ["regional", "weather-regional", 2], VPCJ50: ["regional", "weather-regional", 1],
@@ -39,6 +40,54 @@ function child(node, name) {
 
 function value(node, name) {
   return (name ? child(node, name) : node)?.textContent?.trim() ?? "";
+}
+
+function ancestor(node, name) {
+  for (let current = node?.parentNode; current; current = current.parentNode) {
+    if (current.localName === name) return current;
+  }
+  return null;
+}
+
+// Values in the element-basis namespace carry their own units, conditions and
+// time references. Keep them with the originating item rather than flattening
+// them into the commentary text.
+function parseBulletinProperties(body) {
+  return Array.from(body?.getElementsByTagNameNS("*", "Property") ?? []).flatMap((property) => {
+    const item = ancestor(property, "Item");
+    if (!item) return [];
+    const location = value(child(item, "Station"), "Name")
+      || value(child(item, "Area"), "Name")
+      || value(Array.from(item.getElementsByTagNameNS("*", "Area"))[0], "Name");
+    const series = ancestor(property, "TimeSeriesInfo");
+    const times = new Map(Array.from(series?.getElementsByTagNameNS("*", "TimeDefine") ?? [])
+      .map((time) => [time.getAttribute("timeId"), value(time, "Name") || value(time, "DateTime")]));
+    const texts = Array.from(property.children).filter((node) => node.localName === "Text"
+      && node.getAttribute("type") !== "本文" && value(node))
+      .map((node) => ({ type: node.getAttribute("type") ?? "", text: value(node),
+        period: times.get(node.getAttribute("refID")) ?? "" }));
+    const quantities = Array.from(property.getElementsByTagNameNS(ELEMENT_BASIS, "*")).flatMap((node) => {
+      if (node.children.length) return [];
+      const amount = value(node);
+      const condition = node.getAttribute("condition") ?? "";
+      const description = node.getAttribute("description") ?? "";
+      if (!amount && !condition && !description) return [];
+      return [{
+        type: node.getAttribute("type") || node.localName,
+        value: amount, unit: node.getAttribute("unit") ?? "", condition, description,
+        period: times.get(node.getAttribute("refID")) ?? "",
+        local: value(ancestor(node, "Local"), "AreaName"),
+        change: value(ancestor(node, "Becoming"), "TimeModifier")
+      }];
+    });
+    const part = Array.from(property.children).find((node) => node.localName.endsWith("Part"));
+    const sentence = value(part, "Sentence");
+    if (!texts.length && !quantities.length && !sentence) return [];
+    return [{
+      type: value(property, "Type"), location, texts, quantities,
+      sentence, time: value(part, "Time"), remark: value(part, "Remark")
+    }];
+  });
 }
 
 export function parseWeatherBulletinFeed(source) {
@@ -93,6 +142,7 @@ export function parseWeatherBulletinReport(source, entry) {
 
   return {
     ...entry, title, issuedAt, infoType, headline, paragraphs, events,
+    properties: parseBulletinProperties(body),
     eventId: value(head, "EventID"),
     validUntil: value(head, "ValidDateTime"),
     publisher: value(control, "PublishingOffice")

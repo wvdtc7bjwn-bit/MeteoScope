@@ -1,6 +1,12 @@
 /* One visual contract for native, single-choice selects. Keep the platform's
    option picker, form validation, keyboard operation and change events. */
 :root {
+  --choice-surface: #343b44;
+  --choice-text: #edf2f7;
+  --choice-border: #505862;
+  --choice-hover-border: #78838f;
+  --choice-focus: #aebbc8;
+  --choice-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b4c5d7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --select-height: 44px;
   --select-radius: 8px;
   --select-surface: #15263a;
@@ -28,15 +34,15 @@ html[data-theme="light"], body[data-theme="light"] {
   height: var(--select-height);
   min-height: var(--select-height);
   padding: 0 40px 0 12px;
-  border: 1px solid var(--select-border);
+  border: 1px solid var(--choice-border);
   border-radius: var(--select-radius);
-  background-color: var(--select-surface);
-  background-image: var(--select-chevron);
+  background-color: var(--choice-surface);
+  background-image: var(--choice-chevron);
   background-repeat: no-repeat;
   background-position: right 12px center;
   background-size: 16px 16px;
-  color: var(--select-text);
-  color-scheme: var(--select-scheme);
+  color: var(--choice-text);
+  color-scheme: dark;
   font-family: var(--font-jp-gothic);
   font-size: 16px;
   font-weight: 500;
@@ -51,15 +57,15 @@ html[data-theme="light"], body[data-theme="light"] {
   transition: border-color 120ms ease, background-color 120ms ease;
 }
 :where(select) { width: 100%; min-width: 0; max-width: 100%; }
-:root select:enabled:hover:not(:focus-visible) { border-color: var(--select-hover-border); }
+:root select:enabled:hover:not(:focus-visible) { border-color: var(--choice-hover-border); }
 :root select:focus-visible {
-  border-color: var(--select-focus);
-  outline: 2px solid var(--select-focus);
+  border-color: var(--choice-focus);
+  outline: 2px solid var(--choice-focus);
   outline-offset: 2px;
 }
 :root select:disabled { opacity: .55; cursor: not-allowed; }
 :root select[aria-invalid="true"] { border-color: var(--danger, #e6453a); }
-:root select :is(option, optgroup) { color: var(--select-text); background-color: var(--select-surface); }
+:root select :is(option, optgroup) { color: var(--choice-text); background-color: var(--choice-surface); }
 
 .map-earthquake-layer-toggle :is(.earthquake-plate-source, .local-eew-test-controls) > select {
   --select-surface: var(--ui-modal-card);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { buildEarthquakeFocusCoordinates, buildTsunamiFocusCoordinates } from "../src/app/focusCoordinates.js";
+import { JAPAN_FOCUS_BOUNDS, buildEarthquakeFocusCoordinates, buildTsunamiFocusCoordinates } from "../src/app/focusCoordinates.js";
 import { isDistantEarthquakeReport } from "../src/earthquakeFormat.js";
 import { CUSTOMIZATION_DEFAULTS, CUSTOMIZATION_KEY, LAST_TAB_KEY, LAST_VIEW_KEY, normalizeCustomization,
   normalizeMapView, loadCustomization, saveCustomization, resolveStartup, cameraDuration } from "../src/preferences/customization.js";
@@ -43,6 +43,8 @@ assert.equal(cameraDuration("slow", 850, true), 0, "system reduced motion always
 assert.equal(cameraDuration("fast", 320), 160);
 
 const appSource = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
+assert.match(appSource, /const preferInitialEarthquakeFocus = launchOptions\.initialTab === "earthquake"\s*&& !launchOptions\.initialView && customization\.controls\.earthquakeFocus/);
+assert.match(appSource, /initialFocus: true, flyTo: !preferInitialEarthquakeFocus/);
 const focusCalls = [];
 const focus = vm.createContext({ TSUNAMI_DEFAULT_PITCH: 30, customization: normalizeCustomization({ controls: { earthquakeFocus: false } }),
   latestDataByTab: { earthquake: { earthquakes: [{ id: "sample", coordinates: [140, 35], intensityStations: [{ coordinates: [141, 36] }] }] } },
@@ -88,6 +90,7 @@ focus.earthquakeContentMode = "earthquake";
 focus.earthquakeSummaryPage = "tsunami";
 focus.getDisplayedEewEvents = () => [];
 focus.buildTsunamiFocusCoordinates = buildTsunamiFocusCoordinates;
+focus.JAPAN_FOCUS_BOUNDS = JAPAN_FOCUS_BOUNDS;
 vm.runInContext(appSource.slice(appSource.indexOf("  function isTsunamiSummaryActive("),
   appSource.indexOf("  function renderLeftPanelState(")), focus);
 focusCalls.length = 0;
@@ -106,10 +109,18 @@ assert.deepEqual(focusCalls[1].points, [...coastBounds, [137.2533, 37.495]]);
 focus.tsunamiCoastFocusPending = focus.shouldAutoFocusTsunamiCoast();
 focus.focusPendingTsunamiCoast({ tsunamiStatus: "not-reported" });
 assert.equal(focus.tsunamiCoastFocusPending, false);
+assert.deepEqual(focusCalls[2].points, JAPAN_FOCUS_BOUNDS, "no bulletin shows all of Japan");
+assert.equal(focusCalls[2].options.followViewport, true);
+focus.tsunamiCoastFocusPending = true;
+focus.focusPendingTsunamiCoast({ tsunami: { highestLevel: "none", isCancellation: true } });
+assert.deepEqual(focusCalls[3].points, JAPAN_FOCUS_BOUNDS, "cancellation returns to Japan overview");
+focus.tsunamiCoastFocusPending = true;
+focus.focusPendingTsunamiCoast({ tsunamiStatus: "loading" });
+assert.equal(focus.tsunamiCoastFocusPending, true, "wait while the bulletin is loading");
 focus.customization = normalizeCustomization({ controls: { tsunamiFocus: false } });
 assert.equal(focus.shouldAutoFocusTsunamiCoast(), false);
 focus.focusPendingTsunamiCoast({ tsunami: coast });
-assert.equal(focusCalls.length, 2);
+assert.equal(focusCalls.length, 4);
 
 const expression = ["interpolate", ["linear"], ["zoom"], 4, 0.5, 8, 1];
 assert.deepEqual(scaleStyleValue(expression, 0.5), ["interpolate", ["linear"], ["zoom"], 4, 0.25, 8, 0.5]);

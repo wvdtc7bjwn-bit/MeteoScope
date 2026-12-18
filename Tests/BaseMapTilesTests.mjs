@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import { VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
-import { createBaseMapIndexes, applyMunicipalityGeometryFixes, getBaseMapBuildVersion, getBaseMapInputHash } from "../scripts/build-base-map-tiles.mjs";
+import { BASE_MAP_TILING, createBaseMapIndexes, applyMunicipalityGeometryFixes, getBaseMapBuildVersion, getBaseMapInputHash } from "../scripts/build-base-map-tiles.mjs";
 import { WARNING_GEOMETRY_FIX_CODES } from "../src/map/warningGeometryFixCodes.js";
 import { baseMapTileManifest as manifest } from "../src/map/data/baseMapTileManifest.js";
 import { createMunicipalitySource, baseMapSourceLayer, municipalityStateTarget, createBaseMapTileLoader } from "../src/map/baseMapTiles.js";
@@ -12,6 +12,11 @@ const vector = createMunicipalitySource(true);
 assert.equal(vector.type, "vector");
 assert.equal(vector.maxzoom, 10);
 assert.equal(vector.promoteId.municipalities, "code");
+assert.equal(BASE_MAP_TILING.tolerance, 1, "Keep detail when earthquake views overzoom z10 tiles");
+const mapStyle = await readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
+assert.match(mapStyle, /id: "japan-land-underlay"/u);
+assert.match(mapStyle, /\["japan-land-underlay", "fill-color", colors\.municipalityFill\]/u);
+assert.match(mapStyle, /\["japan-land-underlay", MUNICIPALITY_FILL_LAYER_ID, MUNICIPALITY_FIX_FILL_LAYER_ID\]/u);
 assert.deepEqual(baseMapSourceLayer("municipalities", true), { "source-layer": "municipalities" });
 assert.deepEqual(baseMapSourceLayer("municipalities", false), {});
 assert.deepEqual(municipalityStateTarget("0510000", false, true), { source: "jma-weather-warning-municipalities", sourceLayer: "municipalities", id: "0510000" });
@@ -33,7 +38,7 @@ await assert.rejects(createBaseMapTileLoader(async () => ({ ok: false, status: 5
 
 const collections = {};
 const inputTexts = {};
-for (const [name, path] of Object.entries({ municipalities: "jma-weather-warning-municipalities-map.geojson", prefectures: "japan-prefectures-map.geojson" })) {
+for (const [name, path] of Object.entries({ municipalities: "jma-weather-warning-municipalities.geojson", prefectures: "japan-prefectures.geojson" })) {
   const text = await readFile(new URL(`../public/data/${path}`, import.meta.url), "utf8");
   inputTexts[name] = text;
   assert.equal(getBaseMapInputHash(text), manifest.inputHashes[name], "Regenerate tiles after a source geometry update");

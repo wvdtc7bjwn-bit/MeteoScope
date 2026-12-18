@@ -1377,8 +1377,6 @@ html[data-theme="light"] .tsunami-observations {
   background: rgba(225, 235, 245, 0.58);
 }
 
-html[data-theme="light"] .tsunami-official-link { color: #006da8; }
-
 html[data-theme="light"] .earthquake-tsunami-status {
   color: #405a74;
   border-color: rgba(64, 90, 116, 0.4);
@@ -1462,14 +1460,21 @@ html[data-theme="light"] .earthquake-tsunami-status.level-forecast { color: #006
 .community-report-open {
   min-height: 32px;
   padding: 5px 14px;
-  border: 1px solid rgba(111, 157, 196, 0.46);
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: #e8f3fc;
-  background: rgba(31, 65, 96, 0.72);
+  color: var(--text);
+  background: var(--panel-soft);
   font: inherit;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.community-report-open:is(:hover, :focus-visible) {
+  border-color: var(--muted);
+  background: var(--glass-card-background);
+  outline: 2px solid var(--muted);
+  outline-offset: 2px;
 }
 
 #community-report-open {
@@ -1709,11 +1714,6 @@ html:not([data-early-access="active"]) :is([data-earthquake-view="history"], [da
 .community-popup-delete:disabled { cursor: wait; opacity: 0.7; }
 .community-popup-delete:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 
-html[data-theme="light"] .community-report-open {
-  border-color: rgba(56, 91, 123, 0.28);
-  color: #213b55;
-  background: rgba(224, 235, 245, 0.86);
-}
 html[data-theme="light"] .community-report-lead,
 html[data-theme="light"] .community-report-requirement p,
 html[data-theme="light"] .community-report-form > label,

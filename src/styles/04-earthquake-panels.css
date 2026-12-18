@@ -311,13 +311,14 @@
 }
 
 .tsunami-official-link {
-  color: #69caff;
+  color: var(--text);
   font-size: 11px;
   font-weight: 850;
   text-decoration: none;
 }
 
 .tsunami-official-link:hover { text-decoration: underline; }
+.tsunami-official-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .earthquake-empty {
   padding: 13px 12px;
@@ -617,7 +618,7 @@ focal-mechanism summary:focus-visible { outline: 2px solid #369bc6; outline-offs
 .earthquake-long-period h4 { margin: 0; font-size: 14px; }
 .earthquake-long-period header > strong { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
 .earthquake-long-period p, .earthquake-long-period > a { margin: 8px 0; font-size: 12px; line-height: 1.6; }
-.earthquake-long-period > a { color: var(--accent); }
+.earthquake-long-period > a { color: var(--text); }
 .earthquake-long-period summary { padding: 10px 0; font-size: 13px; cursor: pointer; }
 .earthquake-long-period details + details { border-top: 1px solid var(--line); }
 .long-period-class { display: inline-block; padding: 3px 7px; border-radius: 5px; background: var(--panel-strong); font-size: 12px; font-weight: 700; white-space: nowrap; }
@@ -630,7 +631,7 @@ focal-mechanism summary:focus-visible { outline: 2px solid #369bc6; outline-offs
 .earthquake-long-period table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .earthquake-long-period :is(th, td) { padding: 8px 4px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--line); }
 .earthquake-long-period th small { display: block; margin-top: 3px; color: var(--muted); font-weight: 400; }
-.earthquake-long-period :is(summary, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.earthquake-long-period :is(summary, a):focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .focal-mechanism-body { font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
 .focal-mechanism-body section + section { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 12px; }
 .focal-mechanism-body h4 { margin: 10px 0 4px; font-size: 14px; }
@@ -1876,6 +1877,109 @@ html[data-language="en"] .earthquake-detail-button .earthquake-card-intensity sm
   color: var(--type-date-color);
   font-size: 12px;
   font-weight: 700;
+}
+
+/* Expanded earthquake cards keep the same structure in recent and archived lists. */
+.earthquake-detail-button .earthquake-detail-heading {
+  gap: 4px;
+}
+
+.earthquake-detail-button .earthquake-detail-epicenter-row {
+  flex-wrap: wrap;
+  column-gap: 6px;
+  row-gap: 2px;
+}
+
+.earthquake-detail-button .earthquake-detail-metrics > strong {
+  flex-direction: column;
+  gap: 4px;
+  min-height: 46px;
+  padding: 6px 4px;
+  white-space: normal;
+  overflow: visible;
+  line-height: 1.2;
+}
+
+.earthquake-detail-metrics > strong > small {
+  color: var(--type-date-color);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.earthquake-detail-metrics > strong > span {
+  overflow-wrap: anywhere;
+}
+
+.earthquake-detail-button .earthquake-detail-tsunami {
+  font-size: 12px;
+}
+
+.earthquake-history-item > .earthquake-nearby-search-button,
+.earthquake-archive-item > .earthquake-nearby-search-button {
+  margin: 8px 10px 10px;
+  min-height: 32px;
+}
+
+.earthquake-observations-heading {
+  padding: 10px 2px;
+}
+
+.earthquake-observation-row {
+  grid-template-columns: 34px minmax(3em, 0.65fr) minmax(0, 1.35fr);
+  gap: 8px;
+  padding: 7px 9px;
+}
+
+.earthquake-observation-intensity {
+  width: 34px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.earthquake-observation-name {
+  font-size: 13px;
+}
+
+html[data-theme="light"] .earthquake-observation-list .earthquake-observation-intensity {
+  background: var(--earthquake-item-intensity-bg, #4b5563);
+}
+html[data-theme="light"] .earthquake-observation-list .earthquake-observation-intensity.is-dark-text { color: #000; }
+html[data-theme="light"] .earthquake-observation-list .earthquake-observation-intensity.is-bright-text { color: #fff; }
+
+#sidebar :is(.earthquake-history-item, .earthquake-archive-item) {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: none;
+}
+
+.earthquake-history-item .earthquake-observation-list,
+.earthquake-archive-item .earthquake-observation-list {
+  background: rgba(0, 0, 0, 0.10);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.earthquake-history-item > .earthquake-nearby-search-button,
+.earthquake-archive-item > .earthquake-nearby-search-button {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme="light"] #sidebar :is(.earthquake-history-item, .earthquake-archive-item) {
+  background: rgba(255, 255, 255, 0.52);
+  border-color: rgba(35, 45, 55, 0.15);
+  box-shadow: none;
+}
+
+html[data-theme="light"] :is(.earthquake-history-item, .earthquake-archive-item) .earthquake-observation-list {
+  background: rgba(35, 45, 55, 0.035);
+  border-color: rgba(35, 45, 55, 0.12);
+}
+
+html[data-theme="light"] :is(.earthquake-history-item, .earthquake-archive-item) > .earthquake-nearby-search-button {
+  color: var(--text);
+  background: rgba(35, 45, 55, 0.045);
+  border-color: rgba(35, 45, 55, 0.18);
 }
 
 .panel-description {

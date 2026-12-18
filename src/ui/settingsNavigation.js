@@ -2,14 +2,23 @@ import { escapeHtml } from "../utils/html.js";
 import { localizeText } from "./locale.js";
 
 export const SETTINGS_CATEGORIES = Object.freeze([
-  { id: "general", section: "display", summary: "起動時の表示、機能メニュー、外観や言語を設定します。", title: "一般", description: "起動時の表示・メニュー・外観", selector: ".settings-theme-group, .settings-language-group, .settings-early-access-group, .settings-tab-order-group, .settings-clock-shortcut-group, .settings-customization-startup-group, .settings-customization-menu-group", icon: "M4 6h16M4 12h16M4 18h16M9 3v6M15 9v6M8 15v6" },
-  { id: "map", section: "display", summary: "地図の情報量や操作、配色と地形の見え方を設定します。", title: "地図・表示", description: "情報量・操作・地形・配色", selector: ".settings-observation-colors-group, .settings-terrain-group, .settings-disaster-map-group, .settings-customization-controls-group, .settings-customization-information-group", icon: "m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16" },
+  { id: "general", section: "display", summary: "アプリの外観、表示言語、アーリーアクセスを設定します。", title: "外観・言語", description: "テーマ・言語・アーリーアクセス", selector: ".settings-theme-group, .settings-language-group, .settings-early-access-group", icon: "M12 3a9 9 0 1 0 9 9M12 3a9 9 0 0 1 0 18M3 12h18" },
+  { id: "navigation", section: "display", summary: "起動時の画面と、よく使う機能の配置を設定します。", title: "起動・メニュー", description: "初期画面・ボタン・機能メニュー", selector: ".settings-tab-order-group, .settings-clock-shortcut-group, .settings-customization-startup-group, .settings-customization-menu-group", icon: "M4 6h16M4 12h16M4 18h16M9 3v6M15 9v6M8 15v6" },
+  { id: "map", section: "display", summary: "地図の情報量、配色、地形の見え方を設定します。", title: "地図の表示", description: "情報量・地形・データの配色", selector: ".settings-observation-colors-group, .settings-terrain-group, .settings-disaster-map-group, .settings-customization-information-group", icon: "m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2ZM9 3v16M15 5v16" },
+  { id: "camera", section: "display", summary: "地震や津波の自動フォーカスと地図移動を設定します。", title: "地図の操作", description: "自動フォーカス・傾き・移動速度", selector: ".settings-customization-controls-group", icon: "M12 3v3m0 12v3M3 12h3m12 0h3M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10" },
   { id: "earthquake", section: "display", summary: "地震の震央分布や、緊急地震速報を受信したときの表示を設定します。", title: "地震", description: "震央分布・緊急地震速報", selector: ".settings-earthquake-group", icon: "M2 12h4l3-8 5 16 3-8h5" },
   { id: "amedas", section: "display", summary: "観測グラフと、要約パネルに表示する気温の取得元を設定します。", title: "AMeDAS", description: "観測グラフ・気温の表示元", selector: ".settings-amedas-chart-group", icon: "M4 3v18h17M7 15l4-5 4 3 5-7" },
   { id: "area", section: "personal", summary: "よく見る地域を保存し、お知らせ通知の受信を設定します。", title: "地域・通知", description: "マイエリア・お知らせ通知", selector: ".settings-my-area-group, .settings-push-group", icon: "M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0ZM9 10a3 3 0 1 0 6 0 3 3 0 0 0-6 0" },
   { id: "account", section: "personal", summary: "ログイン状態や、MeteoScopeアカウントの登録情報を確認します。", title: "アカウント", description: "ログイン状態と登録情報", selector: ".settings-account-group", icon: "M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0M4 21v-2a8 8 0 0 1 16 0v2" },
-  { id: "support", section: "about", summary: "使い方、情報の出典、利用条件や更新履歴を確認できます。", title: "サポート・情報", description: "使い方・ご意見・更新履歴", selector: '[data-settings-section="support"]', icon: "M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17v.01M2 12a10 10 0 1 0 20 0 10 10 0 0 0-20 0" }
+  { id: "support", section: "about", summary: "使い方を確認し、ご意見の送信や更新履歴の確認ができます。", title: "ヘルプ", description: "使い方・ご意見・更新履歴", selector: ".settings-feedback-group, .settings-guide-group, .settings-changelog-group", icon: "M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17v.01M2 12a10 10 0 1 0 20 0 10 10 0 0 0-20 0" },
+  { id: "legal", section: "about", summary: "データの出典、利用条件、プライバシーとライセンスを確認できます。", title: "出典・利用条件", description: "情報出典・規約・ライセンス", selector: ".settings-legal-group", icon: "M6 3h9l4 4v14H6ZM14 3v5h5M9 12h7M9 16h7" }
 ]);
+
+const SECTION_LABELS = Object.freeze({
+  display: "表示と操作",
+  personal: "地域・アカウント",
+  about: "ヘルプ・情報"
+});
 
 export function createSettingsNavigationState() {
   const root = query => ({ kind: "root", query, scrollTop: 0, focusKey: null });
@@ -62,11 +71,11 @@ export function createSettingsNavigator(modal, { onOpenGroup = () => {} } = {}) 
     tools.hidden = view.kind !== "root";
     back.hidden = view.kind === "root";
     modal.dataset.settingsView = view.kind;
-    title.textContent = selected ? copy(selected).title : category?.title ?? "設定";
-    description.textContent = selected ? copy(selected).description : category?.description ?? "表示や通知、地域の設定をまとめて変更できます";
+    title.textContent = selected ? copy(selected).title : localizeText(category?.title ?? "設定");
+    description.textContent = selected ? copy(selected).description : localizeText(category?.description ?? "表示や通知、地域の設定をまとめて変更できます");
     const parent = view.kind === "detail" && view.parentCategory ? category?.title : query ? "検索結果" : "設定";
-    back.querySelector("span").textContent = parent;
-    back.setAttribute("aria-label", `${parent}に戻る`);
+    back.querySelector("span").textContent = localizeText(parent);
+    back.setAttribute("aria-label", localizeText(`${parent}に戻る`));
     for (const entry of entries) {
       const active = entry === selected;
       entry.group.hidden = !active;
@@ -79,13 +88,14 @@ export function createSettingsNavigator(modal, { onOpenGroup = () => {} } = {}) 
     modal.querySelector(".settings-source-note").hidden = view.kind !== "root";
     list.hidden = Boolean(selected);
     overview.hidden = view.kind !== "category";
-    overview.innerHTML = view.kind === "category" && category ? `<span class="settings-overview-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${category.icon}"/></svg></span><h3>${escapeHtml(category.title)}</h3><p>${escapeHtml(category.summary)}</p>` : "";
+    overview.innerHTML = view.kind === "category" && category ? `<span class="settings-overview-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="${category.icon}"/></svg></span><h3>${escapeHtml(localizeText(category.title))}</h3><p>${escapeHtml(localizeText(category.summary))}</p>` : "";
     let rows = [];
     if (view.kind === "root" && !query) {
-      const sections = [...new Set(SETTINGS_CATEGORIES.map(item => item.section))]
-        .map(section => SETTINGS_CATEGORIES.filter(item => item.section === section));
-      rows = sections.map(items => `<div class="settings-navigation-section">${items.map(item => row(`category:${item.id}`, item.title, item.description, item.icon)).join("")}</div>`);
-      list.setAttribute("aria-label", "設定カテゴリ");
+      rows = Object.entries(SECTION_LABELS).map(([section, label]) => {
+        const items = SETTINGS_CATEGORIES.filter(item => item.section === section);
+        return `<section class="settings-navigation-group"><h3>${escapeHtml(localizeText(label))}</h3><div class="settings-navigation-section">${items.map(item => row(`category:${item.id}`, localizeText(item.title), localizeText(item.description), item.icon)).join("")}</div></section>`;
+      });
+      list.setAttribute("aria-label", localizeText("設定カテゴリ"));
     } else if (!selected) {
       const matches = entries.filter(entry => {
         if (category) return entry.category === category;
