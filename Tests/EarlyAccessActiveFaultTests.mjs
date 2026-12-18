@@ -118,6 +118,13 @@ assert.doesNotMatch(appClient, /meteoscope-early-access-active-fault-source-v1/u
 assert.doesNotMatch(indexHtml, /data-settings-active-fault-source/u);
 assert.match(weatherMapClient, /setGsjActiveFaultData/u);
 assert.doesNotMatch(configClient, /activefault_japan_segments|gsj-active-fault/u);
+assert.match(weatherMapClient, /ensureActiveFaultLayer/u);
+assert.match(weatherMapClient, /MAP_DATA_ENDPOINTS\.jmaActiveFaults/u);
+assert.match(indexHtml, /option value="jma"/u);
+const jmaFaults = JSON.parse(await readFile(new URL("../public/data/jma-active-faults.geojson", import.meta.url), "utf8"));
+assert.equal(jmaFaults.type, "FeatureCollection");
+assert.ok(jmaFaults.features.length > 0);
+assert.ok(jmaFaults.features.every(({ geometry }) => ["LineString", "MultiLineString"].includes(geometry.type)));
 
 const preferenceWrites = [];
 const choicePanel = { hidden: true };
