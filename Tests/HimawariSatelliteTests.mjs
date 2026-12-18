@@ -113,7 +113,7 @@ assert.doesNotMatch(indexSource, /weather-chart-satellite-toggle/);
 
 const mapContext = vm.createContext({
   HIMAWARI_AREAS, HIMAWARI_SATELLITE_SOURCE_ID: "satellite", HIMAWARI_SATELLITE_LAYER_ID: "satellite-raster",
-  getHimawariGlobeTileUrl, HIMAWARI_MIN_TILE_ZOOM: 3, HIMAWARI_TILE_SIZE, HIMAWARI_GLOBE_TILE_SIZE: 4, HIMAWARI_GLOBE_TILE_ZOOM_OFFSET: 6,
+  getHimawariGlobeTileUrl, HIMAWARI_MIN_TILE_ZOOM: 3, HIMAWARI_TILE_SIZE, HIMAWARI_GLOBE_TILE_SIZE: 16, HIMAWARI_GLOBE_TILE_ZOOM_OFFSET: 5,
   RADAR_LAYER_PREFIX: "radar-", MUNICIPALITY_LINE_LAYER_ID: "municipality", himawariSatelliteLayerStateByMap: new WeakMap(),
   removeMapLayerAndSource(map, layer, source) { map.layers.delete(layer); map.sources.delete(source); }
 });
@@ -131,9 +131,10 @@ const globalSource = map.sources.get("satellite");
 assert.equal(globalSource.maxzoom, 5);
 assert.equal(map.layers.get("satellite-raster").before, "radar-first");
 assert.equal(globalSource.minzoom, 3);
-assert.equal(globalSource.tileSize, 4);
-assert.equal(globalSource.calculateTileZoom(4.5), 3, "Panning toward a pole retains JMA's lowest tile zoom");
-assert.equal(globalSource.calculateTileZoom(10), 4, "Zooming in requests detail at its normal resolution");
+assert.equal(globalSource.tileSize, 16, "MapLibre 6.22 requires at least 16 pixels");
+assert.match(mapSource, /const HIMAWARI_GLOBE_TILE_SIZE = 16;/);
+assert.equal(globalSource.calculateTileZoom(3.5), 3, "Panning toward a pole retains JMA's lowest tile zoom");
+assert.equal(globalSource.calculateTileZoom(9), 4, "Zooming in requests detail at its normal resolution");
 draw("fd", "true-color");
 assert.equal(map.sources.get("satellite"), globalSource);
 assert.equal(globalSource.tiles[0], "true-color");
