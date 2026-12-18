@@ -378,6 +378,8 @@ function renderSettingsEarthquake() {
   if (faultSource) {
     const source = state.activeFaultSourceChoice;
     document.getElementById("settings-active-fault-choice").hidden = !source;
+    const gsjOption = faultSource.querySelector('option[value="gsj"]');
+    if (gsjOption) gsjOption.hidden = state.activeFaultGsjAllowed !== true;
     if (source) faultSource.value = source;
     const status = document.getElementById("settings-active-fault-status");
     const messages = {

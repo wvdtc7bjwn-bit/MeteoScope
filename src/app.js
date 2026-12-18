@@ -1197,15 +1197,16 @@ export function createWeatherApp() {
   }
 
   function canChooseActiveFaultSource() {
-    return earlyAccessEnabled && earlyAccessState.activeFaultSource === "gsj";
+    return earlyAccessEnabled;
   }
 
   function getEffectiveActiveFaultSource() {
-    return canChooseActiveFaultSource() ? activeFaultSourcePreference : "jshis";
+    return canChooseActiveFaultSource() && (activeFaultSourcePreference !== "gsj" || earlyAccessState.activeFaultSource === "gsj")
+      ? activeFaultSourcePreference : "jshis";
   }
 
   function setActiveFaultSourcePreference(source) {
-    if (!canChooseActiveFaultSource() || !["gsj", "jshis"].includes(source)) return;
+    if (!canChooseActiveFaultSource() || !["jshis", "jma", ...(earlyAccessState.activeFaultSource === "gsj" ? ["gsj"] : [])].includes(source)) return;
     activeFaultSourcePreference = source;
     saveActiveFaultSourcePreference(source);
     void applyActiveFaultDataSource();
@@ -1218,8 +1219,8 @@ export function createWeatherApp() {
       earlyAccessActiveFaultDataRequest = null;
       earlyAccessActiveFaultDataState = { status: "idle", data: null, error: "" };
       weatherMap?.setGsjActiveFaultData(null);
-      weatherMap?.setActiveFaultDataSource("jshis");
-      return "jshis";
+      weatherMap?.setActiveFaultDataSource(source);
+      return source;
     }
 
     if (earlyAccessActiveFaultDataState.data) {
@@ -4608,7 +4609,8 @@ if (layerId === "river") {
       temperatureSource,
       earthquakeDistributionRecentXmlVisible,
       earthquakeHistoryRecentEnabled,
-      activeFaultSourceChoice: canChooseActiveFaultSource() ? activeFaultSourcePreference : null,
+      activeFaultSourceChoice: canChooseActiveFaultSource() ? getEffectiveActiveFaultSource() : null,
+      activeFaultGsjAllowed: earlyAccessState.activeFaultSource === "gsj",
       activeFaultSourceStatus: earlyAccessActiveFaultDataState.status,
       eewAutoFocusEnabled: eewAutoFocus.enabled,
       earlyAccessEnabled,

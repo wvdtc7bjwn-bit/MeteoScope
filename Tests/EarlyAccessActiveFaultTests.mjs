@@ -119,10 +119,16 @@ assert.doesNotMatch(appClient, /meteoscope-early-access-active-fault-source-v1/u
 assert.doesNotMatch(indexHtml, /data-settings-active-fault-source/u);
 assert.match(weatherMapClient, /setGsjActiveFaultData/u);
 assert.doesNotMatch(configClient, /activefault_japan_segments|gsj-active-fault/u);
+assert.match(weatherMapClient, /ensureJmaActiveFaultLayer/u);
+assert.match(indexHtml, /option value="jma"/u);
+const jmaFaults = JSON.parse(await readFile(new URL("../public/data/jma-active-faults.geojson", import.meta.url), "utf8"));
+assert.equal(jmaFaults.type, "FeatureCollection");
+assert.ok(jmaFaults.features.length > 0);
+assert.ok(jmaFaults.features.every(({ geometry }) => ["LineString", "MultiLineString"].includes(geometry.type)));
 
 const preferenceWrites = [];
 const choicePanel = { hidden: true };
-const choiceSelect = {};
+const choiceSelect = { querySelector: () => ({ hidden: true }) };
 const choiceStatus = {};
 const accessContext = createContext({
   activeFaultSourcePreference: "gsj",
@@ -145,21 +151,24 @@ runInContext(settingsClient.slice(settingsClient.indexOf("function renderSetting
 for (const [state, canChoose] of [
   [buildEarlyAccessState(null), false],
   [buildEarlyAccessState({ active: true, authenticated: false, activeFaultSource: "gsj" }), false],
-  [buildEarlyAccessState({ active: true, authenticated: true, activeFaultSource: "jshis" }), false],
+  [buildEarlyAccessState({ active: true, authenticated: true, activeFaultSource: "jshis" }), true],
   [buildEarlyAccessState({ active: true, authenticated: true, activeFaultSource: "gsj" }), true],
   [buildEarlyAccessState(null, { localDevelopment: true }), true],
-  [buildEarlyAccessState({ active: true, authenticated: true, activeFaultSource: "jshis" }), false]
+  [buildEarlyAccessState({ active: true, authenticated: true, activeFaultSource: "jshis" }), true]
 ]) {
   accessContext.earlyAccessState = state;
   accessContext.earlyAccessEnabled = state.active;
+  accessContext.activeFaultSourcePreference = "jshis";
   accessContext.renderSettingsEarthquake();
   assert.equal(choicePanel.hidden, !canChoose);
   accessContext.setActiveFaultSourcePreference("gsj");
-  assert.equal(accessContext.getEffectiveActiveFaultSource(), canChoose ? "gsj" : "jshis");
+  assert.equal(accessContext.getEffectiveActiveFaultSource(), canChoose && state.activeFaultSource === "gsj" ? "gsj" : "jshis");
+  accessContext.setActiveFaultSourcePreference("jma");
+  assert.equal(accessContext.getEffectiveActiveFaultSource(), canChoose ? "jma" : "jshis");
   accessContext.setActiveFaultSourcePreference("jshis");
   assert.equal(accessContext.getEffectiveActiveFaultSource(), "jshis");
 }
-assert.deepEqual(preferenceWrites, ["gsj", "jshis", "gsj", "jshis"]);
+assert.deepEqual(preferenceWrites, ["jma", "jshis", "gsj", "jma", "jshis", "gsj", "jma", "jshis", "jma", "jshis"]);
 
 const { buildEarthquakeMapCard } = await import("../src/map/mapDetailCard.js");
 const popupContext = createContext({ escapePopup: escapeHtmlString, buildEarthquakeMapCard });
