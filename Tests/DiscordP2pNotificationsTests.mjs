@@ -49,7 +49,7 @@ assert.equal(normalizeP2pDiscordReport(correction, now).infoType, "訂正");
 
 async function createDb() {
   const sqlite = new DatabaseSync(":memory:");
-  for (const migration of ["0004_jma_xml_hypocenters.sql", "0005_discord_earthquake_notifications.sql"]) {
+  for (const migration of ["0004_jma_xml_hypocenters.sql", "0005_discord_earthquake_notifications.sql", "0006_jma_hypocenter_updates.sql"]) {
     sqlite.exec(await readFile(new URL("../workers/earthquake-realtime/migrations/" + migration, import.meta.url), "utf8"));
   }
   let statements = 0;

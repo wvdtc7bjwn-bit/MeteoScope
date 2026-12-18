@@ -177,6 +177,12 @@ function numericMagnitude(value) {
 
 export function isSameEarthquake(left, right) {
   if (!left || !right) return false;
+  if (left.jmaEventId && right.jmaEventId) return left.jmaEventId === right.jmaEventId;
+  // Close timestamps alone cannot identify simultaneous earthquakes in different places.
+  const a = Array.isArray(left.coordinates) ? left.coordinates.map(Number) : [];
+  const b = Array.isArray(right.coordinates) ? right.coordinates.map(Number) : [];
+  if (a.length === 2 && b.length === 2 && [...a, ...b].every(Number.isFinite)
+    && (Math.abs(a[0] - b[0]) > 0.5 || Math.abs(a[1] - b[1]) > 0.5)) return false;
   if (left.eventKey && right.eventKey && left.eventKey === right.eventKey) return true;
   const leftTime = dateMs(left.eventTimeRaw);
   const rightTime = dateMs(right.eventTimeRaw);
@@ -227,6 +233,8 @@ function choosePrimary(left, right) {
 function mergeEarthquake(left, right) {
   const primary = choosePrimary(left, right);
   const fallback = primary === left ? right : left;
+  const updates = [primary.hypocenterUpdate, fallback.hypocenterUpdate].filter(Boolean)
+    .sort((a, b) => dateMs(b.reportTimeRaw) - dateMs(a.reportTimeRaw));
   // The earthquakes already matched, but providers may use different event IDs.
   const alignLongPeriod = report => {
     const eventId = primary.eventId || fallback.eventId;
@@ -237,6 +245,8 @@ function mergeEarthquake(left, right) {
     ...primary,
     id: primary.id || fallback.id,
     eventId: primary.eventId || fallback.eventId,
+    jmaEventId: primary.jmaEventId || fallback.jmaEventId || "",
+    hypocenterUpdate: updates[0] ?? null,
     eventKey: primary.eventKey || fallback.eventKey,
     xmlCode: primary.xmlCode ?? "",
     issueType: primary.issueType ?? "",
@@ -257,6 +267,30 @@ function mergeEarthquake(left, right) {
     tsunamiComment: primary.tsunamiComment || fallback.tsunamiComment,
     url: primary.url || fallback.url
   };
+}
+
+// Keep source parameters intact while matching reports. The revised values are
+// applied only to the final display copy and can be undone on cancellation.
+function restoreOriginalHypocenter(item) {
+  if (!item?.hypocenterOriginal) return item;
+  const { hypocenterOriginal, ...rest } = item;
+  return { ...rest, ...hypocenterOriginal };
+}
+
+export function applyHypocenterUpdates(items = []) {
+  return items.map(value => {
+    const item = restoreOriginalHypocenter(value);
+    const update = item?.hypocenterUpdate;
+    if (!update || update.cancelled || !item.jmaEventId || update.eventId !== item.jmaEventId
+      || !dateMs(update.reportTimeRaw) || dateMs(update.reportTimeRaw) <= dateMs(item.reportTimeRaw)) return item;
+    const fields = ["hypocenterName", "coordinates", "coordinateDecimalPlaces", "depth", "magnitude", "eventTimeRaw", "eventTime"];
+    const original = Object.fromEntries(fields.map(key => [key, item[key]]));
+    return { ...item, hypocenterOriginal: original, hypocenterName: update.hypocenterName,
+      coordinates: update.coordinates, coordinateDecimalPlaces: update.coordinateDecimalPlaces,
+      depth: update.depth, magnitude: update.magnitude && update.magnitude !== "--" ? update.magnitude : item.magnitude,
+      eventTimeRaw: update.originTime || item.eventTimeRaw,
+      eventTime: update.originTime ? formatJstTime(update.originTime) : item.eventTime };
+  });
 }
 
 export function reconcileEarthquakeSources(xmlItems, currentItems, realtimeItems, connection) {
@@ -280,8 +314,11 @@ export function isNewEarthquakeReport(item, previousItems) {
 
 export function mergeRealtimeEarthquakes(baseEarthquakes = [], realtimeEarthquakes = [], limit = HISTORY_LIMIT) {
   const merged = [];
-  for (const item of [...realtimeEarthquakes, ...baseEarthquakes].filter(Boolean)) {
-    const index = merged.findIndex((candidate) => isSameEarthquake(candidate, item));
+  for (const value of [...realtimeEarthquakes, ...baseEarthquakes].filter(Boolean)) {
+    const item = restoreOriginalHypocenter(value);
+    const matches = merged.map((candidate, index) => isSameEarthquake(candidate, item) ? index : -1).filter(index => index >= 0);
+    const exact = item.jmaEventId ? matches.find(index => merged[index].jmaEventId === item.jmaEventId) : undefined;
+    const index = exact ?? (matches.length === 1 ? matches[0] : -1);
     if (index >= 0) merged[index] = mergeEarthquake(merged[index], item);
     else merged.push({ ...item });
   }

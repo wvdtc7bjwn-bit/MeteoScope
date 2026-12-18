@@ -43,6 +43,7 @@ const EARTHQUAKE_HISTORY_DISPLAY_LIMIT = EARTHQUAKE_XML_MAX_DETAIL_FETCH_LIMIT;
 export const EARTHQUAKE_HISTORY_INITIAL_VISIBLE_COUNT = 11;
 export const EARTHQUAKE_HISTORY_LOAD_MORE_COUNT = 15;
 const EARTHQUAKE_XML_CODES = /VXSE5[1-3]/;
+const HYPOCENTER_UPDATE_XML_CODE = "VXSE61";
 const LONG_PERIOD_XML_CODE = "VXSE62";
 const LONG_PERIOD_DETAIL_FETCH_LIMIT = 18;
 const TSUNAMI_XML_DETAIL_FETCH_LIMIT = 18;
@@ -95,10 +96,15 @@ export async function fetchEarthquakeXmlList({
     .slice(0, normalizedEarthquakeDetailFetchLimit);
   const longPeriodEntries = allEntries.filter(entry => entry.code === LONG_PERIOD_XML_CODE)
     .slice(0, LONG_PERIOD_DETAIL_FETCH_LIMIT);
-  const [earthquakeResults, { reports: tsunamiReports, status: tsunamiStatus }, longPeriodResults] = await Promise.all([
+  const hypocenterUpdateEntries = allEntries.filter(entry => entry.code === HYPOCENTER_UPDATE_XML_CODE)
+    .slice(0, LONG_PERIOD_DETAIL_FETCH_LIMIT);
+  const [earthquakeResults, { reports: tsunamiReports, status: tsunamiStatus }, longPeriodResults, updateResults] = await Promise.all([
     Promise.allSettled(earthquakeEntries.map(fetchEarthquakeDetail)),
     fetchTsunamiReportsFromEntries(allEntries, currentFeedAvailable),
     Promise.allSettled(longPeriodEntries.map(async entry => parseLongPeriodReport(await fetchText(entry.url, {
+      ttlMs: EARTHQUAKE_REPORT_TTL_MS, cache: "no-store"
+    }), entry))),
+    Promise.allSettled(hypocenterUpdateEntries.map(async entry => parseHypocenterUpdateReport(await fetchText(entry.url, {
       ttlMs: EARTHQUAKE_REPORT_TTL_MS, cache: "no-store"
     }), entry)))
   ]);
@@ -108,8 +114,13 @@ export async function fetchEarthquakeXmlList({
   if (earthquakeEntries.length > 0 && fulfilledEarthquakeResults.length === 0) {
     throw new Error("Earthquake XML detail unavailable");
   }
+  const hypocenterUpdates = updateResults.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
   const baseEarthquakes = attachLongPeriodReports(
-    mergeEarthquakeReportsByPriority(fulfilledEarthquakeResults).slice(0, EARTHQUAKE_HISTORY_DISPLAY_LIMIT),
+    mergeEarthquakeReportsByPriority(fulfilledEarthquakeResults).slice(0, EARTHQUAKE_HISTORY_DISPLAY_LIMIT).map(earthquake => {
+      const update = hypocenterUpdates.filter(item => item.eventId === earthquake.jmaEventId)
+        .sort((a, b) => getDateMs(b.reportTimeRaw) - getDateMs(a.reportTimeRaw))[0];
+      return update ? { ...earthquake, hypocenterUpdate: update } : earthquake;
+    }),
     longPeriodResults.filter(result => result.status === "fulfilled").map(result => result.value)
   );
   let estimatedIntensityCatalogAvailable = true;
@@ -153,6 +164,7 @@ export async function fetchEarthquakeXmlList({
     sourceLabel: "気象庁防災情報XML",
     earthquakeFeedStatus: currentFeedAvailable ? "ok" : "error",
     earthquakes,
+    hypocenterUpdates,
     tsunami,
     tsunamiStatus,
     tsunamiSourceReports: tsunamiReports,
@@ -317,6 +329,7 @@ export function parseEarthquakeReport(text, entry) {
     id,
     rawId: buildEarthquakeId(entry, originTime, coordinate, title),
     eventId,
+    jmaEventId: eventId,
     eventKey: eventKey || id,
     reportPriority,
     source: "xml",
@@ -342,6 +355,26 @@ export function parseEarthquakeReport(text, entry) {
     tsunamiComment,
     url: entry.url
   };
+}
+
+// VXSE61 announces revised hypocenter parameters for an existing event only.
+export function parseHypocenterUpdateReport(text, entry = {}) {
+  const xml = parseXml(text);
+  const report = getFirst(xml, "Report") ?? xml;
+  const control = getFirstChild(report, "Control");
+  const head = getFirstChild(report, "Head");
+  if (/訓練|試験/u.test(getText(getFirstChild(control, "Status")))) return null;
+  const eventId = normalizeEarthquakeEventId(getText(getFirstChild(head, "EventID")) || getText(getFirstChild(control, "EventID")));
+  const reportTimeRaw = getText(getFirstChild(head, "ReportDateTime")) || getText(getFirstChild(control, "DateTime")) || entry.updated || "";
+  const infoType = getText(getFirstChild(head, "InfoType"));
+  if (!/^\d{14}$/u.test(eventId) || !Number.isFinite(Date.parse(reportTimeRaw))) return null;
+  if (infoType === "取消") return { eventId, reportTimeRaw, cancelled: true };
+  const earthquake = getFirstChild(getFirstChild(report, "Body"), "Earthquake");
+  const { coordinate, hypocenterName, magnitude, originTime } = parseEarthquakeOrigin(earthquake);
+  if (!earthquake || !coordinate || !hypocenterName) return null;
+  return { eventId, reportTimeRaw, cancelled: false, hypocenterName, originTime,
+    coordinates: coordinate.coordinates, coordinateDecimalPlaces: coordinate.decimalPlaces,
+    depth: coordinate.depthKm, magnitude };
 }
 
 export function parseLongPeriodReport(text, entry = {}) {
@@ -1280,7 +1313,7 @@ function normalizeEarthquakeEventTime(value) {
 }
 
 function getXmlCodeFromUrl(value) {
-  return String(value ?? "").match(/(?:VXSE5[1-3]|VXSE62|VTSE(?:41|51|52))/)?.[0] ?? "";
+  return String(value ?? "").match(/(?:VXSE5[1-3]|VXSE61|VXSE62|VTSE(?:41|51|52))/)?.[0] ?? "";
 }
 
 function getEarthquakeReportPriority(report) {

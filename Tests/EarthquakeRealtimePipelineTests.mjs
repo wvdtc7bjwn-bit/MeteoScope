@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createEarthquakeSummaryOverride } from "../src/earthquake/summaryOverride.js";
-import { createRealtimeEarthquakeClient, normalizeP2pEarthquake, mergeRealtimeEarthquakes, reconcileEarthquakeSources, isConfirmedEarthquakeReport, isNewEarthquakeReport } from "../src/earthquake/realtimeEarthquake.js";
+import { applyHypocenterUpdates, createRealtimeEarthquakeClient, normalizeP2pEarthquake, mergeRealtimeEarthquakes, reconcileEarthquakeSources, isConfirmedEarthquakeReport, isNewEarthquakeReport } from "../src/earthquake/realtimeEarthquake.js";
 import * as format from "../src/earthquakeFormat.js";
 import { escapeHtml } from "../src/utils/html.js";
 import { createLocalEewTestEvent } from "../src/eew/localEewTest.js";
@@ -354,6 +354,7 @@ const mergeSource = app.slice(app.indexOf("  async function mergeEarthquakeRealt
 let releaseMap;
 let mapCalls = 0;
 const mergeCtx = vm.createContext({ latestDataByTab: { earthquake: { earthquakes: [prompt] } },
+  applyHypocenterUpdates,
   wolfxEarthquakeClient: null,
   mergeTsunamiSourceData: async () => ({}),
   simulationEewEvent: null,
