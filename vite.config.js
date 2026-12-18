@@ -81,22 +81,6 @@ function inlineStartupTheme() {
   };
 }
 
-function githubPagesContentSecurityPolicy() {
-  return {
-    name: "meteoscope-github-pages-csp",
-    apply: "build",
-    async transformIndexHtml() {
-      if (process.env.GITHUB_PAGES !== "true") return [];
-      const headers = await readFile(new URL("./public/_headers", import.meta.url), "utf8");
-      const policy = headers.match(/^\s*Content-Security-Policy: ([^\r\n]+)$/mu)?.[1];
-      if (!policy) throw new Error("Content-Security-Policy is missing from public/_headers");
-      // The meta delivery method does not support frame-ancestors.
-      const content = policy.split(/;\s*/u).filter((directive) => !directive.startsWith("frame-ancestors ")).join("; ");
-      return [{ tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content }, injectTo: "head-prepend" }];
-    }
-  };
-}
-
 // Local development can inspect official sources, but never bypasses the server
 // account/budget checks to invoke AI or silently proxies chat into production.
 function localWarningChatApi() {
@@ -129,8 +113,7 @@ function localActiveFaultApi() {
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const pathname = new URL(request.url ?? "/", "http://localhost").pathname;
-        const jshisOverview = pathname === "/api/local-jshis-fault-overview";
-        if (!jshisOverview && pathname !== "/api/local-active-fault") return next();
+        if (pathname !== "/api/local-active-fault") return next();
         response.setHeader("Content-Type", "application/json; charset=utf-8");
         response.setHeader("Cache-Control", "no-store");
         if (!isLoopbackRequest(request)) {
@@ -142,7 +125,6 @@ function localActiveFaultApi() {
           return response.end(JSON.stringify({ error: "Method not allowed" }));
         }
         try {
-          if (jshisOverview) return response.end(JSON.stringify(await readLocalJshisFaultOverview()));
           const path = process.env.METEOSCOPE_LOCAL_GSJ_PATH || ".cache/early-access/active-fault.geojson";
           const text = await readFile(resolve(path), "utf8");
           const data = JSON.parse(text);
@@ -150,24 +132,11 @@ function localActiveFaultApi() {
           return response.end(text);
         } catch {
           response.statusCode = 503;
-          return response.end(JSON.stringify({ error: jshisOverview
-            ? "ローカルのJ-SHISタイルが揃っていません。"
-            : "ローカルの産総研活断層データを読み込めません。METEOSCOPE_LOCAL_GSJ_PATH を設定してください。" }));
+          return response.end(JSON.stringify({ error: "ローカルの産総研活断層データを読み込めません。METEOSCOPE_LOCAL_GSJ_PATH を設定してください。" }));
         }
       });
     }
   };
-}
-
-async function readLocalJshisFaultOverview() {
-  const archive = resolve(".private-data/jshis");
-  const manifest = JSON.parse(await readFile(resolve(archive, "latest.json"), "utf8"));
-  const { loadActiveFaultOverview } = await import("./src/simulation/activeFaultCatalog.js");
-  return loadActiveFaultOverview({ fetcher: async (url) => {
-    const hash = manifest.index?.find(entry => entry.source === url)?.sha256;
-    if (!/^[a-f0-9]{64}$/u.test(hash ?? "")) throw new Error("Missing archived official tile");
-    return new Response(await readFile(resolve(archive, "index", `${hash}.mvt`)));
-  } });
 }
 
 function localJmaDisasterCasesApi() {

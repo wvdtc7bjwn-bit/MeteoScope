@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFile, stat } from "node:fs/promises";
 import { VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
-import { BASE_MAP_TILING, createBaseMapIndexes, applyMunicipalityGeometryFixes, getBaseMapBuildVersion, getBaseMapInputHash } from "../scripts/build-base-map-tiles.mjs";
+import { BASE_MAP_TILING, createBaseMapIndexes, applyMunicipalityGeometryFixes, getBaseMapBuildVersion, getBaseMapInputHash, normalizeTilePolygonRings } from "../scripts/build-base-map-tiles.mjs";
+import { classifyRings } from "@maplibre/maplibre-gl-style-spec";
 import { WARNING_GEOMETRY_FIX_CODES } from "../src/map/warningGeometryFixCodes.js";
 import { baseMapTileManifest as manifest } from "../src/map/data/baseMapTileManifest.js";
 import { createMunicipalitySource, baseMapSourceLayer, municipalityStateTarget, createBaseMapTileLoader } from "../src/map/baseMapTiles.js";
@@ -79,6 +80,11 @@ assert.equal(merged.features[0].bbox, undefined, "Do not retain stale bounding b
 const sizes = await Promise.all(manifest.tiles.map(key => stat(new URL(`../public/data/base-map-tiles/${manifest.version}/${key}.pbf`, import.meta.url))));
 assert.equal(sizes.reduce((total, file) => total + file.size, 0), manifest.totalBytes);
 const indexes = createBaseMapIndexes(collections);
+const shell = [[0,0],[10,0],[10,10],[0,10],[0,0]];
+const hole = [[2,2],[2,4],[4,4],[4,2],[2,2]];
+const orphan = [[20,20],[20,21],[21,21],[21,20],[20,20]];
+assert.deepEqual(normalizeTilePolygonRings({ type: 3, geometry: [orphan, hole, shell] }).geometry, [shell, hole]);
+assert.deepEqual(normalizeTilePolygonRings({ type: 3, geometry: [shell, hole] }).geometry, [shell, hole]);
 const fixedTileKeys = fixes.features.map(feature => {
   const [lon, lat] = feature.geometry.type === "Polygon" ? feature.geometry.coordinates[0][0] : feature.geometry.coordinates[0][0][0];
   const x = Math.floor((lon + 180) / 360 * 1024);
@@ -107,7 +113,7 @@ for (const key of keys) {
       assert.deepEqual({ ...feature.properties }, original.features[n].tags);
       assert.equal(typeof feature.properties.code, "string", "Preserve leading-zero municipality IDs");
       const geometry = feature.loadGeometry().map(ring => ring.map(({ x, y }) => [x, y]));
-      assert.deepEqual(geometry, JSON.parse(JSON.stringify(original.features[n].geometry)), `${key}/${name} geometry must match the existing tiler`);
+      assert.deepEqual(geometry, JSON.parse(JSON.stringify(normalizeTilePolygonRings(original.features[n]).geometry)), `${key}/${name} geometry must match the normalized tiler`);
       checked++;
     }
   }
@@ -116,6 +122,42 @@ assert.ok(checked > 0);
 assert.deepEqual([...decodedFixCodes].sort(), [...WARNING_GEOMETRY_FIX_CODES].sort(), "All five repairs must exist in ordinary municipality tiles");
 for (const lake of ["琵琶湖", "洞爺湖", "霞ヶ浦", "宍道湖"]) assert(decodedLakeNames.has(lake), `Ordinary tiles include ${lake}`);
 assert.equal(new Set(manifest.tiles).size, manifest.tiles.length);
+// Nikaho's clipped hole used to be the first ring at z7. MapLibre then
+// classified the large exterior as a hole and rendered almost none of it.
+const nikahoTile = new VectorTile(new Pbf(await readFile(new URL(
+  `../public/data/base-map-tiles/${manifest.version}/7/113/48.pbf`, import.meta.url)))).layers.municipalities;
+const nikaho = Array.from({ length: nikahoTile.length }, (_, i) => nikahoTile.feature(i))
+  .find(feature => feature.properties.code === "0521400");
+const nikahoPolygons = classifyRings(nikaho.loadGeometry(), 500);
+assert.ok(Math.max(...nikahoPolygons.map(polygon => polygon[0].length)) > 200, "Large exterior must be triangulated as an exterior");
+// Every municipality must survive tiling at the zooms used for warnings.
+// Empty codes describe unassigned land and cannot receive a JMA warning.
+const expectedCodes = new Set(originalMunicipalities.features
+  .map(feature => feature.properties.code).filter(code => /^\d{7}$/u.test(code)));
+for (let zoom = 4; zoom <= manifest.maxZoom; zoom++) {
+  const covered = new Set();
+  for (const key of manifest.tiles.filter(tile => tile.startsWith(`${zoom}/`))) {
+    const bytes = await readFile(new URL(`../public/data/base-map-tiles/${manifest.version}/${key}.pbf`, import.meta.url));
+    const layer = new VectorTile(new Pbf(bytes)).layers.municipalities;
+    if (!layer) continue;
+    for (let i = 0; i < layer.length; i++) {
+      const feature = layer.feature(i);
+      const code = feature.properties.code;
+      assert.equal(typeof code, "string", `${key}: code must stay a string`);
+      if (feature.type !== 3) continue;
+      const rings = feature.loadGeometry();
+      const areas = rings.map(ring => ring.reduce((sum, point, i) => {
+        const next = ring[(i + 1) % ring.length];
+        return sum + point.x * next.y - next.x * point.y;
+      }, 0));
+      if (areas.some(area => area > 0)) {
+        assert.ok(areas.find(area => area !== 0) > 0, `${key}/${code}: exterior must precede holes`);
+      }
+      if (code && rings.length) covered.add(code);
+    }
+  }
+  assert.deepEqual([...expectedCodes].filter(code => !covered.has(code)), [], `Missing municipalities at z${zoom}`);
+}
 console.log(`Base-map tile compatibility: ${checked} features checked`);
 
 // Pages concatenates matching headers. Detach the generic data policy first.

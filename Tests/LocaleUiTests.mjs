@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { localizeText } from "../src/ui/locale.js";
+import { formatComparisonNotation } from "../src/utils/comparisonNotation.js";
 import { UI_EN_ENTRIES, COMPACT_EN_TRANSLATIONS } from "../src/ui/localeUiEn.js";
 import { SCIENCE_EN_ENTRIES } from "../src/ui/localeScienceEn.js";
 import { CALCULATION_EN_ENTRIES } from "../src/ui/localeCalculationEn.js";
@@ -17,7 +18,7 @@ for (const entry of [...UI_EN_ENTRIES, ...SCIENCE_EN_ENTRIES, ...CALCULATION_EN_
   keys.add(source);
   assert.doesNotMatch(english, japanese, `English translation still contains Japanese: ${source}`);
   assert.equal(localizeText(source, "en"), english, source);
-  assert.equal(localizeText(source, "ja"), source, "Japanese source must be preserved");
+  assert.equal(localizeText(source, "ja"), formatComparisonNotation(source), "Japanese display notation");
   assert.equal(localizeText(english, "en"), english, "Translation must be idempotent");
 }
 

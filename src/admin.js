@@ -64,6 +64,7 @@ const elements = {
   pushUrl: document.getElementById("admin-push-url"),
   pushSubmit: document.getElementById("admin-push-submit"),
   pushHistory: document.getElementById("admin-push-history"),
+  pushRefresh: document.getElementById("admin-push-refresh"),
   discordTestButton: document.getElementById("discord-test-button"),
   discordTestMessage: document.getElementById("discord-test-message")
 };
@@ -166,6 +167,9 @@ function bindEvents() {
   elements.pushForm?.addEventListener("submit", (event) => {
     event.preventDefault();
     void sendAdminPushBroadcast();
+  });
+  elements.pushRefresh?.addEventListener("click", () => {
+    void runAdminAction(elements.pushRefresh, refreshPushHistory);
   });
   elements.pushHistory?.addEventListener("click", (event) => {
     const button = event.target.closest("[data-delete-push-broadcast]");
@@ -330,7 +334,7 @@ function renderAccounts() {
           </div>
           ${account.earlyAccessAllowed ? `<label class="admin-account-fault-source">断層データの利用範囲
             <select data-account-active-fault-source="${escapeAttribute(account.id || "")}">
-              <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>J-SHISのみ</option>
+              <option value="jshis" ${account.activeFaultSource === "gsj" ? "" : "selected"}>気象庁のみ</option>
               <option value="gsj" ${account.activeFaultSource === "gsj" ? "selected" : ""}>産総研も選択可</option>
             </select>
           </label>` : ""}
@@ -436,7 +440,7 @@ async function sendAdminPushBroadcast() {
       elements.dashboardMessage,
       total
         ? pending > 0
-          ? `${sent}/${total}端末へ配信しました。残り${pending}件は再試行します。`
+          ? `配信を受け付けました。対象${total}件、配信待ち${pending}件です。`
           : `${sent}/${total}端末への通知配信を処理しました。`
         : "配信対象の通知購読端末はありませんでした。",
       total ? "success" : ""
@@ -496,6 +500,16 @@ function renderPushBroadcasts() {
       <small>${escapeHtml(formatAdminDate(broadcast.createdAt))}</small>
     </article>
   `).join("");
+}
+
+async function refreshPushHistory() {
+  try {
+    const response = await requestJson("/push/broadcasts");
+    currentPushBroadcasts = Array.isArray(response.broadcasts) ? response.broadcasts : [];
+    renderPushBroadcasts();
+  } catch (error) {
+    setMessage(elements.dashboardMessage, error.message || "配信履歴を更新できませんでした。", "error");
+  }
 }
 
 async function deletePushBroadcast(broadcastID, button) {

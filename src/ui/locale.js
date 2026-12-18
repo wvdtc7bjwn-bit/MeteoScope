@@ -1,4 +1,5 @@
 import { EPICENTER_NAMES_EN } from "./placeNamesEn.generated.js";
+import { formatComparisonNotation } from "../utils/comparisonNotation.js";
 import { createPlaceNameIndex, loadPlaceNameData } from "./placeNameData.js";
 import { normalizePlaceNameKey } from "./placeNameAliases.js";
 import { TIDE_STATION_NAME_TRANSLATIONS } from "./tideStationNamesEn.js";
@@ -797,6 +798,13 @@ const STATIC_UI_TRANSLATIONS = new Map(Object.entries({
   "意見を書く": "Send feedback",
   "地図、表示切替、要約バー、現在地と通知の基本操作を確認できます。": "Learn the basics of the map, views, summary bar, location, and notifications.",
   "使い方を見る": "View guide",
+  "お問い合わせ": "Contact support",
+  "操作の相談、不具合報告、改善要望を送信できます。": "Send questions, bug reports, or suggestions.",
+  "緊急時は気象庁・自治体などの公式窓口へ連絡してください。": "For emergencies, contact JMA, local authorities, or another official service.",
+  "操作ガイド": "Operation guide",
+  "確認したい項目を選んでください。": "Choose a topic to view its guide.",
+  "地図と表示切替": "Map and views",
+  "要約パネルと詳細": "Summary panel and details",
   "主な情報出典": "Primary data sources",
   "雷情報": "Lightning data",
   "地震・津波・火山情報の取得経路": "Earthquake, tsunami, and volcano data",
@@ -951,7 +959,11 @@ const STATIC_UI_TRANSLATIONS = new Map(Object.entries({
   "地図上で、降水量・積雪量・風速の0をまとめて表示するか選びます。": "Choose whether zero rainfall, snow-depth, and wind-speed observations appear on the map.",
   "地図上の湖や沼の水面表示を切り替えます。": "Toggle lake water surfaces on the map.",
   "風速0は矢印ではなく0の観測値マーカーで表示します。欠測・未観測は「—」で区別します。観測グラフには影響しません。": "Zero wind speed uses a zero-value marker instead of an arrow. Missing or unobserved values are shown as “—”. This does not affect observation charts.",
-  "主要活断層帯: J-SHIS（防災科研）": "Major active fault zones: J-SHIS (NIED)",
+  "活断層（気象庁・MeteoScope加工）": "Active faults (JMA, styled by MeteoScope)",
+  "活断層（産総研・MeteoScope加工）": "Active faults (GSJ, styled by MeteoScope)",
+  "気象庁「震央分布」（地震本部の長期評価）をMeteoScopeが加工": "JMA epicenter map (based on HERP's long-term evaluations), styled by MeteoScope",
+  "気象庁（震央分布）": "JMA (epicenter map)",
+  "評価ランク": "Assessment rank",
   "活動セグメント: 産総研地質調査総合センター 活断層データベース（MeteoScope加工）": "Active fault segments: GSJ Active Fault Database (processed by MeteoScope)",
   "気象庁公開データをもとにMeteoScopeが加工・可視化": "Processed and visualized by MeteoScope using public JMA data",
   "気象庁ホームページ": "JMA website",
@@ -963,7 +975,8 @@ const STATIC_UI_TRANSLATIONS = new Map(Object.entries({
   "気象庁の全国現況・火山一覧": "JMA national volcano status and list",
   "予報区等GISデータ": "JMA forecast-area GIS data",
   "国土地理院の地理院タイル（標準地図）": "GSI Tiles (Standard Map)",
-  "J-SHIS主要活断層帯（2022年版・最大ケース）": "J-SHIS Major Active Fault Zones (2022, maximum case)",
+  "気象庁「震央分布」": "JMA epicenter map",
+  "地震調査研究推進本部の長期評価": "HERP long-term evaluations",
   "産業技術総合研究所 地質調査総合センター「活断層データベース」": "GSJ Active Fault Database",
   "U.S. Geological Survey（USGS）のTectonic Plate Boundaries": "U.S. Geological Survey (USGS) Tectonic Plate Boundaries",
   "U.S. Geological Survey（USGS）のSlab2": "U.S. Geological Survey (USGS) Slab2",
@@ -1017,7 +1030,10 @@ const STATIC_UI_TRANSLATIONS = new Map(Object.entries({
   "をGeoJSONへ変換し、区域コード・名称・表示用属性を付加して利用しています。原データには国土地理院の測量成果が使用されています。": "is converted to GeoJSON with area codes, names, and display attributes. The source data incorporates GSI survey results.",
   "背景地図と地形": "Base map and terrain",
   "日本の区域には気象庁由来の形状、世界の陸地・国境にはNatural Earthのデータを使います。地形の画像は": "Japanese areas use JMA boundaries. Global land and borders use Natural Earth data. Terrain imagery is fetched from",
-  "通常表示には防災科学技術研究所の": "The standard view uses",
+  "通常の活断層表示には": "The standard active fault layer uses GeoJSON from the",
+  "のGeoJSON（": " (based on",
+  "に基づく）を使用し、MeteoScopeが地図上の配色・線幅と詳細表示を加工しています。管理者が個別に許可したアカウントでは、": "). MeteoScope styles the line colors, widths, and details. Individually permitted accounts can switch to the",
+  "の活動セグメントをMeteoScopeがGeoJSONへ変換・表示用に加工したデータに切り替えられます。": "active fault segments converted to GeoJSON and styled by MeteoScope.",
   "を利用しています。アーリーアクセスでは、": ". Early access can switch to",
   "の活動セグメントをMeteoScopeがGeoJSONへ変換・表示用に加工したデータへ切り替えられます。": "active-fault segments converted to GeoJSON and prepared for display by MeteoScope.",
   "（境界モデル: Bird, 2003）から日本周辺を抽出し、収束境界・横ずれ境界・その他をMeteoScopeが配色して地震タブへ重ねています。境界線は科学モデルに基づく概略位置で、個別地点の危険度や断層位置を示すものではありません。": "(Bird, 2003 boundary model) is clipped to the Japan region and styled by MeteoScope as convergent, transform, and other boundaries. Lines are approximate scientific-model positions and do not indicate site-specific hazards or fault locations.",
@@ -1779,7 +1795,8 @@ export function getCurrentLanguage() {
 }
 
 export function localizeText(value, language = preference) {
-  if (value == null || language !== "en") return value == null ? "" : String(value);
+  if (value == null) return value;
+  if (language !== "en") return formatComparisonNotation(value);
   const text = String(value);
   const leading = text.match(/^\s*/u)?.[0] ?? "";
   const trailing = text.match(/\s*$/u)?.[0] ?? "";
@@ -1790,7 +1807,7 @@ export function localizeText(value, language = preference) {
 
 export function localizeVolcanoText(value, fallback = "", language = preference) {
   const source = value == null ? "" : String(value).trim();
-  if (!source || language !== "en") return source;
+  if (!source || language !== "en") return formatComparisonNotation(source);
   const normalizedSource = normalizeVolcanoSource(source);
 
   const localized = localizeText(source, language);

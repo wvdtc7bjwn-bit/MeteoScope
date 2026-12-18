@@ -41,7 +41,8 @@ export function selectLatestLongPeriodReport(left, right) {
     || (Number(right.serial) || 0) - (Number(left.serial) || 0)
     || (statusRank[right.status] ?? 0) - (statusRank[left.status] ?? 0);
   // Replace the entire observation snapshot, including lower corrected values.
-  return delta > 0 ? right : left;
+  if (delta) return delta > 0 ? right : left;
+  return right.source === "jma-xml" && left.source === "wolfx" ? right : left;
 }
 
 export function attachLongPeriodReports(earthquakes, reports) {

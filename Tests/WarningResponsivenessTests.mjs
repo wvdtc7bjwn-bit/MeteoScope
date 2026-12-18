@@ -2,8 +2,12 @@ import { readStylesheet } from "./helpers/readStylesheet.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
+import { createExpression } from "@maplibre/maplibre-gl-style-spec";
+import { getWarningColor, getEarlyWarningColor } from "../src/warningMapColors.js";
 import { getRiverFloodLevelLabel, isRiverFloodReportActive, normalizeRiverWarningText, resolveRiverFloodLevel } from "../src/jma/riverFlood.js";
 import {
+  areWarningLevelsEqual,
+  buildWarningCodeExpression,
   buildWarningLevelMap,
   planWarningFeatureStateChanges,
   runWarningFeatureStateOperations
@@ -423,10 +427,30 @@ const levels = buildWarningLevelMap([
   { areaCode: "", level: "warning" },
   { areaCode: "0110100", level: "danger" }
 ]);
+assert.equal(areWarningLevelsEqual(null, levels), false);
+assert.equal(areWarningLevelsEqual(levels, new Map([...levels].reverse())), true);
+assert.equal(areWarningLevelsEqual(levels, buildWarningLevelMap([{ areaCode: "0110100", level: "warning" }])), false);
+assert.equal(areWarningLevelsEqual(levels, new Map([["0110100", "warning"], ["0110200", "warning"]])), false);
 assert.deepEqual([...levels], [
   ["0110100", "danger"],
   ["0110200", "warning"]
 ]);
+const warningTileColors = buildWarningCodeExpression([
+  { areaCode: "0110100", level: "advisory" },
+  { areaCode: "0110200", level: "warning" },
+  { areaCode: "0110100", level: "danger" }
+], { warning: "red", danger: "purple", advisory: "yellow" }, "transparent");
+assert.deepEqual(warningTileColors, ["match", ["get", "code"],
+  ["0110100"], "purple", ["0110200"], "red", "transparent"]);
+const warningTileExpression = createExpression(warningTileColors, "warning tile color");
+assert.equal(warningTileExpression.result, "success");
+assert.equal(warningTileExpression.value.evaluate({ zoom: 5 }, { properties: { code: "0110100" } }), "purple");
+assert.equal(warningTileExpression.value.evaluate({ zoom: 8 }, { properties: { code: "0110100" } }), "purple");
+assert.equal(warningTileExpression.value.evaluate({ zoom: 8 }, { properties: { code: "0110300" } }), "transparent");
+assert.equal(buildWarningCodeExpression([], { warning: "red" }, "transparent"), "transparent");
+assert.equal(buildWarningCodeExpression([
+  { areaCode: "0110200", level: "warning" }
+], { emergency: 1 }, 0), 0, "Only emergency areas receive hatching");
 
 const currentLevels = new Map([
   ["0110100", "advisory"],
@@ -691,6 +715,7 @@ const fakeMap = {
 };
 const mapContext = {
   map: fakeMap,
+  VECTOR_BASE_MAP_ENABLED: false,
   WARNING_FEATURE_STATE_KEYS: { status: "warningStatusLevel", early: "warningEarlyLevel" },
   WARNING_OVERLAY_LAYER_IDS: ["status", "early"],
   WARNING_STATUS_OVERLAY_LAYER_IDS: ["status"],
@@ -727,6 +752,49 @@ assert.deepEqual(visibleSnapshots.at(-1), buildWarningLevelMap(revisedAreas), "c
 for (const frame of queuedFrames.splice(0)) frame();
 await Promise.resolve();
 assert.deepEqual(warningLevels, buildWarningLevelMap(revisedAreas), "superseded preload cannot overwrite the visible update");
+
+// The vector path must not queue feature-state updates or rebuild paint for
+// equivalent data. A cancellation replaces the expression immediately.
+const vectorPaint = new Map(), vectorLayout = new Map();
+let paintCalls = 0, stateCalls = 0;
+const vectorMap = {
+  getSource: () => true, getLayer: () => true,
+  getContainer: () => ({ dataset: { theme: "dark" } }),
+  getLayoutProperty: id => vectorLayout.get(id),
+  setLayoutProperty: (id, _, value) => vectorLayout.set(id, value),
+  setPaintProperty: (id, property, value) => { paintCalls++; vectorPaint.set(id + property, value); },
+  setFeatureState: () => stateCalls++
+};
+const vectorContext = {
+  VECTOR_BASE_MAP_ENABLED: true,
+  WARNING_OVERLAY_LAYER_IDS: ["status", "early"],
+  WARNING_STATUS_OVERLAY_LAYER_IDS: ["status"], WARNING_EARLY_OVERLAY_LAYER_IDS: ["early"],
+  WARNING_HATCH_LAYER_IDS: ["hatch"], WARNING_HATCH_LAYER_ID: "hatch",
+  WARNING_OVERLAY_LAYER_ID: "status", WARNING_EARLY_OVERLAY_LAYER_ID: "early",
+  WARNING_FEATURE_STATE_KEYS: { status: "warningStatusLevel", early: "warningEarlyLevel" },
+  warningFeatureStateCache: new WeakMap(), MUNICIPALITY_SOURCE_ID: "municipalities",
+  areWarningLevelsEqual, buildWarningLevelMap, buildWarningCodeExpression,
+  getWarningColor, getEarlyWarningColor, map: vectorMap
+};
+runInNewContext([
+  weatherMapSource.slice(weatherMapSource.indexOf("  function prepareWarningData("), weatherMapSource.indexOf("  function setTsunamiInundationVisible(")),
+  weatherMapSource.slice(weatherMapSource.indexOf("function updateWarningMunicipalityPaint("), weatherMapSource.indexOf("function updateRadarLayer("))
+].join("\n"), vectorContext);
+vectorContext.prepareWarningData({ activeAreas: initialAreas });
+assert.equal(stateCalls, 0);
+const mutable = [{ areaCode: "0521400", level: "emergency" }, { areaCode: "0110100", level: "advisory" }];
+vectorContext.updateWarningMunicipalityPaint(vectorMap, "warnings", { activeAreas: mutable });
+const firstPaintCalls = paintCalls;
+assert.equal(firstPaintCalls, 2);
+vectorContext.updateWarningMunicipalityPaint(vectorMap, "warnings", { activeAreas: [...mutable].reverse() });
+assert.equal(paintCalls, firstPaintCalls, "same levels do not relayout tiles");
+mutable[0].level = "warning";
+vectorContext.updateWarningMunicipalityPaint(vectorMap, "warnings", { activeAreas: mutable });
+assert.equal(paintCalls, firstPaintCalls + 2, "in-place data changes are detected");
+vectorContext.updateWarningMunicipalityPaint(vectorMap, "warnings", { activeAreas: [], activeWarningView: "status" });
+assert.equal(vectorPaint.get("statusfill-color"), "rgba(0, 0, 0, 0)");
+assert.equal(vectorLayout.get("status"), "none");
+assert.equal(stateCalls, 0);
 assert.match(
   weatherMapSource,
   /const visible = mode === "warnings" && data\?\.activeWarningView === "river";/

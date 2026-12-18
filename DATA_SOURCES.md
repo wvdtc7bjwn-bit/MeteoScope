@@ -49,12 +49,13 @@
 - `worldTiles.worker.js`が既存の圧縮データを端末内で展開し、表示範囲ごとのベクトルタイルを生成する。座標の追加丸め・簡略化は行わず、従来の地図ライブラリと同じextent・buffer・tolerance・最大ズームを使用する。画面側へ全世界の座標を転送しない。
 - 日本の背景タイルには最大4MiBのメモリーキャッシュを設ける。移動停止後の先読みは隣接範囲・最大6枚・同時2件に制限し、操作開始や画面非表示で中断する。省データ設定・2G相当の回線では先読みしない。観測情報の時刻やキャッシュ方針は変更しない。
 
-### J-SHIS 主要活断層帯
+### 気象庁「震央分布」の活断層
 
-- 提供者: 国立研究開発法人 防災科学技術研究所。仕様は[J-SHIS Web API 主要活断層帯](https://www.j-shis.bosai.go.jp/api-vectortile-majorfault)を参照する。
-- 使用URL: `https://www.j-shis.bosai.go.jp/map/xyz/major_fault/Y2022/MAX/{z}/{x}/{y}.mvt?lang=ja`。2022年版の最大ケースを、地震タブのズーム4以上11未満でJ-SHISから直接取得する。MVTはリポジトリへ同梱・再配布しない。
-- 利用条件: [J-SHIS利用規約](https://www.j-shis.bosai.go.jp/agreement)。画面内に「主要活断層帯: J-SHIS（防災科研）」を表示する。
-- 加工内容: `major_fault`レイヤーの面形状をMeteoScopeの配色で重ね、クリック時に`LTENAME`、`MAG`、`MAX_T30P`から断層帯名、想定規模、最大ケースの30年確率を表示する。負の`MAG`はAPI仕様に従い絶対値をモーメントマグニチュード（Mw）として表示する。
+- 提供者は気象庁。[「震央分布」](https://www.jma.go.jp/bosai/map.html#contents=hypo)の[活断層GeoJSON](https://www.jma.go.jp/bosai/hypo/const/faultDL.geojson)は、[地震調査研究推進本部の長期評価](https://www.jishin.go.jp/evaluation/long_term_evaluation/)に基づく。
+- 2026年12月11日に取得したGeoJSON（383地物）を `public/data/jma-active-faults.geojson` に格納する。地図はこのファイルを読み込む。線座標は原データをそのまま使用し、MeteoScopeが線色・線幅と詳細表示を加工する。詳細には、データに含まれる断層帯名、区間名、想定規模、評価ランクを表示する。
+- [気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)および[公共データ利用規約1.0](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)。画面内に「活断層（気象庁・MeteoScope加工）」を表示する。
+
+地震シミュレーションの一覧は、防災科学技術研究所の[J-SHIS 2024年版計算パラメータ・断層形状データ](https://www.j-shis.bosai.go.jp/faq-fault-gisdata)の主要活断層帯（`TYPE1_LND_A98F`）をもとに作成した。モデル名・コードと、気象庁の地物IDから対応するコードへの対応表を掲載する。断層面の位置・傾斜・深さなどの計算データは、選択後に[地震活動モデル情報提供API](https://www.j-shis.bosai.go.jp/api-pshm-fltinfo)から直接取得する。[J-SHIS利用規約](https://www.j-shis.bosai.go.jp/agreement)
 
 ### USGS プレート境界
 

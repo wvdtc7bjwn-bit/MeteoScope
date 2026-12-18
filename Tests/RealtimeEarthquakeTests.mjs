@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  createRealtimeEarthquakeClient,
   mergeRealtimeEarthquakes,
   normalizeP2pEarthquake,
   normalizeRealtimeIntensity,
@@ -126,5 +127,48 @@ const retained = mergeRealtimeEarthquakes([], [
   { ...detail, id: "eq:older", eventId: "eq:older", eventKey: "eq:older", eventTimeRaw: "2026-11-09T00:00:00+09:00" }
 ]);
 assert.equal(retained.length, 2, "最新情報だけでなく過去の複数件も保持する");
+
+{
+  let visible = true;
+  let historyCalls = 0;
+  let latest = [];
+  const updates = [];
+  class SilentSocket {
+    readyState = 1;
+    close() {}
+  }
+  const client = createRealtimeEarthquakeClient({
+    WebSocketImpl: SilentSocket,
+    historyReconcileMs: 20,
+    isVisible: () => visible,
+    fetchImpl: async (url) => {
+      if (url.includes("codes=552")) return Response.json([]);
+      historyCalls++;
+      return Response.json(latest);
+    },
+    onUpdate: (snapshot) => updates.push(snapshot)
+  });
+  const waitFor = async (predicate) => {
+    for (let i = 0; i < 100 && !predicate(); i++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.ok(predicate(), "定期照合が完了する");
+  };
+  client.start();
+  try {
+    await waitFor(() => historyCalls >= 1);
+    latest = [{ code: 551, id: "recovered", issue: { type: "ScalePrompt", time: "2026/11/10 14:21:20" },
+      earthquake: { time: "2026/11/10 14:20:00", maxScale: 30 } }];
+    await waitFor(() => updates.some(update => update.incoming?.sourceReportId === "recovered"));
+    visible = false;
+    const before = historyCalls;
+    await new Promise(resolve => setTimeout(resolve, 70));
+    assert.equal(historyCalls, before, "非表示中は定期取得しない");
+  } finally {
+    client.stop();
+  }
+  const stopped = historyCalls;
+  visible = true;
+  await new Promise(resolve => setTimeout(resolve, 50));
+  assert.equal(historyCalls, stopped, "停止後は取得しない");
+}
 
 console.log("Realtime earthquake tests passed");
