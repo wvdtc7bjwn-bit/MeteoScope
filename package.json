@@ -7,6 +7,7 @@
     "test": "node scripts/run-all-tests.mjs",
     "dev": "vite --host localhost",
     "build": "vite build",
+    "postbuild": "node scripts/verify-map-worker-build.mjs",
     "preview": "vite preview",
     "data:update:hazard-maps": "node scripts/update-municipal-hazard-maps.mjs",
     "data:update:jma": "node scripts/update-jma-static-data.mjs",
