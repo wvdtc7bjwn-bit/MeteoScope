@@ -133,6 +133,7 @@ import { createWolfxEarthquakeClient } from "./earthquake/wolfxEarthquake.js";
 import { createLocalEewTestEvent, createLocalEewTestEvents, isLocalEewTestEnvironment } from "./eew/localEewTest.js";
 import { createEewWaveEventSelector } from "./eew/waveEvents.js";
 import {
+  applyHypocenterUpdates,
   createRealtimeEarthquakeClient,
   mergeRealtimeEarthquakes,
   reconcileEarthquakeSources,
@@ -777,7 +778,7 @@ export function createWeatherApp() {
       eewXmlReports = data.earthquakes ?? [];
       syncEewWaveAnimation();
     }
-    const mappedEarthquakes = await attachEarthquakeMapDataList(merged);
+    const mappedEarthquakes = await attachEarthquakeMapDataList(applyHypocenterUpdates(merged));
     const earthquakes = wolfxEarthquakeClient?.attachLongPeriod(mappedEarthquakes) ?? mappedEarthquakes;
     const tsunamiData = await mergeTsunamiSourceData(data,{fromXml});
     // 地図データの非同期準備中に届いた続報・接続状態を取りこぼさない。
