@@ -117,12 +117,11 @@ html:not([data-surface-appearance="opaque"], [data-surface-appearance="transluce
 }
 
 html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #settings-modal :is(
-  .settings-navigation-icon, .settings-overview-icon, .settings-navigation-row:hover
+  .settings-navigation-row:hover
 ) {
   background: color-mix(in srgb, var(--settings-ink) 9%, transparent);
 }
 
-html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #settings-modal :is(.settings-navigation-icon, .settings-overview-icon),
 html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) #settings-modal .settings-filter input::placeholder {
   color: var(--settings-muted);
   opacity: 1;

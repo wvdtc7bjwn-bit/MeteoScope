@@ -752,14 +752,17 @@ h2 {
   min-width: 54px;
   min-height: 28px;
   padding: 6px 10px;
-  border: 1px solid rgba(86, 183, 242, 0.34);
+  border: 1px solid var(--line);
   border-radius: 999px;
-  background: rgba(86, 183, 242, 0.16);
-  color: #dff3ff;
+  background: var(--panel-strong);
+  color: var(--text);
   font-size: 12px;
-  font-weight: 900;
+  font-weight: 600;
   cursor: pointer;
 }
+
+.current-location-card button:hover { background: var(--panel-soft); }
+.current-location-card button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 
 .location-insight-panel {
   display: grid;
@@ -1681,15 +1684,15 @@ html[data-theme="light"] .settings-filter-empty {
 .settings-navigation-row.has-icon::before { left: 60px; }
 .settings-navigation-row:hover { background: rgba(142, 173, 211, .08); }
 .settings-navigation-row:focus-visible { outline: 2px solid var(--settings-accent); outline-offset: -3px; }
-.settings-navigation-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; border-radius: 8px; color: var(--settings-accent); background: rgba(119, 158, 194, .12); }
-.settings-navigation-icon svg { width: 23px; height: 23px; }
+.settings-navigation-icon { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex: 0 0 32px; color: var(--settings-ink); }
+.settings-navigation-icon svg { width: 25px; height: 25px; }
 .settings-navigation-copy { display: grid; min-width: 0; gap: 3px; }
 .settings-navigation-copy strong { font-size: 16px; font-weight: 500; line-height: 1.4; }
 .settings-navigation-copy small { color: var(--settings-muted); font-size: 12px; line-height: 1.4; }
 .settings-navigation-chevron { width: 7px; height: 7px; margin: 0 2px 0 auto; flex: 0 0 7px; border-top: 1.5px solid var(--settings-muted); border-right: 1.5px solid var(--settings-muted); transform: rotate(45deg); }
 
 .settings-overview { flex: 0 0 auto; margin-bottom: 24px; padding: 20px; border-radius: 20px; background: var(--settings-surface); }
-.settings-overview-icon { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; margin-bottom: 14px; border-radius: 12px; color: var(--settings-accent); background: rgba(119, 158, 194, .12); }
+.settings-overview-icon { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; margin-bottom: 14px; color: var(--settings-ink); }
 .settings-overview-icon svg { width: 31px; height: 31px; }
 .settings-overview h3 { margin: 0 0 6px; color: var(--settings-ink); font-size: 23px; font-weight: 650; line-height: 1.35; }
 .settings-overview p { margin: 0; color: var(--settings-muted); font-size: 14px; font-weight: 400; line-height: 1.6; }
