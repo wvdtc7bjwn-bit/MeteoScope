@@ -15,7 +15,7 @@ let nextSearch = deferred();
 const context = vm.createContext({
   customization: CUSTOMIZATION_DEFAULTS,
   buildEarthquakeFocusCoordinates,
-  AbortController, earlyAccessEnabled: true, activeTab: "earthquake", earthquakeView: "history",
+  AbortController, earlyAccessEnabled: false, activeTab: "earthquake", earthquakeView: "history",
   earthquakeNearbySearchActive: false, TABS: [{ id: "earthquake" }], latestDataByTab: {},
   earthquakeArchiveRenderFrame: null, earthquakeArchiveAbortController: null, earthquakeArchiveRequestId: 0,
   earthquakeArchiveFilters: {}, earthquakeArchiveState: { status: "ok", data: { items: [] } },

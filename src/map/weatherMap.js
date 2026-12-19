@@ -152,6 +152,8 @@ const HYPOCENTER_AREA_FILL_LAYER_ID = "hypocenter-area-selection-fill";
 const HYPOCENTER_AREA_LINE_LAYER_ID = "hypocenter-area-selection-line";
 const EEW_SOURCE_ID = "wolfx-emergency-earthquake-warning";
 const EEW_AREA_SOURCE_ID = "wolfx-eew-forecast-areas";
+const OBSERVED_BULLETIN_SOURCE = "observed-earthquake-bulletin";
+const OBSERVED_BULLETIN_LAYERS = ["observed-bulletin-fill", "observed-bulletin-line", "observed-bulletin-label"];
 const EEW_AREA_FILL_LAYER_ID = "eew-forecast-area-fill";
 const EEW_AREA_LINE_LAYER_ID = "eew-forecast-area-line";
 const EEW_LAYER_IDS = [EEW_AREA_FILL_LAYER_ID, EEW_AREA_LINE_LAYER_ID, "eew-wave-fill", "eew-wave-line", "eew-hypocenter-cross"];
@@ -504,7 +506,9 @@ export function createWeatherMap(elementId, options = {}) {
   let earthquakeFaultsSuppressedForTabTransition = false;
   let skiResortsVisible = false;
   let eewMapEvents = [];
+  let observedBulletinFeatures = EMPTY_GEOJSON;
   let activeEews = [];
+  let eewWavesVisible = false;
   let userCameraRevision = 0;
   let eewMarkerKey = "", eewMarkerCollection = EMPTY_GEOJSON;
   let eewVisibilityKey = "", eewVisibilitySource = null;
@@ -1335,7 +1339,7 @@ export function createWeatherMap(elementId, options = {}) {
 
     const source = map.getSource(SAMPLE_SOURCE_ID);
     const areaVisible = mode === "earthquake"
-      && activeEews.length === 0
+      && activeEews.length === 0 && !eewWavesVisible
       && ["distribution", "history"].includes(data?.earthquakeMapView)
       && !(data?.earthquakeMapView === "history" && data?.historicalEarthquakeDetailVisible === true);
     const areaPolygon = data?.earthquakeMapView === "history"
@@ -1417,7 +1421,7 @@ export function createWeatherMap(elementId, options = {}) {
     const layerExists = Boolean(map?.getLayer(layerId));
     const enabled = layerExists && tsunamiCoastAvailable
       && activeMode === "earthquake" && activeMode === sampleDataMode
-      && activeEews.length === 0
+      && activeEews.length === 0 && !eewWavesVisible
       && !document.hidden && !tsunamiMotionPreference?.matches;
     if (!enabled) {
       if (!tsunamiCoastBlinkTimer) return;
@@ -1751,6 +1755,7 @@ export function createWeatherMap(elementId, options = {}) {
       type: "geojson",
       data: createEmptyFeatureCollection()
     });
+    map.addSource(OBSERVED_BULLETIN_SOURCE, { type: "geojson", data: observedBulletinFeatures });
     map.addSource(TYPHOON_SOURCE_ID, {
       type: "geojson",
       data: createEmptyFeatureCollection()
@@ -1797,6 +1802,18 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         "line-dasharray": [1.5, 1]
       }
     });
+    map.addLayer({ id: "observed-bulletin-fill", type: "fill", source: OBSERVED_BULLETIN_SOURCE,
+      layout: { visibility: "none" }, filter: ["==", ["geometry-type"], "Polygon"],
+      paint: { "fill-color": ["get", "color"], "fill-opacity": 0.58 } });
+    map.addLayer({ id: "observed-bulletin-line", type: "line", source: OBSERVED_BULLETIN_SOURCE,
+      layout: { visibility: "none" }, filter: ["==", ["geometry-type"], "Polygon"],
+      paint: { "line-color": ["get", "color"], "line-width": 1.5 } });
+    map.addLayer({ id: "observed-bulletin-label", type: "symbol", source: OBSERVED_BULLETIN_SOURCE,
+      layout: { visibility: "none",
+        "icon-image": ["concat", EARTHQUAKE_AREA_INTENSITY_MARKER_IMAGE_PREFIX, ["get", "intensityKey"]],
+        "icon-size": earthquakeIntensityIconSize(61, [[4, 6.5], [7, 13], [9, 18], [11, 26], [14, 38]]),
+        "icon-allow-overlap": true, "icon-ignore-placement": true },
+      filter: ["==", ["geometry-type"], "Point"] });
     map.addLayer({
       id: EEW_AREA_FILL_LAYER_ID,
       type: "fill",
@@ -2678,7 +2695,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
   function updateHypocenter3D(mode, data = {}) {
     const enabled = mode === "earthquake"
-      && activeEews.length === 0
+      && activeEews.length === 0 && !eewWavesVisible
       && getEarthquakeMapView(data) === "distribution"
       && data.distribution3DEnabled === true;
     hypocenter3D.setData(
@@ -3453,7 +3470,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       wavesInRange = eewMapEvents.some(eew => eew.canRenderWaves);
     }
     syncEewForecastAreas();
-    const visibilityKey = `${activeMode}|${activeEews.length > 0}|${eewMapEvents.length > 0}|${activeEews.some(event => event.isSimulation)}`;
+    eewWavesVisible = wavesInRange;
+    const visibilityKey = `${activeMode}|${activeEews.length > 0}|${eewMapEvents.length > 0}|${eewWavesVisible}|${activeEews.some(event => event.isSimulation)}`;
     if (eewVisibilityKey !== visibilityKey || eewVisibilitySource !== source) {
       eewVisibilityKey = visibilityKey;
       eewVisibilitySource = source;
@@ -3520,7 +3538,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
   function syncSampleVisibility() {
     const visible = activeMode === sampleDataMode
-      && !(activeMode === "earthquake" && activeEews.length > 0);
+      && !(activeMode === "earthquake" && (activeEews.length > 0 || eewWavesVisible || observedBulletinFeatures.features.length));
     SAMPLE_LAYERS.forEach((layerId) => {
       if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility",
         visible && (!EARTHQUAKE_SHAPE_LAYERS.has(layerId) || activeMode === "earthquake") ? "visible" : "none");
@@ -3561,11 +3579,18 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     const bulletinsVisible = activeMode === "earthquake" && activeEews.length > 0;
     simulationWaves.setVisible(bulletinsVisible);
     EEW_LAYER_IDS.forEach((layerId) => {
-      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
+      const forecast = layerId === EEW_AREA_FILL_LAYER_ID || layerId === EEW_AREA_LINE_LAYER_ID;
+      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility",
+        visible && !(forecast && observedBulletinFeatures.features.length) ? "visible" : "none");
     });
-    syncEewHypocenterBlink(bulletinsVisible && !activeEews.some(event => event.isSimulation));
+    for (const layerId of OBSERVED_BULLETIN_LAYERS) {
+      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility",
+        activeMode === "earthquake" && observedBulletinFeatures.features.length ? "visible" : "none");
+    }
+    syncEewHypocenterBlink((bulletinsVisible || (activeMode === "earthquake" && eewWavesVisible))
+      && !activeEews.some(event => event.isSimulation));
     syncSampleVisibility();
-    const areaVisible = !bulletinsVisible
+    const areaVisible = !bulletinsVisible && !eewWavesVisible
       && activeMode === "earthquake"
       && lastRenderedMode === "earthquake"
       && ["distribution", "history"].includes(lastRenderedData?.earthquakeMapView);
@@ -3573,6 +3598,15 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", areaVisible ? "visible" : "none");
     }
     updateHypocenter3D(activeMode, lastRenderedData ?? {});
+  }
+
+  function setEarthquakeBulletin(report) {
+    const areas = report?.intensityAreaFeatures ?? [];
+    observedBulletinFeatures = { type: "FeatureCollection", features: [
+      ...createEarthquakeAreaShapes(areas), ...createEarthquakeAreaIntensityMarkers(areas)
+    ] };
+    map?.getSource(OBSERVED_BULLETIN_SOURCE)?.setData(observedBulletinFeatures);
+    if (map?.getSource(EEW_SOURCE_ID)) syncEewVisibility();
   }
 
   function syncEewHypocenterBlink(visible) {
@@ -3651,7 +3685,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     return setupMapGlassRefraction(map, surfaces, isEnabled);
   }
 
-  return { initialize, whenReady, retryInitialLoad, setMode, prepareTabModeChange, prepareWarningData, setTheme, setTerrainLayer, setLakeWaterVisible, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
+  return { initialize, whenReady, retryInitialLoad, setMode, prepareTabModeChange, prepareWarningData, setTheme, setTerrainLayer, setLakeWaterVisible, setSkiResortsVisible, setTsunamiInundationVisible, setActiveFaultVisible, setActiveFaultDataSource, setGsjActiveFaultData, setPlateBoundaryVisible, setPlateDepthContoursVisible, setPlateDepthSource, setCommunityReports, setCommunityReportsVisible, setCommunityReportDeleteHandler, getVisibleBounds, renderData, setEmergencyEarthquakeWarnings, setEarthquakeBulletin, isEewWaveCalculationPending: () => !jma2001WaveDistanceCalculator && Boolean(jma2001WaveDistanceLoadPromise), focusEmergencyEarthquakeWarning, setEarthquakeSimulationFrame, pickSimulationEpicenter, cancelSimulationEpicenterPick, whenCameraIdle, resize, showCurrentLocation, setCurrentLocationVisible, flyToLocation, fitToCoordinates, setSimulationCameraInteractionHandler, startHypocenterAreaSelection, cancelHypocenterAreaDrawing, setHypocenterAreaSelection, clearHypocenterAreaSelection, refreshObservationColors, setCustomization, getCameraView, showWorldEarthquakeOverview, enableGlassRefraction };
 }
 
 function normalizeTerrainOpacity(value) {
@@ -5566,7 +5600,7 @@ function createEewFeatureCollection(events, now = Date.now(), onWaveInRange) {
     const originTimestamp = Date.parse(eew.originTime ?? "");
     const depthKm = Number(eew.isSimulation ? (eew.simulationWaveDepthKm ?? eew.depth) : eew.depth);
     if (![longitude, latitude].every(Number.isFinite)) return;
-    if (!eew.waveOnly) features.push({
+    const marker = {
       type: "Feature",
       geometry: { type: "Point", coordinates: [longitude, latitude] },
       properties: {
@@ -5575,7 +5609,8 @@ function createEewFeatureCollection(events, now = Date.now(), onWaveInRange) {
         uncertain: eew.hypocenterMarkerUncertain ?? Boolean(eew.isAssumption || eew.isOnePointDetection),
         reliability: eew.hypocenterReliability ?? "unknown"
       }
-    });
+    };
+    if (!eew.waveOnly) features.push(marker);
     if (!eew.canRenderWaves || (!eew.isSimulation && !Number.isFinite(originTimestamp)) || !Number.isFinite(depthKm)) return;
     const elapsedSeconds = eew.isSimulation
       ? Number(eew.simulationElapsedSeconds)
@@ -5617,7 +5652,10 @@ function createEewFeatureCollection(events, now = Date.now(), onWaveInRange) {
         if (arcs.length) features.push({ type: "Feature", geometry: { type: "MultiLineString", coordinates: arcs }, properties: { featureType: "wave-front", waveType, eventId: eew.eventId } });
       }
     }
-    if (outOfRangeWaves.size < 2) onWaveInRange?.(eew);
+    if (outOfRangeWaves.size < 2) {
+      if (eew.waveOnly) features.push(marker);
+      onWaveInRange?.(eew);
+    }
   });
 
   return { type: "FeatureCollection", features };

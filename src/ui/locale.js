@@ -2171,6 +2171,8 @@ function applyLocale() {
 
 function translateCore(core) {
   if (!containsJapaneseText(core)) return core;
+  const connectionTime = core.match(/^取得成功 (\d{2}:\d{2}:\d{2}) JST$/u);
+  if (connectionTime) return `Last fetched ${connectionTime[1]} JST`;
   const exact = UI_EN_TRANSLATIONS.get(core.replace(/\s+/gu, " "))
     ?? SCIENCE_EN_TRANSLATIONS.get(core.replace(/\s+/gu, " "))
     ?? CALCULATION_EN_TRANSLATIONS.get(core.replace(/\s+/gu, " "))

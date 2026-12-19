@@ -1,6 +1,24 @@
 // Reviewed application copy. Exact messages are translated as units so safety
 // notices do not become a mixture of translated words and Japanese grammar.
 export const UI_EN_ENTRIES = `
+震源近傍の地震の検索|Search earthquakes near a hypocenter
+データ接続状況|Data connections
+使い方・接続状況・更新履歴|Guide, connections and updates
+使い方や接続状況、更新履歴を確認できます。|View the guide, connection status and updates.
+P2P・Wolfx の通信方式と接続状態|P2P and Wolfx transport and connection status
+P2P 地震情報|P2P earthquakes
+Wolfx 地震情報|Wolfx earthquakes
+Wolfx 津波観測|Wolfx tsunami observations
+Wolfx 緊急地震速報|Wolfx earthquake early warnings
+HTTP 履歴取得|HTTP history
+HTTP 補完|HTTP fallback
+停止中|Stopped
+接続済み|Connected
+接続失敗|Connection failed
+利用不可|Unavailable
+切断|Disconnected
+状態不明|Unknown status
+HTTP は直近の取得結果です。緊急地震速報はアーリーアクセス設定に応じて動作します。|HTTP shows the latest request result. Early warnings depend on the early access setting.
 防災科研（J-SHIS）|NIED (J-SHIS)
 長押しして滑らせて選択|Hold and slide to select
 滑らせて離す|Slide and release

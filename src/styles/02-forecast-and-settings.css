@@ -1794,6 +1794,29 @@ html[data-theme="light"] .weekly-weather-issued strong {
   display: none;
 }
 
+.settings-connection-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.settings-connection-list > div {
+  display: grid;
+  gap: 5px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--settings-divider, rgba(142, 173, 211, 0.22));
+}
+
+.settings-connection-list dt { font-weight: 700; }
+.settings-connection-list dd {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.settings-connection-list dd span { text-align: right; }
+
 .settings-theme-help {
   margin: 0;
   color: #aebbd0;

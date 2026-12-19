@@ -1,13 +1,27 @@
 import { isWolfxTsunamiPayload } from "./sourceStore.js";
+import { createWolfxSnapshotFallback } from "../utils/wolfxSnapshotFallback.js";
 
 export const WOLFX_TSUNAMI_WS_URL = "wss://ws-api.wolfx.jp/jma_tsunami";
 
 export function createWolfxTsunamiObservationClient({
-  onUpdate = () => {}, onStatus = () => {}, WebSocketImpl = globalThis.WebSocket,
+  onUpdate = () => {}, onStatus = () => {}, onConnection = () => {}, WebSocketImpl = globalThis.WebSocket,
+  fetchImpl = globalThis.fetch?.bind(globalThis),
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), random = Math.random
 } = {}) {
   let running = false, generation = 0, socket = null, watchdog = null, retry = null;
   let freshnessTimer = null, freshnessVersion = 0, attempts = 0, lastMessageAt = 0;
+  const fallback = createWolfxSnapshotFallback({
+    url: "https://api.wolfx.jp/jma_tsunami.json", fetchImpl, setTimer, clearTimer, random,
+    onSnapshot(payload) {
+      if (!running) return;
+      if (!isWolfxTsunamiPayload(payload)) { onConnection({ httpFailed: true }); return; }
+      onConnection({ lastHttpSuccessAt: new Date(now()).toISOString(), httpFailed: false });
+      onUpdate(payload);
+      onStatus("http");
+      trackFreshness(payload, generation);
+    },
+    onFailure: () => onConnection({ httpFailed: true })
+  });
 
   const cancel = id => { if (id != null) clearTimer(id); };
   function trackFreshness(payload, token) {
@@ -36,22 +50,26 @@ export function createWolfxTsunamiObservationClient({
   }
   function scheduleReconnect(token) {
     if (!running || generation !== token || retry != null) return;
-    const delay = Math.min(60000, 1000 * 2 ** Math.min(attempts++, 6)) * (0.75 + random() * 0.5);
+    const delay = Math.min(300000, 10000 * 2 ** Math.min(attempts++, 5)) * (1 + random() * 0.25);
     retry = setTimer(() => { retry = null; connect(token); }, delay);
   }
   function connect(token) {
     if (!running || generation !== token || socket) return;
-    if (!WebSocketImpl) { onStatus("error"); return; }
+    if (!WebSocketImpl) { onConnection({ status: "unsupported" }); onStatus("error"); fallback.start(); return; }
+    onConnection({ status: "connecting" });
     try { socket = new WebSocketImpl(WOLFX_TSUNAMI_WS_URL); }
-    catch { onStatus("error"); scheduleReconnect(token); return; }
+    catch { onConnection({ status: "reconnecting" }); onStatus("error"); fallback.start(); scheduleReconnect(token); return; }
     const current = socket;
+    let openedAt = null;
     watchdog = setTimer(() => {
       watchdog = null;
       if (running && generation === token && socket === current && current.readyState !== 1) current.close();
     }, 15000);
     current.onopen = () => {
       if (!running || generation !== token || socket !== current) return;
-      attempts = 0; lastMessageAt = now();
+      fallback.stop();
+      onConnection({ status: "connected" });
+      openedAt = lastMessageAt = now();
       cancel(watchdog); watchdog = null;
       onStatus("connected");
       try { current.send("query_jmatsunami"); } catch { current.close(); return; }
@@ -60,6 +78,7 @@ export function createWolfxTsunamiObservationClient({
     current.onmessage = event => {
       if (!running || generation !== token || socket !== current) return;
       lastMessageAt = now();
+      if (openedAt !== null && lastMessageAt - openedAt >= 60000) attempts = 0;
       if (event.data === "ping") { try { current.send("pong"); } catch { current.close(); } return; }
       if (event.data === "pong") return;
       let payload;
@@ -77,7 +96,8 @@ export function createWolfxTsunamiObservationClient({
       if (socket !== current) return;
       socket = null; cancel(watchdog); watchdog = null;
       if (!running || generation !== token) return;
-      onStatus("error"); scheduleReconnect(token);
+      onConnection({ status: "reconnecting" });
+      onStatus("error"); fallback.start(); scheduleReconnect(token);
     };
   }
   return {
@@ -89,6 +109,8 @@ export function createWolfxTsunamiObservationClient({
     },
     stop() {
       running = false; generation++; freshnessVersion++;
+      onConnection({ status: "stopped" });
+      fallback.stop();
       cancel(watchdog); cancel(retry); cancel(freshnessTimer);
       watchdog = retry = freshnessTimer = null;
       const old = socket; socket = null; old?.close();

@@ -5,38 +5,83 @@
   display: grid;
   justify-items: end;
   gap: 5px;
-  max-width: min(340px, calc(100vw - 24px));
+  max-width: min(360px, calc(100vw - 32px));
 }
 #clock .seismic-advisory-labels[hidden] { display: none; }
 .seismic-advisory-labels button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   max-width: 100%;
-  min-height: 32px;
-  padding: 5px 9px;
-  border: 1px solid var(--advisory-border, #d5a33d);
-  border-radius: 4px;
-  background: var(--advisory-bg, #252d39);
-  color: var(--advisory-text, #f3f5f8);
+  min-height: 36px;
+  padding: 6px 11px;
+  border: 2px solid var(--advisory-edge, #b48a3d);
+  border-radius: 10px;
+  background: #101010;
+  color: #f5f5f5;
   font-family: inherit;
-  line-height: 1.4;
+  line-height: 1.35;
   font-size: 12px;
   font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
-.seismic-advisory-labels button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.seismic-advisory-labels button[data-level="warning"] { --advisory-border: #e34b4b; }
-.seismic-advisory-labels button[data-level="ended"] { --advisory-border: #87919d; }
-html[data-theme="light"] .seismic-advisory-labels {
-  --advisory-bg: #f4f6f8; --advisory-text: #202731; --advisory-border: #97630e;
+.seismic-advisory-labels button::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 17px;
+  border-radius: 2px;
+  background: var(--advisory-accent, #e6b449);
 }
-html[data-theme="light"] .seismic-advisory-labels button[data-level="warning"] { --advisory-border: #bd2929; }
-html[data-theme="light"] .seismic-advisory-labels button[data-level="ended"] { --advisory-border: #68727e; }
+.seismic-advisory-labels button::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 2px 0 1px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  transform: rotate(45deg);
+  opacity: .7;
+}
+.seismic-advisory-labels button:hover { filter: brightness(1.18); }
+.seismic-advisory-labels button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.seismic-advisory-labels button[data-level="warning"] {
+  --advisory-accent: #ef6868; --advisory-edge: #c95656;
+}
+.seismic-advisory-labels button[data-level="ended"] {
+  --advisory-accent: #a4adb8; --advisory-edge: #737b85;
+}
 @media (max-width: 1100px) {
   .has-remote-notice-ticker .remote-notice-ticker {
     margin-top: var(--seismic-label-space, 0px);
   }
   .has-remote-notice-ticker .remote-notice-stack {
     margin-top: var(--seismic-label-space, 0px);
+  }
+}
+
+/* Place notices beside the menu on short landscape screens. */
+@media (orientation: landscape) and (max-width: 1024px) and (max-height: 600px) {
+  #remote-notice-ticker,
+  body.has-earthquake-bulletin #remote-notice-ticker {
+    top: var(--notice-menu-top, calc(env(safe-area-inset-top) + 8px));
+    left: var(--notice-menu-right, 60px);
+    right: auto;
+    width: min(400px, max(120px, calc(var(--notice-clock-left, 55vw) - var(--notice-menu-right, 60px) - 12px)));
+    margin-top: 0;
+  }
+  .earthquake-bulletin-ticker {
+    top: var(--notice-anchor-top, calc(env(safe-area-inset-top) + 66px));
+    right: calc(var(--notice-anchor-right, max(12px, env(safe-area-inset-right))) + 64px);
+    left: auto;
+    width: min(400px, 44vw);
+    margin-top: 0;
+  }
+  .has-remote-notice-ticker .remote-notice-stack {
+    top: calc(var(--notice-menu-top, 8px) + 70px);
+    margin-top: 0;
   }
 }
 .seismic-advisory-modal { z-index: 9300; }

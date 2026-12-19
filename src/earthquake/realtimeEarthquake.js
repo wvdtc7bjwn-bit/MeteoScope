@@ -327,8 +327,8 @@ export function mergeRealtimeEarthquakes(baseEarthquakes = [], realtimeEarthquak
     .slice(0, Math.max(1, limit));
 }
 
-export function shouldTemporarilyShowEarthquakeInfo(earthquake) {
-  return [10, 20].includes(getEarthquakeReportStage(earthquake));
+export function shouldShowEarthquakeBulletinOnMap(earthquake) {
+  return [10, 30].includes(getEarthquakeReportStage(earthquake));
 }
 
 export function createRealtimeEarthquakeClient({
@@ -351,7 +351,7 @@ export function createRealtimeEarthquakeClient({
   let historyTimer = null;
   let historyInitialized = false;
   let tsunamiHistoryController = null;
-  let connection = { status: "stopped", source: "", lastMessageAt: null, error: "" };
+  let connection = { status: "stopped", source: "", lastMessageAt: null, lastHttpSuccessAt: null, httpFailed: false, error: "" };
   let earthquakes = [];
   const seenP2pIds = new Set();
 
@@ -385,6 +385,9 @@ export function createRealtimeEarthquakeClient({
       if (!response.ok) throw new Error(`P2P history HTTP ${response.status}`);
       const payload = await response.json();
       if (!running || expectedGeneration !== generation || controller.signal.aborted) return;
+      if (!Array.isArray(payload)) throw new Error("Invalid P2P history response");
+      connection = { ...connection, lastHttpSuccessAt: new Date(now()).toISOString(), httpFailed: false };
+      onStatus({ ...connection });
       const items = (Array.isArray(payload) ? payload : []).map(normalizeP2pEarthquake).filter(Boolean);
       // A socket can remain open after the browser has stopped receiving frames.
       // Surface a genuinely new report recovered by the periodic history check.
@@ -394,7 +397,13 @@ export function createRealtimeEarthquakeClient({
       for (const entry of Array.isArray(payload) ? payload : []) if (entry?.id) seenP2pIds.add(String(entry.id));
       historyInitialized = true;
       accept(items, incoming);
-    })().finally(() => {
+    })().catch(error => {
+      if (running && expectedGeneration === generation) {
+        connection = { ...connection, httpFailed: true };
+        onStatus({ ...connection });
+      }
+      throw error;
+    }).finally(() => {
       clearTimeout(timeout);
       if (historyAbortController === controller) historyAbortController = null;
       if (historyRequest === request) historyRequest = null;

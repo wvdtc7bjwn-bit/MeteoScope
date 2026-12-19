@@ -1,4 +1,5 @@
 import { getEarthquakeHistoryStatus } from "../src/ui/earthquakeHistoryStatus.js";
+import { getEarthquakeHistoryPage } from "../src/jma/earthquakeHistory.js";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
@@ -6,13 +7,15 @@ import { escapeHtml } from "../src/utils/html.js";
 
 const source = await readFile(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8");
 const context = vm.createContext({
-  escapeHtml, getEarthquakeHistoryStatus, localizeText: value => value,
+  escapeHtml, getEarthquakeHistoryStatus, getEarthquakeHistoryPage, localizeText: value => value,
   formatArchiveDate: value => String(value ?? "").replaceAll("-", "/") || "日付不明",
   buildEarthquakeMobileViewSwitch: () => "",
   buildMobileEarthquakeSummaryCarousel: options => options.primaryMarkup
 });
 vm.runInContext(source.slice(source.indexOf("function buildMobileDockLoadingStatus("),
   source.indexOf("function getActiveTyphoonSelection(")), context);
+vm.runInContext(source.slice(source.indexOf("function buildEarthquakeArchivePager("),
+  source.indexOf("function buildEarthquakeArchiveMarkup(")), context);
 vm.runInContext(source.slice(source.indexOf("function buildEarthquakeArchiveMobileContextMarkup("), source.indexOf("function buildDistributionDateButton(")), context);
 const data = {
   earthquakeArchiveStatus: "ok",
@@ -44,4 +47,11 @@ assert.match(render({ earthquakeArchive: { ...data.earthquakeArchive, rangeAdjus
 assert.match(render({ earthquakeArchive: { ...data.earthquakeArchive, totalMatched: 0, items: [] } }), /条件に一致する地震はありません/);
 assert.match(render({ earthquakeNearbySearchActive: true }), /震源近傍・震度3以上/);
 assert.doesNotMatch(render({ earthquakeArchive: { ...data.earthquakeArchive, filters: { startDate: '<img src="x">' } } }), /<img/);
+const paged = { ...data.earthquakeArchive, archivePaged: true, totalMatched: 1048,
+  items: Array.from({ length: 1048 }, (_, index) => ({ id: String(index),
+    originTime: index < 1000 ? "2026-11-17T12:00:00+09:00" : "2026-11-10T12:00:00+09:00" })) };
+assert.match(render({ earthquakeArchive: paged, earthquakeArchiveListVisibleCount: 20 }), /検索結果のページ/);
+assert.match(render({ earthquakeArchive: paged, earthquakeArchiveListVisibleCount: 1 }), /1 \/ 2/);
+assert.match(render({ earthquakeArchive: paged, earthquakeArchiveListVisibleCount: 2 }), /2 \/ 2/);
+assert.match(render({ earthquakeArchive: paged, earthquakeArchiveListVisibleCount: 2 }), /data-next-visible-count="1"/);
 console.log("Earthquake archive summary tests passed");

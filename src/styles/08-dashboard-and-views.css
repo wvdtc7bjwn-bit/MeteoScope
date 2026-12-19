@@ -1946,7 +1946,12 @@ html[data-theme="light"] :is(.earthquake-card-info > strong, .earthquake-card-fa
 
 .earthquake-distribution-area-search:not(.is-drawing):hover { border-color: var(--select-hover-border); }
 
-.earthquake-distribution-range-presets button.active,
+.earthquake-distribution-range-presets button.active {
+  border-color: color-mix(in srgb, var(--select-border), var(--text) 40%);
+  color: var(--segmented-active-label);
+  background: color-mix(in srgb, var(--select-surface), var(--text) 15%);
+}
+
 .earthquake-distribution-area-search.is-drawing {
   border-color: var(--select-focus);
   background: color-mix(in srgb, var(--select-surface), var(--select-focus) 14%);

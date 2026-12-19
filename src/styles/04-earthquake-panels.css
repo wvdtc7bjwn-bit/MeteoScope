@@ -335,6 +335,7 @@
 
 .earthquake-view-toggle,
 .earthquake-recent-scope,
+.focal-mechanism-source-switch,
 .earthquake-distribution-range-mode {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -354,6 +355,7 @@
 
 .earthquake-view-toggle button,
 .earthquake-recent-scope .mobile-dock-action,
+.focal-mechanism-source-switch .mobile-dock-action,
 .earthquake-distribution-range-mode .mobile-dock-action {
   height: 26px;
   min-height: 26px;
@@ -371,6 +373,7 @@
 
 .earthquake-view-toggle button.active,
 .earthquake-recent-scope .mobile-dock-action.active,
+.focal-mechanism-source-switch .mobile-dock-action.active,
 .earthquake-distribution-range-mode .mobile-dock-action.active {
   border-color: transparent;
   background: transparent;
@@ -488,7 +491,7 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
 .earthquake-archive-head span,
 .earthquake-archive-search > p { color: var(--muted); font-size: 9px; line-height: 1.45; }
 .earthquake-archive-list-note { color: rgba(216, 230, 247, 0.62); font-size: 9px; line-height: 1.45; }
-.earthquake-archive-head a { color: var(--segmented-active-label); font-size: 10px; font-weight: 850; text-decoration: none; }
+.earthquake-archive-head a { color: var(--text); font-size: 10px; font-weight: 850; text-decoration: none; }
 
 .earthquake-archive-filter-grid,
 .earthquake-distribution-filters,
@@ -588,6 +591,39 @@ html[lang="en"] .mobile-dock-earthquake-view-header:has(> .mobile-dock-switch-sl
 .earthquake-archive-result-head { margin: 3px 2px 8px; }
 .earthquake-archive-result-head strong { color: #edf7ff; font-size: 18px; }
 .earthquake-archive-result-head span { color: rgba(216, 230, 247, 0.62); font-size: 9px; }
+.earthquake-archive-result-copy { display: grid; gap: 2px; min-width: 0; }
+.earthquake-archive-pager {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.earthquake-archive-pager button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border, rgba(150, 160, 175, .4));
+  border-radius: 9px;
+  background: var(--panel-secondary, rgba(140, 150, 165, .13));
+  color: inherit;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.earthquake-archive-pager button:disabled { opacity: .35; cursor: default; }
+.earthquake-archive-pager button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.earthquake-archive-pager span {
+  min-width: 34px;
+  color: inherit;
+  font-size: 11px;
+  text-align: center;
+  white-space: nowrap;
+}
 .earthquake-archive-list { display: grid; gap: 8px; }
 
 .earthquake-archive-item {
@@ -612,6 +648,13 @@ focal-mechanism {
 }
 focal-mechanism summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 focal-mechanism[hidden] { display: none; }
+/* Separate the expanded analysis from the following intensity sections. */
+.earthquake-history-item > focal-mechanism:not([hidden]):has(~ :is(.earthquake-long-period, .earthquake-observations)) {
+  border-bottom: 1px solid var(--line);
+}
+.earthquake-history-item > focal-mechanism:not([hidden]) + .earthquake-observations {
+  border-top: 0;
+}
 focal-mechanism summary:focus-visible { outline: 2px solid #369bc6; outline-offset: 3px; }
 .earthquake-long-period { margin: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); }
 .earthquake-long-period header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -665,9 +708,11 @@ focal-mechanism summary:focus-visible { outline: 2px solid #369bc6; outline-offs
 html[data-theme="light"] .focal-mechanism-body a { color: #17658a; }
 .focal-mechanism-body button { display: block; margin-top: 12px; padding: 8px 16px; color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 4px; }
 
-.earthquake-archive-item > a { display: grid; width: 38px; place-items: center; border-left: 1px solid rgba(137, 170, 220, 0.18); color: #78c9fa; font-size: 17px; text-decoration: none; }
-.earthquake-archive-item > a:is(:hover, :focus-visible) { background: rgba(83, 184, 239, 0.14); color: #c0eeff; outline: none; }
+.earthquake-archive-item > a { display: grid; width: 38px; place-items: center; border-left: 1px solid rgba(137, 170, 220, 0.18); color: var(--text); font-size: 17px; text-decoration: none; }
+.earthquake-archive-item > a:is(:hover, :focus-visible) { background: rgba(128, 128, 128, 0.14); color: var(--text); }
 .earthquake-archive-list-note { padding: 9px 2px 2px; text-align: center; }
+.earthquake-archive-list-note a { color: var(--text); }
+:is(.earthquake-archive-head, .earthquake-archive-list-note, .earthquake-archive-item) a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .earthquake-archive-source { grid-column: 1 / -1; display: block; padding: 8px 12px 0; color: var(--muted); font-size: 11px; text-align: left; }
 
 .earthquake-distribution-section-head {
@@ -1165,7 +1210,7 @@ p.earthquake-distribution-result {
   line-height: 1.55;
 }
 
-.earthquake-distribution-note a { color: var(--segmented-active-label); }
+.earthquake-distribution-note a { color: var(--text); }
 .earthquake-distribution-retry {
   display: block;
   margin-top: 9px;

@@ -10,7 +10,7 @@ export const SETTINGS_CATEGORIES = Object.freeze([
   { id: "amedas", section: "display", summary: "観測グラフと、要約パネルに表示する気温の取得元を設定します。", title: "AMeDAS", description: "観測グラフ・気温の表示元", selector: ".settings-amedas-chart-group", icon: "M4 3v18h17M7 15l4-5 4 3 5-7" },
   { id: "area", section: "personal", summary: "よく見る地域を保存し、お知らせ通知の受信を設定します。", title: "地域・通知", description: "マイエリア・お知らせ通知", selector: ".settings-my-area-group, .settings-push-group", icon: "M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0ZM9 10a3 3 0 1 0 6 0 3 3 0 0 0-6 0" },
   { id: "account", section: "personal", summary: "ログイン状態や、MeteoScopeアカウントの登録情報を確認します。", title: "アカウント", description: "ログイン状態と登録情報", selector: ".settings-account-group", icon: "M8 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0M4 21v-2a8 8 0 0 1 16 0v2" },
-  { id: "support", section: "about", summary: "使い方を確認し、ご意見の送信や更新履歴の確認ができます。", title: "ヘルプ", description: "使い方・ご意見・更新履歴", selector: ".settings-feedback-group, .settings-guide-group, .settings-changelog-group", icon: "M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17v.01M2 12a10 10 0 1 0 20 0 10 10 0 0 0-20 0" },
+  { id: "support", section: "about", summary: "使い方や接続状況、更新履歴を確認できます。", title: "ヘルプ", description: "使い方・接続状況・更新履歴", selector: ".settings-feedback-group, .settings-guide-group, .settings-changelog-group, .settings-connection-group", icon: "M9 8a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17v.01M2 12a10 10 0 1 0 20 0 10 10 0 0 0-20 0" },
   { id: "legal", section: "about", summary: "データの出典、利用条件、プライバシーとライセンスを確認できます。", title: "出典・利用条件", description: "情報出典・規約・ライセンス", selector: ".settings-legal-group", icon: "M6 3h9l4 4v14H6ZM14 3v5h5M9 12h7M9 16h7" }
 ]);
 

@@ -57,6 +57,7 @@ import { setupSeismicAdvisories } from "./ui/seismicAdvisories.js";
 import { setupOnboardingModal } from "./ui/onboardingModal.js";
 import { setupLegalConsentModal } from "./ui/legalConsentModal.js";
 import { openSettingsModal, refreshSettingsModalView, setupSettingsModal } from "./ui/settingsModal.js";
+import { createDataConnectionStatus } from "./ui/dataConnectionStatus.js";
 import { getObservationColors, setObservationColors } from "./preferences/observationColors.js";
 import { applyLongPeriodColors } from "./earthquake/longPeriodGroundMotion.js";
 import { startClock } from "./ui/time.js";
@@ -97,7 +98,9 @@ import {
   fetchHypocenterDistribution
 } from "./jma/hypocenterDistribution.js";
 import {
-  EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT,
+  EARTHQUAKE_HISTORY_MAP_LIMIT,
+  continueEarthquakeHistorySearch,
+  getEarthquakeHistoryPage,
   getEarthquakeHistoryLatestDate,
   searchEarthquakeHistory
 } from "./jma/earthquakeHistory.js";
@@ -141,7 +144,8 @@ import {
   isConfirmedEarthquakeReport,
   isNewEarthquakeReport
 } from "./earthquake/realtimeEarthquake.js";
-import { createEarthquakeSummaryOverride } from "./earthquake/summaryOverride.js";
+import { createEarthquakeBulletinDisplay } from "./earthquake/bulletinDisplay.js";
+import { createEarthquakeBulletinTicker } from "./ui/earthquakeBulletinTicker.js";
 import { isDistantEarthquakeReport } from "./earthquakeFormat.js";
 
 const loaders = {
@@ -345,7 +349,7 @@ export function createWeatherApp() {
   let earthquakeArchiveRequestId = 0;
   let earthquakeArchiveAbortController = null;
   let earthquakeArchiveRenderFrame = null;
-  let earthquakeArchiveListVisibleCount = EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT;
+  let earthquakeArchiveListVisibleCount = 1;
   let selectedHistoricalEarthquakeId = "";
   let historicalEarthquakeDetailVisible = false;
   let selectedHistoricalEarthquakeDetail = { id: "", status: "idle", event: null, error: "" };
@@ -369,6 +373,7 @@ export function createWeatherApp() {
   let eewWaveTimer = 0;
   let eewWaveAnimationGeneration = 0;
   let eewWavesInRange = false;
+  let eewWaveEventIds = new Set();
   let continuedEewWaves = [];
   const selectEewWaveEvents = createEewWaveEventSelector();
   let eewXmlReports = [];
@@ -386,9 +391,20 @@ export function createWeatherApp() {
   let tsunamiXmlRequest = null;
   let tsunamiDeadlineTimer = null;
   let tsunamiDeadline = null;
-  const earthquakeSummaryOverride = createEarthquakeSummaryOverride({
-    onExpire: () => {
-      if (activeTab === "earthquake") refreshActivePanel();
+  const earthquakeBulletinTicker = createEarthquakeBulletinTicker();
+  let lastBulletinTickerReport = null;
+  const earthquakeBulletin = createEarthquakeBulletinDisplay({
+    onChange(report, mapVisible) {
+      if (report !== lastBulletinTickerReport) {
+        lastBulletinTickerReport = report;
+        earthquakeBulletinTicker.update(report);
+      }
+      weatherMap?.setEarthquakeBulletin(null);
+      if (!report || !mapVisible) return;
+      void attachEarthquakeMapDataList([report]).then(([mapped]) => {
+        if (earthquakeBulletin.get() === report && mapped) earthquakeBulletinTicker.update(mapped);
+        if (earthquakeBulletin.isMapVisible(report)) weatherMap?.setEarthquakeBulletin(mapped);
+      }).catch(error => console.warn("[MeteoScope] earthquake bulletin map preparation failed", error));
     }
   });
   let earthquakeActiveFaultVisible = loadEarthquakeLayerVisibility("activeFault");
@@ -586,14 +602,22 @@ export function createWeatherApp() {
       : selectEewWaveEvents(displayedEvents, eewState.recentEvents, reports);
     const renderWaves = () => {
       const continuing = [];
+      const waveIds = new Set();
       const inRange = Boolean(weatherMap?.setEmergencyEarthquakeWarnings(drawableEvents, (event) => {
+        waveIds.add(event.eventId);
         if (event.waveOnly) continuing.push(event);
       }));
       const waveSummaryStarted = inRange && !eewWavesInRange;
+      const waveEventsChanged = waveIds.size !== eewWaveEventIds.size || [...waveIds].some(id => !eewWaveEventIds.has(id));
       const summaryChanged = inRange !== eewWavesInRange || continuing.length !== continuedEewWaves.length
-        || continuing.some((event, index) => event.eventId !== continuedEewWaves[index].eventId);
+        || continuing.some((event, index) => event.eventId !== continuedEewWaves[index].eventId) || waveEventsChanged;
       eewWavesInRange = inRange;
+      eewWaveEventIds = waveIds;
       continuedEewWaves = continuing;
+      // Keep the summary on an event whose waves are actually being drawn.
+      if (waveEventsChanged && waveIds.size && !waveIds.has(selectedEewEventId)) {
+        selectedEewEventId = waveIds.values().next().value;
+      }
       if (summaryChanged && !simulationEewEvent && activeTab === "earthquake" && earthquakeContentMode === "earthquake") {
         if (waveSummaryStarted) {
           earthquakeView = "recent";
@@ -610,7 +634,7 @@ export function createWeatherApp() {
     if (
       activeTab !== "earthquake"
       || document.visibilityState === "hidden"
-      || !wavesInRange
+      || (!wavesInRange && !weatherMap?.isEewWaveCalculationPending?.())
     ) return;
 
     const generation = eewWaveAnimationGeneration;
@@ -619,7 +643,7 @@ export function createWeatherApp() {
     const animate = (frameTime) => {
       if (generation !== eewWaveAnimationGeneration) return;
       if (!previousFrameTime || frameTime - previousFrameTime >= frameInterval) {
-        if (!renderWaves()) {
+        if (!renderWaves() && !weatherMap?.isEewWaveCalculationPending?.()) {
           eewWaveTimer = 0;
           return;
         }
@@ -652,10 +676,10 @@ export function createWeatherApp() {
 
     const current = latestDataByTab.earthquake ?? {};
     const isNewReport = incoming && isNewEarthquakeReport(incoming, current.earthquakes ?? []);
-    if (!simulationEewEvent && isNewReport && getDisplayedEewEvents().some((event) => !event.isCancel)) {
-      if (earthquakeSummaryOverride.accept(incoming, current.earthquakes ?? []) && activeTab === "earthquake") {
-        refreshActivePanel();
-      }
+    if (!simulationEewEvent && isNewReport) {
+      earthquakeBulletin.accept(incoming, current.earthquakes ?? [], {
+        activeEew: getDisplayedEewEvents().some(event => !event.isCancel)
+      });
     }
     // 確定震度の入電でXMLを照合。震度速報・震源情報ではXML取得を追加しない。
     if (isNewReport && isConfirmedEarthquakeReport(incoming)) {
@@ -787,10 +811,11 @@ export function createWeatherApp() {
       const nextBase = fromXml ? data : latestDataByTab.earthquake ?? data;
       return mergeEarthquakeRealtimeData(nextBase, realtimeEarthquakeState.earthquakes, { fromXml });
     }
+    const activeEewForBulletin = getDisplayedEewEvents().some(event => !event.isCancel);
     if (!simulationEewEvent && fromXml && realtimeEarthquakeState.connection.status !== "connected"
-      && getDisplayedEewEvents().some((event) => !event.isCancel)) {
+      && (activeEewForBulletin || earthquakeBulletin.get())) {
       const incoming = merged.find((item) => isNewEarthquakeReport(item, previousItems));
-      if (incoming) earthquakeSummaryOverride.accept(incoming, previousItems);
+      if (incoming) earthquakeBulletin.accept(incoming, previousItems, { activeEew: activeEewForBulletin });
     }
     return {
       ...data,
@@ -854,10 +879,11 @@ export function createWeatherApp() {
     syncEewConnectionIndicator();
     syncEewAlertIndicator();
     const displayedEvents = getDisplayedEewEvents();
-    if (!displayedEvents.some((eew) => eew.eventId === selectedEewEventId)) {
-      selectedEewEventId = displayedEvents[0]?.eventId ?? "";
-    }
     syncEewWaveAnimation();
+    const summaryEvents = getEewSummaryEvents();
+    if (!summaryEvents.some((eew) => eew.eventId === selectedEewEventId)) {
+      selectedEewEventId = summaryEvents[0]?.eventId ?? "";
+    }
     if (displayedEvents.length) earthquakeView = "recent";
     if (activeTab !== "earthquake" || earthquakeContentMode !== "earthquake") return;
     const tab = TABS.find((item) => item.id === "earthquake");
@@ -1179,16 +1205,7 @@ export function createWeatherApp() {
     syncEewEarlyAccess();
     void applyActiveFaultDataSource();
     refreshWeatherChartAccessMode();
-    const closeArchive = !earlyAccessEnabled && (earthquakeView === "history" || earthquakeNearbySearchActive);
-    if (closeArchive) {
-      cancelEarthquakeArchiveAreaDrawing();
-      earthquakeArchiveRequestId += 1;
-      earthquakeArchiveAbortController?.abort();
-      earthquakeArchiveAbortController = null;
-      earthquakeArchiveState = { status: "idle", data: null, error: "" };
-      earthquakeNearbySearchActive = false;
-      earthquakeView = "recent";
-    }
+    if (!earlyAccessEnabled && earthquakeNearbySearchActive) closeNearbyEarthquakeSearch();
     const leaveWorld = !earlyAccessEnabled && recentEarthquakeScope === "world";
     if (!earlyAccessEnabled && (accessChanged || leaveWorld)) {
       recentEarthquakeScope = "japan";
@@ -1198,7 +1215,7 @@ export function createWeatherApp() {
       worldEarthquakeState = idleWorldEarthquakeState;
       syncSimulationButton();
     }
-    if (activeTab === "earthquake" && (accessChanged || closeArchive || leaveWorld)) {
+    if (activeTab === "earthquake" && (accessChanged || leaveWorld)) {
       refreshWorldEarthquakeView({ immediateMap: true });
       if (leaveWorld && earthquakeView === "recent" && earthquakeSummaryPage === "earthquake") focusSelectedEarthquake();
     }
@@ -1566,7 +1583,7 @@ if (layerId === "river") {
     const coordinates = earthquake?.coordinates?.map(Number);
     if (!earthquake || !Array.isArray(coordinates) || coordinates.length !== 2 || !coordinates.every(Number.isFinite)) return;
     const endDate = getEarthquakeHistoryLatestDate(earthquakeHistoryRecentEnabled);
-    earthquakeArchiveListVisibleCount = EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT;
+    earthquakeArchiveListVisibleCount = 1;
     selectedHistoricalEarthquakeId = "";
     earthquakeArchiveFilters = {
       startDate: "1919-01-01",
@@ -1590,7 +1607,7 @@ if (layerId === "river") {
     historicalEarthquakeDetailVisible = false;
     selectedHistoricalEarthquakeId = "";
     selectedHistoricalEarthquakeDetail = { id: "", status: "idle", event: null, error: "" };
-    earthquakeArchiveListVisibleCount = EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT;
+    earthquakeArchiveListVisibleCount = 1;
     if (activeTab === "earthquake") void refreshEarthquakeArchive(filters);
   }
 
@@ -1839,7 +1856,6 @@ if (layerId === "river") {
 
   function selectEarthquakeView(view) {
     if (!["recent", "distribution", "history"].includes(view)) return;
-    if (view === "history" && !earlyAccessEnabled) return;
     if (view !== "recent") simulationController?.stop();
     earthquakeNearbySearchActive = false;
     if (view !== "history") cancelEarthquakeArchiveAreaDrawing();
@@ -1999,7 +2015,7 @@ if (layerId === "river") {
   }
 
   async function refreshEarthquakeArchive(filters = earthquakeArchiveFilters) {
-    if (!earlyAccessEnabled) return;
+    if (!earlyAccessEnabled && filters.nearby) return;
     resetHistoricalEarthquakeDetail();
     selectedHistoricalEarthquakeId = "";
     if (earthquakeArchiveRenderFrame !== null) cancelAnimationFrame(earthquakeArchiveRenderFrame);
@@ -2016,6 +2032,7 @@ if (layerId === "river") {
     try {
       const data = await searchEarthquakeHistory(earthquakeArchiveFilters, {
         signal,
+        preferArchive: true,
         includeRecent: earthquakeHistoryRecentEnabled,
         onProgress: (partialData) => {
           if (requestId !== earthquakeArchiveRequestId) return;
@@ -2062,6 +2079,33 @@ if (layerId === "river") {
     earthquakeArchiveRenderFrame = null;
     if (isEarthquakeArchiveVisible()) {
       updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
+    }
+  }
+
+  async function continueHistoricalEarthquakeSearch() {
+    const previous = earthquakeArchiveState.data;
+    if (!previous || earthquakeArchiveState.status === "refreshing") return;
+    earthquakeArchiveAbortController?.abort();
+    const controller = new AbortController();
+    earthquakeArchiveAbortController = controller;
+    const requestId = ++earthquakeArchiveRequestId;
+    earthquakeArchiveState = { status: "refreshing", data: previous, error: "" };
+    const render = () => {
+      if (isEarthquakeArchiveVisible()) updateCurrentView(TABS.find(item => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
+    };
+    render();
+    try {
+      const data = await continueEarthquakeHistorySearch(previous, { signal: controller.signal });
+      if (requestId !== earthquakeArchiveRequestId || controller.signal.aborted) return;
+      earthquakeArchiveState = { status: "ok", data, error: "" };
+    } catch (error) {
+      if (requestId !== earthquakeArchiveRequestId || controller.signal.aborted) return;
+      earthquakeArchiveState = { status: "partial-error", data: previous, error: "続きの期間を取得できませんでした" };
+    } finally {
+      if (requestId === earthquakeArchiveRequestId) {
+        earthquakeArchiveAbortController = null;
+        render();
+      }
     }
   }
 
@@ -2184,7 +2228,7 @@ if (layerId === "river") {
   }
 
   function startEarthquakeArchiveAreaSearch(filters) {
-    if (!earlyAccessEnabled || activeTab !== "earthquake" || earthquakeView !== "history") return;
+    if (activeTab !== "earthquake" || earthquakeView !== "history") return;
     if (earthquakeArchiveAreaDrawing) {
       cancelEarthquakeArchiveAreaDrawing();
       updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
@@ -2194,7 +2238,7 @@ if (layerId === "river") {
     const started = weatherMap?.startHypocenterAreaSelection((areaPolygon) => {
       cancelEarthquakeArchiveAreaDrawing();
       window.dispatchEvent(new CustomEvent("sidebar-drawer-state", { detail: "full" }));
-      if (areaPolygon.length >= 3 && earlyAccessEnabled && activeTab === "earthquake" && earthquakeView === "history") {
+      if (areaPolygon.length >= 3 && activeTab === "earthquake" && earthquakeView === "history") {
         void refreshEarthquakeArchive({ ...searchFilters, areaPolygon, nearby: null });
       } else {
         updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
@@ -2843,8 +2887,7 @@ if (layerId === "river") {
     const eewEvents = getEewSummaryEvents();
     const eewData = {
       eewEvents,
-      eew: eewEvents.find((event) => event.eventId === selectedEewEventId) ?? eewEvents[0] ?? null,
-      eewSummaryOverride: !simulationEewEvent && !eewWavesInRange && eewEvents.length ? earthquakeSummaryOverride.get() : null
+      eew: eewEvents.find((event) => event.eventId === selectedEewEventId) ?? eewEvents[0] ?? null
     };
     const earthquakeMapView = isTsunamiSummaryActive("earthquake") ? "tsunami"
       : earthquakeSummaryPage === "earthquake" ? earthquakeView : "recent";
@@ -2867,6 +2910,14 @@ if (layerId === "river") {
       distributionAreaDrawing: earthquakeDistributionAreaDrawing,
       distributionItems: distribution?.items ?? []
     };
+    const archiveSnapshot = earthquakeArchiveState.data;
+    const archivePage = archiveSnapshot?.archivePaged
+      ? getEarthquakeHistoryPage(archiveSnapshot.items ?? [], earthquakeArchiveListVisibleCount, archiveSnapshot.filters) : null;
+    const archiveMapItems = archivePage
+      ? historicalEarthquakeDetailVisible
+        ? archivePage.items.filter(item => String(item.id) === selectedHistoricalEarthquakeId)
+        : archivePage.items.slice(0, EARTHQUAKE_HISTORY_MAP_LIMIT)
+      : archiveSnapshot?.items ?? [];
     const archiveData = {
       earthquakeArchiveAreaDrawing,
       earthquakeArchiveFilters,
@@ -2874,7 +2925,7 @@ if (layerId === "river") {
       earthquakeArchiveStatus: earthquakeArchiveState.status,
       earthquakeArchiveError: earthquakeArchiveState.error,
       earthquakeArchive: earthquakeArchiveState.data,
-      earthquakeArchiveItems: earthquakeArchiveState.data?.items ?? [],
+      earthquakeArchiveItems: archiveMapItems,
       earthquakeArchiveListVisibleCount,
       selectedHistoricalEarthquakeId,
       historicalEarthquakeDetailVisible,
@@ -4920,9 +4971,13 @@ if (layerId === "river") {
       showInitialMapLoadingError();
       return;
     }
+    const updateDataConnection = createDataConnectionStatus(document);
     eewClient = createWolfxEewClient({
       onUpdate: handleEewUpdate,
-      onStatus: (status) => recordDiagnostic("eew-connection", status),
+      onStatus: (status) => {
+        updateDataConnection("wolfx-eew", status);
+        recordDiagnostic("eew-connection", status);
+      },
       onDiagnostic: (diagnostic) => recordDiagnostic("eew-diagnostic", diagnostic)
     });
     realtimeEarthquakeClient = createRealtimeEarthquakeClient({
@@ -4935,11 +4990,13 @@ if (layerId === "river") {
         }
       },
       onStatus: (status) => {
+        updateDataConnection("p2p", status);
         tsunamiSourceStore.setConnection(status.status);
         recordDiagnostic("earthquake-realtime-status", status);
       }
     });
     wolfxEarthquakeClient = createWolfxEarthquakeClient({
+      onConnection: status => updateDataConnection("wolfx-earthquake", status),
       onUpdate: () => {
         const incoming = realtimeEarthquakeState.connection.status === "connected"
           ? null : wolfxEarthquakeClient?.getEarthquakes()[0] ?? null;
@@ -4947,6 +5004,7 @@ if (layerId === "river") {
       }
     });
     wolfxTsunamiClient = createWolfxTsunamiObservationClient({
+      onConnection: status => updateDataConnection("wolfx-tsunami", status),
       onUpdate: handleWolfxTsunamiUpdate,
       onStatus: status => {
         recordDiagnostic("tsunami-observations",{status});
@@ -4966,7 +5024,7 @@ if (layerId === "river") {
       tsunamiDeadlineTimer = null;
       tsunamiDeadline = null;
       stopEewWaveAnimation();
-      earthquakeSummaryOverride.clear();
+      earthquakeBulletin.clear();
     });
     window.addEventListener("pageshow", (event) => {
       if (!event.persisted) return;
@@ -5117,13 +5175,22 @@ if (layerId === "river") {
         }
       },
       onArchiveSearch: (filters) => {
-        earthquakeArchiveListVisibleCount = EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT;
+        earthquakeArchiveListVisibleCount = 1;
         return refreshEarthquakeArchive(filters);
       },
       onArchiveListMore: (nextVisibleCount) => {
         const availableCount = earthquakeArchiveState.data?.items?.length ?? 0;
-        if (!Number.isFinite(nextVisibleCount) || nextVisibleCount <= earthquakeArchiveListVisibleCount) return;
-        earthquakeArchiveListVisibleCount = Math.min(availableCount, Math.floor(nextVisibleCount));
+        const paged = earthquakeArchiveState.data?.archivePaged;
+        if (!Number.isFinite(nextVisibleCount) || nextVisibleCount < 1
+          || (!paged && nextVisibleCount <= earthquakeArchiveListVisibleCount)) return;
+        if (paged) {
+          resetHistoricalEarthquakeDetail();
+          selectedHistoricalEarthquakeId = "";
+          historicalEarthquakeDetailVisible = false;
+        }
+        earthquakeArchiveListVisibleCount = paged
+          ? Math.max(1, Math.floor(nextVisibleCount))
+          : Math.min(availableCount, Math.floor(nextVisibleCount));
         if (isEarthquakeArchiveVisible()) {
           updateCurrentView(TABS.find((item) => item.id === "earthquake"), latestDataByTab.earthquake ?? {});
         }
@@ -5131,6 +5198,7 @@ if (layerId === "river") {
       onArchiveSelect: selectHistoricalEarthquake,
       onArchiveDetailBack: closeHistoricalEarthquakeDetail,
       onArchiveRetry: () => refreshEarthquakeArchive(earthquakeArchiveFilters),
+      onArchiveContinue: continueHistoricalEarthquakeSearch,
       onDistributionFilterChange: updateEarthquakeDistributionFilters,
       onDistributionRangeModeChange: selectEarthquakeDistributionRangeMode,
       onArchiveAreaSearch: startEarthquakeArchiveAreaSearch,
@@ -5199,7 +5267,7 @@ if (layerId === "river") {
       activate: () => {
         if (activeTab !== "earthquake" || earthquakeContentMode !== "earthquake" || earthquakeView !== "recent" || localEewTestEvent || eewState.activeEvents.some(event => !event.isCancel)) return false;
         earthquakeSummaryPage = "earthquake";
-        earthquakeSummaryOverride.clear();
+        earthquakeBulletin.clear();
         cancelEarthquakeArchiveAreaDrawing();
         weatherMap?.setMode("earthquake");
         showMobileEarthquakeSummaryPage("earthquake");

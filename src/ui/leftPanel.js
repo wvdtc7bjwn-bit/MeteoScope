@@ -73,6 +73,9 @@ import {
   EARTHQUAKE_HISTORY_PERIOD_PRESETS,
   EARTHQUAKE_HISTORY_INTENSITY_OPTIONS,
   EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT,
+  EARTHQUAKE_HISTORY_MAP_LIMIT,
+  canContinueEarthquakeHistory,
+  getEarthquakeHistoryPage,
   getEarthquakeHistoryPresetRange,
   EARTHQUAKE_HISTORY_RESULT_LIMIT,
   EARTHQUAKE_HISTORY_SORT_OPTIONS,
@@ -1286,6 +1289,7 @@ export function setupEarthquakeSelector({
   onArchiveSelect,
   onArchiveDetailBack,
   onArchiveRetry,
+  onArchiveContinue,
   onNearbySearch,
   onNearbyClear,
   onDistributionFilterChange,
@@ -1390,6 +1394,10 @@ export function setupEarthquakeSelector({
     }
     if (event.target.closest("[data-world-earthquakes-retry]")) {
       onWorldEarthquakesRetry?.();
+      return;
+    }
+    if (event.target.closest("[data-earthquake-archive-continue]")) {
+      onArchiveContinue?.();
       return;
     }
     const archiveRetryButton = event.target.closest("[data-earthquake-archive-retry]");
@@ -2916,7 +2924,7 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView, 
     }
     const earthquakes = state.data?.earthquakes ?? [];
     const earthquake = state.data?.selectedEarthquake ?? earthquakes[0];
-    if (state.recentEarthquakeScope === "world" && !state.data?.eew && !state.data?.eewSummaryOverride) {
+    if (state.recentEarthquakeScope === "world" && !state.data?.eew) {
       return buildMobileEarthquakeSummaryCarousel({
         containerClass: "mobile-dock-content mobile-dock-earthquake mobile-dock-earthquake-carousel",
         primaryAriaLabel: localizeText("世界の地震"),
@@ -2930,14 +2938,13 @@ function buildMobileContextDockContent(tab, state, { amedasMetric, warningView, 
       });
     }
     return buildEarthquakeMobileContextMarkup(
-      state.data?.eewSummaryOverride ?? earthquake,
+      earthquake,
       state.data?.tsunami,
       state.data?.tsunamiStatus,
       state.data?.tideObservation,
       state.recentEarthquakeStatus,
-      state.data?.eewSummaryOverride ? null : state.data?.eew,
+      state.data?.eew,
       state.data?.eewEvents,
-      Boolean(state.data?.eewSummaryOverride),
       state.recentEarthquakeScope
     );
   }
@@ -3404,7 +3411,6 @@ function buildEarthquakeMobileContextMarkup(
   status = "loading",
   eew = null,
   eewEvents = [],
-  isInfoOverride = false,
   recentScope = null
 ) {
   if (eew) {
@@ -3594,7 +3600,7 @@ function buildEarthquakeMobileContextMarkup(
         <span>${escapeHtml(intensityBadge.text)}</span>
       </em>
       ${buildMobileEarthquakeEventText({
-        statusLabel: isInfoOverride ? earthquake?.reportTitle || "地震情報" : "発生時刻：",
+        statusLabel: "発生時刻：",
         time, place: formatEarthquakeHypocenterText(earthquake), magnitude, depth,
         longPeriodMarkup: renderLongPeriodSummary(earthquake.longPeriod),
         actionMarkup: nearbyAction, tsunamiMarkup
@@ -6441,6 +6447,21 @@ function buildEarthquakeViewToggle(activeView) {
   `;
 }
 
+function buildEarthquakeArchivePager(snapshot, requestedEnd, mobile = false) {
+  const items = snapshot?.items ?? [];
+  if (!snapshot?.archivePaged || !items.length) return "";
+  const page = getEarthquakeHistoryPage(items, requestedEnd, snapshot.filters);
+  const pages = page.pageCount;
+  if (!pages) return "";
+  const current = page.index;
+  const control = mobile ? " data-mobile-dock-control" : "";
+  return `<nav class="earthquake-archive-pager" aria-label="${localizeText("検索結果のページ")}"${control}>
+    <button type="button" data-earthquake-archive-list-more data-next-visible-count="${current - 1}"${control}${page.hasPrevious ? "" : " disabled"} aria-label="${localizeText("前のページ")}">‹</button>
+    <span aria-live="polite">${current.toLocaleString("ja-JP")} / ${pages.toLocaleString("ja-JP")}</span>
+    <button type="button" data-earthquake-archive-list-more data-next-visible-count="${current + 1}"${control}${page.hasNext ? "" : " disabled"} aria-label="${localizeText("次のページ")}">›</button>
+  </nav>`;
+}
+
 function buildEarthquakeArchiveMarkup(data) {
   const snapshot = data.earthquakeArchive;
   const status = data.earthquakeArchiveStatus ?? "idle";
@@ -6488,13 +6509,14 @@ function buildEarthquakeArchiveMarkup(data) {
   }
   const items = snapshot?.items ?? [];
   const requestedVisibleCount = Number(data.earthquakeArchiveListVisibleCount);
+  const page = snapshot?.archivePaged ? getEarthquakeHistoryPage(items, requestedVisibleCount, snapshot.filters) : null;
   const visibleCount = Math.min(
     items.length,
     Number.isFinite(requestedVisibleCount) && requestedVisibleCount >= EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT
       ? Math.floor(requestedVisibleCount)
       : EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT
   );
-  const visibleItems = items.slice(0, visibleCount);
+  const visibleItems = page?.items ?? items.slice(0, visibleCount);
   const selectedId = String(data.selectedHistoricalEarthquakeId ?? "");
   const totalMatched = Number(snapshot?.totalMatched ?? snapshot?.matchedCount ?? items.length);
   const resultLimit = Math.min(items.length, EARTHQUAKE_HISTORY_RESULT_LIMIT);
@@ -6513,23 +6535,31 @@ function buildEarthquakeArchiveMarkup(data) {
   const adjustedNotice = snapshot?.rangeAdjusted && snapshot.availableThrough
     ? `<p class="earthquake-archive-list-note" role="status">気象庁の公開済み最新日 ${escapeHtml(formatArchiveDate(snapshot.availableThrough))} に合わせ、直近7日間を検索しました。</p>` : "";
   const incompleteNotice = snapshot?.searchFinished && !snapshot.complete && !snapshot.cancelled && snapshot?.unsearchedRanges?.length
-    ? `<p class="earthquake-archive-list-note" role="status">${snapshot.filters.nearby && snapshot.filters.sort === "newest"
+    ? snapshot.archivePaged
+      ? `<p class="earthquake-archive-list-note" role="status">気象庁への問い合わせを抑えるため、未取得の期間が残っています。総件数は未確定です。${canContinueEarthquakeHistory(snapshot) ? `<button type="button" class="earthquake-distribution-retry" data-earthquake-archive-continue${loading ? " disabled" : ""}>続きの期間を検索</button>` : "期間を絞って再検索してください。"}</p>`
+      : `<p class="earthquake-archive-list-note" role="status">${snapshot.filters.nearby && snapshot.filters.sort === "newest"
       ? "新しい地震から最大1,000件を表示しています。これより古い期間は未取得です。"
       : `${snapshot.limitExceeded ? snapshot.filters.keyword ? "地名条件を適用する前の候補が気象庁の上限1,000件を超えています。" : snapshot.filters.areaPolygon?.length ? "指定範囲内の検索候補が気象庁の上限1,000件を超えています。" : "検索結果が上限の1,000件を超えています。" : "取得上限に達しました。"}未取得の地震があります（総件数は未確定）。${(snapshot.filters.keyword || snapshot.filters.areaPolygon?.length) ? `範囲・地名条件の追加取得は候補${snapshot.acquisitionLimit.toLocaleString("ja-JP")}件・64回まで。並び順は取得済み分に適用しています。` : "選択した並び順の先頭1,000件を表示しています。"}期間や条件を絞って再検索してください。`}</p>` : "";
   const cancelledNotice = snapshot?.cancelled ? `<p class="earthquake-archive-list-note" role="status">条件変更のため検索を中断しました。取得済み分を表示しています。</p>` : "";
   const resultHead = `
-    <div class="earthquake-archive-result-head" role="status">
-      <strong>${snapshot?.complete ? "" : "取得済み "}${totalMatched.toLocaleString("ja-JP")}件</strong>
-      <span>${snapshot?.truncated && items.length >= EARTHQUAKE_HISTORY_RESULT_LIMIT
+    <div class="earthquake-archive-result-head">
+      <div class="earthquake-archive-result-copy" role="status">
+        <strong>${snapshot?.complete ? "" : "取得済み "}${totalMatched.toLocaleString("ja-JP")}件</strong>
+        <span>${snapshot?.archivePaged ? coverageLabel : snapshot?.truncated && items.length >= EARTHQUAKE_HISTORY_RESULT_LIMIT
         ? `地図は先頭${resultLimit.toLocaleString("ja-JP")}件`
         : coverageLabel}${loading ? "・検索中" : snapshot?.complete === false ? `・${coverage.label}` : ""}</span>
+      </div>
+      ${buildEarthquakeArchivePager(snapshot, requestedVisibleCount)}
     </div>
   `;
   const nearbyNotice = snapshot?.filters?.nearby
     ? `<p class="earthquake-archive-list-note">震源から半径${escapeHtml(snapshot.filters.nearby.radiusKm)}km以内を検索しています。</p>` : "";
   const supplementation = snapshot?.supplementation;
   const supplementNotice = supplementation ? `<p class="earthquake-archive-list-note" role="status">${escapeHtml(formatArchiveDate(supplementation.startDate))}〜${escapeHtml(formatArchiveDate(supplementation.endDate))}：${supplementation.status === "loading" ? "P2P地震情報を取得中です。" : supplementation.status === "ok" ? "P2P地震情報で補完しています。気象庁の公開後に置き換えます。" : "P2Pの最新情報を一部取得できませんでした。取得済み分を表示しています。"} <a href="https://www.p2pquake.net/" target="_blank" rel="noopener noreferrer">P2P地震情報 ↗</a></p>` : "";
-  const notices = `${nearbyNotice}${supplementNotice}${adjustedNotice}${progressNotice}${fallbackNotice}${missingNotice}${incompleteNotice}${cancelledNotice}`;
+  const archiveNotice = snapshot?.archiveCoverage
+    ? `<p class="earthquake-archive-list-note">保存データ：${escapeHtml(formatArchiveDate(snapshot.archiveCoverage.startDate))}〜${escapeHtml(formatArchiveDate(snapshot.archiveCoverage.endDate))}（気象庁資料）</p>`
+    : "";
+  const notices = `${nearbyNotice}${archiveNotice}${supplementNotice}${adjustedNotice}${progressNotice}${fallbackNotice}${missingNotice}${incompleteNotice}${cancelledNotice}`;
   if (!items.length) return `${form}${notices}${resultHead}${loading ? `<div class="earthquake-empty" role="status">取得済みの期間から順次表示します。</div>` : `<div class="earthquake-empty">${snapshot?.complete ? "条件に一致する地震はありません。" : "取得済み分には条件に一致する地震がありません。"}</div>`}`;
   const list = visibleItems.map((item) => {
     const active = String(item.id) === selectedId;
@@ -6558,10 +6588,14 @@ function buildEarthquakeArchiveMarkup(data) {
     `;
   }).join("");
   const hasMoreListItems = visibleItems.length < items.length;
-  const remainder = hasMoreListItems
+  const remainder = snapshot?.archivePaged
+    ? `<p class="earthquake-archive-list-note">${escapeHtml(formatArchiveDate(page.startDate))}〜${escapeHtml(formatArchiveDate(page.endDate))} · ${page.items.length.toLocaleString("ja-JP")}件（地図は最大${EARTHQUAKE_HISTORY_MAP_LIMIT}件）</p>`
+    : hasMoreListItems
     ? `<p class="earthquake-archive-list-note">一覧は${visibleItems.length.toLocaleString("ja-JP")}件表示中（${snapshot?.complete ? "検索結果" : "取得済み"}${totalMatched.toLocaleString("ja-JP")}件・地図表示は最大${EARTHQUAKE_HISTORY_RESULT_LIMIT.toLocaleString("ja-JP")}件）</p>`
     : "";
-  const loadMore = hasMoreListItems
+  const loadMore = snapshot?.archivePaged
+    ? ""
+    : hasMoreListItems
     ? `<button type="button" class="earthquake-archive-list-more" data-earthquake-archive-list-more data-next-visible-count="${Math.min(items.length, visibleItems.length + EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT)}">さらに${Math.min(EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT, items.length - visibleItems.length).toLocaleString("ja-JP")}件を表示</button>`
     : "";
   const truncatedNotice = snapshot?.complete && snapshot?.truncated
@@ -7077,9 +7111,9 @@ function buildEarthquakeCrossSection(crossSection, plateDataStatus, plateSource)
 function buildEarthquakeArchiveMobileContextMarkup(data) {
   const snapshot = data.earthquakeArchive;
   const status = data.earthquakeArchiveStatus ?? "idle";
-  const selected = snapshot?.items?.find((item) => (
-    String(item.id) === String(data.selectedHistoricalEarthquakeId)
-  )) ?? snapshot?.items?.[0];
+  const selectedId = String(data.selectedHistoricalEarthquakeId ?? "");
+  const selected = (selectedId ? snapshot?.items?.find(item => String(item.id) === selectedId) : null)
+    ?? snapshot?.items?.[0];
   const count = Number(snapshot?.totalMatched ?? snapshot?.matchedCount ?? snapshot?.items?.length ?? 0);
   const filters = snapshot?.filters ?? data.earthquakeArchiveFilters ?? {};
   const detailVisible = data.historicalEarthquakeDetailVisible === true && Boolean(selected);
@@ -7131,6 +7165,7 @@ function buildEarthquakeArchiveMobileContextMarkup(data) {
   const coverage = getEarthquakeHistoryStatus(snapshot, status);
   const isSearching = coverage.kind === "searching";
   const hasSearchPeriod = Boolean(filters.startDate && filters.endDate);
+  const week = snapshot?.archivePaged ? getEarthquakeHistoryPage(snapshot.items ?? [], data.earthquakeArchiveListVisibleCount, filters) : null;
   const primaryMarkup = `
     ${buildEarthquakeMobileViewSwitch("history")}
     <div class="mobile-dock-earthquake-distribution-summary is-archive-summary">
@@ -7142,7 +7177,10 @@ function buildEarthquakeArchiveMobileContextMarkup(data) {
         ${countVisible || !isSearching ? `<strong>${countVisible ? `${count.toLocaleString("ja-JP")}<small>件</small>` : "—"}</strong>` : ""}
         ${isSearching ? buildMobileDockLoadingStatus("地震データを検索中") : `<span>${escapeHtml(coverage.label)}</span>`}
       </div>
-      ${isSearching ? "" : `<div class="mobile-dock-earthquake-distribution-range-hint">${escapeHtml(coverage.hint)}</div>`}
+      ${buildEarthquakeArchivePager(snapshot, data.earthquakeArchiveListVisibleCount, true)}
+      ${isSearching ? "" : `<div class="mobile-dock-earthquake-distribution-range-hint">${week?.pageCount
+        ? `${escapeHtml(formatArchiveDate(week.startDate))}〜${escapeHtml(formatArchiveDate(week.endDate))} · ${week.items.length.toLocaleString("ja-JP")}件`
+        : escapeHtml(coverage.hint)}</div>`}
     </div>
   `;
   return buildMobileEarthquakeSummaryCarousel({

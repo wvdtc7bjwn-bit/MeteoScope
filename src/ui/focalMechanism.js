@@ -191,11 +191,12 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
         body.replaceChildren();
         this.hidden = !results.some(result => result.status === "matched" || result.status === "error");
         const switcher = document.createElement("div");
-        switcher.className = "focal-mechanism-source-switch mobile-dock-segmented";
+        switcher.className = "focal-mechanism-source-switch mobile-dock-action-row mobile-dock-mode-switch mobile-dock-segmented";
         switcher.setAttribute("role", "group");
         switcher.setAttribute("aria-label", "発震機構の情報源");
         const panels = new Map();
         const buttons = new Map();
+        let syncSwitcher = () => {};
         const selectSource = (key) => {
           for (const [id, panel] of panels) panel.hidden = id !== key;
           for (const [id, button] of buttons) {
@@ -205,6 +206,7 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
           }
           if (selectedSources.size >= 40) selectedSources.delete(selectedSources.keys().next().value);
           selectedSources.set(eventKey, key);
+          syncSwitcher();
         };
         body.append(switcher);
         for (const [key, label] of [["jma", "気象庁"], ["usgs", "USGS"]]) {
@@ -214,6 +216,7 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
           panel.setAttribute("aria-label", `${label}の発震機構`);
           const button = textElement("button", label);
           button.type = "button";
+          button.className = "mobile-dock-action";
           button.addEventListener("click", () => selectSource(key));
           panels.set(key, panel); buttons.set(key, button);
           switcher.append(button); body.append(panel);
@@ -262,6 +265,12 @@ if (globalThis.customElements && !customElements.get("focal-mechanism")) {
           if (!panel.childElementCount) panel.append(textElement("p", "一致する解析結果は公開されていません。"));
         }
         selectSource(selectedSources.get(eventKey) ?? (results.some(r => r.type !== "usgs" && r.status === "matched") ? "jma" : "usgs"));
+        // The switch is created after the asynchronous mechanism lookup.
+        void import("./leftPanel.js").then(({ setupSegmentedControls, syncMobileDockSegmentIndicators }) => {
+          if (!switcher.isConnected) return;
+          syncSwitcher = () => syncMobileDockSegmentIndicators(switcher);
+          setupSegmentedControls(switcher);
+        });
         body.append(textElement("p", "解析結果は機関ごとに異なり、未掲載・後日修正の場合があります。2つの節面だけでは実際の断層面は特定できません。"));
         const source = textElement("a", "発震機構の公開一覧 ↗");
         source.href = `${MECHANISM_ROOT}index.html`; source.target = "_blank"; source.rel = "noopener noreferrer";
