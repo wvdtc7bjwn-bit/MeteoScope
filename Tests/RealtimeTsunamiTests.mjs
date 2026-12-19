@@ -183,9 +183,9 @@ assert.equal((await pending).tsunamiRevision,raceStore.revision);
 // A stalled connection reconnects without declaring an all-clear.
 const recoveryTimers=new Map();let recoveryId=0;const states=[];
 const recovery=createWolfxTsunamiObservationClient({setTimer:(fn,ms)=>{const id=++recoveryId;recoveryTimers.set(id,{fn:()=>{recoveryTimers.delete(id);fn();},ms});return id;},clearTimer:id=>recoveryTimers.delete(id),onStatus:s=>states.push(s),
- WebSocketImpl:TsunamiSocket,random:()=>0.5});
+ WebSocketImpl:TsunamiSocket,fetchImpl:null,random:()=>0.5});
 recovery.start();[...recoveryTimers.values()].find(t=>t.ms===15000).fn();await new Promise(r=>setImmediate(r));assert.deepEqual(states,['error']);
-[...recoveryTimers.values()].find(t=>t.ms===1000).fn();assert.equal(TsunamiSocket.all.at(-1).readyState,0);recovery.stop();await new Promise(r=>setImmediate(r));
+[...recoveryTimers.values()].find(t=>t.ms===11250).fn();assert.equal(TsunamiSocket.all.at(-1).readyState,0);recovery.stop();await new Promise(r=>setImmediate(r));
 assert.equal(recoveryTimers.size,0);
 console.log('Tsunami app race and timeout recovery passed');
 

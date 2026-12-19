@@ -9,6 +9,9 @@
 }
 .map-left-controls:not(.has-simulation) { bottom: calc(var(--map-control-lower-bottom, 82px) + var(--map-control-step, 52px)); }
 .map-locate-button { bottom: var(--map-control-lower-bottom, 82px); }
+@media (orientation: landscape) and (max-width: 1024px) and (max-height: 600px) {
+  #map-area { --map-control-lower-bottom: calc(var(--shared-map-controls-bottom) - 6px); }
+}
 .map-left-controls > .map-legend {
   position: relative;
   left: auto;

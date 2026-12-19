@@ -367,7 +367,7 @@ const blinkContext = vm.createContext({
   tsunamiCoastBlinkTimer: 0,
   activeMode: "earthquake",
   sampleDataMode: "earthquake",
-  activeEews: []
+  activeEews: [], eewWavesVisible: false
 });
 vm.runInContext(weatherMapSource.slice(weatherMapSource.indexOf("const TSUNAMI_COAST_BLINK_DURATIONS_MS"),
   weatherMapSource.indexOf("const EARTHQUAKE_STATION_RADIUS")), blinkContext);

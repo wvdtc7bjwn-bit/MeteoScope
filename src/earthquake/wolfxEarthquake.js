@@ -2,6 +2,7 @@ import { parseJstDateTime } from "../utils/jstDateTime.js";
 import { normalizeRealtimeIntensity, isSameEarthquake, mergeRealtimeEarthquakes } from "./realtimeEarthquake.js";
 import { normalizeLongPeriodClass, selectLatestLongPeriodReport } from "./longPeriodGroundMotion.js";
 import { getEarthquakeIntensityRank, getEarthquakeIntensityLabel } from "../config.js";
+import { createWolfxSnapshotFallback } from "../utils/wolfxSnapshotFallback.js";
 
 const SOCKET_URL = "wss://ws-api.wolfx.jp/jma_eqlist";
 const DETAIL_URL = "https://api.wolfx.jp/jma_earthquake_detail.json";
@@ -120,12 +121,21 @@ function findMatch(item, candidates) {
   return matches.length === 1 ? matches[0] : null;
 }
 
-export function createWolfxEarthquakeClient({ onUpdate = () => {}, WebSocketImpl = globalThis.WebSocket,
-  fetchImpl = globalThis.fetch?.bind(globalThis), now = () => Date.now() } = {}) {
+export function createWolfxEarthquakeClient({ onUpdate = () => {}, onConnection = () => {}, WebSocketImpl = globalThis.WebSocket,
+  fetchImpl = globalThis.fetch?.bind(globalThis), now = () => Date.now(), random = Math.random } = {}) {
   let running = false, generation = 0, socket = null, retry = null, detailTimer = null;
   let watchdog = null, lastFrame = 0, attempts = 0, lastDetailAt = -Infinity, request = null;
   let summaries = [], earthquakes = [], details = new Map(), cancelled = new Set(), signature = "", pending = false;
   const notify = () => onUpdate();
+  const fallback = createWolfxSnapshotFallback({
+    url: "https://api.wolfx.jp/jma_eqlist.json", fetchImpl, random,
+    onSnapshot: payload => {
+      if (!payload?.No1 || typeof payload.No1 !== "object") { onConnection({ httpFailed: true }); return; }
+      onConnection({ lastHttpSuccessAt: new Date(now()).toISOString(), httpFailed: false });
+      acceptList(payload);
+    },
+    onFailure: () => onConnection({ httpFailed: true })
+  });
   const rebuild = () => {
     earthquakes = mergeRealtimeEarthquakes(summaries.filter(item => !cancelled.has(item.eventId)),
       [...details.values()].flatMap(item => item.earthquakes));
@@ -165,10 +175,22 @@ export function createWolfxEarthquakeClient({ onUpdate = () => {}, WebSocketImpl
       }
     }, Math.max(0, 30000 - (now() - lastDetailAt)));
   }
+  function acceptList(payload) {
+    if (!running || !payload || typeof payload.No1 !== "object" || payload.No1 === null) return;
+    const next = normalizeWolfxEarthquakeList(payload);
+    if (!next.length) return;
+    const nextSignature = JSON.stringify(next);
+    if (nextSignature === signature) return;
+    signature = nextSignature; summaries = next; rebuild();
+    notify(); queueDetails();
+  }
   function connect(token) {
-    if (!running || token !== generation || socket || !WebSocketImpl) return;
-    try { socket = new WebSocketImpl(SOCKET_URL); } catch { schedule(token); return; }
+    if (!running || token !== generation || socket) return;
+    if (!WebSocketImpl) { onConnection({ status: "unsupported" }); fallback.start(); return; }
+    onConnection({ status: "connecting" });
+    try { socket = new WebSocketImpl(SOCKET_URL); } catch { onConnection({ status: "reconnecting" }); fallback.start(); schedule(token); return; }
     const current = socket;
+    let openedAt = null;
     const check = () => {
       if (!running || socket !== current) return;
       if (now() - lastFrame > 150000) { current.close(); return; }
@@ -176,38 +198,44 @@ export function createWolfxEarthquakeClient({ onUpdate = () => {}, WebSocketImpl
       watchdog = setTimeout(check, 60000);
     };
     lastFrame = now();
-    watchdog = setTimeout(check, 60000);
+    watchdog = setTimeout(() => { if (socket === current) current.close(); }, 15000);
     current.onopen = () => {
       if (!running || socket !== current) return;
-      attempts = 0; lastFrame = now();
+      fallback.stop();
+      onConnection({ status: "connected" });
+      clearTimeout(watchdog);
+      openedAt = lastFrame = now();
+      watchdog = setTimeout(check, 60000);
       try { current.send("query_jmaeqlist"); } catch { current.close(); }
     };
     current.onmessage = event => {
       if (!running || socket !== current) return;
       lastFrame = now();
+      if (openedAt !== null && now() - openedAt >= 60000) attempts = 0;
       let payload;
       try { payload = JSON.parse(event.data); } catch { return; }
       if (payload?.type !== "jma_eqlist") return;
-      const next = normalizeWolfxEarthquakeList(payload);
-      const nextSignature = JSON.stringify(next);
-      if (nextSignature === signature) return;
-      signature = nextSignature; summaries = next; rebuild();
-      notify(); queueDetails();
+      acceptList(payload);
     };
     current.onerror = () => { if (socket === current) current.close(); };
     current.onclose = () => {
       if (socket !== current) return;
-      socket = null; clearTimeout(watchdog); watchdog = null; schedule(token);
+      socket = null; clearTimeout(watchdog); watchdog = null;
+      onConnection({ status: "reconnecting" }); fallback.start(); schedule(token);
     };
   }
   function schedule(token) {
     if (!running || token !== generation || retry) return;
-    retry = setTimeout(() => { retry = null; connect(token); }, Math.min(30000, 2000 * 2 ** Math.min(attempts++, 4)));
+    const delay = Math.min(300000, 10000 * 2 ** Math.min(attempts++, 5))
+      * (1 + Math.max(0, Math.min(1, random())) * 0.25);
+    retry = setTimeout(() => { retry = null; connect(token); }, Math.round(delay));
   }
   return {
     start() { if (running) return; running = true; connect(++generation); },
     stop() {
       running = false; generation++;
+      onConnection({ status: "stopped" });
+      fallback.stop();
       clearTimeout(retry); clearTimeout(watchdog); clearTimeout(detailTimer);
       retry = watchdog = detailTimer = null; request?.abort(); request = null; pending = false;
       const old = socket; socket = null; old?.close();
