@@ -1,12 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { parseUsgsMechanism, matchUsgsEvent, tensorAmplitude, createUsgsMechanismClient } from '../src/earthquake/usgsFocalMechanism.js';
+import { parseUsgsMechanism, parseUsgsMagnitude, matchUsgsEvent, tensorAmplitude, createUsgsMechanismClient } from '../src/earthquake/usgsFocalMechanism.js';
 import { doubleCoupleAmplitude } from '../src/earthquake/focalMechanismArchive.js';
 const fixture=JSON.parse(readFileSync(new URL('./fixtures/focal-mechanism/usgs-us6000m0xl.json',import.meta.url)));
 const event={originTime:'2024-01-01T07:10:00Z',coordinates:[137.3,37.5]};
 const target={time:Date.parse(event.originTime),coordinates:event.coordinates};
 const summary={...fixture,properties:{...fixture.properties,types:',moment-tensor,'}};
+
+test('Hokkaido USGS slash timestamps and JMA formatted magnitude', async () => {
+ const detail=structuredClone(fixture); detail.id='us7000u727';
+ const product=detail.properties.products['moment-tensor'][0];
+ product.properties.eventtime='2026/12/18 12:54:44';
+ product.properties['derived-eventtime']='2026/12/18 12:55:01';
+ const event={originTime:'2026-12-18T12:55:00Z',coordinates:[147,43.7],magnitude:'M7.2'};
+ assert.equal(parseUsgsMagnitude(event.magnitude),7.2);
+ assert.equal(parseUsgsMagnitude('調査中'),null);
+ const feature={type:'Feature',id:detail.id,properties:{time:Date.parse('2026-12-18T12:54:45.853Z'),mag:7.1,types:',moment-tensor,'},geometry:{coordinates:[147.6085,44.0264,79.744]}};
+ const client=createUsgsMechanismClient(async url=>({ok:true,json:async()=>url.includes('eventid=')?detail:{features:[feature]}}));
+ const result=await client(event);
+ assert.equal(result?.id,'us7000u727');
+ assert.equal(result.time,Date.parse('2026-12-18T12:54:44Z'));
+ assert.equal(result.centroidTime,Date.parse('2026-12-18T12:55:01Z'));
+});
 
 test('large offshore event matches differing agency hypocenters with magnitude agreement', async () => {
  const target = { originTime:'2026-12-18T12:55:00Z', coordinates:[147,43.7], magnitude:7.2 };

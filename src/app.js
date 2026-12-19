@@ -53,6 +53,7 @@ import { setupCloudClassificationModal } from "./ui/cloudClassificationModal.js"
 import { setupNumericalCalculationModal } from "./ui/numericalCalculationModal.js";
 import { openDisasterQuizModal, setupDisasterQuizModal, setupDisasterTimelineModal } from "./ui/lazyDisasterTools.js";
 import { setupJmaDisasterArchiveModal } from "./ui/jmaDisasterArchiveModal.js";
+import { setupSeismicAdvisories } from "./ui/seismicAdvisories.js";
 import { setupOnboardingModal } from "./ui/onboardingModal.js";
 import { setupLegalConsentModal } from "./ui/legalConsentModal.js";
 import { openSettingsModal, refreshSettingsModalView, setupSettingsModal } from "./ui/settingsModal.js";
@@ -811,7 +812,8 @@ export function createWeatherApp() {
     const isError = ["stale", "unsupported", "error", "disconnected"].includes(status);
     indicator.hidden = !earlyAccessEnabled || (!isError && !reconnecting);
     const connected = status === "connected";
-    const label = reconnecting ? "Wolfxへ再接続中" : connected
+    const httpAvailable = Date.now() - Date.parse(eewState.connection?.lastHttpSuccessAt ?? "") < 90_000;
+    const label = reconnecting ? (httpAvailable ? "Wolfx再接続中（HTTPで30秒ごとに確認）" : "Wolfxへ再接続中") : connected
       ? "Wolfx接続中"
       : status === "connecting"
         ? "Wolfxへ接続中"
@@ -5229,6 +5231,7 @@ if (layerId === "river") {
       userServicesStarted = true;
       const startOptionalServices = () => {
         startAutoRefresh();
+        setupSeismicAdvisories();
         scheduleCriticalWarningPrefetch();
         void adminNoticePush.initialize().then(() => refreshSettingsModalView());
         void startLocationWatchOnLaunch();

@@ -1361,6 +1361,7 @@ export function createWeatherMap(elementId, options = {}) {
             : [
               "recent", earthquake?.id, earthquake?.coordinates, earthquake?.coordinateDecimalPlaces, earthquake?.intensityStations,
               earthquake?.intensityAreaFeatures, Boolean(earthquake?.estimatedIntensity?.images?.length),
+              data?.estimatedIntensityVisible !== false,
               earthquake ? buildEarthquakePopup(earthquake) : "",
               data.tsunami?.mapFeatures, data.tideStationsVisible,
               data.tideStationsVisible ? data.tideStations : null,
@@ -6023,7 +6024,8 @@ function createEarthquakeFeatures(data, now = Date.now()) {
   const tideStationFeatures = createTideStationFeatures(data);
   if (!earthquake) return [...tideStationFeatures, ...tsunamiFeatures];
 
-  const hasEstimatedIntensity = (earthquake.estimatedIntensity?.images ?? []).length > 0;
+  const hasEstimatedIntensity = data?.estimatedIntensityVisible !== false
+    && (earthquake.estimatedIntensity?.images ?? []).length > 0;
   const areaFeatures = createEarthquakeAreaShapes(hasEstimatedIntensity ? [] : (earthquake.intensityAreaFeatures ?? []));
   const areaIntensityMarkers = createEarthquakeAreaIntensityMarkers(
     earthquake.intensityAreaFeatures ?? []

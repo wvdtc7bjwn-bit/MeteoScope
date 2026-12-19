@@ -2,7 +2,22 @@ import { mechanismEvent } from './focalMechanism.js';
 import { getDistanceKm } from '../location/distance.js';
 const ROOT = 'https://earthquake.usgs.gov/fdsnws/event/1/query';
 const number = v => (typeof v === 'number' || typeof v === 'string' && v.trim() !== '') && Number.isFinite(Number(v)) ? Number(v) : null;
-const time = v => typeof v === 'string' && /(?:Z|[+-]\d{2}:\d{2})$/.test(v) ? Date.parse(v) : NaN;
+// ComCat products may use UTC "YYYY/MM/DD HH:mm:ss" as well as ISO 8601.
+const time = v => {
+  if (typeof v !== 'string') return NaN;
+  const slash = v.trim().match(/^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})(\.\d+)?$/);
+  if (slash) return Date.parse(`${slash[1]}-${slash[2]}-${slash[3]}T${slash[4]}:${slash[5]}:${slash[6]}${slash[7] || ''}Z`);
+  return /(?:Z|[+-]\d{2}:\d{2})$/.test(v) ? Date.parse(v) : NaN;
+};
+
+export function parseUsgsMagnitude(value) {
+  if (typeof value === 'string') {
+    const match = value.trim().match(/^(?:M\s*)?(\d+(?:\.\d+)?)$/i);
+    value = match ? Number(match[1]) : null;
+  }
+  const magnitude = number(value);
+  return magnitude !== null && magnitude >= 0 && magnitude <= 10 ? magnitude : null;
+}
 
 // Large events can have substantially different agency hypocenters.
 function searchRadius(target) {
@@ -92,7 +107,7 @@ export function createUsgsMechanismClient(fetcher = (...args) => fetch(...args),
   }
   return async event => {
     const target=mechanismEvent(event); if(!target) return null;
-    target.magnitude = number(event.magnitude);
+    target.magnitude = parseUsgsMagnitude(event.magnitude);
     const key=`${target.time}:${target.coordinates.join(',')}:${target.magnitude}`;
     const previous=cache.get(key); if(previous && now()-previous.time<900000) return previous.promise;
     const entry={time:now()};
