@@ -1,7 +1,7 @@
 import { readStylesheet } from "./helpers/readStylesheet.mjs";
 import assert from "node:assert/strict";
 import vm from "node:vm";
-import { JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint, terrainTileTemplate } from "../src/map/terrainTiles.js";
+import { JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint, getTerrainRasterTone, terrainTileTemplate } from "../src/map/terrainTiles.js";
 import { normalizeTerrainCoverage, normalizeTerrainLayerOpacity, normalizeTerrainLayerColorMode } from "../src/preferences/mapPreferences.js";
 import { readFile } from "node:fs/promises";
 
@@ -62,7 +62,7 @@ const map = {
 const terrainMethods = weatherMap.slice(weatherMap.indexOf("  function setTerrainLayer("), weatherMap.indexOf("  function scheduleWorldGeometryLoad("));
 const context = vm.createContext({
   syncMapInformation() {},
-  map, normalizeTerrainCoverage, normalizeTerrainLayerColorMode, terrainTileTemplate, JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint,
+  map, normalizeTerrainCoverage, normalizeTerrainLayerColorMode, terrainTileTemplate, JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint, getTerrainRasterTone,
   MAP_THEME_COLORS:{dark:{municipalityLine:"original-line"}},
   activeTheme:"dark", VECTOR_BASE_MAP_ENABLED:false, baseMapSourceLayer:()=>({}), PREFECTURE_SOURCE_ID:"prefecture",
   MUNICIPALITY_SOURCE_ID:"municipality", MUNICIPALITY_LINE_LAYER_ID:"municipality-line",
@@ -83,8 +83,17 @@ setTerrain({visible:true,opacity:0.48,colorMode:"grayscale"});
 assert.equal(layers.get("relief").paint["raster-saturation"],-1);
 assert.equal(sources.size,4);
 assert.equal(sources.get("global-source").maxzoom,8,"global terrain never requests unavailable detail zooms");
-assert.equal(layers.get("global").paint["raster-brightness-min"],0.5);
-assert.equal(layers.get("global").paint["raster-brightness-max"],0.7);
+for (const id of ["global", "relief", "overview", "hillshade"]) {
+  for (const [property, value] of Object.entries(getTerrainRasterTone("dark"))) assert.equal(layers.get(id).paint[property], value);
+}
+context.activeTheme = "light";
+context.syncTerrainLayer();
+for (const id of ["global", "relief", "overview", "hillshade"]) {
+  for (const [property, value] of Object.entries(getTerrainRasterTone("light"))) assert.equal(layers.get(id).paint[property], value);
+}
+assert.ok(getTerrainRasterTone("dark")["raster-brightness-max"] < getTerrainRasterTone("light")["raster-brightness-min"]);
+context.activeTheme = "dark";
+context.syncTerrainLayer();
 assert.equal(insertions.find(item=>item.id==="global").before,"world-country-line","global shade stays below country borders and Japan's opaque fills");
 assert.deepEqual(sources.get("relief-source").bounds,JAPAN_TERRAIN_BOUNDS,"Japan retains its existing data within the original overview coverage");
 assert.equal(sources.get("overview-source").minzoom,5,"overview requests existing native tiles only");

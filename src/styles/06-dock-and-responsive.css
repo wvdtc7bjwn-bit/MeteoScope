@@ -1660,6 +1660,15 @@
     color: #405a74;
   }
 
+  html[data-theme="light"] .is-event-summary :is(.mobile-dock-earthquake-fact-label, .mobile-dock-earthquake-depth-label, .mobile-dock-earthquake-depth-unit) {
+    color: #405a74;
+  }
+
+  .is-event-summary .mobile-dock-earthquake-depth,
+  .is-event-summary .mobile-dock-earthquake-depth-unit {
+    flex: 0 0 auto;
+  }
+
   .mobile-dock-earthquake-intensity small {
     font-size: 7px;
     font-weight: 900;
