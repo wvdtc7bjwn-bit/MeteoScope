@@ -23,10 +23,7 @@ import {
   buildDiscordEarthquakeWebhookPayload,
   computeDiscordRetryDelayMs,
   deliverPendingDiscordEarthquakeNotifications,
-  isDiscordNotifiableEarthquakeReport,
-  parseDiscordEarthquakeRoleIds,
   parseDiscordWebhookUrl,
-  resolveDiscordEarthquakeRoleMentions,
   sendDiscordEarthquakeTestNotification
 } from "../workers/earthquake-realtime/src/discordEarthquakeNotifications.js";
 import earthquakeWorkerHandler, {
@@ -110,7 +107,7 @@ assert.equal(getScheduledSyncName(JMA_DAILY_BACKFILL_CRON), "daily-backfill");
 assert.equal(getScheduledSyncName(JMA_XML_MAINTENANCE_CRON), "jma-xml-maintenance");
 assert.equal(getScheduledSyncName(JMA_DAILY_MAINTENANCE_CRON), "jma-daily-maintenance");
 assert.equal(getScheduledSyncName("unknown"), "jma-xml");
-assert.match(worker, /runScheduledSync\(controller\?\.cron, env, cache\)/u);
+assert.match(worker, /runScheduledRealtimeSync\(controller\?\.cron, env, cache\)/u);
 assert.doesNotMatch(worker, /Promise\.allSettled\(jobs/u);
 assert.match(
   wrangler,
@@ -151,8 +148,7 @@ assert.match(xmlMigration, /CREATE TABLE IF NOT EXISTS jma_xml_feed_entries/u);
 assert.match(discordMigration, /CREATE TABLE IF NOT EXISTS discord_earthquake_notifications/u);
 assert.match(xmlWorker, /DELETE FROM jma_xml_hypocenters[\s\S]*source_date < \? OR source_date > \?/u);
 assert.match(xmlWorker, /DELETE FROM jma_xml_feed_entries[\s\S]*source_date < \? OR source_date > \?/u);
-assert.match(xmlWorker, /isDiscordNotifiableEarthquakeReport/u);
-assert.match(xmlWorker, /deliverPendingDiscordEarthquakeNotifications/u);
+assert.doesNotMatch(xmlWorker, /buildDiscordEarthquakeNotificationUpsert|deliverPendingDiscordEarthquakeNotifications/u);
 assert.match(
   xmlWorker,
   /const JMA_XML_SOURCE_URL = "https:\/\/www\.data\.jma\.go\.jp\/developer\/xml\/feed\/eqvol\.xml"/u,
@@ -197,7 +193,6 @@ assert.match(
   "日別データの保持期限整理も独立したメンテナンスCronで行う"
 );
 assert.match(discordWorker, /DISCORD_EARTHQUAKE_WEBHOOK_URL/u);
-assert.match(xmlWorker, /DISCORD_EARTHQUAKE_ROLE_IDS/u);
 assert.match(discordWorker, /allowed_mentions:\s*\{\s*parse:\s*\[\]\s*\}/u);
 assert.match(discordWorker, /requestUrl\.searchParams\.set\("wait", "true"\)/u);
 assert.match(discordWorker, /method = "PATCH"/u);
@@ -279,26 +274,6 @@ assert.equal(report.active, 1);
 assert.equal(report.maxIntensity, "5-");
 assert.deepEqual(report.intensityStations, [{ code: "4310100", name: "熊本市中央区大江", intensity: "5-" }]);
 assert.equal(report.tsunamiText, "この地震による津波の心配はありません。");
-assert.equal(
-  isDiscordNotifiableEarthquakeReport(report),
-  true,
-  "震源・震度に関する情報（VXSE53）の確定報だけをDiscord通知対象にする"
-);
-assert.equal(
-  isDiscordNotifiableEarthquakeReport({ ...report, xmlCode: "VXSE51" }),
-  false,
-  "震度速報（VXSE51）はDiscord通知しない"
-);
-assert.equal(
-  isDiscordNotifiableEarthquakeReport({ ...report, xmlCode: "VXSE52" }),
-  false,
-  "震源情報（VXSE52）もDiscord通知しない"
-);
-assert.equal(
-  isDiscordNotifiableEarthquakeReport({ ...report, maxIntensity: "" }),
-  false,
-  "観測最大震度を持たない不完全なVXSE53は通知しない"
-);
 
 const discordPayload = buildDiscordEarthquakeWebhookPayload(report);
 assert.deepEqual(discordPayload.allowed_mentions, { parse: [] });
@@ -335,48 +310,9 @@ const discordRoleConfig = JSON.stringify({
   "6+": "100000000000000008",
   "7": "100000000000000009"
 });
-assert.deepEqual(
-  resolveDiscordEarthquakeRoleMentions("5-", discordRoleConfig),
-  [
-    "100000000000000001",
-    "100000000000000002",
-    "100000000000000003",
-    "100000000000000004",
-    "100000000000000005"
-  ],
-  "最大震度以下の最低震度ロールだけを段階的に通知する"
-);
-assert.deepEqual(
-  parseDiscordEarthquakeRoleIds(JSON.stringify({
-    "1": "100000000000000001",
-    "2": "not-a-role",
-    "3": "100000000000000001",
-    unknown: "100000000000000010"
-  })),
-  { "1": "100000000000000001" },
-  "不正・重複・未知のロールIDを通知対象へ入れない"
-);
 const discordRolePayload = buildDiscordEarthquakeWebhookPayload(report, discordRoleConfig);
-assert.deepEqual(
-  discordRolePayload.allowed_mentions,
-  {
-    parse: [],
-    roles: [
-      "100000000000000001",
-      "100000000000000002",
-      "100000000000000003",
-      "100000000000000004",
-      "100000000000000005"
-    ]
-  },
-  "Discordには設定済みの地震通知ロールだけをメンション許可する"
-);
-assert.match(discordRolePayload.content, /<@&100000000000000005>/u);
-assert.doesNotMatch(
-  discordRolePayload.content,
-  /<@&100000000000000006>/u,
-  "観測最大震度を超える閾値ロールは通知しない"
-);
+assert.deepEqual(discordRolePayload.allowed_mentions, { parse: [] });
+assert.doesNotMatch(discordRolePayload.content, /<@&\d+>/u, "ロール設定があってもメンションを付けない");
 
 const tsunamiWarningPayload = buildDiscordEarthquakeWebhookPayload({
   ...report,
@@ -454,7 +390,7 @@ const testPayload = buildDiscordEarthquakeTestWebhookPayload(Date.parse("2026-07
 assert.equal(testPayload.content, "TEST｜Discord通知接続確認");
 assert.match(testPayload.embeds[0].title, /TEST/u);
 assert.match(testPayload.embeds[0].description, /実際の地震情報ではありません/u);
-assert.match(testPayload.embeds[0].description, /震源・震度情報（P2P優先、気象庁XMLを併用）/u);
+assert.match(testPayload.embeds[0].description, /震源・震度情報（P2P地震情報）/u);
 assert.equal(testPayload.embeds[0].fields, undefined);
 assert.deepEqual(testPayload.allowed_mentions, { parse: [] });
 const testDeliveryCalls = [];
@@ -553,7 +489,8 @@ const deliveryDb = createDiscordDeliveryDb({
   event_id: report.eventId,
   payload_json: JSON.stringify({
     ...discordPayload,
-    content: `**${discordPayload.content}**`,
+    content: `**${discordPayload.content}**\n<@&100000000000000001>`,
+    allowed_mentions: { parse: [], roles: ["100000000000000001"] },
     embeds: [{
       ...discordPayload.embeds[0],
       description: `**${discordPayload.embeds[0].description.replace("　", "　／　")}**`
@@ -575,6 +512,9 @@ const delivery = await deliverPendingDiscordEarthquakeNotifications({
 assert.equal(delivery.sent, 1);
 assert.equal(deliveryCalls[0].init.method, "POST");
 assert.match(deliveryCalls[0].url, /\?wait=true$/u);
+const deliveredWithoutMentions = JSON.parse(deliveryCalls[0].init.body);
+assert.deepEqual(deliveredWithoutMentions.allowed_mentions, { parse: [] });
+assert.doesNotMatch(deliveredWithoutMentions.content, /<@&\d+>/u);
 assert.doesNotMatch(
   JSON.parse(deliveryCalls[0].init.body).content,
   /\*\*/u,

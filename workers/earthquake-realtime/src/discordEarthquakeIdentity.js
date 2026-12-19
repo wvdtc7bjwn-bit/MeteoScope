@@ -49,7 +49,7 @@ export async function readDiscordEarthquakeIdentities(db, sourceDate) {
   const dayBefore = new Date(Date.parse(sourceDate + "T00:00:00Z") - 86400000)
     .toISOString().slice(0, 10);
   const rows = await db.prepare(`
-    SELECT event_id, payload_json FROM discord_earthquake_notifications
+    SELECT event_id, payload_json, entry_updated FROM discord_earthquake_notifications
     WHERE source_date >= ? AND source_date <= ?
     ORDER BY entry_updated DESC LIMIT 200
   `).bind(dayBefore, sourceDate).all();

@@ -1,5 +1,4 @@
 import {
-  EARTHQUAKE_INTENSITY_LEVELS,
   getEarthquakeIntensityColor,
   getEarthquakeIntensityLabel,
   getEarthquakeIntensityRank
@@ -11,10 +10,6 @@ const DISCORD_MAX_ATTEMPTS = 8;
 const DISCORD_MAX_RETRY_MS = 60 * 60 * 1000;
 const DISCORD_DELIVERY_LEASE_MS = 60_000;
 const METEOSCOPE_EARTHQUAKE_URL = "https://meteoscope.pages.dev/?tab=earthquake";
-const VXSE53_CODE = "VXSE53";
-const DISCORD_ROLE_ID_PATTERN = /^\d{15,22}$/u;
-const DISCORD_INTENSITY_THRESHOLDS = [...EARTHQUAKE_INTENSITY_LEVELS]
-  .sort((left, right) => left.rank - right.rank);
 const JST_SHORT_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
   month: "numeric",
@@ -24,24 +19,17 @@ const JST_SHORT_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("ja-JP", {
   hour12: false
 });
 
-export function isDiscordNotifiableEarthquakeReport(report) {
-  if (!report || report.xmlCode !== VXSE53_CODE) return false;
-  if (report.ignored || report.active !== 1) return false;
-  if (!String(report.maxIntensity ?? "").trim()) return false;
-  return report.infoType === "発表" || report.infoType === "訂正";
-}
-
 export function buildDiscordEarthquakeNotificationUpsert(
   db,
   report,
   entry,
   now,
-  roleConfig = null
+  serializedPayload = null
 ) {
   const currentTime = Number(now ?? Date.now());
   const entryUpdated = normalizeIsoTimestamp(entry?.updated || report.reportTime, currentTime);
   const updatedAt = new Date(currentTime).toISOString();
-  const payloadJson = JSON.stringify(buildDiscordEarthquakeWebhookPayload(report, roleConfig));
+  const payloadJson = serializedPayload ?? JSON.stringify(buildDiscordEarthquakeWebhookPayload(report));
   return db.prepare(`
     INSERT INTO discord_earthquake_notifications (
       event_id, source_date, entry_url, entry_updated, payload_json, status,
@@ -78,7 +66,7 @@ export function buildDiscordEarthquakeNotificationUpsert(
   );
 }
 
-export function buildDiscordEarthquakeWebhookPayload(report, roleConfig = null) {
+export function buildDiscordEarthquakeWebhookPayload(report) {
   const maximumIntensity = formatIntensity(report.maxIntensity);
   const place = truncate(String(report.place ?? "").trim() || "震源調査中", 170);
   const magnitudeValue = notificationNumber(report.magnitude, 0, 10.5);
@@ -89,15 +77,11 @@ export function buildDiscordEarthquakeWebhookPayload(report, roleConfig = null) 
   const correction = report.infoType === "訂正" ? "【訂正】" : "";
   const tsunamiText = formatTsunamiText(report.tsunamiText);
   const headline = buildDiscordNotificationHeadline(report, maximumIntensity, place);
-  const roleIds = resolveDiscordEarthquakeRoleMentions(report.maxIntensity, roleConfig);
+  const areaSummary = formatDiscordIntensityAreas(report.intensityAreas);
   return {
     username: "MeteoScope",
-    allowed_mentions: roleIds.length
-      ? { parse: [], roles: roleIds }
-      : { parse: [] },
-    content: roleIds.length
-      ? `${headline}\n${roleIds.map((roleId) => `<@&${roleId}>`).join(" ")}`
-      : headline,
+    allowed_mentions: { parse: [] },
+    content: headline,
     embeds: [{
       author: { name: "地震情報" },
       title: `${correction}最大震度${maximumIntensity}｜${place}`,
@@ -107,7 +91,8 @@ export function buildDiscordEarthquakeWebhookPayload(report, roleConfig = null) 
       fields: [
         { name: "規模", value: magnitude, inline: true },
         { name: "深さ", value: depth, inline: true },
-        { name: "津波について", value: tsunamiText, inline: false }
+        { name: "津波について", value: tsunamiText, inline: false },
+        ...(areaSummary ? [{ name: "主な地域の震度", value: areaSummary, inline: false }] : [])
       ],
       footer: { text: report.source === "p2p"
         ? "気象庁・P2P地震情報／MeteoScope · 発表"
@@ -127,6 +112,18 @@ export function buildDiscordEarthquakeWebhookPayload(report, roleConfig = null) 
   };
 }
 
+function formatDiscordIntensityAreas(areas) {
+  const byName = new Map();
+  for (const area of Array.isArray(areas) ? areas : []) {
+    const name = String(area?.name ?? "").trim().slice(0, 60);
+    const intensity = String(area?.intensity ?? "").replace(/^震度/u, "").replace("弱", "-").replace("強", "+");
+    const rank = getEarthquakeIntensityRank(intensity);
+    if (name && rank > 0 && rank > (byName.get(name)?.rank ?? 0)) byName.set(name, { name, intensity, rank });
+  }
+  return [...byName.values()].sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name, "ja"))
+    .slice(0, 5).map(area => `${area.name}　震度${formatIntensity(area.intensity)}`).join("\n");
+}
+
 export function buildDiscordEarthquakeTestWebhookPayload(now = Date.now()) {
   return {
     username: "MeteoScope",
@@ -140,7 +137,7 @@ export function buildDiscordEarthquakeTestWebhookPayload(now = Date.now()) {
         "管理者画面からの接続テストです",
         "実際の地震情報ではありません。",
         "",
-        "通知対象：震源・震度情報（P2P優先、気象庁XMLを併用）",
+        "通知対象：震源・震度情報（P2P地震情報）",
         "震度速報：通知しません",
         "画像：添付しません"
       ].join("\n"),
@@ -229,14 +226,16 @@ export async function deliverPendingDiscordEarthquakeNotifications(env, options 
   }
 
   const now = Number(options.now ?? Date.now());
+  const source = options.source ?? null;
   const pending = await db.prepare(`
     SELECT event_id, payload_json, discord_message_id, attempts
     FROM discord_earthquake_notifications
     WHERE (status IN ('pending', 'retry') OR (status = 'sending' AND updated_at <= ?))
       AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+      AND (? IS NULL OR json_extract(payload_json, '$._earthquake.source') = ?)
     ORDER BY entry_updated ASC
     LIMIT ?
-  `).bind(new Date(now - DISCORD_DELIVERY_LEASE_MS).toISOString(), new Date(now).toISOString(), DISCORD_NOTIFICATION_LIMIT).all();
+  `).bind(new Date(now - DISCORD_DELIVERY_LEASE_MS).toISOString(), new Date(now).toISOString(), source, source, DISCORD_NOTIFICATION_LIMIT).all();
 
   const stats = { enabled: true, attempted: 0, sent: 0, retried: 0, failed: 0, skipped: 0 };
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -281,40 +280,6 @@ export function parseDiscordWebhookUrl(value) {
   catch {
     return null;
   }
-}
-
-export function parseDiscordEarthquakeRoleIds(value) {
-  if (!value) return {};
-  let source = value;
-  if (typeof value === "string") {
-    try {
-      source = JSON.parse(value);
-    }
-    catch {
-      return {};
-    }
-  }
-  if (!source || typeof source !== "object" || Array.isArray(source)) return {};
-
-  const configuredRoles = {};
-  const usedRoleIds = new Set();
-  for (const threshold of DISCORD_INTENSITY_THRESHOLDS) {
-    const roleId = String(source[threshold.value] ?? "").trim();
-    if (!DISCORD_ROLE_ID_PATTERN.test(roleId) || usedRoleIds.has(roleId)) continue;
-    configuredRoles[threshold.value] = roleId;
-    usedRoleIds.add(roleId);
-  }
-  return configuredRoles;
-}
-
-export function resolveDiscordEarthquakeRoleMentions(maxIntensity, roleConfig) {
-  const maximumRank = getEarthquakeIntensityRank(maxIntensity);
-  if (!maximumRank) return [];
-  const configuredRoles = parseDiscordEarthquakeRoleIds(roleConfig);
-  return DISCORD_INTENSITY_THRESHOLDS
-    .filter((threshold) => threshold.rank <= maximumRank)
-    .map((threshold) => configuredRoles[threshold.value])
-    .filter(Boolean);
 }
 
 async function deliverOneNotification({ db, fetchImpl, webhookUrl, row, now }) {
@@ -404,13 +369,14 @@ async function deliverOneNotification({ db, fetchImpl, webhookUrl, row, now }) {
   }
 }
 
-function normalizeDiscordNotificationPayload(payload) {
+export function normalizeDiscordNotificationPayload(payload) {
   if (!payload || typeof payload !== "object" || !Array.isArray(payload.embeds)) {
     return payload;
   }
   return {
     ...Object.fromEntries(Object.entries(payload).filter(([key]) => !key.startsWith("_") && key !== "attachments")),
-    content: normalizeDiscordPlainText(payload.content),
+    allowed_mentions: { parse: [] },
+    content: normalizeDiscordPlainText(payload.content).replace(/<@&\d+>/gu, "").trim(),
     embeds: payload.embeds.map((embed) => {
       if (!embed || typeof embed !== "object") return embed;
       const { image, thumbnail, ...textEmbed } = embed;

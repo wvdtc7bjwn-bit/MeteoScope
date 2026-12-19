@@ -29,7 +29,7 @@ Pages の Git 連携状況、ビルド設定、Bindings、Secrets はリポジ�
 
 Pages のビルドでは独立 Worker は更新されません。以下は承認後に実行する手順です。事前に対象アカウント、D1、既存の Cron と Secrets を確認してください。
 
-- 地震 Worker は `workers/earthquake-realtime/wrangler.toml` を使用します。`EQ_D1` を確認し、`DISCORD_EARTHQUAKE_WEBHOOK_URL` と管理連携用の `METEOSCOPE_ADMIN_SERVICE_TOKEN` を Secrets に設定します。`DISCORD_EARTHQUAKE_ROLE_IDS` は任意です。`npm run deploy:earthquake-worker` はリモート D1 マイグレーション、Worker デプロイ、Cron 適用を行います。既存設定と移行内容を確認してから実行してください。
+- 地震 Worker は `workers/earthquake-realtime/wrangler.toml` を使用します。`EQ_D1` を確認し、`DISCORD_EARTHQUAKE_WEBHOOK_URL` と管理連携用の `METEOSCOPE_ADMIN_SERVICE_TOKEN` を Secrets に設定します。Discord地震投稿にロールメンションは付きません。通知専用 Worker の `workers/discord-realtime/wrangler.toml` にも `DISCORD_EARTHQUAKE_WEBHOOK_URL` を設定します。`npm run deploy:earthquake-worker` はリモート D1 マイグレーション、Worker デプロイ、Cron 適用を行います。既存設定と移行内容を確認してから実行してください。
 - 通知保守 Worker は `wrangler.push.toml` を使用します。`NOTIFICATIONS_DB` を確認し、`npx wrangler secret put PUSH_CHECK_TOKEN --config wrangler.push.toml` でチェック用 Secrets を設定できます。Web Push を環境変数で管理する場合は `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`VAPID_SUBJECT` の既存運用も確認します。承認後に `npx wrangler deploy --config wrangler.push.toml` を実行します。
 
 ## CI とローカル確認

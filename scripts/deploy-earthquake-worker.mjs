@@ -4,6 +4,7 @@ import process from "node:process";
 
 const WRANGLER_VERSION = "4.95.0";
 const WORKER_CONFIG = "workers/earthquake-realtime/wrangler.toml";
+const DISCORD_WORKER_CONFIG = "workers/discord-realtime/wrangler.toml";
 
 runWrangler([
   "d1",
@@ -14,6 +15,8 @@ runWrangler([
   "--config",
   WORKER_CONFIG
 ]);
+
+runWrangler(["deploy", "--config", DISCORD_WORKER_CONFIG]);
 
 runWrangler([
   "deploy",

@@ -4,8 +4,9 @@ import { DatabaseSync } from "node:sqlite";
 import { normalizeP2pDiscordReport, runP2pDiscordNotifications, P2P_DISCORD_HISTORY_URL } from "../workers/earthquake-realtime/src/p2pDiscordNotifications.js";
 import { resolveDiscordEarthquakeIdentity, isSameDiscordEarthquake } from "../workers/earthquake-realtime/src/discordEarthquakeIdentity.js";
 import { buildDiscordEarthquakeNotificationUpsert, buildDiscordEarthquakeWebhookPayload, deliverPendingDiscordEarthquakeNotifications, sendDiscordEarthquakePreviousTestNotification } from "../workers/earthquake-realtime/src/discordEarthquakeNotifications.js";
-import { runScheduledSync, JMA_XML_SYNC_CRON } from "../workers/earthquake-realtime/src/index.js";
+import { runScheduledSync, runScheduledRealtimeSync, DISCORD_P2P_RECHECK_DELAY_MS, JMA_XML_SYNC_CRON } from "../workers/earthquake-realtime/src/index.js";
 import { runJmaXmlHypocenterMaintenance } from "../workers/earthquake-realtime/src/jmaXmlHypocenters.js";
+import { runDiscordRealtimeWindow, P2P_DISCORD_SOCKET_URL } from "../workers/discord-realtime/src/index.js";
 
 // P2P JSON API v2 code 551 fixture, fields from the provider's specification:
 // https://www.p2pquake.net/swagger-ui/specification.yaml (checked 2026-11-14).
@@ -26,6 +27,15 @@ assert.equal(report.source, "p2p");
 assert.equal(report.maxIntensity, "3");
 assert.equal(report.depthKm, 10);
 assert.equal(report.intensityStations, undefined);
+const areaFixture = clone();
+areaFixture.points = [
+  { pref: "熊本県", addr: "熊本県熊本地方", scale: 30, isArea: true },
+  { pref: "熊本県", addr: "熊本市", scale: 20, isArea: false },
+  { pref: "大分県", addr: "大分県西部", scale: 20, isArea: true }
+];
+const areaPayload = buildDiscordEarthquakeWebhookPayload(normalizeP2pDiscordReport(areaFixture, now));
+assert.equal(areaPayload.embeds[0].fields.find(field => field.name === "主な地域の震度").value,
+  "熊本県熊本地方　震度3\n大分県西部　震度2");
 for (const type of ["ScalePrompt", "Destination", "Foreign", "Other"]) {
   const value = clone(); value.issue.type = type;
   assert.equal(normalizeP2pDiscordReport(value, now), null);
@@ -49,7 +59,7 @@ assert.equal(normalizeP2pDiscordReport(correction, now).infoType, "訂正");
 
 async function createDb() {
   const sqlite = new DatabaseSync(":memory:");
-  for (const migration of ["0004_jma_xml_hypocenters.sql", "0005_discord_earthquake_notifications.sql", "0006_jma_hypocenter_updates.sql"]) {
+  for (const migration of ["0004_jma_xml_hypocenters.sql", "0005_discord_earthquake_notifications.sql", "0006_jma_hypocenter_updates.sql", "0007_discord_message_rewrites.sql"]) {
     sqlite.exec(await readFile(new URL("../workers/earthquake-realtime/migrations/" + migration, import.meta.url), "utf8"));
   }
   let statements = 0;
@@ -167,8 +177,55 @@ const fallbackResult = await runScheduledSync(JMA_XML_SYNC_CRON, { ...env, EQ_D1
   }
 });
 assert.equal(fallbackResult.p2p.ok, false);
-assert.equal(fallbackResult.discord.sent, 1, "P2P停止時もXMLで通知する");
+assert.equal(fallbackResult.discord, undefined, "P2P停止時もXMLからは通知しない");
+assert.equal(order.some(url => url.includes("discord.com")), false);
+assert.equal(dbFallback.sqlite.prepare("SELECT COUNT(*) AS total FROM discord_earthquake_notifications").get().total, 0);
 assert.equal(order[0], P2P_DISCORD_HISTORY_URL);
+
+const dbRecheck = await createDb();
+let p2pChecks = 0, xmlChecks = 0, waited = 0;
+const recheckResult = await runScheduledRealtimeSync(JMA_XML_SYNC_CRON, { ...env, EQ_D1: dbRecheck }, null, {
+  now, wait: async ms => { waited = ms; }, fetchImpl: async (url, init = {}) => {
+    if (String(url) === P2P_DISCORD_HISTORY_URL) return Response.json(++p2pChecks === 1 ? [] : [fixture]);
+    if (String(url).endsWith("eqvol.xml")) {
+      xmlChecks++;
+      return new Response("<feed><entry><id>https://example.com/other.xml</id><updated>2026-11-14T12:02:00Z</updated></entry></feed>");
+    }
+    return Response.json({ id: "recheck-message" });
+  }
+});
+assert.equal(waited, DISCORD_P2P_RECHECK_DELAY_MS);
+assert.equal(p2pChecks, 2);
+assert.equal(xmlChecks, 1, "中間確認で気象庁XMLを追加取得しない");
+assert.equal(recheckResult.recheck.discord.sent, 1);
+dbRecheck.sqlite.close();
+
+// A socket report must reach Discord while the window is still open, even if
+// history has not completed. No network connections or real posts are made.
+const dbSocket = await createDb();
+let releaseHistory, socketPosted = false, windowClosed = false;
+const socket = new EventTarget();
+socket.close = () => {};
+const socketRun = runDiscordRealtimeWindow({ ...env, EQ_D1: dbSocket }, {
+  now, windowMs: 500,
+  createSocket(url) { assert.equal(url, P2P_DISCORD_SOCKET_URL); return socket; },
+  async fetchImpl(url) {
+    if (String(url) === P2P_DISCORD_HISTORY_URL) return new Promise(resolve => { releaseHistory = () => resolve(Response.json([fixture])); });
+    assert.equal(windowClosed, false);
+    socketPosted = true;
+    return Response.json({ id: "socket-message" });
+  }
+}).then(result => { windowClosed = true; return result; });
+socket.dispatchEvent(new Event("open"));
+socket.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(fixture) }));
+for (let i = 0; i < 20 && !socketPosted; i++) await new Promise(resolve => setImmediate(resolve));
+assert.equal(socketPosted, true, "履歴の応答を待たずに通知する");
+releaseHistory();
+const socketResult = await socketRun;
+assert.equal(socketResult.connected, true);
+assert.equal(socketResult.received, 1);
+assert.equal(dbSocket.sqlite.prepare("SELECT COUNT(*) AS total FROM discord_earthquake_notifications WHERE status='sent'").get().total, 1);
+dbSocket.sqlite.close();
 
 const dbPriority = await createDb();
 const priorityOrder = [];

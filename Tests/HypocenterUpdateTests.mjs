@@ -26,6 +26,18 @@ assert.equal(parseJmaXmlHypocenterReport(xml(), { xmlCode: "VXSE61" }).isHypocen
 assert.equal(parseJmaXmlHypocenterReport(xml({ eventId: "" }), { xmlCode: "VXSE61" }).ignored, true);
 assert.equal(parseJmaXmlHypocenterReport(xml({ status: "訓練" }), { xmlCode: "VXSE61" }).ignored, true);
 
+// Scheduled archiving needs the same stored fields without expanding station data.
+const detailedXml = xml().replace("</Body>", `<Intensity><Observation><MaxInt>5-</MaxInt>
+  <IntensityStation><Code>123</Code><Name>観測点</Name><Int>5-</Int></IntensityStation>
+  </Observation></Intensity><Text>津波の心配はありません。</Text></Body>`);
+const fullReport = parseJmaXmlHypocenterReport(detailedXml, { xmlCode: "VXSE53" });
+const archiveReport = parseJmaXmlHypocenterReport(detailedXml, { xmlCode: "VXSE53" }, { includeDetails: false });
+const { maxIntensity, intensityStations, tsunamiText, ...storedFields } = fullReport;
+assert.equal(maxIntensity, "5-");
+assert.equal(intensityStations.length, 1);
+assert.ok(tsunamiText);
+assert.deepEqual(archiveReport, storedFields, "保存に使う項目は詳細解析を省いても同じ");
+
 const base = { jmaEventId: id, eventId: id, source: "xml", hypocenterName: "宮城県沖",
   coordinates: [141.5, 38.3], depth: 50, magnitude: "M6.8", eventTimeRaw: "2021-03-20T11:10:00Z",
   reportTimeRaw: "2021-03-20T11:12:00Z", intensityStations: [{ name: "観測点" }], hypocenterUpdate: update };
