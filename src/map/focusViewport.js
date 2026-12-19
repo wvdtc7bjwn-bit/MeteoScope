@@ -1,7 +1,7 @@
 // Keep a useful map area even when a sheet occupies most of a short screen.
-export function calculateFocusPadding({ width, height, top = 0, bottom = 0, obstructions = [], coordinates = [] }) {
+export function calculateFocusPadding({ width, height, top = 0, bottom = 0, obstructions = [], coordinates = [], preferClearMap = false }) {
   if (width > height && obstructions.length) {
-    const free = findFocusRectangle(width, height, obstructions, coordinates);
+    const free = findFocusRectangle(width, height, obstructions, coordinates, preferClearMap);
     if (free) return { top: Math.ceil(free.top), right: Math.ceil(width - free.right),
       bottom: Math.ceil(height - free.bottom), left: Math.ceil(free.left) };
   }
@@ -16,7 +16,7 @@ export function calculateFocusPadding({ width, height, top = 0, bottom = 0, obst
 
 // Enumerate empty rectangles bounded by visible controls. A tall distribution
 // can use the space beside the dock; a wide one can use the strip above it.
-function findFocusRectangle(width, height, obstructions, coordinates) {
+function findFocusRectangle(width, height, obstructions, coordinates, preferClearMap) {
   const inset = 16, gap = 12;
   const blocks = obstructions.filter(r => [r.left, r.right, r.top, r.bottom].every(Number.isFinite))
     .map(r => ({ left: Math.max(0, r.left - gap), right: Math.min(width, r.right + gap),
@@ -42,9 +42,12 @@ function findFocusRectangle(width, height, obstructions, coordinates) {
       if (h < Math.min(100, height / 3) || blocks.some(block => rect.left < block.right && rect.right > block.left
         && rect.top < block.bottom && rect.bottom > block.top)) continue;
       const area = w * h;
-      const scale = longitudeSpan > 0 || latitudeSpan > 0
+      const fitScale = longitudeSpan > 0 || latitudeSpan > 0
         ? Math.min(longitudeSpan > 0 ? w / longitudeSpan : Infinity, latitudeSpan > 0 ? h / latitudeSpan : Infinity)
         : Math.sqrt(area);
+      // For a recent earthquake, preserve a useful map view beside the dock
+      // when a thin strip above it would otherwise win on zoom alone.
+      const scale = fitScale * (preferClearMap ? Math.min(1, h / (height * .65)) ** 2 : 1);
       if (scale > bestScale + 1e-6 || (Math.abs(scale - bestScale) <= 1e-6 && area > bestArea)) {
         best = rect; bestScale = scale; bestArea = area;
       }

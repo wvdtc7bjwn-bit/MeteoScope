@@ -53,6 +53,21 @@
 .seismic-advisory-labels button[data-level="ended"] {
   --advisory-accent: #a4adb8; --advisory-edge: #737b85;
 }
+html[data-theme="light"] .seismic-advisory-labels button {
+  --advisory-accent: #966915;
+  --advisory-edge: #a77b29;
+  background: #fff;
+  color: #000;
+}
+html[data-theme="light"] .seismic-advisory-labels button[data-level="warning"] {
+  --advisory-accent: #b52f35;
+  --advisory-edge: #bc4146;
+}
+html[data-theme="light"] .seismic-advisory-labels button[data-level="ended"] {
+  --advisory-accent: #687582;
+  --advisory-edge: #87939e;
+}
+html[data-theme="light"] .seismic-advisory-labels button:hover { filter: brightness(.95); }
 @media (max-width: 1100px) {
   .has-remote-notice-ticker .remote-notice-ticker {
     margin-top: var(--seismic-label-space, 0px);

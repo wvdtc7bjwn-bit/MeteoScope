@@ -34,6 +34,7 @@ const tsunamiForecastAreas = [
 ];
 
 assert.match(styles, /--sidebar-width:\s*clamp\(300px,\s*24vw,\s*380px\)/);
+assert.match(styles, /\.map-locate-button,\s*\.map-community-report-button\s*\{\s*bottom:\s*var\(--map-control-lower-bottom, 82px\)/);
 assert.match(
   styles,
   /\.remote-notice-ticker\s*\{[\s\S]*?grid-template-rows:\s*auto minmax\(28px, auto\);[\s\S]*?min-height:\s*58px;[\s\S]*?border-radius:\s*14px;/
@@ -622,8 +623,7 @@ assert.doesNotMatch(
 );
 assert.match(weatherMap, /const EEW_P_WAVE_COLOR = "#1769c2";/);
 assert.match(weatherMap, /"line-color": \["match", \["get", "waveType"\], "P", EEW_P_WAVE_COLOR, EEW_S_WAVE_COLOR\]/);
-assert.match(weatherMap, /const HYPOCENTER_CROSS_PAINT = \{[\s\S]*?"text-color": "#e3342f"[\s\S]*?"text-halo-color": "#b8860b"/);
-assert.match(weatherMap, /id: "eew-hypocenter-cross"[\s\S]{0,700}?\.\.\.HYPOCENTER_CROSS_PAINT[\s\S]{0,200}?"text-opacity-transition": \{ duration: 1400, delay: 0 \}/);
+assert.match(weatherMap, /id: "eew-hypocenter-cross"[\s\S]{0,700}?"icon-image": \["case",[\s\S]{0,500}?"icon-opacity-transition": \{ duration: 1400, delay: 0 \}/);
 assert.match(weatherMap, /function syncEewHypocenterBlink\(visible\)[\s\S]*?EEW_HYPOCENTER_BLINK_INTERVAL_MS/);
 assert.doesNotMatch(weatherMap, /id: "eew-hypocenter",\s*\n\s*type: "circle"/);
 assert.match(styles, /\.mobile-dock-eew-content\s*\{[\s\S]*?display:\s*grid;/);
@@ -641,6 +641,8 @@ assert.match(
   /\.mobile-dock-earthquake-facts\s*\{[\s\S]*?flex:\s*0 0 auto;[\s\S]*?gap:\s*5px;/
 );
 const eventSummaryContext = vm.createContext({ escapeHtml: escapeHtmlString });
+assert.match(styles, /html\[data-theme="light"\] \.is-event-summary :is\([^)]*\.mobile-dock-earthquake-depth-unit\)\s*\{\s*color: #405a74;/u);
+assert.match(styles, /\.is-event-summary \.mobile-dock-earthquake-depth-unit\s*\{\s*flex: 0 0 auto;/u);
 vm.runInContext(panel.slice(panel.indexOf("function getEarthquakeDepthMetric("), panel.indexOf("function getTyphoonClassificationItems(")), eventSummaryContext);
 const renderEventSummary = (magnitude, depth) => eventSummaryContext.buildMobileEarthquakeEventText({ statusLabel:"最新",time:"11/20 10:46",place:"日向灘",magnitude,depth });
 assert.match(renderEventSummary("M2.6", "10km"), /mobile-dock-earthquake-fact-value">2\.6<[^]*?mobile-dock-earthquake-depth-value">10<[^]*?mobile-dock-earthquake-depth-unit">km</);

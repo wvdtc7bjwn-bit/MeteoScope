@@ -5,16 +5,17 @@ import { createExpression } from "@maplibre/maplibre-gl-style-spec";
 import { createLocalEewTestEvent, createLocalEewTestEvents } from "../src/eew/localEewTest.js";
 import { normalizeWolfxEew } from "../src/eew/wolfxEew.js";
 import { localizeText } from "../src/ui/locale.js";
+import { HYPOCENTER_CROSS_IMAGE, HYPOCENTER_UNCERTAIN_IMAGE } from "../src/map/hypocenterMarker.js";
 
 const now = Date.parse("2026-11-15T12:00:00+09:00");
 const source = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url), "utf8");
 const layers = new Map();
 let waveCalls = 0;
 let language = "ja";
-const context = vm.createContext({ map: { addLayer: layer => layers.set(layer.id, layer) }, EEW_SOURCE_ID: "eew", localizeText: value => localizeText(value, language),
+const context = vm.createContext({ HYPOCENTER_CROSS_IMAGE, HYPOCENTER_UNCERTAIN_IMAGE, map: { addLayer: layer => layers.set(layer.id, layer) }, EEW_SOURCE_ID: "eew", localizeText: value => localizeText(value, language),
   getJma2001WaveDistances: () => { waveCalls++; return { pDistanceKm: 10, sDistanceKm: 5 }; },
   createGeodesicCircle: () => [[0, 0], [1, 0], [1, 1], [0, 0]] });
-vm.runInContext(source.slice(source.indexOf("const HYPOCENTER_CROSS_TEXT_SIZE ="), source.indexOf("let jma2001WaveDistanceCalculator")), context);
+vm.runInContext(source.slice(source.indexOf("const HYPOCENTER_CROSS_ICON_SIZE ="), source.indexOf("let jma2001WaveDistanceCalculator")), context);
 for (const id of ["eew-hypocenter-cross"]) {
   const position = source.indexOf(`id: "${id}"`);
   const start = source.lastIndexOf("    map.addLayer({", position);
@@ -33,16 +34,15 @@ const first = frame(one).features[0];
 assert.equal(one.isAssumption, false, "one-point estimates retain the reported M/depth rather than becoming assumed values");
 assert.equal(one.canRenderWaves, false);
 assert.equal(first.properties.positionLabel, undefined, "地図上には震源ラベル文字を出さない");
-assert.equal(style(marker.layout["text-field"], first), "◌");
-assert.equal(style(marker.paint["text-color"], first), "#e3342f", "1点検知マーカーも赤色");
+assert.equal(style(marker.layout["icon-image"], first), HYPOCENTER_UNCERTAIN_IMAGE);
+assert.equal(marker.paint["icon-opacity"], 1);
 assert.equal(waveCalls, 0, "one-point cases do not enter wave rendering");
 
 const multiple = createLocalEewTestEvent("transition-one", { now, step: 1 });
 assert.equal(one.eventId, multiple.eventId);
 const updated = frame(multiple);
 assert.equal(updated.features[0].properties.uncertain, false);
-assert.equal(style(marker.layout["text-field"], updated.features[0]), "×");
-assert.equal(style(marker.paint["text-color"], updated.features[0]), "#e3342f");
+assert.equal(style(marker.layout["icon-image"], updated.features[0]), HYPOCENTER_CROSS_IMAGE);
 assert.equal(updated.features.filter(f => f.properties.waveType).length, 2, "usable later estimates can draw P/S waves");
 
 for (const scenario of ["assumption", "plum"]) {
@@ -63,7 +63,7 @@ for (const event of simultaneous) {
 const level = createLocalEewTestEvent("level", { now });
 const levelFeatures = frame(level).features;
 assert.equal(levelFeatures.length, 1, "CodeType level reports with compatible source values must not draw waves");
-assert.equal(style(marker.layout["text-field"], levelFeatures[0]), "◌");
+  assert.equal(style(marker.layout["icon-image"], levelFeatures[0]), HYPOCENTER_UNCERTAIN_IMAGE);
 assert.equal(levelFeatures[0].properties.positionLabel, undefined);
 assert.equal(level.isAssumption, false);
 assert.equal(frame(plumOnly).features[0].properties.positionLabel, undefined);

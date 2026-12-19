@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { DOMParser } from "@xmldom/xmldom";
+import { readFile } from "node:fs/promises";
 import { parseSeismicAdvisoryFeed, parseSeismicAdvisory, formatSeismicAdvisoryText, seismicAdvisoryParagraphs, seismicAdvisoryOriginTime, isNankaiCautionPeriod, isRecentSeismicAdvisory, mergeSeismicAdvisories } from "../src/jma/seismicAdvisories.js";
 
 globalThis.DOMParser = DOMParser;
@@ -48,4 +49,10 @@ assert.equal(isRecentSeismicAdvisory(cancelled, published), false);
 assert.equal(mergeSeismicAdvisories([cancelled], [{ ...hokkaido, published: published - 1 }])[0].cancelled, true);
 assert.equal(mergeSeismicAdvisories([cancelled], [hokkaido])[0].cancelled, true);
 assert.equal(isRecentSeismicAdvisory(mergeSeismicAdvisories([warning], [{ ...ended, published: published + 1 }])[0], published + 1), true);
-console.log("Seismic advisory XML, publication windows and cancellation tests passed.");
+const advisoryStyles = await readFile(new URL("../src/styles/21-seismic-advisories.css", import.meta.url), "utf8");
+for (const level of ["warning", "ended"]) {
+  assert.ok(advisoryStyles.includes(`html[data-theme="light"] .seismic-advisory-labels button[data-level="${level}"]`));
+}
+assert.match(advisoryStyles, /html\[data-theme="light"\] \.seismic-advisory-labels button\s*\{[^}]*background:[^}]*color:/u);
+assert.match(advisoryStyles, /html\[data-theme="light"\] \.seismic-advisory-labels button\s*\{[^}]*background: #fff;[^}]*color: #000;/u);
+console.log("Seismic advisory XML, publication windows, cancellation and light theme tests passed.");

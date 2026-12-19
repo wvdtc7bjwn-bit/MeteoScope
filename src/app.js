@@ -2458,6 +2458,7 @@ if (layerId === "river") {
         maxZoom: customization.controls.earthquakeZoom,
         allowWorldZoom: isDistantEarthquakeReport(selected),
         followViewport: true,
+        preferClearMap: true,
         duration: 850
       });
       return;
@@ -2465,6 +2466,7 @@ if (layerId === "river") {
     weatherMap?.flyToLocation(coordinates[0], {
       zoom: customization.controls.earthquakeZoom === 7.4 ? 7 : customization.controls.earthquakeZoom,
       followViewport: true,
+      preferClearMap: true,
       duration: 850
     });
   }

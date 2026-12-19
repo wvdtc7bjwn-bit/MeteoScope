@@ -23,14 +23,19 @@ export function getTerrainBoundaryPaint(visible, theme, defaultColor) {
   };
 }
 
-// Match the combined relief + hillshade coverage in Japan. Global hillshade
-// has a much darker tonal range, so normalize it without modifying tile bytes.
-export function getGlobalTerrainPaint(opacity) {
+// Keep terrain readable against the active basemap without changing tile bytes.
+export function getTerrainRasterTone(theme) {
+  return theme === "light"
+    ? { "raster-brightness-min": 0.64, "raster-brightness-max": 0.98 }
+    : { "raster-brightness-min": 0.04, "raster-brightness-max": 0.40 };
+}
+
+// Match the combined relief + hillshade coverage in Japan.
+export function getGlobalTerrainPaint(opacity, theme = "dark") {
   const shadeOpacity = Math.min(0.52, opacity * 0.72);
   return {
     "raster-opacity": 1 - (1 - opacity) * (1 - shadeOpacity),
-    "raster-brightness-min": 0.5,
-    "raster-brightness-max": 0.7,
+    ...getTerrainRasterTone(theme),
     "raster-fade-duration": 0
   };
 }

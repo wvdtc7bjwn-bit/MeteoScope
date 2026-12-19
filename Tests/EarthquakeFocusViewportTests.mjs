@@ -99,6 +99,11 @@ const tall = calculateFocusPadding({ ...landscape, coordinates: [[130.2, 31], [1
 assert.ok(tall.left >= 422 && tall.bottom === 16, "A tall distribution uses the space beside the dock");
 const wide = calculateFocusPadding({ ...landscape, coordinates: [[130, 33], [144, 36]] });
 assert.ok(wide.bottom >= 226 && wide.left < tall.left, "A wide distribution uses the strip above the dock");
+const clearMap = calculateFocusPadding({ ...landscape, coordinates: [[130, 33], [144, 36]], preferClearMap: true });
+assert.ok(clearMap.left >= 422 && clearMap.bottom === 16,
+  "Recent earthquakes use the open map beside the dock instead of the narrow strip above it");
+assert.deepEqual(calculateFocusPadding({ ...closed, preferClearMap: true }), padding,
+  "Recent-earthquake preference does not alter portrait padding");
 for (const p of [tall, wide]) {
   const available = { left: p.left, right: 932 - p.right, top: p.top, bottom: 430 - p.bottom };
   assert.ok(available.right > available.left && available.bottom > available.top);
