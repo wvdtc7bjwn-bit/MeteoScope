@@ -10,6 +10,7 @@ import { HIMAWARI_AREAS, HIMAWARI_SUBSATELLITE_POINT } from "../jma/himawariSate
 import { getHimawariGlobeTileUrl, HIMAWARI_TILE_SIZE, registerHimawariGlobeTileProtocol } from "./himawariGlobeTiles.js";
 import { createHimawariSky } from "./himawariSky.js";
 import { calculateFocusPadding, createViewportFocus } from "./focusViewport.js";
+import { HYPOCENTER_CROSS_IMAGE, HYPOCENTER_UNCERTAIN_IMAGE, setupHypocenterMarkerImages } from "./hypocenterMarker.js";
 import { findMapPopupPosition } from "./mapPopupPosition.js";
 import { buildEarthquakeMapCard } from "./mapDetailCard.js";
 import { fitSingleLineText } from "../ui/fitSingleLineText.js";
@@ -17,7 +18,7 @@ import { addTsunamiObservationBarLayer, setupTsunamiObservationBarImages, TSUNAM
 import { createEarthquakeCoordinateRange } from "../earthquake/coordinateRange.js";
 import { VECTOR_BASE_MAP_ENABLED, registerBaseMapProtocol, createMunicipalitySource, baseMapSourceLayer, getCoarsestRenderedTileZoom, municipalityStateTarget } from "./baseMapTiles.js";
 import { hasReadyMapGeometry, waitForInitialMapGeometry } from "./initialMapReadiness.js";
-import { JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint, registerTerrainTileProtocol, terrainTileTemplate } from "./terrainTiles.js";
+import { JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint, getTerrainRasterTone, registerTerrainTileProtocol, terrainTileTemplate } from "./terrainTiles.js";
 import { normalizeTerrainCoverage, normalizeTerrainLayerColorMode } from "../preferences/mapPreferences.js";
 import { createSimulationMapOverlay } from "./simulationOverlay.js";
 import { createSimulationWaveCanvas } from "./simulationWaveCanvas.js";
@@ -161,23 +162,17 @@ const EEW_P_WAVE_COLOR = "#1769c2";
 const EEW_S_WAVE_COLOR = "#ff6a3d";
 const EEW_HYPOCENTER_BLINK_INTERVAL_MS = 1800;
 const EEW_HYPOCENTER_DIMMED_OPACITY = 0.24;
-const HYPOCENTER_CROSS_TEXT_SIZE = [
+const HYPOCENTER_CROSS_ICON_SIZE = [
   "interpolate",
   ["linear"],
   ["zoom"],
   4,
-  24,
+  0.75,
   8,
-  34,
+  1.06,
   10,
-  42
+  1.31
 ];
-const HYPOCENTER_CROSS_PAINT = {
-  "text-color": "#e3342f",
-  "text-halo-color": "#b8860b",
-  "text-halo-width": 2.9,
-  "text-halo-blur": 0.4
-};
 let jma2001WaveDistanceCalculator = null;
 let jma2001WaveDistanceLoadPromise = null;
 const TSUNAMI_POINT_LAYER_ID = "sample-tsunami-point";
@@ -830,11 +825,16 @@ export function createWeatherMap(elementId, options = {}) {
       map.setPaintProperty(layerId, "raster-opacity", reliefOpacity);
       map.setPaintProperty(layerId, "raster-saturation", terrainLayerColorMode === "grayscale" ? -1 : -0.08);
     });
+    const terrainTone = getTerrainRasterTone(activeTheme);
+    for (const layerId of [...RELIEF_LAYER_IDS, GSI_HILLSHADE_LAYER_ID]) {
+      if (!map.getLayer(layerId)) continue;
+      Object.entries(terrainTone).forEach(([property, value]) => map.setPaintProperty(layerId, property, value));
+    }
     if (map.getLayer(GSI_HILLSHADE_LAYER_ID)) {
       map.setPaintProperty(GSI_HILLSHADE_LAYER_ID, "raster-opacity", hillshadeOpacity);
     }
     if (map.getLayer(GSI_EARTH_HILLSHADE_LAYER_ID)) {
-      Object.entries(getGlobalTerrainPaint(terrainLayerOpacity)).forEach(([property, value]) => {
+      Object.entries(getGlobalTerrainPaint(terrainLayerOpacity, activeTheme)).forEach(([property, value]) => {
         map.setPaintProperty(GSI_EARTH_HILLSHADE_LAYER_ID, property, value);
       });
     }
@@ -852,7 +852,7 @@ export function createWeatherMap(elementId, options = {}) {
     map.addLayer({
       id: GSI_EARTH_HILLSHADE_LAYER_ID, type: "raster", source: GSI_EARTH_HILLSHADE_SOURCE_ID,
       layout: { visibility: "visible" },
-      paint: getGlobalTerrainPaint(terrainLayerOpacity)
+      paint: getGlobalTerrainPaint(terrainLayerOpacity, activeTheme)
     }, map.getLayer("world-country-line") ? "world-country-line" : MUNICIPALITY_FILL_LAYER_ID);
     // Keep operational overlays and administrative borders readable, but place
     // terrain above the opaque municipality base fills so land relief is visible.
@@ -900,6 +900,7 @@ export function createWeatherMap(elementId, options = {}) {
       layout: { visibility: "visible" },
       paint: {
         "raster-opacity": terrainLayerOpacity,
+        ...getTerrainRasterTone(activeTheme),
         "raster-saturation": terrainLayerColorMode === "grayscale" ? -1 : -0.08,
         "raster-fade-duration": 0
       }
@@ -911,6 +912,7 @@ export function createWeatherMap(elementId, options = {}) {
       layout: { visibility: "visible" },
       paint: {
         "raster-opacity": Math.min(0.52, terrainLayerOpacity * 0.72),
+        ...getTerrainRasterTone(activeTheme),
         "raster-fade-duration": 0
       }
     }, beforeLayerId);
@@ -1738,6 +1740,7 @@ export function createWeatherMap(elementId, options = {}) {
   }
 
   function setupSampleLayers() {
+    setupHypocenterMarkerImages(map);
     map.addSource(SAMPLE_SOURCE_ID, {
       type: "geojson",
       data: createSampleFeatureCollection(activeMode)
@@ -1865,19 +1868,16 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       filter: ["==", ["get", "featureType"], "hypocenter"],
       layout: {
         visibility: "none",
-        "text-field": ["case", ["==", ["get", "uncertain"], true], "◌", "×"],
-        "text-font": ["Noto Sans JP"],
-        "text-size": HYPOCENTER_CROSS_TEXT_SIZE,
-        "text-pitch-alignment": "map",
-        "text-rotation-alignment": "map",
-        "text-allow-overlap": true,
-        "text-ignore-placement": true
+        "icon-image": ["case", ["==", ["get", "uncertain"], true], HYPOCENTER_UNCERTAIN_IMAGE, HYPOCENTER_CROSS_IMAGE],
+        "icon-size": HYPOCENTER_CROSS_ICON_SIZE,
+        "icon-pitch-alignment": "viewport",
+        "icon-rotation-alignment": "viewport",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true
       },
       paint: {
-        ...HYPOCENTER_CROSS_PAINT,
-        "text-color": "#e3342f",
-        "text-opacity": 1,
-        "text-opacity-transition": { duration: 1400, delay: 0 }
+        "icon-opacity": 1,
+        "icon-opacity-transition": { duration: 1400, delay: 0 }
       }
     });
     map.addLayer({
@@ -2274,17 +2274,13 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       source: SAMPLE_SOURCE_ID,
       filter: ["all", ["==", ["geometry-type"], "Point"], ["==", ["get", "markerType"], "cross"]],
       layout: {
-        "text-field": "×",
-        "text-font": ["Noto Sans JP"],
-        "text-size": HYPOCENTER_CROSS_TEXT_SIZE,
-        "text-pitch-alignment": "map",
-        "text-rotation-alignment": "map",
-        "text-allow-overlap": true,
-        "text-ignore-placement": true,
+        "icon-image": HYPOCENTER_CROSS_IMAGE,
+        "icon-size": HYPOCENTER_CROSS_ICON_SIZE,
+        "icon-pitch-alignment": "viewport",
+        "icon-rotation-alignment": "viewport",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
         "symbol-sort-key": ["coalesce", ["get", "sortKey"], 0]
-      },
-      paint: {
-        ...HYPOCENTER_CROSS_PAINT
       }
     });
 
@@ -3635,7 +3631,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
 
   function setEewHypocenterOpacity(opacity) {
     if (!map?.isStyleLoaded?.() || !map.getLayer("eew-hypocenter-cross")) return;
-    map.setPaintProperty("eew-hypocenter-cross", "text-opacity", opacity);
+    map.setPaintProperty("eew-hypocenter-cross", "icon-opacity", opacity);
   }
 
   function refreshObservationColors() {
@@ -3962,7 +3958,8 @@ function getFocusPadding(options = {}) {
     else bottom = Math.max(bottom, viewport.height - Math.max(0, rect.top));
   }
   return calculateFocusPadding({ width: viewport.width, height: viewport.height, top, bottom,
-    obstructions: options.followViewport ? obstructions : [], coordinates: options.focusCoordinates ?? [] });
+    obstructions: options.followViewport ? obstructions : [], coordinates: options.focusCoordinates ?? [],
+    preferClearMap: options.preferClearMap === true });
 }
 
 function getMapOverlayElements(sideControls = false) {
