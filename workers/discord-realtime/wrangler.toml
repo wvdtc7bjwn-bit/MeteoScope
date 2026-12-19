@@ -1,0 +1,10 @@
+name = "meteoscope-discord-realtime"
+main = "src/index.js"
+compatibility_date = "2026-07-15"
+workers_dev = false
+preview_urls = false
+
+[[d1_databases]]
+binding = "EQ_D1"
+database_name = "meteoscope-earthquakes"
+database_id = "3528edad-c190-42d7-8130-e82007abc14e"

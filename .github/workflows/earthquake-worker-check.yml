@@ -7,6 +7,7 @@ on:
       - main
     paths:
       - "workers/earthquake-realtime/**"
+      - "workers/discord-realtime/**"
       - "functions/api/earthquakes/**"
       - "wrangler.toml"
       - "public/data/jma-intensity-stations.json"
@@ -19,6 +20,7 @@ on:
   pull_request:
     paths:
       - "workers/earthquake-realtime/**"
+      - "workers/discord-realtime/**"
       - "functions/api/earthquakes/**"
       - "wrangler.toml"
       - "public/data/jma-intensity-stations.json"
@@ -48,6 +50,15 @@ jobs:
 
       - name: Test public route policy and Pages proxy
         run: npm run test:earthquake-worker
+
+      - name: Test Discord history edits
+        run: node Tests/DiscordMessageRewriteTests.mjs
+
+      - name: Bundle Discord Worker without deployment
+        run: >-
+          npx --yes wrangler@4.95.0 deploy --dry-run
+          --config workers/discord-realtime/wrangler.toml
+          --outdir ${{ runner.temp }}/meteoscope-discord-worker
 
       - name: Bundle Worker without deployment
         run: >-

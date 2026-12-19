@@ -1,9 +1,3 @@
-import {
-  buildDiscordEarthquakeNotificationUpsert,
-  deliverPendingDiscordEarthquakeNotifications,
-  isDiscordNotifiableEarthquakeReport
-} from "./discordEarthquakeNotifications.js";
-import { resolveDiscordEarthquakeIdentity } from "./discordEarthquakeIdentity.js";
 
 const JMA_XML_SOURCE_URL = "https://www.data.jma.go.jp/developer/xml/feed/eqvol.xml";
 const JMA_XML_CODES = new Set(["VXSE51", "VXSE52", "VXSE53", "VXSE61"]);
@@ -120,7 +114,7 @@ function normalizeXmlText(value) {
     .trim();
 }
 
-export function parseJmaXmlHypocenterReport(text, entry = {}) {
+export function parseJmaXmlHypocenterReport(text, entry = {}, options = {}) {
   const report = String(text ?? "");
   if (!hasXmlElement(report, "Report")) {
     throw new Error("jma_xml_report_parse_failed");
@@ -152,12 +146,9 @@ export function parseJmaXmlHypocenterReport(text, entry = {}) {
     return { ignored: true, reason: "update_event_id_missing", eventId: "", sourceDate };
   }
   const normalizedEventId = String(eventId || buildFallbackEventId(originTime, coordinate)).trim();
-  const observation = readXmlSection(body, "Observation");
-  const maxIntensity = readXmlText(observation, "MaxInt");
-  const tsunamiText = readXmlTexts(report, "Text")
-    .map((value) => value.replace(/\s+/gu, " ").trim())
-    .find((value) => value.includes("\u6d25\u6ce2"))
-    || "";
+  // The archive stores hypocenter fields only. Avoid scanning potentially large
+  // station lists and explanatory text during the scheduled ingestion path.
+  const details = options.includeDetails === false ? {} : readReportDetails(report, body);
 
   if (!normalStatus) {
     return {
@@ -186,12 +177,21 @@ export function parseJmaXmlHypocenterReport(text, entry = {}) {
     sourceUrl: entry.url || "",
     reportPriority: getReportPriority(xmlCode),
     infoType,
-    maxIntensity,
-    intensityStations: readIntensityStations(observation),
-    tsunamiText,
+    ...details,
     active: cancelled ? 0 : 1,
     ignored: !cancelled && !coordinate,
     reason: !cancelled && !coordinate ? "hypocenter_missing" : null
+  };
+}
+
+function readReportDetails(report, body) {
+  const observation = readXmlSection(body, "Observation");
+  return {
+    maxIntensity: readXmlText(observation, "MaxInt"),
+    intensityStations: readIntensityStations(observation),
+    tsunamiText: readXmlTexts(report, "Text")
+      .map(value => value.replace(/\s+/gu, " ").trim())
+      .find(value => value.includes("\u6d25\u6ce2")) || ""
   };
 }
 
@@ -214,28 +214,22 @@ export async function runJmaXmlHypocenterSync(env, options = {}) {
   const entries = dedupeEntries(parseJmaXmlFeed(feedText)
     .filter((entry) => retainedDates.includes(entry.sourceDate)));
 
-  const processed = await readProcessedEntries(db, retainedDates);
+  const processed = await readProcessedEntries(db, entries);
   const candidates = selectJmaXmlCandidates(entries, processed, now, retainedDates);
 
   const results = [];
   for (let index = 0; index < candidates.length; index += MAX_CONCURRENT_REPORTS) {
     results.push(...await Promise.all(
       candidates.slice(index, index + MAX_CONCURRENT_REPORTS)
-        .map((entry) => syncOneEntry(db, entry, fetchImpl, now, env))
+        .map((entry) => syncOneEntry(db, entry, fetchImpl, now))
     ));
   }
-  const discord = await deliverPendingDiscordEarthquakeNotifications(env, {
-    fetchImpl,
-    now
-  });
-
   return {
     feedCount: 1,
     candidateCount: candidates.length,
     storedCount: results.filter((result) => result.status === "stored").length,
     ignoredCount: results.filter((result) => result.status === "ignored").length,
     failedCount: results.filter((result) => result.status === "error").length,
-    discord,
     retainedDates
   };
 }
@@ -355,27 +349,17 @@ export function isJmaXmlRetentionDate(sourceDate, timestamp = Date.now()) {
 
 export { JMA_XML_SOURCE_URL };
 
-async function syncOneEntry(db, entry, fetchImpl, now, env) {
+async function syncOneEntry(db, entry, fetchImpl, now) {
   const processedAt = new Date(now).toISOString();
   try {
     const text = await fetchText(entry.url, fetchImpl, "application/xml,text/xml");
-    const report = parseJmaXmlHypocenterReport(text, entry);
+    const report = parseJmaXmlHypocenterReport(text, entry, { includeDetails: false });
     const status = report.ignored ? "ignored" : "stored";
     const statements = [];
     if (!report.ignored) {
       statements.push(report.isHypocenterUpdate
         ? buildHypocenterUpdateUpsert(db, report)
         : buildReportUpsert(db, report, processedAt));
-    }
-    if (!report.isHypocenterUpdate && isDiscordNotifiableEarthquakeReport(report)) {
-      const notificationReport = await resolveDiscordEarthquakeIdentity(db, report);
-      statements.push(buildDiscordEarthquakeNotificationUpsert(
-        db,
-        notificationReport,
-        entry,
-        now,
-        env?.DISCORD_EARTHQUAKE_ROLE_IDS
-      ));
     }
     statements.push(buildEntryUpsert(db, {
       ...entry,
@@ -489,12 +473,13 @@ function buildEntryUpsert(db, entry) {
   );
 }
 
-async function readProcessedEntries(db, retainedDates) {
+async function readProcessedEntries(db, entries) {
+  if (!entries.length) return new Map();
   const result = await db.prepare(`
     SELECT entry_url, entry_updated, status, processed_at
     FROM jma_xml_feed_entries
-    WHERE source_date BETWEEN ? AND ?
-  `).bind(retainedDates[1], retainedDates[0]).all();
+    WHERE entry_url IN (SELECT value FROM json_each(?))
+  `).bind(JSON.stringify(entries.map(entry => entry.url))).all();
   return new Map((result?.results ?? []).map((row) => [String(row.entry_url), row]));
 }
 
@@ -541,11 +526,11 @@ async function fetchText(url, fetchImpl, accept) {
     if (!response.ok) throw new Error(`jma_xml_http_${response.status}`);
     const declaredLength = Number(response.headers?.get?.("content-length") ?? 0);
     if (declaredLength > MAX_RESPONSE_BYTES) throw new Error("jma_xml_response_too_large");
-    const text = await response.text();
-    if (new TextEncoder().encode(text).byteLength > MAX_RESPONSE_BYTES) {
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength > MAX_RESPONSE_BYTES) {
       throw new Error("jma_xml_response_too_large");
     }
-    return text;
+    return new TextDecoder().decode(bytes);
   }
   finally {
     clearTimeout(timeout);
