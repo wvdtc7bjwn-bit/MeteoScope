@@ -36,6 +36,10 @@ for (const status of ["reconnecting", "connecting"]) {
   assert.equal(indicator.dataset.state, "reconnecting", "reconnection uses the orange state");
   assert.equal(indicator.attributes["aria-label"], "Wolfxへ再接続中");
 }
+state.eewState.connection.status = "reconnecting";
+state.eewState.connection.lastHttpSuccessAt = new Date().toISOString();
+state.sync();
+assert.equal(indicator.attributes["aria-label"], "Wolfx再接続中（HTTPで30秒ごとに確認）");
 state.eewState.connection.status = "connected";
 state.sync();
 assert.equal(indicator.hidden, true, "recovery immediately hides the previous alarm");

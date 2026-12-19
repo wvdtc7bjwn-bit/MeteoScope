@@ -51,3 +51,21 @@ assert.match(states.get(map).key, /meteoscope$/);
 assert.equal(map.layers.size, 1, "a superseded palette load cannot add a second layer");
 assert.equal(map.layers.get("estimate-layer-0").layout.visibility, "visible");
 console.log("Estimated intensity visibility, palette replacement and superseded image loads passed.");
+
+// The reported subdivision polygons return when the estimated raster is switched off.
+const featureText = source.slice(source.indexOf("function createEarthquakeFeatures("), source.indexOf("function createEarthquakeEpicenterFeatures("));
+const featureContext = vm.createContext({
+  getEarthquakeMapView: () => "recent",
+  createTideStationFeatures: () => [],
+  createEarthquakeAreaShapes: features => features,
+  createEarthquakeAreaIntensityMarkers: () => [],
+  createEarthquakeCoordinateRange: () => null,
+  createEarthquakeEpicenterFeatures: () => [],
+  buildEarthquakePopup: () => ""
+});
+vm.runInContext(featureText, featureContext);
+const area = { properties: { intensity: "5-" } };
+const selectedEarthquake = { estimatedIntensity: { images: [{ url: "test.png" }] }, intensityAreaFeatures: [area] };
+assert.equal(featureContext.createEarthquakeFeatures({ selectedEarthquake, estimatedIntensityVisible: true }).includes(area), false);
+assert.equal(featureContext.createEarthquakeFeatures({ selectedEarthquake, estimatedIntensityVisible: false }).includes(area), true);
+assert.equal(featureContext.createEarthquakeFeatures({ selectedEarthquake: { intensityAreaFeatures: [area] } }).includes(area), true);

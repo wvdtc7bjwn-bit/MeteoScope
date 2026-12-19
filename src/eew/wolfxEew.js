@@ -10,8 +10,10 @@ export const EEW_CANCEL_TOMBSTONE_MS = 15 * 60 * 1000;
 export const EEW_RECENT_HISTORY_MS = 10 * 60 * 1000;
 
 const FUTURE_TIME_TOLERANCE_MS = 60 * 1000;
-const RECONNECT_MIN_MS = 2_000;
-const RECONNECT_MAX_MS = 30_000;
+const RECONNECT_MIN_MS = 10_000;
+const RECONNECT_MAX_MS = 300_000;
+const CONNECT_TIMEOUT_MS = 15_000;
+const HTTP_FALLBACK_INTERVAL_MS = 30_000;
 const HEARTBEAT_INTERVAL_MS = 45_000;
 const CONNECTION_STALE_MS = 95_000;
 
@@ -407,6 +409,7 @@ export function createWolfxEewClient({
   fetchImpl = globalThis.fetch,
   windowRef = globalThis.window,
   documentRef = globalThis.document,
+  random = Math.random,
   now = () => Date.now()
 } = {}) {
   const store = createWolfxEewEventStore({ now });
@@ -417,19 +420,23 @@ export function createWolfxEewClient({
   let expiryTimer = 0;
   let heartbeatTimer = 0;
   let healthTimer = 0;
+  let connectTimer = 0;
+  let fallbackTimer = 0;
+  let lastSnapshotAttemptAt = -Infinity;
   let reconnectDelay = RECONNECT_MIN_MS;
   let snapshotAbortController = null;
   let connectionStatus = "stopped";
   let connectionDetail = "";
   let lastConnectedAt = null;
   let lastMessageAt = null;
+  let lastHttpSuccessAt = null;
 
   const setTimeoutRef = windowRef?.setTimeout?.bind(windowRef) ?? globalThis.setTimeout;
   const clearTimeoutRef = windowRef?.clearTimeout?.bind(windowRef) ?? globalThis.clearTimeout;
   const setIntervalRef = windowRef?.setInterval?.bind(windowRef) ?? globalThis.setInterval;
   const clearIntervalRef = windowRef?.clearInterval?.bind(windowRef) ?? globalThis.clearInterval;
 
-  const connectionSnapshot = () => ({ status: connectionStatus, detail: connectionDetail, lastConnectedAt, lastMessageAt });
+  const connectionSnapshot = () => ({ status: connectionStatus, detail: connectionDetail, lastConnectedAt, lastMessageAt, lastHttpSuccessAt });
 
   function emit() {
     onUpdate?.(store.getSnapshot(connectionSnapshot()));
@@ -448,10 +455,14 @@ export function createWolfxEewClient({
     clearTimeoutRef(expiryTimer);
     clearIntervalRef(heartbeatTimer);
     clearIntervalRef(healthTimer);
+    clearTimeoutRef(connectTimer);
+    clearIntervalRef(fallbackTimer);
     reconnectTimer = 0;
     expiryTimer = 0;
     heartbeatTimer = 0;
     healthTimer = 0;
+    connectTimer = 0;
+    fallbackTimer = 0;
   }
 
   function scheduleExpiry() {
@@ -476,8 +487,10 @@ export function createWolfxEewClient({
     return result;
   }
 
-  async function fetchSnapshot(generation) {
+  async function fetchSnapshot() {
     if (typeof fetchImpl !== "function" || stopped) return;
+    if (now() - lastSnapshotAttemptAt < HTTP_FALLBACK_INTERVAL_MS) return;
+    lastSnapshotAttemptAt = now();
     snapshotAbortController?.abort();
     const controller = new AbortController();
     snapshotAbortController = controller;
@@ -489,8 +502,9 @@ export function createWolfxEewClient({
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const payload = await response.json();
-      if (stopped || generation !== socketGeneration) return;
-      acceptPayload(payload, "http");
+      if (stopped || controller.signal.aborted || snapshotAbortController !== controller) return;
+      lastHttpSuccessAt = new Date(now()).toISOString();
+      if (!acceptPayload(payload, "http").accepted) emit();
     } catch (error) {
       if (error?.name !== "AbortError") onDiagnostic?.({ type: "snapshot-error", message: cleanText(error?.message, "取得失敗", 120) });
     } finally {
@@ -499,35 +513,40 @@ export function createWolfxEewClient({
   }
 
   function requestLatest({ includeHttp = true } = {}) {
-    const generation = socketGeneration;
-    if (socket?.readyState === WebSocketImpl?.OPEN) {
+    if (socket && socket.readyState === WebSocketImpl?.OPEN) {
       try { socket.send("query_jmaeew"); } catch (error) {
         onDiagnostic?.({ type: "query-error", message: cleanText(error?.message, "送信失敗", 120) });
       }
     }
-    if (includeHttp) void fetchSnapshot(generation);
+    if (includeHttp) void fetchSnapshot();
   }
 
   function scheduleReconnect() {
     if (stopped || reconnectTimer) return;
     setStatus("reconnecting");
+    if (!fallbackTimer && typeof fetchImpl === "function") {
+      fallbackTimer = setIntervalRef(() => {
+        if (!stopped && (!socket || socket.readyState !== WebSocketImpl?.OPEN)) void fetchSnapshot();
+      }, HTTP_FALLBACK_INTERVAL_MS);
+    }
+    const delay = Math.round(reconnectDelay * (1 + Math.max(0, Math.min(1, random())) * 0.25));
     reconnectTimer = setTimeoutRef(() => {
       reconnectTimer = 0;
       connect();
-    }, reconnectDelay);
+    }, delay);
     reconnectDelay = Math.min(RECONNECT_MAX_MS, reconnectDelay * 2);
   }
 
   function connect() {
-    if (stopped || socket?.readyState === WebSocketImpl?.OPEN || socket?.readyState === WebSocketImpl?.CONNECTING) return;
+    if (stopped || reconnectTimer || (socket && [WebSocketImpl?.OPEN, WebSocketImpl?.CONNECTING].includes(socket.readyState))) return;
     if (typeof WebSocketImpl !== "function") {
       setStatus("unsupported", "WebSocket unavailable");
-      void fetchSnapshot(socketGeneration);
+      void fetchSnapshot();
       return;
     }
     const generation = ++socketGeneration;
     setStatus("connecting");
-    void fetchSnapshot(generation);
+    void fetchSnapshot();
     let nextSocket;
     try {
       nextSocket = new WebSocketImpl(WOLFX_EEW_WEBSOCKET_URL);
@@ -538,10 +557,20 @@ export function createWolfxEewClient({
       return;
     }
     const isCurrent = () => !stopped && generation === socketGeneration && socket === nextSocket;
+    connectTimer = setTimeoutRef(() => {
+      connectTimer = 0;
+      if (isCurrent() && nextSocket.readyState === WebSocketImpl.CONNECTING) {
+        onDiagnostic?.({ type: "connection-timeout" });
+        nextSocket.close();
+      }
+    }, CONNECT_TIMEOUT_MS);
 
     nextSocket.addEventListener("open", () => {
       if (!isCurrent()) return;
-      reconnectDelay = RECONNECT_MIN_MS;
+      clearTimeoutRef(connectTimer);
+      connectTimer = 0;
+      clearIntervalRef(fallbackTimer);
+      fallbackTimer = 0;
       lastConnectedAt = new Date(now()).toISOString();
       lastMessageAt = lastConnectedAt;
       setStatus("connected");
@@ -553,6 +582,9 @@ export function createWolfxEewClient({
         try { nextSocket.send("ping"); } catch { nextSocket.close(); }
       }, HEARTBEAT_INTERVAL_MS);
       healthTimer = setIntervalRef(() => {
+        if (isCurrent() && now() - Date.parse(lastConnectedAt ?? "") >= HEARTBEAT_INTERVAL_MS) {
+          reconnectDelay = RECONNECT_MIN_MS;
+        }
         const lastMessageTimestamp = Date.parse(lastMessageAt ?? "");
         if (!isCurrent() || !Number.isFinite(lastMessageTimestamp) || now() - lastMessageTimestamp <= CONNECTION_STALE_MS) return;
         setStatus("stale", "heartbeat timeout");
@@ -581,6 +613,8 @@ export function createWolfxEewClient({
     });
     nextSocket.addEventListener("close", () => {
       if (!isCurrent()) return;
+      clearTimeoutRef(connectTimer);
+      connectTimer = 0;
       clearIntervalRef(heartbeatTimer);
       clearIntervalRef(healthTimer);
       heartbeatTimer = 0;
@@ -604,6 +638,7 @@ export function createWolfxEewClient({
     socketGeneration += 1;
     snapshotAbortController?.abort();
     snapshotAbortController = null;
+    lastSnapshotAttemptAt = -Infinity;
     clearTimers();
     const closingSocket = socket;
     socket = null;
@@ -632,12 +667,12 @@ export function createWolfxEewClient({
       start();
       return;
     }
-    if (socket?.readyState === WebSocketImpl?.OPEN) {
+    if (socket && socket.readyState === WebSocketImpl?.OPEN) {
       requestLatest({ includeHttp: true });
       return;
     }
-    if (socket?.readyState !== WebSocketImpl?.CONNECTING) connect();
-    else void fetchSnapshot(socketGeneration);
+    if (!socket || socket.readyState !== WebSocketImpl?.CONNECTING) connect();
+    else void fetchSnapshot();
   }
 
   function stop({ clear = true } = {}) {
@@ -648,6 +683,8 @@ export function createWolfxEewClient({
     windowRef?.removeEventListener?.("pageshow", handlePageShow);
     snapshotAbortController?.abort();
     snapshotAbortController = null;
+    lastSnapshotAttemptAt = -Infinity;
+    lastHttpSuccessAt = null;
     clearTimers();
     const closingSocket = socket;
     socket = null;

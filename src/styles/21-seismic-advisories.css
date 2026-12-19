@@ -1,0 +1,83 @@
+#clock .seismic-advisory-labels {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  justify-items: end;
+  gap: 5px;
+  max-width: min(340px, calc(100vw - 24px));
+}
+#clock .seismic-advisory-labels[hidden] { display: none; }
+.seismic-advisory-labels button {
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 1px solid var(--advisory-border, #d5a33d);
+  border-radius: 4px;
+  background: var(--advisory-bg, #252d39);
+  color: var(--advisory-text, #f3f5f8);
+  font-family: inherit;
+  line-height: 1.4;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.seismic-advisory-labels button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.seismic-advisory-labels button[data-level="warning"] { --advisory-border: #e34b4b; }
+.seismic-advisory-labels button[data-level="ended"] { --advisory-border: #87919d; }
+html[data-theme="light"] .seismic-advisory-labels {
+  --advisory-bg: #f4f6f8; --advisory-text: #202731; --advisory-border: #97630e;
+}
+html[data-theme="light"] .seismic-advisory-labels button[data-level="warning"] { --advisory-border: #bd2929; }
+html[data-theme="light"] .seismic-advisory-labels button[data-level="ended"] { --advisory-border: #68727e; }
+@media (max-width: 1100px) {
+  .has-remote-notice-ticker .remote-notice-ticker {
+    margin-top: var(--seismic-label-space, 0px);
+  }
+  .has-remote-notice-ticker .remote-notice-stack {
+    margin-top: var(--seismic-label-space, 0px);
+  }
+}
+.seismic-advisory-modal { z-index: 9300; }
+.warning-modal .seismic-advisory-panel > .settings-modal-header h2 {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: clamp(10px, calc(5.55vw - 8.9px), 18px);
+}
+.warning-modal .seismic-advisory-panel > .settings-modal-header h2.is-long-title {
+  font-size: clamp(9px, calc(4.6vw - 7.4px), 16px);
+}
+@media (max-width: 380px) {
+  .warning-modal .seismic-advisory-panel > .settings-modal-header {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .seismic-advisory-panel > .settings-modal-header > h2 { grid-column: 1; }
+  .seismic-advisory-panel > .settings-modal-header > .warning-modal-close { grid-column: 2; }
+}
+.seismic-advisory-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  min-height: 0;
+  padding: 14px 16px 20px;
+}
+.seismic-advisory-time {
+  margin: 0 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--modal-shell-divider, #7776);
+}
+.seismic-advisory-text p, .seismic-advisory-appendix p {
+  margin: 0;
+  white-space: pre-line;
+  line-height: 1.75;
+  font-size: clamp(14px, 3.8vw, 16px);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.seismic-advisory-text p + p { margin-top: 12px; }
+.seismic-advisory-time, .seismic-advisory-next { opacity: .75; font-size: 13px; font-weight: 400; }
+.seismic-advisory-appendix { margin-top: 16px; }
+.seismic-advisory-appendix summary { cursor: pointer; }
+.seismic-advisory-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; font-size: 14px; }
+.seismic-advisory-links a { color: inherit; text-decoration: underline; }
