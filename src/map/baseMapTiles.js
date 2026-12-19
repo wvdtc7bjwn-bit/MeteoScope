@@ -147,9 +147,9 @@ export function getCoarsestRenderedTileZoom(map, sourceId) {
   }
   return Number.isFinite(coarsest) ? coarsest : null;
 }
-export function municipalityStateTarget(areaCode, corrected, vector = VECTOR_BASE_MAP_ENABLED) {
+export function municipalityStateTarget(areaCode, vector = VECTOR_BASE_MAP_ENABLED) {
   return {
-    source: corrected && !vector ? "jma-weather-warning-municipality-fixes" : "jma-weather-warning-municipalities",
+    source: "jma-weather-warning-municipalities",
     ...(vector ? { sourceLayer: "municipalities" } : {}), id: areaCode
   };
 }

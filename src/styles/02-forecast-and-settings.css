@@ -1702,7 +1702,7 @@ html[data-theme="light"] .weekly-weather-issued strong {
   --settings-expanded-background: #15263a;
   gap: 10px;
   padding-bottom: 12px;
-  border-color: rgba(86, 183, 242, 0.34);
+  border-color: rgb(var(--ui-accent-rgb) / 0.34);
   background: var(--settings-expanded-background);
   border-radius: 8px;
 }
@@ -1978,7 +1978,7 @@ html[data-theme="light"] .weekly-weather-issued strong {
   min-width: 42px;
   padding: 4px 8px;
   border-radius: 999px;
-  background: rgba(86, 183, 242, 0.16);
+  background: rgb(var(--ui-accent-rgb) / 0.16);
   color: #bfe9ff;
   font-size: 11px;
   font-weight: 900;
@@ -1995,9 +1995,9 @@ html[data-theme="light"] .weekly-weather-issued strong {
 .settings-my-area-current {
   min-height: 34px;
   padding: 8px 10px;
-  border: 1px solid rgba(86, 183, 242, 0.25);
+  border: 1px solid rgb(var(--ui-accent-rgb) / 0.25);
   border-radius: 10px;
-  background: rgba(86, 183, 242, 0.13);
+  background: rgb(var(--ui-accent-rgb) / 0.13);
   color: #e7f6ff;
   font-size: 12px;
   font-weight: 900;
@@ -2029,8 +2029,8 @@ html[data-theme="light"] .weekly-weather-issued strong {
 }
 
 .settings-my-area-search:focus {
-  border-color: rgba(86, 183, 242, 0.64);
-  box-shadow: 0 0 0 3px rgba(86, 183, 242, 0.12);
+  border-color: rgb(var(--ui-accent-rgb) / 0.64);
+  box-shadow: 0 0 0 3px rgb(var(--ui-accent-rgb) / 0.12);
 }
 
 .settings-my-area-results,
@@ -2059,8 +2059,8 @@ html[data-theme="light"] .weekly-weather-issued strong {
 }
 
 .settings-my-area-result:hover {
-  border-color: rgba(86, 183, 242, 0.42);
-  background: rgba(86, 183, 242, 0.12);
+  border-color: rgb(var(--ui-accent-rgb) / 0.42);
+  background: rgb(var(--ui-accent-rgb) / 0.12);
 }
 
 .settings-my-area-result strong,
@@ -2191,9 +2191,9 @@ html[data-theme="light"] .weekly-weather-issued strong {
 .settings-account-row button {
   min-height: 32px;
   padding: 7px 12px;
-  border: 1px solid rgba(86, 183, 242, 0.3);
+  border: 1px solid rgb(var(--ui-accent-rgb) / 0.3);
   border-radius: 10px;
-  background: rgba(86, 183, 242, 0.13);
+  background: rgb(var(--ui-accent-rgb) / 0.13);
   color: #e7f6ff;
   font: inherit;
   font-size: 11px;
@@ -2213,8 +2213,8 @@ html[data-theme="light"] .weekly-weather-issued strong {
 
 .settings-account-row button:hover:not(:disabled),
 .settings-account-row button:focus-visible {
-  border-color: rgba(86, 183, 242, 0.62);
-  background: rgba(86, 183, 242, 0.22);
+  border-color: rgb(var(--ui-accent-rgb) / 0.62);
+  background: rgb(var(--ui-accent-rgb) / 0.22);
 }
 
 .settings-account-auth,
@@ -3008,10 +3008,10 @@ html[data-theme="dark"] .upper-air-model-map-canvas .maplibregl-ctrl button span
 .settings-account-delete {
   min-height: 42px;
   padding: 0 14px;
-  border: 1px solid rgba(86, 183, 242, 0.36);
+  border: 1px solid rgb(var(--ui-accent-rgb) / 0.36);
   border-radius: 11px;
   color: #f2faff;
-  background: rgba(43, 128, 180, 0.32);
+  background: rgb(var(--ui-accent-rgb) / 0.32);
   font: inherit;
   font-size: 12px;
   font-weight: 900;
@@ -3179,9 +3179,9 @@ html[data-theme="dark"] .upper-air-model-map-canvas .maplibregl-ctrl button span
   flex: 0 0 auto;
   min-height: 30px;
   padding: 6px 12px;
-  border: 1px solid rgba(86, 183, 242, 0.24);
+  border: 1px solid rgb(var(--ui-accent-rgb) / 0.24);
   border-radius: 999px;
-  background: rgba(86, 183, 242, 0.13);
+  background: rgb(var(--ui-accent-rgb) / 0.13);
   color: #e7f6ff;
   font: inherit;
   font-size: 11px;
@@ -3301,9 +3301,9 @@ html[data-theme="dark"] .upper-air-model-map-canvas .maplibregl-ctrl button span
   justify-self: start;
   min-height: 30px;
   padding: 6px 12px;
-  border: 1px solid rgba(86, 183, 242, 0.22);
+  border: 1px solid rgb(var(--ui-accent-rgb) / 0.22);
   border-radius: 999px;
-  background: rgba(86, 183, 242, 0.11);
+  background: rgb(var(--ui-accent-rgb) / 0.11);
   color: #bfe9ff;
   font: inherit;
   font-size: 11px;

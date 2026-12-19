@@ -729,7 +729,7 @@ html[data-theme="light"] .settings-group {
 
 html[data-theme="light"] .settings-group.is-expanded {
   --settings-expanded-background: #e9f1f8;
-  border-color: rgba(30, 135, 190, 0.32);
+  border-color: rgb(var(--ui-accent-rgb) / 0.32);
   background: #e9f1f8;
 }
 
@@ -882,11 +882,11 @@ html[data-theme="light"] .tab-button-label {
 }
 
 html[data-theme="light"] .tab-button.active {
-  --tab-icon-color: #0677ad;
+  --tab-icon-color: var(--segmented-active-label);
 }
 
 html[data-theme="light"] .tab-button.active::before {
-  background: #0677ad;
+  background: var(--segmented-active-label);
   filter: drop-shadow(0 2px 5px rgba(24, 126, 181, 0.24));
 }
 
@@ -1072,7 +1072,7 @@ html[data-theme="light"] .mobile-dock-summary-dots button {
 }
 
 html[data-theme="light"] .mobile-dock-summary-dots button.active {
-  background: #087cae;
+  background: var(--segmented-active-label);
 }
 
 html[data-theme="light"] .mobile-dock-earthquake-intensity {

@@ -9,7 +9,8 @@
   --line: rgba(255, 255, 255, 0.12);
   --text: #f8fbff;
   --muted: #a9b8ce;
-  --blue: #56b7f2;
+  --blue: #9cbfce;
+  --ui-accent-rgb: 156 191 206;
   --green: #48c46b;
   --warning: #f4d35e;
   --danger: #e6453a;
@@ -87,6 +88,8 @@
 }
 
 html[data-theme="light"] {
+  --blue: #35647d;
+  --ui-accent-rgb: 53 100 125;
   --glass-shell-background: rgba(242, 248, 253, 0.5);
   --glass-shell-static-background: rgba(242, 248, 253, 0.84);
   --glass-panel-background: rgba(244, 249, 253, 0.58);
@@ -648,14 +651,14 @@ button {
 
 .settings-button:hover,
 .settings-button[aria-expanded="true"] {
-  border-color: rgba(86, 183, 242, 0.42);
+  border-color: rgb(var(--ui-accent-rgb) / 0.42);
   background:
     linear-gradient(180deg, rgba(39, 68, 103, 0.88) 0%, rgba(20, 42, 63, 0.9) 100%),
     rgba(10, 16, 29, 0.94);
 }
 
 .settings-button:focus-visible {
-  outline: 2px solid rgba(86, 183, 242, 0.78);
+  outline: 2px solid rgb(var(--ui-accent-rgb) / 0.78);
   outline-offset: 3px;
 }
 
@@ -1123,8 +1126,8 @@ h2 {
 }
 
 .warning-area-row.selected {
-  background: rgba(86, 183, 242, 0.14);
-  box-shadow: inset 3px 0 0 #56b7f2;
+  background: rgb(var(--ui-accent-rgb) / 0.14);
+  box-shadow: inset 3px 0 0 var(--blue);
 }
 
 .warning-area-row > strong {
@@ -1547,7 +1550,7 @@ html[data-theme="light"] #settings-modal .settings-modal-panel {
 }
 
 .settings-filter input:focus {
-  border-color: rgba(86, 183, 242, 0.72);
+  border-color: rgb(var(--ui-accent-rgb) / 0.72);
   background: rgba(10, 27, 46, 0.78);
 }
 
@@ -1602,7 +1605,7 @@ html[data-theme="light"] .settings-filter input {
 }
 
 html[data-theme="light"] .settings-filter input:focus {
-  border-color: rgba(30, 135, 190, 0.5);
+  border-color: rgb(var(--ui-accent-rgb) / 0.5);
   background: rgba(255, 255, 255, 0.92);
 }
 
@@ -1734,6 +1737,24 @@ html[data-theme="light"] .settings-filter-empty {
   border: 1px solid var(--settings-divider);
   background: var(--settings-surface);
   color: var(--settings-ink);
+}
+#settings-modal .settings-account-actions > [data-settings-account-logout] {
+  border: 1px solid var(--settings-divider);
+  background: var(--settings-surface);
+  color: var(--settings-ink);
+}
+#settings-modal .settings-account-actions > [data-settings-account-logout]:focus-visible {
+  outline: 2px solid var(--settings-ink);
+  outline-offset: 2px;
+}
+#settings-modal :is(#settings-account-profile .settings-account-submit, .settings-customization-startup-group .settings-account-action) {
+  border: 1px solid var(--settings-divider);
+  background: var(--settings-surface);
+  color: var(--settings-ink);
+}
+#settings-modal :is(#settings-account-profile .settings-account-submit, .settings-customization-startup-group .settings-account-action):focus-visible {
+  outline: 2px solid var(--settings-ink);
+  outline-offset: 2px;
 }
 #settings-modal .settings-early-access-active {
   border-color: var(--settings-divider);

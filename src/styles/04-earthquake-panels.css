@@ -2574,11 +2574,11 @@ html #sidebar:has(.current-panel.is-amedas) {
 }
 
 .amedas-ranking-row:hover {
-  background: rgba(86, 183, 242, 0.12);
+  background: rgb(var(--ui-accent-rgb) / 0.12);
 }
 
 .amedas-ranking-row:focus-visible {
-  outline: 2px solid rgba(86, 183, 242, 0.88);
+  outline: 2px solid rgb(var(--ui-accent-rgb) / 0.88);
   outline-offset: 2px;
 }
 

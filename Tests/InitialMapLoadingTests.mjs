@@ -47,8 +47,7 @@ const config = await readFile(new URL("../src/config.js", import.meta.url), "utf
 const hints = [...html.matchAll(/<link rel="preload" as="fetch" href="%BASE_URL%([^"<>]+)" crossorigin\s*\/>/g)].map((match) => match[1]);
 assert.deepEqual(hints, [
   "data/jma-weather-warning-municipalities-map.geojson",
-  "data/japan-prefectures-map.geojson",
-  "data/jma-weather-warning-municipality-fixes.geojson"
+  "data/japan-prefectures-map.geojson"
 ]);
 assert.equal(new Set(hints).size, hints.length);
 for (const path of hints) {

@@ -12,7 +12,6 @@ import {
   planWarningFeatureStateChanges,
   runWarningFeatureStateOperations
 } from "../src/map/warningFeatureState.js";
-import { WARNING_GEOMETRY_FIX_CODES } from "../src/map/warningGeometryFixCodes.js";
 import { chunkItems } from "../src/scheduling.js";
 import { getRiverFloodWarningStatus, mergeRiverFloodWarningsIntoGroups } from "../src/warningRiverMerge.js";
 import {
@@ -34,21 +33,17 @@ import {
   splitWarningOutlookRows
 } from "../src/warningOutlookTime.js";
 
-const [appSource, warningsSource, leftPanelSource, weatherMapSource, warningGeometryFixes, riverFloodGeometrySource, indexSource, styleSource] = await Promise.all([
+const [appSource, warningsSource, leftPanelSource, weatherMapSource, riverFloodGeometrySource, indexSource, styleSource] = await Promise.all([
   Promise.all([readFile(new URL("../src/app.js", import.meta.url), "utf8"), readFile(new URL("../src/app/refreshedData.js", import.meta.url), "utf8")]).then((parts) => parts.join("\n")),
   readFile(new URL("../src/jma/warnings.js", import.meta.url), "utf8"),
   readFile(new URL("../src/ui/leftPanel.js", import.meta.url), "utf8"),
   readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8"),
-  readFile(new URL("../public/data/jma-weather-warning-municipality-fixes.geojson", import.meta.url), "utf8"),
   readFile(new URL("../public/data/jma-designated-river-geometry.geojson", import.meta.url), "utf8"),
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readStylesheet(new URL("../src/style.css", import.meta.url))
 ]);
 
-const warningGeometryFixCollection = JSON.parse(warningGeometryFixes);
 const riverFloodGeometry = JSON.parse(riverFloodGeometrySource);
-const misakiGeometryFix = warningGeometryFixCollection.features.find((feature) => feature?.properties?.code === "2736600");
-const joetsuGeometryFix = warningGeometryFixCollection.features.find((feature) => feature?.properties?.code === "1522200");
 const zenpukujiRiver = riverFloodGeometry.features.find((feature) => feature?.properties?.FAREACODE === "830304004900");
 
 assert.equal(riverFloodGeometry.type, "FeatureCollection");
@@ -278,12 +273,6 @@ assert.match(leftPanelSource, /const canReuseButtons = currentButtons\.length ==
 assert.match(leftPanelSource, /if \(canReuseButtons\)[\s\S]*?syncMobileDockSegmentIndicator\(root\);[\s\S]*?return;/);
 assert.match(styleSource, /\.mobile-dock-segmented button\s*\{[\s\S]*?transition-property: border-color, background-color;/);
 assert.match(styleSource, /\.mobile-dock-segmented \.mobile-dock-action:not\(:disabled\):active,[\s\S]*?transform: none;/);
-assert.ok(WARNING_GEOMETRY_FIX_CODES.includes("2736600"));
-assert.ok(misakiGeometryFix, "岬町の警報境界補正が必要です");
-assert.equal(countStrictGeometryIntersections(misakiGeometryFix.geometry), 0);
-assert.ok(WARNING_GEOMETRY_FIX_CODES.includes("1522200"));
-assert.ok(joetsuGeometryFix, "上越市の警報境界補正が必要です");
-assert.equal(countStrictGeometryIntersections(joetsuGeometryFix.geometry), 0);
 
 assert.equal(
   normalizeRiverWarningText("【警戒レベル３相当情報】袋川では、今後、氾濫危険水位に到達する見込み"),
@@ -723,7 +712,6 @@ const mapContext = {
   WARNING_HATCH_LAYER_IDS: ["hatch"],
   MUNICIPALITY_SOURCE_ID: "municipalities",
   municipalityStateTarget: id => ({ id }),
-  warningGeometryFixCodeSet: new Set(),
   warningFeatureStateCache: new WeakMap(),
   planWarningFeatureStateChanges,
   runWarningFeatureStateOperations,
@@ -806,27 +794,3 @@ assert.match(
 assert.doesNotMatch(weatherMapSource, /setWarningOverlayPaint|updateWarningHatchPaint/);
 
 console.log("Warning responsiveness tests passed");
-
-function countStrictGeometryIntersections(geometry) {
-  const polygons = geometry?.type === "Polygon"
-    ? [geometry.coordinates]
-    : geometry?.type === "MultiPolygon"
-      ? geometry.coordinates
-      : [];
-  let crossings = 0;
-  polygons.forEach((polygon) => polygon.forEach((ring) => {
-    for (let index = 0; index < ring.length - 1; index += 1) {
-      for (let compared = index + 2; compared < ring.length - 1; compared += 1) {
-        if (index === 0 && compared === ring.length - 2) continue;
-        const [a, b, c, d] = [ring[index], ring[index + 1], ring[compared], ring[compared + 1]];
-        if (orientation(a, b, c) * orientation(a, b, d) < 0
-          && orientation(c, d, a) * orientation(c, d, b) < 0) crossings += 1;
-      }
-    }
-  }));
-  return crossings;
-}
-
-function orientation(a, b, c) {
-  return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-}

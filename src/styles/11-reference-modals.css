@@ -809,7 +809,7 @@ html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices 
   --modal-control-surface: var(--modal-card);
   --modal-control-border: var(--modal-divider);
   --modal-foreground: var(--ui-modal-foreground);
-  --modal-focus: #83c9ed;
+  --modal-focus: #a6c9da;
   --modal-card-radius: 18px;
   --modal-control-radius: 12px;
   --settings-surface: var(--modal-card);
@@ -840,7 +840,7 @@ html[data-theme="light"] .warning-modal .warning-modal-panel {
   --modal-surface: #f5f8fb;
   --modal-card-solid: #fff;
   --modal-muted: #62768a;
-  --modal-focus: #116d9d;
+  --modal-focus: #35647d;
   --glass-shell-static-background: var(--modal-surface);
   background: var(--modal-surface);
   color: var(--modal-foreground);
