@@ -4,7 +4,7 @@ import { selectLatestLongPeriodReport } from "./longPeriodGroundMotion.js";
 
 const P2P_HISTORY_URL = "https://api.p2pquake.net/v2/history?codes=551&limit=20";
 const P2P_TSUNAMI_HISTORY_URL = "https://api.p2pquake.net/v2/history?codes=552&limit=1";
-const P2P_WEBSOCKET_URL = "wss://api.p2pquake.net/v2/ws";
+export const P2P_WEBSOCKET_URL = "wss://api.p2pquake.net/v2/ws";
 const HISTORY_LIMIT = 50;
 const RECONNECT_MIN_MS = 2_000;
 const RECONNECT_MAX_MS = 30_000;

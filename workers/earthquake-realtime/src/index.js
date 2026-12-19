@@ -17,6 +17,40 @@ export const JMA_XML_SYNC_CRON = "* * * * *";
 export const JMA_DAILY_BACKFILL_CRON = "17 * * * *";
 export const JMA_XML_MAINTENANCE_CRON = "43 15 * * *";
 export const JMA_DAILY_MAINTENANCE_CRON = "49 15 * * *";
+export const DISCORD_P2P_RECHECK_DELAY_MS = 30_000;
+
+// One extra P2P check halfway through the minute. XML still runs once per cron.
+// The database delivery claim prevents concurrent checks from posting twice.
+export async function runScheduledRealtimeSync(cron, env, cache, options = {}) {
+  if (cron === JMA_XML_SYNC_CRON && env.DISCORD_REALTIME) {
+    const notification = env.DISCORD_REALTIME.fetch("https://discord-realtime.internal/run", {
+      method: "POST", headers: { "x-meteoscope-discord-webhook": env.DISCORD_EARTHQUAKE_WEBHOOK_URL ?? "" }
+    })
+      .then(async response => {
+        if (!response.ok) throw new Error("discord_realtime_unavailable");
+        return response.json();
+      }).catch(async () => {
+        console.warn("[MeteoScope] Discord realtime unavailable; using P2P history");
+        return runP2pDiscordNotifications(env, options);
+      });
+    const [xml, discord] = await Promise.allSettled([runJmaXmlHypocenterSync(env, options), notification]);
+    if (xml.status === "rejected") throw xml.reason;
+    return { ...xml.value, discord: discord.status === "fulfilled" ? discord.value : null };
+  }
+  if (cron !== JMA_XML_SYNC_CRON || !env.DISCORD_EARTHQUAKE_WEBHOOK_URL) {
+    return runScheduledSync(cron, env, cache, options);
+  }
+  const wait = options.wait ?? (ms => new Promise(resolve => setTimeout(resolve, ms)));
+  const sync = runScheduledSync(cron, env, cache, options);
+  const recheck = (async () => {
+    await wait(DISCORD_P2P_RECHECK_DELAY_MS);
+    return runP2pDiscordNotifications(env, { ...options, now: options.now == null ? undefined : Number(options.now) + DISCORD_P2P_RECHECK_DELAY_MS });
+  })();
+  const [first, second] = await Promise.allSettled([sync, recheck]);
+  if (second.status === "rejected") console.warn("[MeteoScope] Discord P2P recheck failed");
+  if (first.status === "rejected") throw first.reason;
+  return { ...first.value, recheck: second.status === "fulfilled" ? second.value : null };
+}
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -84,7 +118,7 @@ export async function runScheduledSync(cron, env, cache, options = {}) {
       return await runJmaDailyHypocenterMaintenance(env);
     }
     // P2P delivery must not wait for the XML feed or any XML report downloads.
-    // XML remains the independent fallback and archive source.
+    // XML remains an independent archive source and never sends Discord posts.
     let p2p;
     try {
       p2p = await runP2pDiscordNotifications(env, options);
@@ -194,6 +228,6 @@ export default {
 
   async scheduled(controller, env, ctx) {
     const cache = typeof caches !== "undefined" ? caches.default : null;
-    ctx.waitUntil(runScheduledSync(controller?.cron, env, cache));
+    ctx.waitUntil(runScheduledRealtimeSync(controller?.cron, env, cache));
   }
 };
