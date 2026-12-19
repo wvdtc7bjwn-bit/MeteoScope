@@ -1,4 +1,4 @@
-import { loadUsgsMechanism, tensorAmplitude, mechanismPlaneLine } from '../earthquake/usgsFocalMechanism.js';
+import { loadUsgsMechanism, parseUsgsMagnitude, tensorAmplitude, mechanismPlaneLine } from '../earthquake/usgsFocalMechanism.js';
 import { mechanismEvent, mechanismMonths, matchMechanism, mechanismLinks, MECHANISM_TYPES, MECHANISM_ROOT } from "../earthquake/focalMechanism.js";
 import { doubleCoupleAmplitude } from "../earthquake/focalMechanismArchive.js";
 
@@ -48,9 +48,9 @@ function catalogue(month, type) {
 
 export function renderFocalMechanism(event) {
   const target = mechanismEvent(event);
-  const magnitude = event?.magnitude != null && String(event.magnitude).trim() !== "" ? Number(event.magnitude) : NaN;
+  const magnitude = parseUsgsMagnitude(event?.magnitude);
   // Attributes contain only validated numbers, never external HTML or place names.
-  return `<focal-mechanism${target ? ` data-time="${target.time}" data-lon="${target.coordinates[0]}" data-lat="${target.coordinates[1]}"${Number.isFinite(magnitude) && magnitude >= 0 && magnitude <= 10 ? ` data-magnitude="${magnitude}"` : ""}` : ""}></focal-mechanism>`;
+  return `<focal-mechanism${target ? ` data-time="${target.time}" data-lon="${target.coordinates[0]}" data-lat="${target.coordinates[1]}"${magnitude !== null ? ` data-magnitude="${magnitude}"` : ""}` : ""}></focal-mechanism>`;
 }
 
 function textElement(tag, text) {
