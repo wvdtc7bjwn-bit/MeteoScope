@@ -2582,7 +2582,7 @@
 }
 
 .mobile-dock-chart-close:hover {
-  background: rgba(86, 183, 242, 0.14);
+  background: rgb(var(--ui-accent-rgb) / 0.14);
 }
 
 .mobile-dock-chart-close:focus-visible {

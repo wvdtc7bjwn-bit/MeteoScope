@@ -2,7 +2,7 @@
 // MapLibre instance, and never logs in, posts, or changes production data.
 import { Map as OriginalMap } from "maplibre-gl";
 import { createWeatherMap } from "../../src/map/weatherMap.js";
-import { WARNING_GEOMETRY_FIX_CODES } from "../../src/map/warningGeometryFixCodes.js";
+const SAMPLE_MUNICIPALITY_CODES = ["0220100", "3820600", "4420200", "2736600", "1522200"];
 import { municipalityStateTarget } from "../../src/map/baseMapTiles.js";
 
 const scenario = new URLSearchParams(location.search).get("case");
@@ -56,7 +56,7 @@ function recordReadiness(value) {
 }
 void view.whenReady().then(recordReadiness);
 
-const areas = WARNING_GEOMETRY_FIX_CODES.map(areaCode => ({areaCode, areaName: areaCode, level: "warning"}));
+const areas = SAMPLE_MUNICIPALITY_CODES.map(areaCode => ({areaCode, areaName: areaCode, level: "warning"}));
 function renderWarningData(early = false, clear = false) {
   view.setMode("warnings");
   view.renderData("warnings", {
@@ -82,8 +82,8 @@ const interval = setInterval(() => {
   document.querySelector("#result").textContent = JSON.stringify({
     ready, state: document.querySelector("#map").dataset.initialGeometryState,
     tilePending, tileFailed, retries, optionalPending: optionalPending(), readySnapshot, selected,
-    fixSource: !!engine.getSource("jma-weather-warning-municipality-fixes"), rendered: renderedCount(),
-    states: WARNING_GEOMETRY_FIX_CODES.map(id => [id, engine.getFeatureState(municipalityStateTarget(id, true))]),
+    rendered: renderedCount(),
+    states: SAMPLE_MUNICIPALITY_CODES.map(id => [id, engine.getFeatureState(municipalityStateTarget(id))]),
     marks: performance.getEntriesByType("mark").map(mark => [mark.name, Math.round(mark.startTime)])
   });
 }, 250);

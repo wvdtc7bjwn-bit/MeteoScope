@@ -67,10 +67,23 @@ html[data-theme="light"], body[data-theme="light"] {
 :root select[aria-invalid="true"] { border-color: var(--danger, #e6453a); }
 :root select :is(option, optgroup) { color: var(--choice-text); background-color: var(--choice-surface); }
 
-.map-earthquake-layer-toggle :is(.earthquake-plate-source, .local-eew-test-controls) > select {
-  --select-surface: var(--ui-modal-card);
-  --select-border: var(--ui-modal-divider);
-  --select-text: var(--ui-modal-foreground);
+/* Match the layer picker surface while keeping blue selections readable. */
+:is(#earthquake-plate-source, #local-eew-test-scenario) {
+  --choice-surface: #343b44;
+  --choice-text: #edf2f7;
+  --choice-border: #505862;
+}
+html[data-theme="light"] :is(#earthquake-plate-source, #local-eew-test-scenario) {
+  --choice-surface: #dce9f2;
+  --choice-text: #111820;
+  --choice-border: #a9bfce;
+  --choice-hover-border: #708da2;
+  --choice-focus: #33799f;
+  color-scheme: light;
+}
+:is(#earthquake-plate-source, #local-eew-test-scenario) option:checked {
+  background-color: #b9d9ed;
+  color: #111820;
 }
 
 /* A radius choice is an inline field, not a full-width form row. */

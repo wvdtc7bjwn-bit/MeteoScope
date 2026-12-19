@@ -2,9 +2,9 @@
   flex: 0 0 auto;
   min-height: 32px;
   padding: 7px 12px;
-  border: 1px solid rgba(86, 183, 242, 0.24);
+  border: 1px solid rgb(var(--ui-accent-rgb) / 0.24);
   border-radius: 999px;
-  background: rgba(86, 183, 242, 0.13);
+  background: rgb(var(--ui-accent-rgb) / 0.13);
   color: #e7f6ff;
   font: inherit;
   font-size: 11.5px;
@@ -191,8 +191,8 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
 
 .feedback-field textarea:focus,
 .feedback-field input:focus {
-  border-color: rgba(86, 183, 242, 0.64);
-  box-shadow: 0 0 0 3px rgba(86, 183, 242, 0.12);
+  border-color: rgb(var(--ui-accent-rgb) / 0.64);
+  box-shadow: 0 0 0 3px rgb(var(--ui-accent-rgb) / 0.12);
 }
 
 .feedback-note,
@@ -247,7 +247,7 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   place-items: center;
   border: 1px solid rgba(126, 162, 203, 0.3);
   border-radius: 50%;
-  background: rgba(86, 183, 242, 0.1);
+  background: rgb(var(--ui-accent-rgb) / 0.1);
   color: #cceeff;
   font: inherit;
   font-size: 18px;
@@ -286,8 +286,8 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
 }
 
 .feedback-submit {
-  border: 1px solid rgba(86, 183, 242, 0.28);
-  background: rgba(86, 183, 242, 0.18);
+  border: 1px solid rgb(var(--ui-accent-rgb) / 0.28);
+  background: rgb(var(--ui-accent-rgb) / 0.18);
   color: #e7f6ff;
 }
 
@@ -644,7 +644,7 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
 }
 
 .disaster-map-annotation-toolbar button:is([aria-pressed="true"], [aria-expanded="true"]) {
-  border-color: rgba(86, 183, 242, 0.62);
+  border-color: rgb(var(--ui-accent-rgb) / 0.62);
   background: rgba(36, 126, 184, 0.52);
   color: #dff6ff;
 }
@@ -1361,8 +1361,8 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
 }
 
 .typhoon-select-button.active {
-  border-color: rgba(86, 183, 242, 0.68);
-  background: linear-gradient(135deg, rgba(86, 183, 242, 0.24), rgba(72, 196, 107, 0.12));
+  border-color: rgb(var(--ui-accent-rgb) / 0.68);
+  background: linear-gradient(135deg, rgb(var(--ui-accent-rgb) / 0.24), rgba(72, 196, 107, 0.12));
   color: #f8fbff;
 }
 
@@ -1412,7 +1412,7 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   min-height: 24px;
   padding: 0 8px;
   border-radius: 999px;
-  background: rgba(86, 183, 242, 0.16);
+  background: rgb(var(--ui-accent-rgb) / 0.16);
   color: rgba(219, 237, 255, 0.92);
   font-size: 11px;
   font-style: normal;
@@ -1429,7 +1429,7 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   border: 1px solid rgba(137, 170, 220, 0.22);
   border-radius: 14px;
   background:
-    linear-gradient(135deg, rgba(86, 183, 242, 0.12), rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0.02)),
+    linear-gradient(135deg, rgb(var(--ui-accent-rgb) / 0.12), rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0.02)),
     rgba(8, 17, 31, 0.42);
   color: #f8fbff;
   font-weight: 900;

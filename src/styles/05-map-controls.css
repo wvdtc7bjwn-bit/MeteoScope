@@ -1415,7 +1415,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
 }
 
 .weather-distribution-toggle-button:focus-visible {
-  outline: 2px solid #56b7f2;
+  outline: 2px solid var(--blue);
   outline-offset: 4px;
   border-radius: 8px;
 }
@@ -1449,12 +1449,12 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
 }
 
 .map-community-report-button:is(:hover, :focus-visible) {
-  border-color: rgba(86, 183, 242, 0.46);
+  border-color: rgb(var(--ui-accent-rgb) / 0.46);
   background: rgba(15, 30, 52, 0.88);
 }
 
 .map-community-report-button:focus-visible {
-  outline: 2px solid #56b7f2;
+  outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
 
@@ -1536,7 +1536,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
 }
 
 .disaster-map-open-button:is(:hover, :focus-visible) {
-  border-color: rgba(86, 183, 242, 0.46);
+  border-color: rgb(var(--ui-accent-rgb) / 0.46);
   background: rgba(20, 40, 66, 0.88);
 }
 
@@ -1565,7 +1565,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
 }
 
 .disaster-map-open-button:focus-visible {
-  outline: 2px solid #56b7f2;
+  outline: 2px solid var(--blue);
   outline-offset: 3px;
 }
 
@@ -2276,7 +2276,7 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 }
 
 .legend-toggle:focus-visible {
-  outline: 2px solid #56b7f2;
+  outline: 2px solid var(--blue);
   outline-offset: 4px;
   border-radius: 8px;
 }
@@ -2409,7 +2409,7 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
   }
 
   #sidebar-drawer-handle:focus-visible::before {
-    outline: 2px solid #56b7f2;
+    outline: 2px solid var(--blue);
     outline-offset: 5px;
   }
 

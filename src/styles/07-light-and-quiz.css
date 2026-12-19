@@ -778,7 +778,7 @@ html[data-theme="light"] .radar-action-button:is(:hover, :focus-visible, .playin
 html[data-theme="light"] :is(.amedas-sub-button, .kikikuru-layer-button).active {
   border-color: rgba(37, 143, 199, 0.44);
   color: var(--segmented-active-label);
-  background: rgba(86, 183, 242, 0.18);
+  background: rgb(var(--ui-accent-rgb) / 0.18);
 }
 
 html[data-theme="light"] .settings-button {
@@ -1018,9 +1018,9 @@ html[data-theme="light"] .settings-account-info span {
 }
 
 html[data-theme="light"] .settings-account-row button {
-  border-color: rgba(30, 135, 190, 0.28);
-  background: rgba(86, 183, 242, 0.14);
-  color: #075f8a;
+  border-color: rgb(var(--ui-accent-rgb) / 0.28);
+  background: rgb(var(--ui-accent-rgb) / 0.14);
+  color: var(--segmented-active-label);
 }
 
 html[data-theme="light"] .settings-account-auth-tabs {
@@ -1033,8 +1033,8 @@ html[data-theme="light"] .settings-account-auth-tabs button {
 }
 
 html[data-theme="light"] .settings-account-auth-tabs button.active {
-  color: #075f8a;
-  background: rgba(86, 183, 242, 0.2);
+  color: var(--segmented-active-label);
+  background: rgb(var(--ui-accent-rgb) / 0.2);
 }
 
 html[data-theme="light"] .settings-account-form label,
@@ -1054,13 +1054,13 @@ html[data-theme="light"] .settings-account-form input:not([type="checkbox"]) {
 }
 
 html[data-theme="light"] .settings-account-consent a {
-  color: #0874a5;
+  color: var(--segmented-active-label);
 }
 
 html[data-theme="light"] :is(.settings-account-submit, .settings-account-action, .settings-account-actions > button) {
-  border-color: rgba(30, 135, 190, 0.3);
-  color: #075f8a;
-  background: rgba(86, 183, 242, 0.14);
+  border-color: rgb(var(--ui-accent-rgb) / 0.3);
+  color: var(--segmented-active-label);
+  background: rgb(var(--ui-accent-rgb) / 0.14);
 }
 
 html[data-theme="light"] .settings-account-delete {
@@ -1138,7 +1138,7 @@ html[data-theme="light"] .warning-area-row > strong {
 }
 
 html[data-theme="light"] .warning-area-row.selected {
-  background: rgba(86, 183, 242, 0.16);
+  background: rgb(var(--ui-accent-rgb) / 0.16);
 }
 
 html[data-theme="light"] .warning-empty {
