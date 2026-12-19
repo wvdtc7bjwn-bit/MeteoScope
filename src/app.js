@@ -134,6 +134,7 @@ import { createWolfxEewClient } from "./eew/wolfxEew.js";
 import { createTsunamiSourceStore } from "./tsunami/sourceStore.js";
 import { createWolfxTsunamiObservationClient } from "./tsunami/wolfxObservations.js";
 import { createWolfxEarthquakeClient } from "./earthquake/wolfxEarthquake.js";
+import { WolfxSharedSocket } from "./utils/wolfxSharedSocket.js";
 import { createLocalEewTestEvent, createLocalEewTestEvents, isLocalEewTestEnvironment } from "./eew/localEewTest.js";
 import { createEewWaveEventSelector } from "./eew/waveEvents.js";
 import {
@@ -5017,6 +5018,38 @@ if (layerId === "river") {
     wolfxEarthquakeClient.start();
     wolfxTsunamiClient.start();
     syncEewEarlyAccess();
+    let connectionsHiddenAt = document.hidden ? Date.now() : null;
+    let lastConnectionResumeAt = -Infinity;
+    let lastForcedReconnectAt = -Infinity;
+    function resumeDataConnections({ online = false } = {}) {
+      if (document.hidden || navigator.onLine === false) return;
+      const now = Date.now();
+      if (now - lastConnectionResumeAt < 1000) return;
+      const suspended = connectionsHiddenAt !== null && now - connectionsHiddenAt >= 15000;
+      const reconnect = online || (suspended && now - lastForcedReconnectAt >= 60000);
+      if (reconnect) lastForcedReconnectAt = now;
+      connectionsHiddenAt = null;
+      lastConnectionResumeAt = now;
+      if (reconnect) WolfxSharedSocket.invalidate();
+      wolfxEarthquakeClient?.resume({ reconnect });
+      wolfxTsunamiClient?.resume({ reconnect });
+      if (reconnect) {
+        realtimeEarthquakeClient?.stop({ clear: false });
+        realtimeEarthquakeClient?.start();
+        if (earlyAccessEnabled) {
+          eewClient?.stop({ clear: false });
+          eewClient?.start();
+        }
+      } else {
+        void realtimeEarthquakeClient?.refresh();
+        if (earlyAccessEnabled) eewClient?.refresh();
+      }
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) connectionsHiddenAt = Date.now();
+      else resumeDataConnections();
+    });
+    window.addEventListener("online", () => resumeDataConnections({ online: true }));
     window.addEventListener("pagehide", () => {
       eewClient?.stop({ clear: false });
       realtimeEarthquakeClient?.stop({ clear: false });

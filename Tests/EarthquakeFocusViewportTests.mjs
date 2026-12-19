@@ -102,6 +102,16 @@ assert.ok(wide.bottom >= 226 && wide.left < tall.left, "A wide distribution uses
 const clearMap = calculateFocusPadding({ ...landscape, coordinates: [[130, 33], [144, 36]], preferClearMap: true });
 assert.ok(clearMap.left >= 422 && clearMap.bottom === 16,
   "Recent earthquakes use the open map beside the dock instead of the narrow strip above it");
+const desktopFocus = calculateFocusPadding({ width: 2160, height: 1350, preferClearMap: true,
+  coordinates: [[136.2, 36.1]], obstructions: [
+    { left: 30, right: 615, top: 1030, bottom: 1215, dock: true },
+    { left: 30, right: 615, top: 1215, bottom: 1320, dock: true },
+    { left: 1550, right: 2130, top: 30, bottom: 100 },
+    { left: 1780, right: 2130, top: 110, bottom: 165 }
+  ] });
+assert.ok(desktopFocus.left >= 627, "Desktop focus uses the map to the right of the summary dock");
+assert.ok((desktopFocus.left + 2160 - desktopFocus.right) / 2 > 1250,
+  "The epicenter is centered in the available map area");
 assert.deepEqual(calculateFocusPadding({ ...closed, preferClearMap: true }), padding,
   "Recent-earthquake preference does not alter portrait padding");
 for (const p of [tall, wide]) {

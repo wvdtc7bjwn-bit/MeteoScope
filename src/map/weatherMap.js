@@ -3965,6 +3965,8 @@ function getFocusPadding(options = {}) {
 function getMapOverlayElements(sideControls = false) {
   const elements = ["clock", "map-utility-menu-toggle", "mobile-context-dock", "main-tabs", "sidebar"]
     .map((id) => document.getElementById(id));
+  // These are positioned outside the clock's own bounding box.
+  elements.push(...(document.querySelectorAll?.(".seismic-advisory-labels, #remote-notice-ticker, .earthquake-bulletin-ticker, .remote-notice-stack") ?? []));
   if (sideControls) {
     elements.push(...(document.querySelectorAll?.(".map-left-controls, .weather-distribution-toggle-button, .weather-distribution-toggle-choices, .map-locate-button, .map-community-report-button") ?? []));
   }
@@ -3987,7 +3989,9 @@ function getMapOverlayObstructions(viewport, { sideControls = false, includeClos
       || rect.bottom <= viewport.top || rect.top >= viewport.bottom) continue;
     obstructions.push({ left: rect.left - viewport.left, right: rect.right - viewport.left,
       top: rect.top - viewport.top, bottom: rect.bottom - viewport.top,
-      topControl: element.id === "clock" || element.id === "map-utility-menu-toggle" });
+      dock: element.id === "mobile-context-dock" || element.id === "main-tabs",
+      topControl: element.id === "clock" || element.id === "map-utility-menu-toggle"
+        || element.matches?.(".seismic-advisory-labels, #remote-notice-ticker, .earthquake-bulletin-ticker, .remote-notice-stack") });
   }
   return obstructions;
 }

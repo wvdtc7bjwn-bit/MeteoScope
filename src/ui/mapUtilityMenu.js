@@ -10,6 +10,15 @@ export function setupMapUtilityMenu() {
   const closeDurationMs = 260;
   let closeTimer = 0;
   let isOpen = false;
+  const positionActions = () => {
+    const rect = toggle.getBoundingClientRect();
+    const left = Math.ceil(rect.right + 8);
+    actions.style.setProperty("--utility-menu-left", `${left}px`);
+    actions.style.setProperty("--utility-menu-top", `${Math.round(rect.top)}px`);
+    actions.style.setProperty("--utility-menu-available", `${Math.max(0, window.innerWidth - left - 12)}px`);
+  };
+  window.addEventListener("resize", () => { if (isOpen) positionActions(); });
+  window.visualViewport?.addEventListener("resize", () => { if (isOpen) positionActions(); });
   const reorder = setupMapUtilityReorder(actions);
   let customization = loadCustomization();
   const applyCustomization = () => reorder.customize(customization.menu);
@@ -38,6 +47,7 @@ export function setupMapUtilityMenu() {
 
     if (open) {
       applyCustomization();
+      positionActions();
       actions.hidden = false;
       actions.classList.remove("is-closing");
       // hidden解除後の初期状態を確定させ、展開アニメーションを確実に開始する。

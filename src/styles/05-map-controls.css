@@ -1858,6 +1858,14 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
   .map-utility-label { font-size: 11px; }
 }
 
+/* Anchor the panel to the visible menu button at every viewport size. */
+#map-utility-actions {
+  top: var(--utility-menu-top, 20px);
+  left: var(--utility-menu-left, calc(var(--sidebar-width) + 72px));
+  width: min(398px, var(--utility-menu-available, calc(100vw - var(--sidebar-width) - 84px)));
+  max-height: calc(100dvh - var(--utility-menu-top, 20px) - 12px);
+}
+
 :root { --map-header-control-height: 48px; }
 #clock, #map-utility-menu-toggle {
   box-sizing: border-box;
