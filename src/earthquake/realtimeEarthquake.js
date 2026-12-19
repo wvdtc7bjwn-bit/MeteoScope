@@ -497,6 +497,14 @@ export function createRealtimeEarthquakeClient({
   async function refresh() {
     if (!running) return;
     const expectedGeneration = generation;
+    // Restore the live stream without waiting for the history HTTP request.
+    if (p2pSocket?.readyState !== 1 && p2pSocket?.readyState !== 0) {
+      closeSocket(p2pSocket);
+      p2pSocket = null;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+      connectP2p(expectedGeneration);
+    }
     void fetchTsunamiHistory(expectedGeneration);
     try {
       await fetchP2pHistory(expectedGeneration);

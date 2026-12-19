@@ -9,6 +9,10 @@ P2P・Wolfx の通信方式と接続状態|P2P and Wolfx transport and connectio
 P2P 地震情報|P2P earthquakes
 Wolfx 地震情報|Wolfx earthquakes
 Wolfx 津波観測|Wolfx tsunami observations
+Wolfx 地震・津波情報|Wolfx earthquakes and tsunamis
+WebSocket（共通）|WebSocket (shared)
+HTTP 地震補完|HTTP earthquake fallback
+HTTP 津波補完|HTTP tsunami fallback
 Wolfx 緊急地震速報|Wolfx earthquake early warnings
 HTTP 履歴取得|HTTP history
 HTTP 補完|HTTP fallback
