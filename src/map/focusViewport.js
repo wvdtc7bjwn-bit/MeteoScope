@@ -22,6 +22,9 @@ function findFocusRectangle(width, height, obstructions, coordinates, preferClea
     .map(r => ({ left: Math.max(0, r.left - gap), right: Math.min(width, r.right + gap),
       top: Math.max(0, r.top - gap), bottom: Math.min(height, r.bottom + gap) }))
     .filter(r => r.left < r.right && r.top < r.bottom);
+  const leftDock = obstructions.filter(r => r.dock && r.left < width * .2
+    && r.right < width * .55 && r.top > height * .4);
+  const dockRight = leftDock.length ? Math.max(...leftDock.map(r => r.right)) + gap : 0;
   const edges = (values, limit) => [...new Set([inset, limit - inset,
     ...values.filter(value => value > inset && value < limit - inset)])].sort((a, b) => a - b);
   const xs = edges(blocks.flatMap(r => [r.left, r.right]), width);
@@ -31,7 +34,7 @@ function findFocusRectangle(width, height, obstructions, coordinates, preferClea
   const longitudeSpan = points.length ? (Math.max(...points.map(p => p[0])) - Math.min(...points.map(p => p[0]))) * Math.PI / 180 : 0;
   const latitudes = points.map(p => mercatorY(p[1]));
   const latitudeSpan = latitudes.length ? Math.max(...latitudes) - Math.min(...latitudes) : 0;
-  let best = null, bestScale = -1, bestArea = -1;
+  let best = null, bestScale = -1, bestArea = -1, bestBesideDock = false;
   for (let l = 0; l < xs.length - 1; l++) for (let r = l + 1; r < xs.length; r++) {
     // A sliver beside the clock can be taller but leaves little context or
     // space for intensity labels. Keep at least a quarter-screen in width.
@@ -48,8 +51,11 @@ function findFocusRectangle(width, height, obstructions, coordinates, preferClea
       // For a recent earthquake, preserve a useful map view beside the dock
       // when a thin strip above it would otherwise win on zoom alone.
       const scale = fitScale * (preferClearMap ? Math.min(1, h / (height * .65)) ** 2 : 1);
-      if (scale > bestScale + 1e-6 || (Math.abs(scale - bestScale) <= 1e-6 && area > bestArea)) {
-        best = rect; bestScale = scale; bestArea = area;
+      const besideDock = Boolean(preferClearMap && dockRight && rect.left >= dockRight
+        && w >= width * .4 && h >= height * .4);
+      if ((besideDock && !bestBesideDock) || (besideDock === bestBesideDock
+        && (scale > bestScale + 1e-6 || (Math.abs(scale - bestScale) <= 1e-6 && area > bestArea)))) {
+        best = rect; bestScale = scale; bestArea = area; bestBesideDock = besideDock;
       }
     }
   }

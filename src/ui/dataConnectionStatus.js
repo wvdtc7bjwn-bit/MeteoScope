@@ -16,6 +16,13 @@ export function createDataConnectionStatus(root) {
   const states = new Map();
   return (key, patch) => {
     states.set(key, { ...states.get(key), ...patch });
+    if (key === "wolfx-tsunami") {
+      const row = root?.querySelector('[data-connection="wolfx-earthquake"]');
+      const node = row?.querySelector("[data-tsunami-http-status]");
+      const { http } = formatConnectionStatus(states.get(key));
+      if (node && node.textContent !== http) node.textContent = http;
+      return;
+    }
     const row = root?.querySelector(`[data-connection="${key}"]`);
     if (!row) return;
     const { socket, http } = formatConnectionStatus(states.get(key));

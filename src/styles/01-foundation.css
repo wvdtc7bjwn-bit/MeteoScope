@@ -260,13 +260,13 @@ option,
 
 .remote-notice-ticker {
   position: fixed;
-  top: calc(env(safe-area-inset-top) + 18px);
-  right: calc(env(safe-area-inset-right) + clamp(300px, 22vw, 390px));
-  left: max(calc(var(--sidebar-width) + 132px), calc(env(safe-area-inset-left) + var(--sidebar-width) + 132px));
+  top: var(--notice-menu-top, calc(env(safe-area-inset-top) + 18px));
+  right: auto;
+  left: var(--notice-menu-right, 60px);
   z-index: 9200;
   display: grid;
   grid-template-rows: auto minmax(28px, auto);
-  width: auto;
+  width: min(400px, max(120px, calc(var(--notice-clock-left, 55vw) - var(--notice-menu-right, 60px) - 12px)));
   min-height: 58px;
   overflow: hidden;
   border: 1px solid rgba(210, 230, 255, 0.22);
@@ -422,12 +422,6 @@ option,
 }
 
 @media (max-width: 1100px) and (min-width: 801px) {
-  .remote-notice-ticker {
-    top: calc(env(safe-area-inset-top) + 74px);
-    right: calc(env(safe-area-inset-right) + 16px);
-    left: max(calc(var(--sidebar-width) + 16px), calc(env(safe-area-inset-left) + var(--sidebar-width) + 16px));
-  }
-
   .has-remote-notice-ticker .remote-notice-stack {
     top: calc(env(safe-area-inset-top) + 142px);
   }

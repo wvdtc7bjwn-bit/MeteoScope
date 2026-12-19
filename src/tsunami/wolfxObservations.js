@@ -1,15 +1,16 @@
 import { isWolfxTsunamiPayload } from "./sourceStore.js";
 import { createWolfxSnapshotFallback } from "../utils/wolfxSnapshotFallback.js";
+import { WolfxSharedSocket } from "../utils/wolfxSharedSocket.js";
 
 export const WOLFX_TSUNAMI_WS_URL = "wss://ws-api.wolfx.jp/jma_tsunami";
 
 export function createWolfxTsunamiObservationClient({
-  onUpdate = () => {}, onStatus = () => {}, onConnection = () => {}, WebSocketImpl = globalThis.WebSocket,
+  onUpdate = () => {}, onStatus = () => {}, onConnection = () => {}, WebSocketImpl = globalThis.WebSocket ? WolfxSharedSocket : undefined,
   fetchImpl = globalThis.fetch?.bind(globalThis),
   setTimer = setTimeout, clearTimer = clearTimeout, now = () => Date.now(), random = Math.random
 } = {}) {
   let running = false, generation = 0, socket = null, watchdog = null, retry = null;
-  let freshnessTimer = null, freshnessVersion = 0, attempts = 0, lastMessageAt = 0;
+  let freshnessTimer = null, fallbackTimer = null, freshnessVersion = 0, attempts = 0, lastMessageAt = 0;
   const fallback = createWolfxSnapshotFallback({
     url: "https://api.wolfx.jp/jma_tsunami.json", fetchImpl, setTimer, clearTimer, random,
     onSnapshot(payload) {
@@ -43,7 +44,10 @@ export function createWolfxTsunamiObservationClient({
     watchdog = setTimer(() => {
       watchdog = null;
       if (!running || generation !== token || socket !== current) return;
-      if (now() - lastMessageAt >= 150000) { current.close(); return; }
+      if (now() - lastMessageAt >= 150000) {
+        if (current.terminate) current.terminate(); else current.close();
+        return;
+      }
       try { current.send("ping"); } catch { current.close(); return; }
       armWatchdog(token, current, 60000);
     }, timeout);
@@ -55,6 +59,7 @@ export function createWolfxTsunamiObservationClient({
   }
   function connect(token) {
     if (!running || generation !== token || socket) return;
+    fallbackTimer = setTimer(() => { fallbackTimer = null; fallback.start(); }, 3000);
     if (!WebSocketImpl) { onConnection({ status: "unsupported" }); onStatus("error"); fallback.start(); return; }
     onConnection({ status: "connecting" });
     try { socket = new WebSocketImpl(WOLFX_TSUNAMI_WS_URL); }
@@ -67,6 +72,7 @@ export function createWolfxTsunamiObservationClient({
     }, 15000);
     current.onopen = () => {
       if (!running || generation !== token || socket !== current) return;
+      cancel(fallbackTimer); fallbackTimer = null;
       fallback.stop();
       onConnection({ status: "connected" });
       openedAt = lastMessageAt = now();
@@ -94,6 +100,7 @@ export function createWolfxTsunamiObservationClient({
     current.onerror = () => { if (socket === current) current.close(); };
     current.onclose = () => {
       if (socket !== current) return;
+      cancel(fallbackTimer); fallbackTimer = null;
       socket = null; cancel(watchdog); watchdog = null;
       if (!running || generation !== token) return;
       onConnection({ status: "reconnecting" });
@@ -107,12 +114,18 @@ export function createWolfxTsunamiObservationClient({
       generation++;
       connect(generation);
     },
+    resume({ reconnect = false } = {}) {
+      if (!running) { this.start(); return; }
+      if (!reconnect && socket?.readyState === 1) { this.refresh(); return; }
+      if (!reconnect && socket?.readyState === 0) return;
+      this.stop(); attempts = 0; this.start();
+    },
     stop() {
       running = false; generation++; freshnessVersion++;
       onConnection({ status: "stopped" });
       fallback.stop();
-      cancel(watchdog); cancel(retry); cancel(freshnessTimer);
-      watchdog = retry = freshnessTimer = null;
+      cancel(watchdog); cancel(retry); cancel(freshnessTimer); cancel(fallbackTimer);
+      watchdog = retry = freshnessTimer = fallbackTimer = null;
       const old = socket; socket = null; old?.close();
     },
     refresh() {
