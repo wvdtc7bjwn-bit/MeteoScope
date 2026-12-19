@@ -76,7 +76,6 @@ import {
   planWarningFeatureStateChanges,
   runWarningFeatureStateOperations
 } from "./warningFeatureState.js";
-import { WARNING_GEOMETRY_FIX_CODES } from "./warningGeometryFixCodes.js";
 import { createHypocenter3DLayer } from "./hypocenter3DLayer.js";
 import { createPlateDepth3DLayer } from "./plateDepth3DLayer.js";
 import { createPlateDepthSurface3DLayer } from "./plateDepthSurface3DLayer.js";
@@ -363,7 +362,6 @@ const RADAR_ZOOM_LEVELS = [
   { id: "z10", z: 10, minzoom: 9, maxzoom: 22 }
 ];
 const MUNICIPALITY_SOURCE_ID = "jma-weather-warning-municipalities";
-const MUNICIPALITY_FIX_SOURCE_ID = "jma-weather-warning-municipality-fixes";
 const PREFECTURE_SOURCE_ID = "japan-prefectures";
 const CURRENT_LOCATION_SOURCE_ID = "current-location";
 const CURRENT_LOCATION_LAYER_IDS = ["current-location-halo", "current-location-dot"];
@@ -379,36 +377,28 @@ const COMMUNITY_REPORT_LAYERS = [
   "community-report-seasonal-icon"
 ];
 const MUNICIPALITY_FILL_LAYER_ID = "jma-municipality-fill";
-const MUNICIPALITY_FIX_FILL_LAYER_ID = "jma-municipality-fix-fill";
 const WARNING_OVERLAY_LAYER_ID = "jma-warning-overlay";
-const WARNING_FIX_OVERLAY_LAYER_ID = "jma-warning-fix-overlay";
 const WARNING_EARLY_OVERLAY_LAYER_ID = "jma-warning-early-overlay";
-const WARNING_EARLY_FIX_OVERLAY_LAYER_ID = "jma-warning-early-fix-overlay";
 const WARNING_CLICK_LAYER_ID = "jma-warning-click-target";
-const WARNING_FIX_CLICK_LAYER_ID = "jma-warning-fix-click-target";
 const WARNING_HATCH_LAYER_ID = "jma-warning-emergency-hatch";
-const WARNING_FIX_HATCH_LAYER_ID = "jma-warning-fix-emergency-hatch";
 const MUNICIPALITY_LINE_LAYER_ID = "jma-municipality-line";
-const MUNICIPALITY_FIX_LINE_LAYER_ID = "jma-municipality-fix-line";
 const INITIAL_GEOMETRY_LAYER_IDS = [
   "japan-land-underlay",
   MUNICIPALITY_FILL_LAYER_ID,
   MUNICIPALITY_LINE_LAYER_ID,
-  ...(!VECTOR_BASE_MAP_ENABLED ? [MUNICIPALITY_FIX_FILL_LAYER_ID, MUNICIPALITY_FIX_LINE_LAYER_ID] : []),
   "japan-prefecture-line"
 ];
-const INITIAL_GEOMETRY_SOURCE_IDS = [MUNICIPALITY_SOURCE_ID, ...(!VECTOR_BASE_MAP_ENABLED ? [MUNICIPALITY_FIX_SOURCE_ID, PREFECTURE_SOURCE_ID] : [])];
-const WARNING_STATUS_OVERLAY_LAYER_IDS = [WARNING_OVERLAY_LAYER_ID, ...(!VECTOR_BASE_MAP_ENABLED ? [WARNING_FIX_OVERLAY_LAYER_ID] : [])];
-const WARNING_EARLY_OVERLAY_LAYER_IDS = [WARNING_EARLY_OVERLAY_LAYER_ID, ...(!VECTOR_BASE_MAP_ENABLED ? [WARNING_EARLY_FIX_OVERLAY_LAYER_ID] : [])];
+const INITIAL_GEOMETRY_SOURCE_IDS = [MUNICIPALITY_SOURCE_ID, ...(!VECTOR_BASE_MAP_ENABLED ? [PREFECTURE_SOURCE_ID] : [])];
+const WARNING_STATUS_OVERLAY_LAYER_IDS = [WARNING_OVERLAY_LAYER_ID];
+const WARNING_EARLY_OVERLAY_LAYER_IDS = [WARNING_EARLY_OVERLAY_LAYER_ID];
 const WARNING_OVERLAY_LAYER_IDS = [...WARNING_STATUS_OVERLAY_LAYER_IDS, ...WARNING_EARLY_OVERLAY_LAYER_IDS];
-const WARNING_CLICK_LAYER_IDS = [WARNING_CLICK_LAYER_ID, ...(!VECTOR_BASE_MAP_ENABLED ? [WARNING_FIX_CLICK_LAYER_ID] : [])];
-const WARNING_HATCH_LAYER_IDS = [WARNING_HATCH_LAYER_ID, ...(!VECTOR_BASE_MAP_ENABLED ? [WARNING_FIX_HATCH_LAYER_ID] : [])];
+const WARNING_CLICK_LAYER_IDS = [WARNING_CLICK_LAYER_ID];
+const WARNING_HATCH_LAYER_IDS = [WARNING_HATCH_LAYER_ID];
 const WARNING_HATCH_IMAGE_ID = "jma-warning-emergency-hatch-pattern";
 const WARNING_FEATURE_STATE_KEYS = {
   status: "warningStatusLevel",
   early: "warningEarlyLevel"
 };
-const warningGeometryFixCodeSet = new Set(WARNING_GEOMETRY_FIX_CODES);
 const MAP_THEME_COLORS = {
   dark: {
     background: "#0c1326",
@@ -811,7 +801,7 @@ export function createWeatherMap(elementId, options = {}) {
     });
     // Global mode uses the same raster on both sides of Japan's coast. Keep
     // warning/earthquake fills independent of this neutral basemap surface.
-    for (const id of ["japan-land-underlay", MUNICIPALITY_FILL_LAYER_ID, MUNICIPALITY_FIX_FILL_LAYER_ID]) {
+    for (const id of ["japan-land-underlay", MUNICIPALITY_FILL_LAYER_ID]) {
       if (map.getLayer(id)) map.setPaintProperty(id, "fill-opacity", terrainLayerVisible && terrainCoverage === "global" ? 0 : 1);
     }
     if (map.getLayer("japan-prefecture-line")) {
@@ -1937,7 +1927,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       type: "fill",
       source: MUNICIPALITY_SOURCE_ID,
         ...baseMapSourceLayer("municipalities"),
-      ...(!VECTOR_BASE_MAP_ENABLED ? { filter: ["!", ["in", ["get", "code"], ["literal", WARNING_GEOMETRY_FIX_CODES]]] } : {}),
       layout: { visibility: "none" },
       paint: {
         "fill-pattern": WARNING_HATCH_IMAGE_ID,
@@ -1945,16 +1934,6 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       }
     }, MUNICIPALITY_LINE_LAYER_ID);
 
-    if (!VECTOR_BASE_MAP_ENABLED) map.addLayer({
-      id: WARNING_FIX_HATCH_LAYER_ID,
-      type: "fill",
-      source: MUNICIPALITY_FIX_SOURCE_ID,
-      layout: { visibility: "none" },
-      paint: {
-        "fill-pattern": WARNING_HATCH_IMAGE_ID,
-        "fill-opacity": getWarningEmergencyHatchOpacityExpression()
-      }
-    }, MUNICIPALITY_LINE_LAYER_ID);
 
     map.addLayer({
       id: "sample-fill",
@@ -4021,11 +4000,6 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
       ...(!VECTOR_BASE_MAP_ENABLED ? { "japan-lakes": {
         type: "geojson", data: `${APP_BASE_URL}data/japan-lakes.geojson`
       } } : {}),
-      [MUNICIPALITY_FIX_SOURCE_ID]: {
-        type: "geojson",
-        data: JMA_ENDPOINTS.warningMunicipalityFixes,
-        promoteId: "code"
-      },
       ...(!VECTOR_BASE_MAP_ENABLED ? { [PREFECTURE_SOURCE_ID]: {
         type: "geojson", data: JMA_ENDPOINTS.prefecturesMap
       } } : {}),
@@ -4075,18 +4049,6 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
         type: "fill",
         source: MUNICIPALITY_SOURCE_ID,
         ...baseMapSourceLayer("municipalities"),
-        ...(!VECTOR_BASE_MAP_ENABLED ? { filter: ["!", ["in", ["get", "code"], ["literal", WARNING_GEOMETRY_FIX_CODES]]] } : {}),
-        layout: { visibility: "none" },
-        paint: {
-          "fill-color": colors.municipalityFill,
-          "fill-antialias": false,
-          "fill-opacity": 1
-        }
-      },
-      {
-        id: MUNICIPALITY_FIX_FILL_LAYER_ID,
-        type: "fill",
-        source: MUNICIPALITY_FIX_SOURCE_ID,
         layout: { visibility: "none" },
         paint: {
           "fill-color": colors.municipalityFill,
@@ -4099,18 +4061,6 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
         type: "fill",
         source: MUNICIPALITY_SOURCE_ID,
         ...baseMapSourceLayer("municipalities"),
-        ...(!VECTOR_BASE_MAP_ENABLED ? { filter: ["!", ["in", ["get", "code"], ["literal", WARNING_GEOMETRY_FIX_CODES]]] } : {}),
-        layout: { visibility: "none" },
-        paint: {
-          "fill-color": warningColor,
-          "fill-antialias": true,
-          "fill-opacity": getWarningOverlayOpacityExpression("status")
-        }
-      },
-      {
-        id: WARNING_FIX_OVERLAY_LAYER_ID,
-        type: "fill",
-        source: MUNICIPALITY_FIX_SOURCE_ID,
         layout: { visibility: "none" },
         paint: {
           "fill-color": warningColor,
@@ -4123,18 +4073,6 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
         type: "fill",
         source: MUNICIPALITY_SOURCE_ID,
         ...baseMapSourceLayer("municipalities"),
-        ...(!VECTOR_BASE_MAP_ENABLED ? { filter: ["!", ["in", ["get", "code"], ["literal", WARNING_GEOMETRY_FIX_CODES]]] } : {}),
-        layout: { visibility: "none" },
-        paint: {
-          "fill-color": getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.early),
-          "fill-antialias": true,
-          "fill-opacity": getWarningOverlayOpacityExpression("early")
-        }
-      },
-      {
-        id: WARNING_EARLY_FIX_OVERLAY_LAYER_ID,
-        type: "fill",
-        source: MUNICIPALITY_FIX_SOURCE_ID,
         layout: { visibility: "none" },
         paint: {
           "fill-color": getWarningOverlayColorExpression(WARNING_FEATURE_STATE_KEYS.early),
@@ -4147,17 +4085,6 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
         type: "fill",
         source: MUNICIPALITY_SOURCE_ID,
         ...baseMapSourceLayer("municipalities"),
-        ...(!VECTOR_BASE_MAP_ENABLED ? { filter: ["!", ["in", ["get", "code"], ["literal", WARNING_GEOMETRY_FIX_CODES]]] } : {}),
-        layout: { visibility: "none" },
-        paint: {
-          "fill-color": "rgba(0, 0, 0, 0)",
-          "fill-opacity": 0.001
-        }
-      },
-      {
-        id: WARNING_FIX_CLICK_LAYER_ID,
-        type: "fill",
-        source: MUNICIPALITY_FIX_SOURCE_ID,
         layout: { visibility: "none" },
         paint: {
           "fill-color": "rgba(0, 0, 0, 0)",
@@ -4169,14 +4096,6 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
         type: "line",
         source: MUNICIPALITY_SOURCE_ID,
         ...baseMapSourceLayer("municipalities"),
-        ...(!VECTOR_BASE_MAP_ENABLED ? { filter: ["!", ["in", ["get", "code"], ["literal", WARNING_GEOMETRY_FIX_CODES]]] } : {}),
-        layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
-        paint: getMunicipalityBoundaryPaint()
-      },
-      {
-        id: MUNICIPALITY_FIX_LINE_LAYER_ID,
-        type: "line",
-        source: MUNICIPALITY_FIX_SOURCE_ID,
         layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
         paint: getMunicipalityBoundaryPaint()
       },
@@ -4204,10 +4123,6 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
     layout: { visibility: "visible" },
     paint: { "fill-color": colors.municipalityFill, "fill-antialias": false, "fill-opacity": 1 }
   });
-  if (VECTOR_BASE_MAP_ENABLED) {
-    delete style.sources[MUNICIPALITY_FIX_SOURCE_ID];
-    style.layers = style.layers.filter(layer => layer.source !== MUNICIPALITY_FIX_SOURCE_ID);
-  }
   // Water replaces the base fill only. Municipality warning/early-outlook
   // feature states continue to cover both land and lake areas and clear together.
   style.layers.splice(style.layers.findIndex(layer => layer.id === WARNING_OVERLAY_LAYER_ID), 0, {
@@ -4257,9 +4172,7 @@ function applyMapTheme(map, theme) {
     ["world-country-line", "line-color", colors.worldCountryLine],
     [MUNICIPALITY_FILL_LAYER_ID, "fill-color", colors.municipalityFill],
     ["japan-land-underlay", "fill-color", colors.municipalityFill],
-    [MUNICIPALITY_FIX_FILL_LAYER_ID, "fill-color", colors.municipalityFill],
     [MUNICIPALITY_LINE_LAYER_ID, "line-color", colors.mapBoundaryLine],
-    [MUNICIPALITY_FIX_LINE_LAYER_ID, "line-color", colors.mapBoundaryLine],
     ["japan-prefecture-line", "line-color", colors.mapBoundaryLine],
     [RIVER_FLOOD_LINE_LAYER_ID, "line-color", buildRiverFloodLineColor(colors.riverFloodLine)],
     [HYPOCENTER_AREA_LINE_LAYER_ID, "line-color", colors.hypocenterAreaLine],
@@ -4957,7 +4870,7 @@ async function updateWarningFeatureStates(map, activeAreas, warningView = "statu
   try {
     const { operations } = planWarningFeatureStateChanges(currentLevels, activeAreas);
     const apply = (operation) => {
-      const feature = municipalityStateTarget(operation.areaCode, warningGeometryFixCodeSet.has(operation.areaCode));
+      const feature = municipalityStateTarget(operation.areaCode);
       if (operation.type === "remove") {
         map.removeFeatureState(feature, stateKey);
         currentLevels.delete(operation.areaCode);

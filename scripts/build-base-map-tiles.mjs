@@ -2,35 +2,9 @@ import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { GeoJSONVT } from "@maplibre/geojson-vt";
 import { fromGeojsonVt } from "@maplibre/vt-pbf";
-import { WARNING_GEOMETRY_FIX_CODES } from "../src/map/warningGeometryFixCodes.js";
 
 // Preserve detail when z10 tiles are overzoomed in the earthquake view.
 export const BASE_MAP_TILING = Object.freeze({ extent: 8192, buffer: 2048, tolerance: 1, maxZoom: 18, promoteId: "code" });
-export function applyMunicipalityGeometryFixes(collection, fixes, expectedCodes = WARNING_GEOMETRY_FIX_CODES) {
-  const expected = new Set(expectedCodes);
-  const replacements = new Map();
-  for (const feature of fixes.features ?? []) {
-    const code = feature.properties?.code;
-    if (typeof code !== "string" || !expected.has(code) || replacements.has(code)) throw new Error(`Invalid or duplicate municipality fix code: ${code}`);
-    if (!["Polygon", "MultiPolygon"].includes(feature.geometry?.type)) throw new Error(`Invalid municipality fix geometry: ${code}`);
-    replacements.set(code, feature.geometry);
-  }
-  if (replacements.size !== expected.size) throw new Error("Missing municipality geometry fixes");
-  const applied = new Set();
-  const features = collection.features.map(feature => {
-    const code = feature.properties?.code;
-    if (typeof code !== "string") throw new Error("Municipality codes must remain strings");
-    if (!replacements.has(code)) return feature;
-    if (applied.has(code)) throw new Error(`Duplicate municipality code: ${code}`);
-    applied.add(code);
-    // Preserve properties and the exact repaired polygons, including holes and
-    // islands. No hulls, re-normalization or additional simplification.
-    const { bbox, ...original } = feature;
-    return { ...original, geometry: replacements.get(code) };
-  });
-  if (applied.size !== expected.size) throw new Error("A geometry fix has no matching municipality");
-  return { ...collection, features };
-}
 // Git checkouts use different line endings on Windows and Linux. Newlines do
 // not change JSON geometry, and must not change input hashes or tile URLs.
 export function getBaseMapInputHash(text) {
@@ -106,11 +80,11 @@ export function encodeBaseMapTile(indexes, z, x, y) {
   return Object.keys(layers).length ? fromGeojsonVt(layers, { version: 2, extent: 8192 }) : null;
 }
 export async function buildBaseMapTiles() {
-  const files = { municipalities: "jma-weather-warning-municipalities.geojson", prefectures: "japan-prefectures.geojson", municipalityFixes: "jma-weather-warning-municipality-fixes.geojson", lakes: "japan-lakes.geojson" };
+  const files = { municipalities: "jma-weather-warning-municipalities.geojson", prefectures: "japan-prefectures.geojson", lakes: "japan-lakes.geojson" };
   const collections = {};
   const inputTexts = {};
   const packageJson = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-  const buildOptions = { format: 2, ringOrderVersion: 1, geometryFixCodes: WARNING_GEOMETRY_FIX_CODES, maxZoom: 10, tiling: BASE_MAP_TILING, encoders: [packageJson.devDependencies["@maplibre/geojson-vt"], packageJson.devDependencies["@maplibre/vt-pbf"]] };
+  const buildOptions = { format: 2, ringOrderVersion: 1, maxZoom: 10, tiling: BASE_MAP_TILING, encoders: [packageJson.devDependencies["@maplibre/geojson-vt"], packageJson.devDependencies["@maplibre/vt-pbf"]] };
   const inputHashes = {};
   for (const [name, file] of Object.entries(files)) {
     const text = await readFile(new URL(`../public/data/${file}`, import.meta.url), "utf8");
@@ -118,8 +92,6 @@ export async function buildBaseMapTiles() {
     inputHashes[name] = getBaseMapInputHash(text);
     collections[name] = JSON.parse(text);
   }
-  collections.municipalities = applyMunicipalityGeometryFixes(collections.municipalities, collections.municipalityFixes);
-  delete collections.municipalityFixes;
   const version = getBaseMapBuildVersion(inputTexts, buildOptions);
   const root = new URL(`../public/data/base-map-tiles/${version}/`, import.meta.url);
   const indexes = createBaseMapIndexes(collections);

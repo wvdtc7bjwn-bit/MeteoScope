@@ -86,7 +86,6 @@ export const JMA_ENDPOINTS = {
   weeklyForecastAreaConst: "https://www.jma.go.jp/bosai/forecast/const/week_area.json",
   warningMunicipalities: publicAsset("data/jma-weather-warning-municipalities.geojson"),
   warningMunicipalitiesMap: publicAsset("data/jma-weather-warning-municipalities-map.geojson"),
-  warningMunicipalityFixes: publicAsset("data/jma-weather-warning-municipality-fixes.geojson"),
   warningMunicipalityIndex: publicAsset("data/jma-weather-warning-municipality-index.json"),
   prefectures: publicAsset("data/japan-prefectures.geojson"),
   prefecturesMap: publicAsset("data/japan-prefectures-map.geojson"),

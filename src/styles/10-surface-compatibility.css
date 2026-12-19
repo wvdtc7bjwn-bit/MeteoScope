@@ -437,7 +437,7 @@ html[data-theme="light"] .remote-notice-card {
 }
 
 .warning-prefecture-toggle:focus-visible {
-  outline: 2px solid #56b7f2;
+  outline: 2px solid var(--blue);
   outline-offset: -3px;
 }
 
@@ -544,8 +544,8 @@ html[data-theme="light"] .remote-notice-card {
 }
 
 .warning-detail-list .warning-area-row.selected {
-  background: rgba(86, 183, 242, 0.12);
-  box-shadow: inset 3px 0 0 #56b7f2;
+  background: rgb(var(--ui-accent-rgb) / 0.12);
+  box-shadow: inset 3px 0 0 var(--blue);
 }
 
 .warning-detail-list .warning-area-row > strong {
