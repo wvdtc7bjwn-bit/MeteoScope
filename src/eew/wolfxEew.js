@@ -430,6 +430,7 @@ export function createWolfxEewClient({
   let lastConnectedAt = null;
   let lastMessageAt = null;
   let lastHttpSuccessAt = null;
+  let httpFailed = false;
 
   const setTimeoutRef = windowRef?.setTimeout?.bind(windowRef) ?? globalThis.setTimeout;
   const clearTimeoutRef = windowRef?.clearTimeout?.bind(windowRef) ?? globalThis.clearTimeout;
@@ -446,7 +447,7 @@ export function createWolfxEewClient({
   function setStatus(status, detail = "") {
     connectionStatus = status;
     connectionDetail = detail;
-    onStatus?.({ status, detail, lastConnectedAt, lastMessageAt });
+    onStatus?.({ status, detail, lastConnectedAt, lastMessageAt, lastHttpSuccessAt, httpFailed });
     emit();
   }
 
@@ -494,6 +495,7 @@ export function createWolfxEewClient({
     snapshotAbortController?.abort();
     const controller = new AbortController();
     snapshotAbortController = controller;
+    const timeout = setTimeoutRef(() => controller.abort(), 15000);
     try {
       const response = await fetchImpl(WOLFX_EEW_HTTP_URL, {
         cache: "no-store",
@@ -504,10 +506,17 @@ export function createWolfxEewClient({
       const payload = await response.json();
       if (stopped || controller.signal.aborted || snapshotAbortController !== controller) return;
       lastHttpSuccessAt = new Date(now()).toISOString();
+      httpFailed = false;
+      onStatus?.({ status: connectionStatus, detail: connectionDetail, lastConnectedAt, lastMessageAt, lastHttpSuccessAt, httpFailed });
       if (!acceptPayload(payload, "http").accepted) emit();
     } catch (error) {
+      if (!stopped && snapshotAbortController === controller) {
+        httpFailed = true;
+        onStatus?.({ status: connectionStatus, detail: connectionDetail, lastConnectedAt, lastMessageAt, lastHttpSuccessAt, httpFailed });
+      }
       if (error?.name !== "AbortError") onDiagnostic?.({ type: "snapshot-error", message: cleanText(error?.message, "取得失敗", 120) });
     } finally {
+      clearTimeoutRef(timeout);
       if (snapshotAbortController === controller) snapshotAbortController = null;
     }
   }
@@ -521,14 +530,18 @@ export function createWolfxEewClient({
     if (includeHttp) void fetchSnapshot();
   }
 
-  function scheduleReconnect() {
-    if (stopped || reconnectTimer) return;
-    setStatus("reconnecting");
+  function startHttpFallback() {
     if (!fallbackTimer && typeof fetchImpl === "function") {
       fallbackTimer = setIntervalRef(() => {
         if (!stopped && (!socket || socket.readyState !== WebSocketImpl?.OPEN)) void fetchSnapshot();
       }, HTTP_FALLBACK_INTERVAL_MS);
     }
+  }
+
+  function scheduleReconnect() {
+    if (stopped || reconnectTimer) return;
+    setStatus("reconnecting");
+    startHttpFallback();
     const delay = Math.round(reconnectDelay * (1 + Math.max(0, Math.min(1, random())) * 0.25));
     reconnectTimer = setTimeoutRef(() => {
       reconnectTimer = 0;
@@ -542,6 +555,7 @@ export function createWolfxEewClient({
     if (typeof WebSocketImpl !== "function") {
       setStatus("unsupported", "WebSocket unavailable");
       void fetchSnapshot();
+      startHttpFallback();
       return;
     }
     const generation = ++socketGeneration;

@@ -19,6 +19,62 @@ const LIVE_SEARCH_ENDPOINT = getEarthquakeHistoryApiUrl("earthquake-history");
 export const EARTHQUAKE_HISTORY_EARLIEST_DATE = "1919-01-01";
 export const EARTHQUAKE_HISTORY_RESULT_LIMIT = 1_000;
 export const EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT = 200;
+export const EARTHQUAKE_HISTORY_PAGE_LIMIT = 1_000;
+export const EARTHQUAKE_HISTORY_MAP_LIMIT = EARTHQUAKE_HISTORY_PAGE_LIMIT;
+const historyPageCache = new WeakMap();
+const normalizedHistoryYears = new WeakMap();
+// Static archive files are served by the site, independently of the JMA query limit.
+const ARCHIVE_FILE_CONCURRENCY = 6;
+const ARCHIVE_PROGRESS_INTERVAL_MS = 1000;
+
+// Keep seven-day windows together where possible, packing up to 1,000 events
+// per page. Only a week exceeding the limit needs to be split.
+export function getEarthquakeHistoryPage(items, requestedPage = 1, filters = {}) {
+  const anchor = isJmaHistoryDate(filters.endDate) ? filters.endDate : items[0]?.originTime?.slice(0, 10);
+  if (!isJmaHistoryDate(anchor)) return { items: [], index: 1, pageCount: 0, hasPrevious: false, hasNext: false };
+  const cacheKey = `${anchor}|${filters.startDate ?? ""}|${filters.sort ?? "newest"}`;
+  let cache = historyPageCache.get(items);
+  if (!cache) { cache = new Map(); historyPageCache.set(items, cache); }
+  let weeks = cache.get(cacheKey);
+  if (!weeks) {
+    const groups = new Map();
+    const anchorMs = Date.parse(`${anchor}T00:00:00Z`);
+    for (const item of items) {
+      const date = String(item.originTime ?? "").slice(0, 10);
+      if (!isJmaHistoryDate(date)) continue;
+      const offset = Math.max(0, Math.floor((anchorMs - Date.parse(`${date}T00:00:00Z`)) / (7 * 86_400_000)));
+      if (!groups.has(offset)) groups.set(offset, []);
+      groups.get(offset).push(item);
+    }
+    const windows = [...groups.entries()].sort(([a], [b]) => filters.sort === "oldest" ? b - a : a - b)
+      .flatMap(([offset, records]) => {
+        const endDate = shiftDate(anchor, -offset * 7);
+        const startDate = shiftDate(endDate, -6);
+        const pages = [];
+        for (let i = 0; i < records.length; i += EARTHQUAKE_HISTORY_PAGE_LIMIT) {
+          pages.push({ items: records.slice(i, i + EARTHQUAKE_HISTORY_PAGE_LIMIT),
+            startDate: filters.startDate ? maxDate(startDate, filters.startDate) : startDate, endDate });
+        }
+        return pages;
+      });
+    weeks = [];
+    let page = null;
+    for (const window of windows) {
+      if (!page || page.items.length + window.items.length > EARTHQUAKE_HISTORY_PAGE_LIMIT) {
+        page = { ...window, items: [...window.items] };
+        weeks.push(page);
+      } else {
+        page.items.push(...window.items);
+        page.startDate = minDate(page.startDate, window.startDate);
+        page.endDate = maxDate(page.endDate, window.endDate);
+      }
+    }
+    cache.set(cacheKey, weeks);
+  }
+  const index = Math.min(Math.max(1, Math.floor(Number(requestedPage) || 1)), Math.max(1, weeks.length));
+  return { ...(weeks[index - 1] ?? { items: [] }), index, pageCount: weeks.length,
+    hasPrevious: index > 1, hasNext: index < weeks.length };
+}
 export const EARTHQUAKE_HISTORY_DEFAULT_RANGE_DAYS = 7;
 export const EARTHQUAKE_HISTORY_QUERY_CONCURRENCY = 3;
 export const EARTHQUAKE_HISTORY_INTENSITY_OPTIONS = Object.freeze([
@@ -39,16 +95,17 @@ export const EARTHQUAKE_HISTORY_PERIOD_PRESETS = Object.freeze([
 export const EARTHQUAKE_HISTORY_SORT_OPTIONS = Object.freeze([
   Object.freeze(["newest", "新しい順"]),
   Object.freeze(["oldest", "古い順"]),
-  Object.freeze(["intensity", "震度順"]),
-  Object.freeze(["magnitude", "規模順"])
+  Object.freeze(["intensity", "震度順（週内）"]),
+  Object.freeze(["magnitude", "規模順（週内）"])
 ]);
 
 const HISTORY_ACQUISITION_LIMIT = 10_000;
 const HISTORY_QUERY_LIMIT = 64;
+const ARCHIVE_SEARCH_QUERY_BUDGET = 12;
 
 export async function fetchEarthquakeHistoryManifest({ signal } = {}) {
   const manifest = await fetchJson(`${DATA_BASE}/manifest.json`, {
-    ttlMs: 6 * 60 * 60 * 1000, signal, cancelUnderlying: true, staleIfError: false
+    ttlMs: 6 * 60 * 60 * 1000, signal, staleIfError: false
   });
   if (!manifest || !Array.isArray(manifest.years) || !manifest.startDate || !manifest.endDate) {
     throw new Error("過去地震データの目録を取得できませんでした");
@@ -57,6 +114,9 @@ export async function fetchEarthquakeHistoryManifest({ signal } = {}) {
 }
 
 export async function searchEarthquakeHistory(filters = {}, options = {}) {
+  if (options.preferArchive) {
+    return searchWithLocalArchive(filters, options);
+  }
   if (!options.includeRecent) return searchJmaEarthquakeHistory(filters, options);
   const { signal, onProgress } = options;
   signal?.throwIfAborted();
@@ -86,17 +146,19 @@ export async function searchEarthquakeHistory(filters = {}, options = {}) {
     }
     const invalidRecordCount = jma.invalidRecordCount ?? 0;
     const complete = finished && !missing.length && !unsearched.length && !invalidRecordCount;
+    const resultLimit = options.collectAll ? HISTORY_ACQUISITION_LIMIT : EARTHQUAKE_HISTORY_RESULT_LIMIT;
     return { ...jma, filters: normalized, rangeAdjusted: false, complete, searchFinished: finished,
       totalMatched: complete ? items.length : null, matchedCount: items.length,
-      truncated: jma.truncated || items.length > EARTHQUAKE_HISTORY_RESULT_LIMIT || Boolean(supplement?.limited),
+      truncated: jma.truncated || items.length > resultLimit || Boolean(supplement?.limited),
       unavailableRanges: missing, unsearchedRanges: unsearched,
-      items: items.slice(0, EARTHQUAKE_HISTORY_RESULT_LIMIT),
+      items: items.slice(0, resultLimit),
       supplementation: supplementRange ? { ...supplementRange,
         status: !finished ? "loading" : supplementError ? "error" : supplement?.complete ? "ok" : "partial",
         matchedCount: items.filter(item => item.dataSource === "p2p").length,
         fetchedAt: supplement?.fetchedAt ?? null, limited: Boolean(supplement?.limited) } : null };
   }
-  const jma = await searchJmaEarthquakeHistory(jmaFilters, { signal,
+  const jma = await searchJmaEarthquakeHistory(jmaFilters, { signal, collectAll: options.collectAll,
+    queryBudget: options.queryBudget,
     onProgress: onProgress ? partial => onProgress(combine(partial, false)) : undefined });
   const boundary = jma.availableThrough ?? upperJmaDate;
   if (normalized.endDate > boundary) {
@@ -119,11 +181,160 @@ export async function searchEarthquakeHistory(filters = {}, options = {}) {
   return result;
 }
 
-async function searchJmaEarthquakeHistory(filters = {}, { onProgress, signal } = {}) {
+// Search the published yearly files first. Only dates outside their coverage
+// go to the JMA proxy. Failed files stay visible as gaps in the result.
+async function searchWithLocalArchive(filters, { signal, onProgress, includeRecent = false } = {}) {
+  signal?.throwIfAborted();
+  const normalized = normalizeEarthquakeHistoryFilters(filters, { includeRecent });
+  const publishPaged = onProgress ? partial => onProgress({ ...partial, archivePaged: true }) : undefined;
+  let manifest;
+  try {
+    manifest = await fetchEarthquakeHistoryManifest({ signal });
+  } catch (error) {
+    signal?.throwIfAborted();
+    const result = await searchEarthquakeHistory(filters, { signal, includeRecent, collectAll: true,
+      queryBudget: ARCHIVE_SEARCH_QUERY_BUDGET, onProgress: publishPaged });
+    return { ...result, archivePaged: true };
+  }
+  if (!filters.startDate && !filters.endDate && normalized.endDate > manifest.endDate) {
+    const result = await searchEarthquakeHistory(filters, { signal, includeRecent, collectAll: true,
+      queryBudget: ARCHIVE_SEARCH_QUERY_BUDGET, onProgress: publishPaged });
+    return { ...result, archivePaged: true };
+  }
+  const start = maxDate(normalized.startDate, manifest.startDate);
+  const end = minDate(normalized.endDate, manifest.endDate);
+  const records = new Map();
+  const unavailableRanges = [];
+  const unsearchedRanges = [];
+  const fallbackRanges = [];
+  let supplementation = null;
+  let invalidRecordCount = 0;
+  let queryCount = 0;
+  let scannedRecordCount = 0;
+  let remoteTruncated = false;
+  const add = record => {
+    if (!recordMatchesHistorySearch(record, normalized, normalized)) return;
+    // Archive IDs include milliseconds. Distinct events can share a second.
+    const key = String(record.id);
+    if (!records.has(key) || record.dataSource !== "archive") records.set(key, record);
+  };
+  const compare = getHistoryComparator(normalized.sort);
+  const snapshot = finished => {
+    const items = [...records.values()].sort((a, b) => compare(a, b) || a.id.localeCompare(b.id));
+    const complete = finished && !unavailableRanges.length && !unsearchedRanges.length && !invalidRecordCount && !remoteTruncated;
+    return { filters: normalized, manifest, archivePaged: true, archiveCoverage: start <= end
+      ? { startDate: start, endDate: end, generatedAt: manifest.generatedAt } : null, searchFinished: finished, complete,
+      totalMatched: complete ? items.length : null, matchedCount: items.length, items,
+      truncated: remoteTruncated, limitExceeded: unsearchedRanges.length > 0,
+      invalidRecordCount, queryCount, scannedRecordCount, unavailableRanges: [...unavailableRanges],
+      unsearchedRanges: [...unsearchedRanges], fallbackRanges: [...fallbackRanges], supplementation };
+  };
+  if (start <= end) {
+    const years = new Map(manifest.years.map(entry => [Number(entry.year), entry]));
+    const firstYear = Number(start.slice(0, 4));
+    const lastYear = Number(end.slice(0, 4));
+    const jobs = [];
+    for (let year = firstYear; year <= lastYear; year += 1) jobs.push(year);
+    if (normalized.sort !== "oldest") jobs.reverse();
+    let nextJob = 0, completedJobs = 0, lastProgressAt = 0;
+    await Promise.all(Array.from({ length: Math.min(ARCHIVE_FILE_CONCURRENCY, jobs.length) }, async () => {
+      while (nextJob < jobs.length) {
+        signal?.throwIfAborted();
+        const year = jobs[nextJob++];
+        const entry = years.get(year);
+        const range = { startDate: maxDate(start, `${year}-01-01`), endDate: minDate(end, `${year}-12-31`) };
+        try {
+          if (!entry) { unavailableRanges.push(range); continue; }
+          const rows = await loadHistoryYear(year, entry.file, signal);
+          for (const row of rows) add(row);
+          scannedRecordCount += rows.length;
+          if (rows.length !== entry.count) invalidRecordCount += Math.max(1, Math.abs(rows.length - entry.count));
+        } catch (error) {
+          signal?.throwIfAborted();
+          unavailableRanges.push(range);
+        } finally {
+          completedJobs += 1;
+          const now = performance.now();
+          if (!signal?.aborted && onProgress && records.size && completedJobs < jobs.length
+            && (!lastProgressAt || now - lastProgressAt >= ARCHIVE_PROGRESS_INTERVAL_MS)) {
+            lastProgressAt = now;
+            onProgress(snapshot(false));
+          }
+        }
+      }
+    }));
+    onProgress?.(snapshot(false));
+  }
+  const outside = start <= end
+    ? [{ startDate: normalized.startDate, endDate: shiftDate(start, -1) },
+      { startDate: shiftDate(end, 1), endDate: normalized.endDate }]
+    : [{ startDate: normalized.startDate, endDate: normalized.endDate }];
+  for (const range of outside.filter(range => range.startDate <= range.endDate)) {
+    signal?.throwIfAborted();
+    try {
+      const result = await searchEarthquakeHistory({ ...normalized, ...range }, {
+        signal, includeRecent, collectAll: true, queryBudget: ARCHIVE_SEARCH_QUERY_BUDGET
+      });
+      for (const row of result.items ?? []) add(row);
+      queryCount += result.queryCount ?? 0;
+      scannedRecordCount += result.scannedRecordCount ?? 0;
+      invalidRecordCount += result.invalidRecordCount ?? 0;
+      unavailableRanges.push(...(result.unavailableRanges ?? []));
+      unsearchedRanges.push(...(result.unsearchedRanges ?? []));
+      fallbackRanges.push(...(result.fallbackRanges ?? []));
+      supplementation = result.supplementation ?? supplementation;
+      remoteTruncated ||= Boolean(result.truncated);
+    } catch (error) {
+      signal?.throwIfAborted();
+      unavailableRanges.push(range);
+    }
+    onProgress?.(snapshot(false));
+  }
+  const result = snapshot(true);
+  onProgress?.(result);
+  return result;
+}
+
+export function canContinueEarthquakeHistory(snapshot) {
+  return Boolean(snapshot?.archivePaged && snapshot.unsearchedRanges?.some(range =>
+    splitHistoryRange({ startTime: "00:00", endTime: "23:59", ...range }).length));
+}
+
+export async function continueEarthquakeHistorySearch(snapshot, { signal } = {}) {
+  if (!canContinueEarthquakeHistory(snapshot)) return snapshot;
+  const ranges = snapshot.unsearchedRanges.map(range => ({ startTime: "00:00", endTime: "23:59", ...range }));
+  const resumable = ranges.filter(range => splitHistoryRange(range).length);
+  const fixed = ranges.filter(range => !splitHistoryRange(range).length);
+  const next = await searchJmaEarthquakeHistory(snapshot.filters, {
+    signal, collectAll: true, queryBudget: ARCHIVE_SEARCH_QUERY_BUDGET, initialRanges: resumable
+  });
+  signal?.throwIfAborted();
+  const records = new Map();
+  for (const record of [...snapshot.items, ...next.items]) {
+    const key = String(record.id);
+    if (!records.has(key) || record.dataSource !== "archive") records.set(key, record);
+  }
+  const items = [...records.values()];
+  const compare = getHistoryComparator(snapshot.filters.sort);
+  items.sort((a, b) => compare(a, b) || a.id.localeCompare(b.id));
+  const unsearchedRanges = [...fixed, ...next.unsearchedRanges];
+  const unavailableRanges = [...snapshot.unavailableRanges, ...next.unavailableRanges];
+  const invalidRecordCount = snapshot.invalidRecordCount + next.invalidRecordCount;
+  const complete = !unsearchedRanges.length && !unavailableRanges.length && !invalidRecordCount;
+  return { ...snapshot, items, complete, searchFinished: true, totalMatched: complete ? items.length : null,
+    matchedCount: items.length, truncated: !complete, limitExceeded: unsearchedRanges.length > 0,
+    unsearchedRanges, unavailableRanges, invalidRecordCount, queryCount: snapshot.queryCount + next.queryCount,
+    scannedRecordCount: snapshot.scannedRecordCount + next.scannedRecordCount };
+}
+
+async function searchJmaEarthquakeHistory(filters = {}, {
+  onProgress, signal, collectAll = false, queryBudget = HISTORY_QUERY_LIMIT, initialRanges
+} = {}) {
   signal?.throwIfAborted();
   const normalized = normalizeEarthquakeHistoryFilters(filters);
   const latestWeek = !filters.startDate && !filters.endDate;
-  const pending = [{ startDate: normalized.startDate, endDate: normalized.endDate, startTime: "00:00", endTime: "23:59" }];
+  const pending = initialRanges ? [...initialRanges]
+    : [{ startDate: normalized.startDate, endDate: normalized.endDate, startTime: "00:00", endTime: "23:59" }];
   const matches = new Map();
   const fallbackRanges = [];
   const unavailableRanges = [];
@@ -145,9 +356,9 @@ async function searchJmaEarthquakeHistory(filters = {}, { onProgress, signal } =
     return {
       ok: true, filters: normalized, manifest, complete, searchFinished,
       totalMatched: complete ? matches.size : null, matchedCount: matches.size,
-      truncated: sorted.length > EARTHQUAKE_HISTORY_RESULT_LIMIT || unresolvedRanges.length > 0 || pending.length > 0 && searchFinished,
+      truncated: sorted.length > (collectAll ? HISTORY_ACQUISITION_LIMIT : EARTHQUAKE_HISTORY_RESULT_LIMIT) || unresolvedRanges.length > 0 || pending.length > 0 && searchFinished,
       limitExceeded, queryCount, scannedRecordCount, availableThrough, rangeAdjusted, invalidRecordCount,
-      displayLimit: EARTHQUAKE_HISTORY_RESULT_LIMIT, acquisitionLimit: HISTORY_ACQUISITION_LIMIT, queryLimit: HISTORY_QUERY_LIMIT,
+      displayLimit: EARTHQUAKE_HISTORY_RESULT_LIMIT, acquisitionLimit: HISTORY_ACQUISITION_LIMIT, queryLimit: queryBudget,
       completedRangeCount,
       fallbackYears: [...new Set(fallbackRanges.flatMap((range) => {
         const first = Number(range.startDate.slice(0, 4));
@@ -156,7 +367,7 @@ async function searchJmaEarthquakeHistory(filters = {}, { onProgress, signal } =
       }))].sort((a, b) => b - a),
       fallbackRanges: [...fallbackRanges], unavailableRanges: [...unavailableRanges],
       unsearchedRanges: [...pending, ...unresolvedRanges],
-      items: sorted.slice(0, EARTHQUAKE_HISTORY_RESULT_LIMIT)
+      items: sorted.slice(0, collectAll ? HISTORY_ACQUISITION_LIMIT : EARTHQUAKE_HISTORY_RESULT_LIMIT)
     };
   }
 
@@ -250,7 +461,7 @@ async function searchJmaEarthquakeHistory(filters = {}, { onProgress, signal } =
         limitExceeded ||= payload.limitExceeded === true;
         // Without a substring filter, the sorted upstream response already holds
         // the globally selected first 1000. More date queries cannot improve it.
-        const children = normalized.keyword || normalized.nearby || normalized.areaPolygon.length ? splitHistoryRange(range) : [];
+        const children = collectAll || normalized.keyword || normalized.nearby || normalized.areaPolygon.length ? splitHistoryRange(range) : [];
         if (children.length && normalized.nearby && normalized.sort === "newest") pending.unshift(...children.reverse());
         else if (children.length) pending.push(...children);
         else unresolvedRanges.push(range);
@@ -261,7 +472,7 @@ async function searchJmaEarthquakeHistory(filters = {}, { onProgress, signal } =
     }
     signal?.throwIfAborted();
     for (const record of records) {
-      const key = canonicalHistoryEventId(record.id);
+      const key = collectAll ? String(record.id) : canonicalHistoryEventId(record.id);
       if (recordMatchesHistorySearch(record, normalized, range)
         && !(record.dataSource === "archive" && matches.get(key)?.dataSource === "live")) matches.set(key, record);
     }
@@ -274,13 +485,13 @@ async function searchJmaEarthquakeHistory(filters = {}, { onProgress, signal } =
       signal?.throwIfAborted();
       const maxConcurrency = normalized.nearby && normalized.sort === "newest" ? 1 : EARTHQUAKE_HISTORY_QUERY_CONCURRENCY;
       const slots = Math.min(maxConcurrency, pending.length,
-        HISTORY_QUERY_LIMIT - queryCount, Math.floor((HISTORY_ACQUISITION_LIMIT - scannedRecordCount) / 1_000));
+        queryBudget - queryCount, Math.floor((HISTORY_ACQUISITION_LIMIT - scannedRecordCount) / 1_000));
       if (slots <= 0) break;
       const batch = pending.splice(0, slots);
       const outcomes = await Promise.allSettled(batch.map(loadRange));
       const rejected = outcomes.find((outcome) => outcome.status === "rejected");
       if (rejected) throw rejected.reason;
-      if (normalized.nearby && normalized.sort === "newest" && matches.size >= EARTHQUAKE_HISTORY_RESULT_LIMIT && pending.length) {
+      if (!collectAll && normalized.nearby && normalized.sort === "newest" && matches.size >= EARTHQUAKE_HISTORY_RESULT_LIMIT && pending.length) {
         limitExceeded = true;
         unresolvedRanges.push(...pending.splice(0));
         break;
@@ -382,10 +593,15 @@ export function formatHistoricalIntensity(value) {
 async function loadHistoryYear(year, file, signal) {
   if (!/^\d{4}\.json$/u.test(file)) throw new Error("保存データのファイル名が不正です");
   const payload = await fetchJson(`${DATA_BASE}/${file}`, {
-    ttlMs: 24 * 60 * 60 * 1000, signal, cancelUnderlying: true, staleIfError: false
+    ttlMs: 24 * 60 * 60 * 1000, signal, staleIfError: false
   });
   if (!Array.isArray(payload)) throw new Error(`${year}年の過去地震データを取得できませんでした`);
-  return payload.flatMap(normalizeHistoryRecord);
+  let rows = normalizedHistoryYears.get(payload);
+  if (!rows) {
+    rows = payload.flatMap(normalizeHistoryRecord);
+    normalizedHistoryYears.set(payload, rows);
+  }
+  return rows;
 }
 
 async function loadLiveHistoryRange(range, conditions, signal, latestWeek = false) {

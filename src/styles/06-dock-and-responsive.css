@@ -919,16 +919,32 @@
   }
 
   .mobile-dock-earthquake-distribution-summary.is-archive-summary {
-    grid-template-columns: max-content minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: minmax(0, 1fr) 13px;
-    column-gap: 12px;
-    row-gap: 3px;
+    column-gap: 10px;
+    row-gap: 2px;
   }
+  .mobile-dock-earthquake-distribution-summary.is-archive-summary:has(> .earthquake-archive-pager) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 6px;
+  }
+  .is-archive-summary > .earthquake-archive-pager {
+    grid-column: 3;
+    grid-row: 1;
+    gap: 3px;
+  }
+  .is-archive-summary > .earthquake-archive-pager button {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    font-size: 19px;
+  }
+  .is-archive-summary > .earthquake-archive-pager span { min-width: 32px; font-size: 10px; }
 
   .mobile-dock-archive-period {
     display: grid;
     align-content: center;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
   }
 
@@ -938,7 +954,7 @@
   }
 
   .mobile-dock-archive-period > strong {
-    font-size: clamp(10px, 2.8vw, 12px);
+    font-size: clamp(11px, 3.2vw, 14px);
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
     white-space: nowrap;
@@ -946,7 +962,7 @@
 
   .mobile-dock-archive-count {
     display: grid;
-    grid-template-rows: 23px 18px;
+    grid-template-rows: 12px 22px;
     align-content: center;
     align-items: center;
     justify-items: end;
@@ -956,8 +972,8 @@
   }
 
   .mobile-dock-archive-count > strong {
-    grid-row: 1;
-    font-size: 23px;
+    grid-row: 2;
+    font-size: 21px;
     font-variant-numeric: tabular-nums;
     line-height: 1;
   }
@@ -968,20 +984,24 @@
   }
 
   .mobile-dock-archive-count > span {
-    font-size: 9px;
+    font-size: 10px;
     line-height: 1;
     opacity: 0.7;
   }
 
   .mobile-dock-archive-count > :not(strong) {
-    grid-row: 2;
+    grid-row: 1;
   }
 
   .is-archive-summary .mobile-dock-earthquake-distribution-range-hint {
     grid-column: 1 / -1;
+    box-sizing: border-box;
     overflow: hidden;
+    border-top: 1px solid currentColor;
+    color: inherit;
+    opacity: .72;
     font-size: 10px;
-    line-height: 13px;
+    line-height: 11px;
     text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;

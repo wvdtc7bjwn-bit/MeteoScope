@@ -264,7 +264,8 @@ const renderCtx = vm.createContext({
   EMPTY_GEOJSON: { type: 'FeatureCollection', features: [] },
   hypocenterAreaPolygon: [],
   setHypocenterAreaSelection: polygon => { renderCtx.hypocenterAreaPolygon = polygon; },
-  activeEews: [], activeMode: 'earthquake', sampleDataMode: null, recentEarthquakeCollectionCache: null, tsunamiCoastAvailable: false,
+  activeEews: [], eewWavesVisible: false, activeMode: 'earthquake', sampleDataMode: null, recentEarthquakeCollectionCache: null, tsunamiCoastAvailable: false,
+  observedBulletinFeatures: { features: [] },
   hypocenter3DEnabled: false,
   skiResortsVisible: false,
   lastRenderedMode: null, lastRenderedData: null, buildEarthquakePopup: event => event.id,
@@ -299,6 +300,12 @@ assert.equal(transferred, 2, 'new event must update source');
 renderCtx.activeEews = [{}]; renderCtx.syncSampleVisibility();
 assert.equal(visibility.at(-1)[2], 'none', 'EEW must still suppress observed intensity');
 renderCtx.activeEews = [];
+renderCtx.eewWavesVisible = true;
+renderCtx.syncSampleVisibility();
+assert.equal(visibility.at(-1)[2], 'none', 'Continuing waves must suppress the previous earthquake');
+renderCtx.eewWavesVisible = false;
+renderCtx.syncSampleVisibility();
+assert.equal(visibility.at(-1)[2], 'visible', 'Restore observations after waves leave range');
 renderCtx.activeMode = 'amedas'; renderCtx.renderData('amedas', {});
 renderCtx.activeMode = 'earthquake'; renderCtx.renderData('earthquake', recent);
 assert.equal(transferred, 4, 'AMeDAS source must be replaced when returning');

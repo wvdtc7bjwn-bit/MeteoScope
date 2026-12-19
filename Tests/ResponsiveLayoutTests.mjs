@@ -615,7 +615,7 @@ assert.match(app, /activeTab !== "earthquake"[\s\S]*?document\.visibilityState =
 assert.doesNotMatch(app, /scheduleEarthquakeInfoOverride|earthquakeInfoOverrideUntil/);
 assert.match(app, /\.tab-button\[data-tab="earthquake"\]/);
 assert.match(app, /has-eew-alert/);
-assert.match(panel, /state\.data\?\.eewSummaryOverride \? null : state\.data\?\.eew/, "10秒切替は要約だけに適用する");
+assert.doesNotMatch(panel, /eewSummaryOverride/, "EEW要約は受信情報で置き換えない");
 assert.doesNotMatch(
   app,
   /eewWaveTimer\s*=\s*window\.setInterval\([\s\S]{0,180}?1_000/

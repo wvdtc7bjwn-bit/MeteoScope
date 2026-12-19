@@ -4,7 +4,7 @@ import {
   mergeRealtimeEarthquakes,
   normalizeP2pEarthquake,
   normalizeRealtimeIntensity,
-  shouldTemporarilyShowEarthquakeInfo
+  shouldShowEarthquakeBulletinOnMap
 } from "../src/earthquake/realtimeEarthquake.js";
 import {
   attachEarthquakeMapData,
@@ -65,7 +65,7 @@ assert.equal(scalePrompt.coordinates, null);
 assert.equal(scalePrompt.depth, null);
 assert.equal(scalePrompt.magnitude, "--");
 assert.equal(scalePrompt.intensityAreas[0].areaName, "茨城県北部");
-assert.equal(shouldTemporarilyShowEarthquakeInfo(scalePrompt), true);
+assert.equal(shouldShowEarthquakeBulletinOnMap(scalePrompt), true);
 
 {
   const geometry = { type: "Polygon", coordinates: [[[140, 36], [141, 36], [141, 37], [140, 36]]] };

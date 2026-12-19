@@ -868,7 +868,7 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
 
 @media (max-width: 800px) {
   #map-area {
-    --map-control-lower-bottom: max(calc(var(--mobile-sidebar-visible-height, 48dvh) + 70px), calc(max(0px, env(safe-area-inset-bottom)) + 220px));
+    --map-control-lower-bottom: calc(max(calc(var(--mobile-sidebar-visible-height, 48dvh) + 70px), calc(max(0px, env(safe-area-inset-bottom)) + 220px)) - 14px);
     --map-control-step: 52px;
   }
   .map-weather-distribution-toggle {
@@ -879,7 +879,7 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
 
 @media (orientation: landscape), (min-width: 801px) {
   #map-area {
-    --map-control-lower-bottom: var(--shared-map-controls-bottom);
+    --map-control-lower-bottom: calc(var(--shared-map-controls-bottom) - 14px);
     --map-control-step: 54px;
   }
   .map-weather-distribution-toggle,
@@ -926,10 +926,10 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
 @media (min-width: 768px) and (max-width: 800px) and (orientation: portrait) {
   #map-area {
     --map-control-step: 54px;
-    --map-control-lower-bottom: max(
+    --map-control-lower-bottom: calc(max(
       calc(var(--mobile-sidebar-visible-height, 48dvh) + 16px),
       calc(max(0px, env(safe-area-inset-bottom)) + 166px)
-    );
+    ) - 14px);
   }
 }
 

@@ -19,12 +19,32 @@ export function setupSeismicAdvisories() {
   labels.className = "seismic-advisory-labels";
   labels.hidden = true;
   clock.append(labels);
-  // Reserve space for the bulletin labels above the mobile notice ticker.
+  // Anchor notices below the clock and any advisory labels.
   const syncLabelSpace = () => {
     const height = labels.hidden ? 0 : Math.ceil(labels.getBoundingClientRect().height) + 12;
-    document.documentElement.style.setProperty("--seismic-label-space", `${height}px`);
+    const root = document.documentElement.style;
+    root.setProperty("--seismic-label-space", `${height}px`);
+    const clockRect = clock.getBoundingClientRect();
+    const bottom = Math.max(clockRect.bottom, labels.hidden ? 0 : labels.getBoundingClientRect().bottom);
+    root.setProperty("--notice-anchor-top", `${Math.ceil(bottom + 8)}px`);
+    root.setProperty("--notice-anchor-right", `${Math.max(12, Math.ceil(window.innerWidth - clockRect.right))}px`);
+    const menu = document.getElementById("map-utility-menu-toggle");
+    if (menu) {
+      const rect = menu.getBoundingClientRect();
+      root.setProperty("--notice-menu-right", `${Math.ceil(rect.right + 8)}px`);
+      root.setProperty("--notice-menu-top", `${Math.max(8, Math.floor(rect.top + rect.height / 2 - 28))}px`);
+      root.setProperty("--notice-clock-left", `${Math.floor(clockRect.left)}px`);
+    }
   };
-  if (typeof ResizeObserver !== "undefined") new ResizeObserver(syncLabelSpace).observe(labels);
+  if (typeof ResizeObserver !== "undefined") {
+    const observer = new ResizeObserver(syncLabelSpace);
+    observer.observe(labels);
+    observer.observe(clock);
+    const menu = document.getElementById("map-utility-menu-toggle");
+    if (menu) observer.observe(menu);
+  }
+  window.addEventListener("resize", syncLabelSpace);
+  syncLabelSpace();
 
   const modal = document.createElement("div");
   modal.className = "warning-modal seismic-advisory-modal";

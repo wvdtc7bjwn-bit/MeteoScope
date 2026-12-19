@@ -1741,6 +1741,20 @@ html[data-theme="light"] .settings-filter-empty {
   background: var(--settings-surface);
   color: var(--settings-ink);
 }
+#settings-modal .settings-early-access-active {
+  border-color: var(--settings-divider);
+  background: var(--settings-surface);
+  color: var(--settings-ink);
+}
+#settings-modal [data-settings-early-access-refresh] {
+  border-color: var(--settings-divider);
+  background: var(--settings-surface);
+  color: var(--settings-ink);
+}
+#settings-modal [data-settings-early-access-refresh]:is(:hover, :focus-visible) {
+  border-color: var(--settings-ink);
+}
+#settings-modal .settings-early-access-status[data-state="active"] { color: var(--settings-ink); }
 #settings-modal #settings-account-profile .settings-account-submit {
   border-color: var(--settings-ink);
   background: var(--settings-ink);

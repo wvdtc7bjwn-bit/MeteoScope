@@ -35,7 +35,7 @@ assert.equal(navigation.current().query, "");
 
 const page = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const groups = [...page.matchAll(/<section\s+class="(settings-group(?: [^"]+)?)"([^>]*)>/g)];
-assert.equal(groups.length, 21, "existing settings and the new licenses page remain available");
+assert.equal(groups.length, 22, "existing settings and the connection status page remain available");
 assert.match(page, /data-settings-section="support">\s*<button[^>]*><span[^>]*><strong>ライセンス<\/strong>[\s\S]*?data-settings-legal-document="licenses"/);
 for (const [, classes, attributes] of groups) {
   const matches = SETTINGS_CATEGORIES.filter(category => category.selector.split(", ").some(selector =>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { createEarthquakeSummaryOverride } from "../src/earthquake/summaryOverride.js";
+import { createEarthquakeBulletinDisplay, formatEarthquakeBulletin } from "../src/earthquake/bulletinDisplay.js";
 import { applyHypocenterUpdates, createRealtimeEarthquakeClient, normalizeP2pEarthquake, mergeRealtimeEarthquakes, reconcileEarthquakeSources, isConfirmedEarthquakeReport, isNewEarthquakeReport } from "../src/earthquake/realtimeEarthquake.js";
 import * as format from "../src/earthquakeFormat.js";
 import { escapeHtml } from "../src/utils/html.js";
@@ -99,41 +99,49 @@ assert.equal(reconcileEarthquakeSources([previousEvent, xmlPrompt], [destination
 
 let now = issued;
 let nextTimer = 0;
-let expired = 0;
+const changes = [];
 const timers = new Map();
-const controller = createEarthquakeSummaryOverride({ now: () => now,
+const controller = createEarthquakeBulletinDisplay({ now: () => now,
   setTimer: (callback, delay) => { const id = ++nextTimer; timers.set(id, { callback, at: now + delay }); return id; },
-  clearTimer: (id) => timers.delete(id), onExpire: () => expired++ });
+  clearTimer: id => timers.delete(id), onChange: (report, visible) => changes.push({ report, visible }) });
 function advance(ms) { now += ms; for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.callback(); } }
-assert.equal(controller.accept(prompt), true);
+assert.equal(controller.accept(prompt), false, "No active EEW");
+assert.equal(controller.accept(prompt, [], { activeEew: true }), true);
+const first = controller.get();
+assert.equal(controller.isMapVisible(first), true);
 advance(9999);
-assert.equal(controller.get().issueType, "ScalePrompt");
-assert.equal(controller.accept(prompt, [prompt]), false, "重複で10秒を延長しない");
+assert.equal(controller.accept(prompt, [prompt], { activeEew: true }), false);
 advance(1);
-assert.equal(controller.get(), null);
-assert.equal(expired, 1);
+assert.equal(controller.isMapVisible(first), false);
+assert.equal(controller.get(), first, "Ticker remains after map expiry");
+assert.equal(changes.at(-1).visible, false);
 now = issued + 60_000;
-assert.equal(controller.accept(destination, [prompt]), true);
-assert.equal(controller.get().maxIntensity, "3", "震源情報要約も既知の最大震度を保持");
-advance(5000);
-assert.equal(controller.accept(updated, [destination]), true);
-advance(5000);
-assert.equal(controller.get().hypocenterName, updated.hypocenterName);
-assert.equal(timers.size, 1, "旧タイマーを解放");
-advance(5000);
-assert.equal(controller.get(), null);
-assert.equal(controller.accept(detail, [destination]), false, "確定震度は一時割込対象外");
-assert.equal(controller.accept(prompt, [detail]), false, "古い速報では割り込まない");
-now = issued + 180_000;
-assert.equal(controller.accept(prompt), false, "起動時の古い速報では割り込まない");
-now = issued - 31_000;
-assert.equal(controller.accept(prompt), false, "未来時刻を排除");
+assert.equal(controller.accept(destination, [prompt]), true, "Same event updates after EEW ends");
+assert.equal(controller.get().maxIntensity, "3");
+now = issued + 120000;
+assert.equal(controller.accept(detail, [destination], { activeEew: true }), true);
+const second = controller.get();
+assert.equal(controller.isMapVisible(second), true);
+advance(10000);
+assert.equal(controller.isMapVisible(second), false);
+assert.equal(controller.get(), second);
+assert.equal(controller.accept(prompt, [detail], { activeEew: true }), false);
+now = issued + 300000;
+assert.equal(controller.accept(prompt, [], { activeEew: true }), false);
+now = issued - 31000;
+assert.equal(controller.accept(prompt, [], { activeEew: true }), false);
 now = issued;
-assert.equal(controller.accept({ ...prompt, reportTimeRaw: "invalid" }), false);
-controller.accept(prompt);
+assert.equal(controller.accept({ ...prompt, reportTimeRaw: "invalid" }, [], { activeEew: true }), false);
 controller.clear();
-assert.equal(timers.size, 0);
 assert.equal(controller.get(), null);
+assert.equal(timers.size, 0);
+const bulletinText = formatEarthquakeBulletin({ ...detail, intensityAreas: [
+  { areaName: "Area A", intensity: "5-" }, { areaName: "Area B", intensity: "4" },
+  { areaName: "Area C", intensity: "4" }, { areaName: "Area B", intensity: "4" }
+] });
+assert.match(bulletinText.message, /Area A/);
+assert.match(bulletinText.message, /Area B、Area C/);
+assert.match(bulletinText.message, /M4.0/);
 
 assert.equal(format.getEarthquakeUnknownText(prompt), "調査中");
 assert.equal(format.getEarthquakeUnknownText(detail), "調査中");
@@ -158,8 +166,8 @@ assert.doesNotMatch(renderEmptyRecent("loading"), /直近の地震情報はあ�
 assert.match(renderEmptyRecent("ok"), /role="status">直近の地震情報はありません。/);
 assert.match(renderEmptyRecent("error"), /role="alert">地震情報を取得できませんでした。/);
 assert.doesNotMatch(renderEmptyRecent("loading"), /EEW受信を再接続中/);
-const markup = ctx.buildEarthquakeMobileContextMarkup(prompt, null, "none", null, "ok", null, [], true);
-assert.match(markup, /震度速報/);
+const markup = ctx.buildEarthquakeMobileContextMarkup(prompt, null, "none", null, "ok", null, []);
+assert.equal(formatEarthquakeBulletin(prompt).title, "震度速報");
 assert.match(markup, /調査中/);
 assert.doesNotMatch(markup, /不明|M0\.0/);
 const incomplete = {
@@ -298,7 +306,7 @@ let waveInRange = true;
 let pendingWaveFrame;
 let wavePanelUpdates = 0;
 const waveCtx = vm.createContext({
-  eewWaveAnimationGeneration: 0, eewWaveTimer: 0, eewWavesInRange: false, continuedEewWaves: [],
+  eewWaveAnimationGeneration: 0, eewWaveTimer: 0, eewWavesInRange: false, eewWaveEventIds: new Set(), selectedEewEventId: "previous", continuedEewWaves: [],
   stopEewWaveAnimation() {}, requestEewWaveFrame(frame) { pendingWaveFrame = frame; return 1; },
   getDisplayedEewEvents: () => [], weatherMap: { setEmergencyEarthquakeWarnings(events, onWaveInRange) {
     if (waveInRange) events.forEach(onWaveInRange);
@@ -315,6 +323,7 @@ const waveSelector = createEewWaveEventSelector();
 vm.runInContext(waveAppSource, waveCtx);
 waveCtx.syncEewWaveAnimation();
 assert.equal(waveCtx.getEewSummaryEvents()[0]?.eventId, roundedEvent.eventId, "最終報の表示期限後も描画中の波に対応する要約を表示");
+assert.equal(waveCtx.selectedEewEventId, roundedEvent.eventId, "旧地震の選択から描画中の波の震源へ切り替える");
 assert.equal(waveCtx.earthquakeSummaryPage, "earthquake");
 assert.equal(wavePanelUpdates, 1);
 waveInRange = false;
@@ -324,6 +333,18 @@ assert.equal(wavePanelUpdates, 2);
 waveInRange = true;
 waveCtx.syncEewWaveAnimation(roundedReport);
 assert.equal(waveCtx.getEewSummaryEvents().length, 0, "確定震度で要約と波の継続を終了");
+
+// 走時表の初回読み込み中に波がまだ描けなくても、読み込み後に再開する。
+let tablePending = true;
+waveCtx.weatherMap.isEewWaveCalculationPending = () => tablePending;
+waveCtx.selectEewWaveEvents = () => [{ ...roundedEvent, waveOnly: true }];
+waveInRange = false;
+waveCtx.syncEewWaveAnimation();
+assert.equal(waveCtx.eewWavesInRange, false);
+tablePending = false;
+waveInRange = true;
+pendingWaveFrame(200);
+assert.equal(waveCtx.eewWavesInRange, true, "走時表の準備後に描画を再開");
 
 const handler = app.slice(app.indexOf("  async function handleRealtimeEarthquakeUpdate("), app.indexOf("  function followLatestEarthquakeUpdate("));
 let xmlRequests = 0;
@@ -335,7 +356,7 @@ const appCtx = vm.createContext({ realtimeEarthquakeUpdateId: 0, realtimeEarthqu
   simulationEewEvent: null,
   latestDataByTab: { earthquake: { earthquakes: [] } }, activeEarthquakeId: "", activeTab: "earthquake", earthquakeContentMode: "earthquake",
   TABS: [{ id: "earthquake" }], recordDiagnostic() {}, getDisplayedEewEvents: () => eewEvents,
-  earthquakeSummaryOverride: { accept: (report) => { calls.push(report.issueType); return true; } }, refreshActivePanel() { panelUpdates++; },
+  earthquakeBulletin: { accept: (report) => { calls.push(report.issueType); return true; } }, refreshActivePanel() { panelUpdates++; },
   isNewEarthquakeReport, isConfirmedEarthquakeReport, refreshEarthquakeTabData() { xmlRequests++; return Promise.resolve(); },
   mergeEarthquakeRealtimeData: async (data, items) => ({ ...data, earthquakes: mergeRealtimeEarthquakes(data.earthquakes, items) }),
   followLatestEarthquakeUpdate() {}, syncEewWaveAnimation() { waveUpdates++; }, updateCurrentView() { panelUpdates++; } });
@@ -361,7 +382,7 @@ const mergeCtx = vm.createContext({ latestDataByTab: { earthquake: { earthquakes
   realtimeEarthquakeUpdateId: 1, realtimeEarthquakeState: { earthquakes: [prompt], connection: connected },
   mergeRealtimeEarthquakes, reconcileEarthquakeSources, isNewEarthquakeReport,
   eewXmlReports: [], syncEewWaveAnimation() {},
-  getDisplayedEewEvents: () => [],
+  getDisplayedEewEvents: () => [], earthquakeBulletin: { get: () => null },
   attachEarthquakeMapDataList: async (items) => { if (mapCalls++ === 0) await new Promise((resolve) => { releaseMap = resolve; }); return items; } });
 vm.runInContext(mergeSource, mergeCtx);
 const pendingXml = mergeCtx.mergeEarthquakeRealtimeData({ earthquakes: [xmlPrompt] }, undefined, { fromXml: true });

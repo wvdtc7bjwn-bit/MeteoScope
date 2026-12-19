@@ -86,7 +86,7 @@ const areaVisibilityEnd = source.indexOf('    let collection =', areaVisibilityS
 const areaLayers = new Map();
 const areaFilter = [[130,30],[131,30],[131,31]];
 const visibility = vm.createContext({
-  mode: 'earthquake', activeEews: [], hypocenterAreaPolygon: areaFilter,
+  mode: 'earthquake', activeEews: [], eewWavesVisible: false, hypocenterAreaPolygon: areaFilter,
   data: { earthquakeMapView: 'history', earthquakeArchiveFilters: { areaPolygon: areaFilter } },
   HYPOCENTER_AREA_FILL_LAYER_ID: 'fill', HYPOCENTER_AREA_LINE_LAYER_ID: 'line',
   map: { getLayer: () => true, setLayoutProperty(id, property, value) { areaLayers.set(id,value); } },
@@ -113,6 +113,10 @@ assert.deepEqual([...areaLayers.values()], ['visible','visible'],'distribution b
 visibility.activeEews = [{}];
 renderAreaVisibility();
 assert.deepEqual([...areaLayers.values()], ['none','none'],'EEW continues to take precedence over search bounds');
+visibility.activeEews = [];
+visibility.eewWavesVisible = true;
+renderAreaVisibility();
+assert.deepEqual([...areaLayers.values()], ['none','none'],'Continuing waves also take precedence over search bounds');
 console.log('Area selection: hide bounds during event loading, detail and errors; restore on return without losing the filter.');
 
 
@@ -165,7 +169,7 @@ console.log('Distribution area search: drawer transitions, invalid selection and
 const archiveStart = appSource.indexOf('  function cancelEarthquakeArchiveAreaDrawing()');
 const archiveSearches = [];
 const archive = vm.createContext({
-  earlyAccessEnabled: true, activeTab: 'earthquake', earthquakeView: 'history',
+  earlyAccessEnabled: false, activeTab: 'earthquake', earthquakeView: 'history',
   earthquakeArchiveAreaDrawing: false, earthquakeArchiveFilters: { areaPolygon: areaFilter },
   weatherMap: controller.weatherMap, window: controller.window, CustomEvent: controller.CustomEvent,
   refreshEarthquakeArchive(filters) {

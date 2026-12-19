@@ -76,7 +76,7 @@ console.log('Earthquake history area search: client, proxy, JMA bounds, cache is
 
 const panel=readFileSync(new URL('../src/ui/leftPanel.js',import.meta.url),'utf8');
 const renderer=vm.createContext({localizeText:v=>v,getEarthquakeHistoryStatus,escapeHtml,getEarthquakeHistoryPresetRange,EARTHQUAKE_HISTORY_PERIOD_PRESETS,EARTHQUAKE_HISTORY_EARLIEST_DATE,getEarthquakeHistoryLatestDate:()=> '2025-12-31',
- buildArchiveSelect:()=>'',buildDistributionAreaControls:()=>'',
+ buildArchiveSelect:()=>'',buildDistributionAreaControls:()=>'',buildEarthquakeArchivePager:()=>'',
  EARTHQUAKE_HISTORY_INTENSITY_OPTIONS:[],EARTHQUAKE_HISTORY_SORT_OPTIONS:[],
  EARTHQUAKE_HISTORY_RESULT_LIMIT:1000,EARTHQUAKE_HISTORY_LIST_VISIBLE_LIMIT:200,
  getEarthquakeIntensityColor:()=>'',getEarthquakeIntensityTextClass:()=>'',formatHistoricalIntensity:v=>v,
