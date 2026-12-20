@@ -32,6 +32,7 @@ import {
 import { createEewAutoFocus } from "./eew/eewAutoFocus.js";
 import { loadEarthquakeHistoryRecentEnabled, saveEarthquakeHistoryRecentEnabled } from "./preferences/earthquakeHistory.js";
 import { fetchRecentEarthquakeDetail } from "./jma/earthquakeRecent.js";
+import { fetchSnowDepthFrame } from "./jma/snowDepth.js";
 import { AMEDAS_METRICS, AUTO_REFRESH_INTERVAL_MS, AUTO_REFRESH_RESUME_THROTTLE_MS, EARTHQUAKE_REFRESH_INTERVAL_MS, KIKIKURU_LAYER_OPTIONS, MAP_DATA_ENDPOINTS, TABS } from "./config.js";
 import { createWeatherMap, TSUNAMI_DEFAULT_PITCH } from "./map/weatherMap.js";
 import { setupTabs } from "./ui/tabs.js";
@@ -487,6 +488,11 @@ export function createWeatherApp() {
   const weatherDistributionRequestsByMode = new Map();
   let weatherDistributionPlayTimer = null;
   let amedasRadarOverlayEnabled = loadOptionalLayerVisibility("amedas-radar");
+  let snowDepthEnabled = loadOptionalLayerVisibility("amedas-snow-depth", true);
+  let snowDepthFrame = null;
+  let snowDepthRequest = null;
+  let snowDepthLastAttempt = 0;
+  let snowDepthFailed = false;
   let amedasRadarOverlayLoading = false;
   let amedasRadarOverlayLastAttempt = 0;
   let typhoonRadarOverlayEnabled = loadOptionalLayerVisibility("typhoon-radar");
@@ -961,6 +967,7 @@ export function createWeatherApp() {
     if (activeTab !== "amedas") jmaTemperatureController.update({ enabled: false });
     syncSimulationButton();
     syncAmedasRadarOverlayButton();
+    syncSnowDepthButton();
     syncTyphoonRadarOverlayButton();
     renderCommunityReportLayerToggle();
     weatherMap?.setCommunityReportsVisible(communityReportsVisible && isRainRadarActive());
@@ -1432,6 +1439,44 @@ if (layerId === "river") {
     if (activeTab !== "amedas") return;
     amedasRadarOverlayEnabled = !amedasRadarOverlayEnabled;
     saveOptionalLayerVisibility("amedas-radar", amedasRadarOverlayEnabled);
+    updateCurrentView(TABS.find((tab) => tab.id === "amedas"), latestDataByTab.amedas ?? {});
+  }
+
+  function syncSnowDepthButton() {
+    const button = document.getElementById("amedas-snow-depth-button");
+    const status = document.getElementById("amedas-snow-depth-status");
+    if (!button || !status) return;
+    const visible = activeTab === "amedas" && activeAmedasMetric === "snow";
+    button.hidden = !visible;
+    button.setAttribute("aria-checked", String(snowDepthEnabled));
+    status.hidden = !visible || !snowDepthEnabled;
+    const time = snowDepthFrame && new Intl.DateTimeFormat(getCurrentLanguage() === "en" ? "en-GB" : "ja-JP", {
+      timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).format(snowDepthFrame.timestamp);
+    status.textContent = snowDepthFailed ? localizeText("解析積雪深を取得できませんでした。") : time
+      ? (getCurrentLanguage() === "en" ? `Analysis ${time} JST` : `解析時刻 ${time}（日本時間）`)
+      : localizeText("解析積雪深を読み込み中…");
+  }
+
+  function refreshSnowDepth() {
+    if (activeTab !== "amedas" || activeAmedasMetric !== "snow" || !snowDepthEnabled
+      || snowDepthRequest || Date.now() - snowDepthLastAttempt < 5 * 60 * 1000) return;
+    snowDepthLastAttempt = Date.now();
+    snowDepthRequest = fetchSnowDepthFrame().then((frame) => {
+      snowDepthFrame = frame;
+      snowDepthFailed = !frame;
+    }).catch(() => { snowDepthFailed = true; }).finally(() => {
+      snowDepthRequest = null;
+      if (activeTab === "amedas" && activeAmedasMetric === "snow" && snowDepthEnabled) {
+        updateCurrentView(TABS.find((tab) => tab.id === "amedas"), latestDataByTab.amedas ?? {});
+      }
+    });
+  }
+
+  function toggleSnowDepth() {
+    if (activeTab !== "amedas" || activeAmedasMetric !== "snow") return;
+    snowDepthEnabled = !snowDepthEnabled;
+    saveOptionalLayerVisibility("amedas-snow-depth", snowDepthEnabled);
     updateCurrentView(TABS.find((tab) => tab.id === "amedas"), latestDataByTab.amedas ?? {});
   }
 
@@ -2628,6 +2673,8 @@ if (layerId === "river") {
     if (tab.id === "amedas") {
       void refreshAmedasRadarOverlay(tab, displayData);
       syncAmedasRadarOverlayButton(displayData);
+      refreshSnowDepth();
+      syncSnowDepthButton();
     }
     syncTyphoonRadarOverlayButton(tab.id === "typhoon" ? displayData : null);
     if (tab.id === "radar") {
@@ -2782,6 +2829,7 @@ if (layerId === "river") {
         latestTime: activeAmedasMetric === "snow" ? (data.snowLatestTime ?? "未取得") : data.latestTime,
         observationMapTime,
         radarTileUrl: radarFrame?.radarTileUrl ?? null,
+        snowDepthTileUrl: activeAmedasMetric === "snow" && snowDepthEnabled ? snowDepthFrame?.tileUrl ?? null : null,
         activeMetric: activeAmedasMetric,
         amedasZeroValuesVisible
       };
@@ -5166,6 +5214,7 @@ if (layerId === "river") {
     });
     setupTyphoonSelector({ onChange: selectTyphoon });
     document.getElementById("amedas-radar-overlay-button")?.addEventListener("click", toggleAmedasRadarOverlay);
+    document.getElementById("amedas-snow-depth-button")?.addEventListener("click", toggleSnowDepth);
     document.getElementById("typhoon-radar-overlay-button")
       ?.addEventListener("click", () => void toggleTyphoonRadarOverlay());
     setupEarthquakeSelector({

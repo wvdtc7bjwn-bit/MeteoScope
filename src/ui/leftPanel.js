@@ -38,6 +38,8 @@ import {
 import { getDistanceKm } from "../location/distance.js";
 import {
   classifyEarthquakeTsunamiComment,
+  formatTsunamiArrivalTime,
+  formatTsunamiDisplayTime,
   formatTsunamiForecastHeight,
   formatTsunamiObservationHeight,
   formatTsunamiObservedFirstWaveLabel,
@@ -7428,7 +7430,7 @@ function buildTsunamiDedicatedObservationSection(title, observations, type) {
             <strong class="tsunami-observation-station-name">${escapeHtml(observation.stationName)}</strong>
             <span class="tsunami-observation-measurement">${isObserving ? "" : "<small class=\"tsunami-observation-height-label\">これまでの最大波</small>"}${buildTsunamiObservationValueMarkup(observation, displayHeight)}</span>
             <small class="tsunami-observation-first-wave">${escapeHtml(formatTsunamiObservedFirstWaveLabel(observation))}</small>
-            <small class="tsunami-observation-max-time">${escapeHtml(observation.maxHeightTime || "")}</small>
+            <small class="tsunami-observation-max-time">${escapeHtml(formatTsunamiDisplayTime(observation.maxHeightTime))}</small>
           </article>`;
         }).join("")}
       </div>
@@ -7459,8 +7461,8 @@ function buildTsunamiForecastStationSection(forecastAreas) {
     ${groups.map(area => `<details class="tsunami-dedicated-group"><summary>${escapeHtml(area.areaName || area.name || area.areaCode || area.code)} <small>${area.stations.length}地点</small></summary>
       <div class="tsunami-dedicated-observation-list">${area.stations.map(station => `<article class="tsunami-observation-row tsunami-forecast-row">
         <strong class="tsunami-observation-station-name">${escapeHtml(station.name || station.code)}</strong>
-        <span class="tsunami-observation-measurement"><small class="tsunami-observation-height-label">満潮</small><strong class="tsunami-observation-value">${escapeHtml(station.highTideTime || "未発表")}</strong></span>
-        <small class="tsunami-observation-first-wave">第1波 ${escapeHtml(station.arrivalCondition || station.arrivalTime || "未発表")}</small>
+        <span class="tsunami-observation-measurement"><small class="tsunami-observation-height-label">満潮</small><strong class="tsunami-observation-value">${escapeHtml(formatTsunamiDisplayTime(station.highTideTime) || "未発表")}</strong></span>
+        <small class="tsunami-observation-first-wave">第1波 ${escapeHtml(formatTsunamiArrivalTime(station))}</small>
       </article>`).join("")}</div>
     </details>`).join("")}
   </section>`;
@@ -7473,9 +7475,9 @@ function buildTsunamiEstimatedSection(estimatedAreas) {
     <div class="tsunami-dedicated-observation-list">${estimatedAreas.map(area => `<article class="tsunami-observation-row tsunami-estimated-row">
       <strong class="tsunami-observation-station-name">${escapeHtml(area.areaName || area.name || area.areaCode || area.code)}</strong>
       <span class="tsunami-observation-measurement"><small class="tsunami-observation-height-label">推定最大波</small><strong class="tsunami-observation-value">${escapeHtml(formatTsunamiObservationHeight({ maxHeight: area.maxHeight || area.height, maxHeightCondition: area.maxHeightCondition || area.heightCondition }))}</strong></span>
-      <span class="tsunami-observation-meta"><small>${area.reportTime ? `発表 ${escapeHtml(area.reportTime)}` : ""}</small></span>
-      <small class="tsunami-observation-first-wave">第1波 ${escapeHtml(area.arrivalCondition || area.arrivalTime || "未発表")}</small>
-      <small class="tsunami-observation-max-time">${escapeHtml(area.maxHeightTime || "")}</small>
+      <span class="tsunami-observation-meta"><small>${area.reportTime ? `発表 ${escapeHtml(formatTsunamiDisplayTime(area.reportTime))}` : ""}</small></span>
+      <small class="tsunami-observation-first-wave">第1波 ${escapeHtml(formatTsunamiArrivalTime(area))}</small>
+      <small class="tsunami-observation-max-time">${escapeHtml(formatTsunamiDisplayTime(area.maxHeightTime))}</small>
     </article>`).join("")}</div>
   </section>
   <p class="tsunami-dedicated-note">気象庁による推定情報です。沿岸で実際に観測された値ではありません。</p>`;
@@ -7490,7 +7492,7 @@ function renderEarthquakeTsunamiDetails(state) {
     <section class="earthquake-tsunami-details level-${escapeHtml(tsunami.highestLevel)}" aria-label="津波情報">
       <div class="tsunami-information-heading">
         <div><small>気象庁発表</small><strong>${escapeHtml(getTsunamiLevelLabel(tsunami.highestLevel))}</strong></div>
-        <time>${escapeHtml(tsunami.reportTime || "時刻未取得")}</time>
+        <time>${escapeHtml(formatTsunamiDisplayTime(tsunami.reportTime) || "時刻未取得")}</time>
       </div>
       ${tsunami.headline ? `<p>${escapeHtml(tsunami.headline)}</p>` : ""}
       ${currentAreas.length ? buildTsunamiAreaList(currentAreas) : ""}
@@ -7505,7 +7507,7 @@ function renderEarthquakeTsunamiDetails(state) {
               <strong class="tsunami-observation-station-name">${escapeHtml(observation.stationName)}</strong>
               <span class="tsunami-observation-measurement">${isObserving ? "" : "<small class=\"tsunami-observation-height-label\">これまでの最大波</small>"}${buildTsunamiObservationValueMarkup(observation, displayHeight)}</span>
               <small class="tsunami-observation-first-wave">${escapeHtml(formatTsunamiObservedFirstWaveLabel(observation))}</small>
-              <small class="tsunami-observation-max-time">${escapeHtml(observation.maxHeightTime || "")}</small>
+              <small class="tsunami-observation-max-time">${escapeHtml(formatTsunamiDisplayTime(observation.maxHeightTime))}</small>
             </article>`;
           }).join("")}</div>
         </details>
@@ -7519,7 +7521,9 @@ function buildTsunamiAreaList(areas) {
   return `<div class="tsunami-area-list">
     ${[...areas].sort((left, right) => getTsunamiLevelRank(right.level) - getTsunamiLevelRank(left.level)
       || String(left.name).localeCompare(String(right.name), "ja")).map((area) => {
-      const arrival = area.arrivalCondition || (area.arrivalTime ? `到達予想 ${area.arrivalTime}` : "到達予想時刻なし");
+      const arrival = area.arrivalTime && !area.arrivalCondition
+        ? `到達予想 ${formatTsunamiArrivalTime(area)}`
+        : formatTsunamiArrivalTime(area, "到達予想時刻なし");
       const previousCode = area.lastGradeCode || "";
       const previousLevel = /大津波警報/u.test(area.lastGrade || "") ? "major-warning"
         : /津波警報/u.test(area.lastGrade || "") ? "warning"

@@ -2,6 +2,7 @@ import { normalizeCustomization, cameraDuration } from "../preferences/customiza
 import { createMapInformationController } from "./mapInformation.js";
 import { LIGHTNING_RADAR_ZOOM_LEVELS, RAIN_RADAR_ZOOM_LEVELS } from "./radarRasterLevels.js";
 import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
+import { getSnowOverviewUrl, registerSnowDepthOverview } from "./snowDepthOverview.js";
 import { AMEDAS_DOT_LAYER_ID, AMEDAS_MORPH_LAYER_ID, AMEDAS_DOT_RADIUS, AMEDAS_MARKER_OUTLINE_COLOR, AMEDAS_MARKER_OUTLINE_WIDTH, createAmedasWindArrowImage, getAmedasValueMarkerId, setupAmedasValueMarkerImages, syncAmedasValueMarkerVisibility, isAmedasMarkerLayerActive } from "./amedasValueMarker.js";
 import { AMEDAS_BAR_LABEL_LAYER_ID, AMEDAS_BAR_LAYER_ID, createAmedasObservationBarLayer, supportsAmedasObservationBars } from "./amedasObservationBars.js";
 import { getObservationColorScheme } from "../preferences/observationColors.js";
@@ -362,6 +363,12 @@ const RADAR_ZOOM_LEVELS = [
   { id: "z8", z: 8, minzoom: 7, maxzoom: 9 },
   { id: "z10", z: 10, minzoom: 9, maxzoom: 22 }
 ];
+const SNOW_DEPTH_ZOOM_LEVELS = [
+  { id: "z4", z: 4, minzoom: 4, maxzoom: 5 },
+  { id: "z6", z: 6, minzoom: 5, maxzoom: 7 },
+  { id: "z8", z: 8, minzoom: 7, maxzoom: 9 },
+  { id: "z10", z: 10, minzoom: 9, maxzoom: 22 }
+];
 const MUNICIPALITY_SOURCE_ID = "jma-weather-warning-municipalities";
 const PREFECTURE_SOURCE_ID = "japan-prefectures";
 const CURRENT_LOCATION_SOURCE_ID = "current-location";
@@ -596,6 +603,7 @@ export function createWeatherMap(elementId, options = {}) {
     const baseMapTiles = registerBaseMapProtocol(maplibregl);
     registerWorldTileProtocol(maplibregl);
     registerHimawariGlobeTileProtocol(maplibregl);
+    registerSnowDepthOverview(maplibregl);
     terrainTileLoader = registerTerrainTileProtocol(maplibregl);
     const MapClass = options.MapClass ?? maplibregl.Map;
     map = new MapClass({
@@ -1398,6 +1406,15 @@ export function createWeatherMap(elementId, options = {}) {
     const typhoonCollection = updateTyphoonLayers(mode, data);
     updateWarningAreaLookup(mode, data);
     updateRadarLayer(map, mode, data);
+    updateSnowDepthOverview(map, mode === "amedas" ? data?.snowDepthTileUrl : null);
+    updateNowcastRasterLayer(map, {
+      shouldShow: mode === "amedas" && Boolean(data?.snowDepthTileUrl),
+      tileUrl: data?.snowDepthTileUrl,
+      sourcePrefix: "snow-depth-source-",
+      layerPrefix: "snow-depth-layer-",
+      opacity: 1,
+      zoomLevels: SNOW_DEPTH_ZOOM_LEVELS
+    });
     updateWeatherDistributionLayer(map, mode, data);
     updateLightningLayer(map, mode, data);
     updateLightningObservationLayer(map, mode, data);
@@ -4933,6 +4950,26 @@ function setWarningHatchVisibility(map, visible) {
   });
 }
 
+function updateSnowDepthOverview(map, tileUrl) {
+  const sourceId = "snow-depth-overview-source";
+  const layerId = "snow-depth-overview-layer";
+  const url = getSnowOverviewUrl(tileUrl);
+  const source = map.getSource(sourceId);
+  if (!url) {
+    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "none");
+    return;
+  }
+  if (source?.tiles?.[0] !== url) {
+    if (map.getLayer(layerId)) map.removeLayer(layerId);
+    if (source) map.removeSource(sourceId);
+    map.addSource(sourceId, { type: "raster", tiles: [url], tileSize: 256, minzoom: 0, maxzoom: 3,
+      bounds: [118, 20, 150, 48], attribution: "気象庁（解析積雪深）" });
+    map.addLayer({ id: layerId, type: "raster", source: sourceId, maxzoom: 4,
+      paint: { "raster-opacity": 1, "raster-fade-duration": 0, "raster-resampling": "nearest" }
+    }, "jma-municipality-line");
+  } else if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", "visible");
+}
+
 function updateRadarLayer(map, mode, data = {}) {
   const radarTabVisible = mode === "radar"
     && !data?.weatherChartEnabled
@@ -5698,6 +5735,8 @@ function hasAmedasObservationElement(point, metricId) {
 }
 
 function getAmedasSortKey(metricId, value) {
+  // Draw measured snow above zero and unavailable markers when symbols overlap.
+  if (metricId === "snow") return Number.isFinite(value) ? (value > 0 ? value : -1) : -2;
   return metricId === "temperature" || metricId === "precipitation" || metricId === "wind" ? value : 0;
 }
 

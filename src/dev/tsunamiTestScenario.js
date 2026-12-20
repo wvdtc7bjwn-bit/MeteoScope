@@ -339,8 +339,7 @@ function formatJstDateTime(date) {
 }
 
 function formatJstTime(date) {
-  const parts = getJstParts(date);
-  return `${parts.hour}:${parts.minute}`;
+  return formatJstDateTime(date);
 }
 
 function getJstParts(date) {

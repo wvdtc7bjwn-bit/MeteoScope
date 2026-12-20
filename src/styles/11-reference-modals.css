@@ -775,6 +775,13 @@ html[data-theme="light"] .local-eew-test-controls small { color: #8a4b08; }
   line-height: 1.4;
 }
 #typhoon-radar-overlay-button:disabled { opacity: .55; cursor: wait; }
+#amedas-snow-depth-status {
+  margin: 3px 8px 5px;
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
 html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices::before { color: #4b6278; }
 html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices button { color: #263d54; }
 
