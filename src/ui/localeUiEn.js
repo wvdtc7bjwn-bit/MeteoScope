@@ -1,6 +1,9 @@
 // Reviewed application copy. Exact messages are translated as units so safety
 // notices do not become a mixture of translated words and Japanese grammar.
 export const UI_EN_ENTRIES = `
+解析積雪深|Analyzed snow depth
+解析積雪深を取得できませんでした。|Unable to load analyzed snow depth.
+解析積雪深を読み込み中…|Loading analyzed snow depth…
 震源近傍の地震の検索|Search earthquakes near a hypocenter
 データ接続状況|Data connections
 気象庁 地震臨時情報|JMA special earthquake information

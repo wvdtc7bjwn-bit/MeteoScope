@@ -89,7 +89,7 @@ const context = vm.createContext({
   tabControls: { setActiveButton: noop },
   isRainRadarActive: () => false,
   syncEewWaveAnimation: noop, focusEewOnce: noop,
-  ...Object.fromEntries(["syncAmedasRadarOverlayButton", "syncTyphoonRadarOverlayButton", "renderCommunityReportLayerToggle",
+  ...Object.fromEntries(["syncAmedasRadarOverlayButton", "syncSnowDepthButton", "syncTyphoonRadarOverlayButton", "renderCommunityReportLayerToggle",
     "syncSkiResortUi",
     "syncEarlyWarningRefreshTimer", "invalidateScheduledMapRender", "invalidateScheduledPanelRender",
     "syncSimulationButton",
@@ -251,6 +251,7 @@ const visibility = [];
 const worldZoom = [];
 const renderCtx = vm.createContext({
   setupTsunamiObservationBarImages,
+  SNOW_DEPTH_ZOOM_LEVELS: [],
   customization: CUSTOMIZATION_DEFAULTS, syncMapInformation: noop,
   amedasBarLayer: { sync: () => false }, amedasFeatures: [], supportsAmedasObservationBars,
   map: {
@@ -277,7 +278,7 @@ const renderCtx = vm.createContext({
   setGeoJsonSourceData: (target, data) => { if (sourceCache.get(target) !== data) { target.setData(data); sourceCache.set(target, data); } },
   ...Object.fromEntries(['syncAmedasValueMarkerVisibility','setupAmedasValueMarkerImages','hideMapInfo','syncTsunamiCoastBlink','updateHypocenter3D','updateTyphoonLayers',
     'updateTsunamiCameraPitch',
-    'updateWarningAreaLookup','updateRadarLayer','updateWeatherDistributionLayer','updateLightningLayer',
+    'updateWarningAreaLookup','updateRadarLayer','updateSnowDepthOverview','updateNowcastRasterLayer','updateWeatherDistributionLayer','updateLightningLayer',
     'updateLightningObservationLayer','updateWeatherChartSatelliteLayer','updateWeatherChartLayer',
     'scheduleWorldEarthquakeColorChange','setRadarOverlayZoomLimit','updateKikikuruLayer','updateEstimatedIntensityLayer','updateRiverFloodLayer',
     'updateWarningMunicipalityPaint'].map(key => [key, noop]))

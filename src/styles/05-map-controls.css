@@ -1869,12 +1869,25 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 
 @media (max-width: 420px), (orientation: landscape) and (max-height: 600px) {
   .map-utility-actions {
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
     column-gap: 4px;
     padding-inline: 6px;
   }
 
   .map-utility-label { font-size: 11px; }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .map-utility-actions { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+}
+
+/* Keep three columns on narrow phones even when the menu is beside the toggle. */
+@media (max-width: 420px) {
+  #map-utility-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #map-utility-actions .map-utility-label {
+    overflow-wrap: anywhere;
+  }
 }
 
 /* Anchor the panel to the visible menu button at every viewport size. */

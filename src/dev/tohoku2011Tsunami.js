@@ -55,7 +55,8 @@ export function createTohoku2011TsunamiReport() {
     }))),
     observations: OBSERVATIONS.map(([stationCode, areaCode, stationName, arrivalTime, maxHeightTime, maxHeight, maxHeightCondition]) => ({
       id: stationCode || stationName, stationCode, areaCode, areaName: AREAS[areaCode], stationName,
-      arrivalTime, firstWavePolarity: "", firstWaveHeight: "", maxHeightTime, maxHeight, maxHeightCondition,
+      arrivalTime: arrivalTime ? `2011/03/11 ${arrivalTime}` : "", firstWavePolarity: "", firstWaveHeight: "",
+      maxHeightTime: maxHeightTime ? `2011/03/11 ${maxHeightTime}` : "", maxHeight, maxHeightCondition,
       reportTime: "", offshore: false
     })),
     offshoreObservations: [], forecastAreas: [], estimatedAreas: [], mapFeatures: [],

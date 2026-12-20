@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { getTsunamiObservedFirstWaveDetail, formatTsunamiObservedFirstWaveLabel, getTsunamiAreaChangeLabel } from "../src/tsunami.js";
+import { getTsunamiObservedFirstWaveDetail, formatTsunamiObservedFirstWaveLabel, getTsunamiAreaChangeLabel, formatTsunamiDisplayTime, formatTsunamiArrivalTime } from "../src/tsunami.js";
 import { formatTsunamiForecastHeight } from "../src/tsunami.js";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
@@ -10,6 +10,14 @@ import { formatEarthquakeDepthText, formatEarthquakeHypocenterText } from "../sr
 import { classifyEarthquakeTsunamiComment, formatTsunamiHeight, formatTsunamiObservationHeight, getTsunamiForecastHeight, getTsunamiLevelColor, getTsunamiObservationMarkerStyle, TSUNAMI_OBSERVATION_COLOR, TSUNAMI_OBSERVING_COLOR } from "../src/tsunami.js";
 
 globalThis.DOMParser = DOMParser;
+
+assert.equal(formatTsunamiDisplayTime("2026-12-02T15:05:00Z"), "3日 00:05");
+assert.equal(formatTsunamiDisplayTime("2026/12/03 14:20:00"), "3日 14:20");
+assert.equal(formatTsunamiDisplayTime("10:22"), "10:22");
+assert.equal(formatTsunamiDisplayTime(""), "");
+assert.equal(formatTsunamiArrivalTime({ arrivalTime: "2026-12-02T15:05:00Z", arrivalCondition: "到達予想" }),
+  "到達予想 · 3日 00:05");
+assert.equal(formatTsunamiObservedFirstWaveLabel({ arrivalTime: "2026-12-02T15:05:00Z" }), "第1波 3日 00:05");
 
 assert.equal(getTsunamiAreaChangeLabel("none", "forecast"), "");
 assert.equal(getTsunamiAreaChangeLabel("forecast", "none"), "");

@@ -1,6 +1,31 @@
 import { parseJstDateTime } from "./utils/jstDateTime.js";
 import { formatComparisonNotation } from "./utils/comparisonNotation.js";
 
+const TSUNAMI_JST_PARTS = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo", day: "numeric",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+});
+
+// Keep the date in every tsunami time label, including across midnight.
+export function formatTsunamiDisplayTime(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  // Some older records contain only a clock time. Do not invent a date for them.
+  if (/^\d{1,2}:\d{2}(?::\d{2})?$/u.test(text)) return text;
+  const iso = parseJstDateTime(text);
+  if (!iso) return text;
+  const parts = Object.fromEntries(TSUNAMI_JST_PARTS.formatToParts(new Date(iso))
+    .map(part => [part.type, part.value]));
+  const seconds = new Date(iso).getUTCSeconds();
+  return `${Number(parts.day)}日 ${parts.hour}:${parts.minute}${seconds ? `:${String(seconds).padStart(2, "0")}` : ""}`;
+}
+
+export function formatTsunamiArrivalTime(area, fallback = "未発表") {
+  const time = formatTsunamiDisplayTime(area?.arrivalTime);
+  const condition = String(area?.arrivalCondition ?? "").trim();
+  return [condition, time].filter(Boolean).join(" · ") || fallback;
+}
+
 export const TSUNAMI_OBSERVATION_COLOR = "#50c7ef";
 export const TSUNAMI_OBSERVING_COLOR = "#ff2b12";
 export const MAX_TSUNAMI_OBSERVATION_BAR_HEIGHT = 80;
@@ -88,7 +113,7 @@ export function getTsunamiObservedFirstWaveDetail(observation) {
   const normalized = condition.normalize("NFKC").replace(/^(?:第1波|第一波)\s*/u, "");
   if (["識別不能", "観測不能", "欠測"].includes(normalized)) return normalized;
   const time = String(observation?.arrivalTime ?? "").trim();
-  if (time) return [time, observation?.firstWavePolarity].filter(Boolean).join(" · ");
+  if (time) return [formatTsunamiDisplayTime(time), observation?.firstWavePolarity].filter(Boolean).join(" · ");
   return condition;
 }
 

@@ -18,6 +18,8 @@ import {
   buildStationCoordinateLookup
 } from "./earthquakeStationLookup.js";
 import {
+  formatTsunamiArrivalTime,
+  formatTsunamiDisplayTime,
   formatTsunamiHeight,
   formatTsunamiForecastHeight,
   formatTsunamiObservationHeight,
@@ -1160,7 +1162,8 @@ function getTsunamiForecastAreaMarkerCoordinates(coastlines) {
 }
 
 function buildTsunamiAreaPopup(area) {
-  const arrival = area.arrivalCondition || (area.arrivalTime ? `到達予想 ${area.arrivalTime}` : "到達予想時刻なし");
+  const arrival = area.arrivalTime && !area.arrivalCondition ? `到達予想 ${formatTsunamiArrivalTime(area)}`
+    : formatTsunamiArrivalTime(area, "到達予想時刻なし");
   return buildEarthquakeMapCard({
     title: area.name ?? "津波予報区",
     description: area.grade ?? "津波情報",
@@ -1231,7 +1234,7 @@ function buildTsunamiObservationPopup(observation, typeLabel) {
     description: typeLabel,
     facts: [
       ["最大波", formatTsunamiObservationHeight(observation)],
-      ...(observation.maxHeightTime ? [["最大波の観測時刻", observation.maxHeightTime]] : []),
+      ...(observation.maxHeightTime ? [["最大波の観測時刻", formatTsunamiDisplayTime(observation.maxHeightTime)]] : []),
       ...(arrival ? [["第1波", arrival]] : [])
     ],
     note: [observation.agency, observation.sensor].filter(Boolean).join(" · ")
