@@ -21,7 +21,9 @@ service = "meteoscope-discord-realtime"
 
 # Discord earthquake notifications are enabled only when this Worker has the
 # DISCORD_EARTHQUAKE_WEBHOOK_URL secret. Never place the webhook URL in this file.
-# Earthquake posts do not mention roles.
+# Optional DISCORD_EARTHQUAKE_ROLE_IDS secret is a JSON object mapping minimum
+# intensities (1, 2, 3, 4, 5-, 5+, 6-, 6+, 7) to Discord role IDs.
+# New posts mention configured roles whose thresholds are reached. Edits never ping.
 [secrets]
 required = ["DISCORD_EARTHQUAKE_WEBHOOK_URL"]
 

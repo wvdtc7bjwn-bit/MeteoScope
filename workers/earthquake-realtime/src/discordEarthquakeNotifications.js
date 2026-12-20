@@ -10,6 +10,21 @@ const DISCORD_MAX_ATTEMPTS = 8;
 const DISCORD_MAX_RETRY_MS = 60 * 60 * 1000;
 const DISCORD_DELIVERY_LEASE_MS = 60_000;
 const METEOSCOPE_EARTHQUAKE_URL = "https://meteoscope.pages.dev/?tab=earthquake";
+const DISCORD_INTENSITY_THRESHOLDS = ["1", "2", "3", "4", "5-", "5+", "6-", "6+", "7"];
+
+export function resolveDiscordEarthquakeRoleMentions(maxIntensity, roleConfig) {
+  let config = roleConfig;
+  if (typeof config === "string") {
+    try { config = JSON.parse(config); } catch { return []; }
+  }
+  if (!config || typeof config !== "object" || Array.isArray(config)) return [];
+  const rank = getEarthquakeIntensityRank(maxIntensity);
+  if (!rank) return [];
+  return [...new Set(DISCORD_INTENSITY_THRESHOLDS
+    .filter(level => getEarthquakeIntensityRank(level) <= rank)
+    .map(level => String(config[level] ?? "").trim())
+    .filter(id => /^\d{15,22}$/u.test(id)))];
+}
 const JST_SHORT_DATE_TIME_FORMATTER = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
   month: "numeric",
@@ -100,6 +115,7 @@ export function buildDiscordEarthquakeWebhookPayload(report) {
       timestamp: normalizeIsoTimestamp(report.reportTime)
     }],
     _earthquake: {
+      maxIntensity: report.maxIntensity,
       source: report.source || "xml",
       sourceEventId: report.sourceEventId || report.eventId,
       originTime: report.originTime,
@@ -245,6 +261,7 @@ export async function deliverPendingDiscordEarthquakeNotifications(env, options 
       db,
       fetchImpl,
       webhookUrl,
+      roleConfig: env.DISCORD_EARTHQUAKE_ROLE_IDS,
       row,
       now
     });
@@ -282,7 +299,7 @@ export function parseDiscordWebhookUrl(value) {
   }
 }
 
-async function deliverOneNotification({ db, fetchImpl, webhookUrl, row, now }) {
+async function deliverOneNotification({ db, fetchImpl, webhookUrl, roleConfig, row, now }) {
   const attempts = Math.max(0, Number(row.attempts) || 0);
   let payload;
   try {
@@ -319,6 +336,15 @@ async function deliverOneNotification({ db, fetchImpl, webhookUrl, row, now }) {
       discordPayload.attachments = [];
       // Updating a source or a correction must not ping the same roles again.
       discordPayload.allowed_mentions = { parse: [] };
+    } else {
+      // Older queued records predate the explicit intensity metadata.
+      const intensity = payload._earthquake?.maxIntensity
+        ?? /^.*?最大震度(7|6[+-]|5[+-]|[1-4])(?:｜|　|$)/u.exec(String(payload.embeds?.[0]?.title ?? ""))?.[1];
+      const roles = resolveDiscordEarthquakeRoleMentions(intensity, roleConfig);
+      if (roles.length) {
+        discordPayload.content += `\n${roles.map(id => `<@&${id}>`).join(" ")}`;
+        discordPayload.allowed_mentions = { parse: [], roles };
+      }
     }
     const response = await fetchWithTimeout(fetchImpl, requestUrl, {
       method,

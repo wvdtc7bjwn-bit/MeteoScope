@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { normalizeP2pDiscordReport, runP2pDiscordNotifications, P2P_DISCORD_HISTORY_URL } from "../workers/earthquake-realtime/src/p2pDiscordNotifications.js";
 import { resolveDiscordEarthquakeIdentity, isSameDiscordEarthquake } from "../workers/earthquake-realtime/src/discordEarthquakeIdentity.js";
-import { buildDiscordEarthquakeNotificationUpsert, buildDiscordEarthquakeWebhookPayload, deliverPendingDiscordEarthquakeNotifications, sendDiscordEarthquakePreviousTestNotification } from "../workers/earthquake-realtime/src/discordEarthquakeNotifications.js";
+import { buildDiscordEarthquakeNotificationUpsert, buildDiscordEarthquakeWebhookPayload, deliverPendingDiscordEarthquakeNotifications, resolveDiscordEarthquakeRoleMentions, sendDiscordEarthquakePreviousTestNotification } from "../workers/earthquake-realtime/src/discordEarthquakeNotifications.js";
 import { runScheduledSync, runScheduledRealtimeSync, DISCORD_P2P_RECHECK_DELAY_MS, JMA_XML_SYNC_CRON } from "../workers/earthquake-realtime/src/index.js";
 import { runJmaXmlHypocenterMaintenance } from "../workers/earthquake-realtime/src/jmaXmlHypocenters.js";
 import { runDiscordRealtimeWindow, P2P_DISCORD_SOCKET_URL } from "../workers/discord-realtime/src/index.js";
@@ -80,7 +80,12 @@ async function createDb() {
   return db;
 }
 const db = await createDb();
+const roleConfig = JSON.stringify({ "1": "100000000000000001", "3": "100000000000000003", "4": "100000000000000004", "5-": "invalid" });
+assert.deepEqual(resolveDiscordEarthquakeRoleMentions("3", roleConfig), ["100000000000000001", "100000000000000003"]);
+assert.deepEqual(resolveDiscordEarthquakeRoleMentions("unknown", roleConfig), []);
+assert.deepEqual(resolveDiscordEarthquakeRoleMentions("7", "invalid json"), []);
 const env = { EQ_D1: db, DISCORD_EARTHQUAKE_WEBHOOK_URL: "https://discord.com/api/webhooks/123/test-token",
+  DISCORD_EARTHQUAKE_ROLE_IDS: roleConfig,
   BROWSER: { quickAction() { assert.fail("画像生成を呼び出してはいけない"); } } };
 const calls = [];
 const fetchImpl = async (url, init = {}) => {
@@ -95,6 +100,9 @@ const fetchImpl = async (url, init = {}) => {
   return Response.json({ id: "message-1" });
 };
 const first = await runP2pDiscordNotifications(env, { now, fetchImpl });
+const firstDiscordBody = JSON.parse(calls[1].init.body);
+assert.deepEqual(firstDiscordBody.allowed_mentions, { parse: [], roles: ["100000000000000001", "100000000000000003"] });
+assert.match(firstDiscordBody.content, /<@&100000000000000003>/u);
 assert.equal(first.discord.sent, 1);
 assert.match(JSON.parse(calls[1].init.body).embeds[0].footer.text, /P2P/u);
 assert.equal((await runP2pDiscordNotifications(env, { now: now + 60000, fetchImpl })).discord.sent, 0);
