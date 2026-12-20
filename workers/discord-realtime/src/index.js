@@ -66,7 +66,9 @@ export default {
     if (request.method !== "POST" || new URL(request.url).pathname !== "/run") return new Response(null, { status: 404 });
     const webhook = request.headers.get("x-meteoscope-discord-webhook");
     if (!parseDiscordWebhookUrl(webhook)) return new Response(null, { status: 503 });
-    const result = await runDiscordRealtimeWindow({ EQ_D1: env.EQ_D1, DISCORD_EARTHQUAKE_WEBHOOK_URL: webhook });
+    const roles = request.headers.get("x-meteoscope-discord-roles") || env.DISCORD_EARTHQUAKE_ROLE_IDS;
+    const result = await runDiscordRealtimeWindow({ EQ_D1: env.EQ_D1,
+      DISCORD_EARTHQUAKE_WEBHOOK_URL: webhook, DISCORD_EARTHQUAKE_ROLE_IDS: roles });
     return Response.json(result, { status: result.enabled ? 200 : 503 });
   }
 };

@@ -24,7 +24,10 @@ export const DISCORD_P2P_RECHECK_DELAY_MS = 30_000;
 export async function runScheduledRealtimeSync(cron, env, cache, options = {}) {
   if (cron === JMA_XML_SYNC_CRON && env.DISCORD_REALTIME) {
     const notification = env.DISCORD_REALTIME.fetch("https://discord-realtime.internal/run", {
-      method: "POST", headers: { "x-meteoscope-discord-webhook": env.DISCORD_EARTHQUAKE_WEBHOOK_URL ?? "" }
+      method: "POST", headers: {
+        "x-meteoscope-discord-webhook": env.DISCORD_EARTHQUAKE_WEBHOOK_URL ?? "",
+        "x-meteoscope-discord-roles": env.DISCORD_EARTHQUAKE_ROLE_IDS ?? ""
+      }
     })
       .then(async response => {
         if (!response.ok) throw new Error("discord_realtime_unavailable");
