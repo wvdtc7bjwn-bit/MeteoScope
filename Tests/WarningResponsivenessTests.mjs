@@ -256,6 +256,34 @@ const class10OutlookMap = buildWarningOutlookMap([{
 });
 assert.equal(class10OutlookMap.has("0352400"), true);
 assert.equal(class10OutlookMap.get("0352400")?.[0]?.slots?.[0]?.level, 2);
+const snowOutlookMap = buildWarningOutlookMap([{
+  timeSeries: [{
+    timeDefines: [{ dateTime: "2026-12-21T00:00:00+09:00", duration: "PT3H" }],
+    class20Items: [{
+      areaCode: "0920602",
+      kinds: [{ significancyParts: [
+        { type: "雪危険度", locals: [{ areaName: "山地", codes: ["30"] }, { areaName: "平地", codes: ["20"] }] },
+        { type: "着雪危険度", locals: [{ codes: ["20"] }] }
+      ] }]
+    }],
+    class10Items: [{
+      areaCode: "090010",
+      kinds: [{ significancyParts: [
+        { type: "雪危険度", locals: [{ codes: ["30"] }] },
+        { type: "着雪危険度", locals: [{ codes: ["20"] }] },
+        { type: "雷危険度", locals: [{ codes: ["20"] }] }
+      ] }]
+    }]
+  }]
+}], {
+  byCode: new Map([["0920602", { code: "0920602", name: "日光市日光" }]]),
+  byParentCode: new Map()
+}, {
+  collectMunicipalityCodes: (code) => ["0920602", "090010"].includes(code) ? ["0920602"] : []
+});
+assert.deepEqual(snowOutlookMap.get("0920602").map(({ type, localName }) => [type, localName]), [
+  ["大雪", "山地"], ["大雪", "平地"], ["着雪", ""], ["雷", ""]
+]);
 assert.match(warningsSource, /buildWarningOutlookMap\([\s\S]*?areaHierarchy/);
 assert.match(formatWarningOutlookTime({
   time: "2026-08-08T00:00:00+09:00",

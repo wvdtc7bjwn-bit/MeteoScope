@@ -4453,7 +4453,7 @@ if (layerId === "river") {
   }
 
   function scheduleBackgroundPrefetch(excludeTabId) {
-    if (backgroundPrefetchStarted) return;
+    if (backgroundPrefetchStarted || !canPrefetchTabData()) return;
     backgroundPrefetchStarted = true;
 
     const run = () => {
@@ -4473,8 +4473,14 @@ if (layerId === "river") {
     }
   }
 
+  function canPrefetchTabData() {
+    const connection = navigator.connection;
+    return !document.hidden && !connection?.saveData
+      && !["slow-2g", "2g"].includes(connection?.effectiveType);
+  }
+
   async function prefetchTabData(tabId) {
-    if (latestDataByTab[tabId] || document.hidden) return;
+    if (latestDataByTab[tabId] || !canPrefetchTabData()) return;
     try {
       const nextData = await loadTabData(tabId);
       latestDataByTab[tabId] = mergeRefreshedData(tabId, latestDataByTab[tabId], nextData);

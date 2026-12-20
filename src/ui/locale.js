@@ -2892,6 +2892,12 @@ function translateTextNode(node) {
   if (!parent || shouldSkip(parent)) return;
   const current = node.nodeValue ?? "";
   let state = textStates.get(node);
+  // Japanese text needs no English translation until the user changes language.
+  if (preference !== "en") {
+    if (state && current === state.translated) node.nodeValue = state.source;
+    else if (state && current !== state.source) textStates.delete(node);
+    return;
+  }
   if (!state || (current !== state.source && current !== state.translated)) {
     const compact = parent.closest("#amedas-sub-tabs") ? AMEDAS_COMPACT_LABELS[current.trim()]
       : parent.closest(".mobile-dock-mode-switch") ? COMPACT_EN_TRANSLATIONS.get(current.trim())
@@ -2912,6 +2918,12 @@ function translateAttribute(element, attribute) {
   if (!(element instanceof Element) || shouldSkip(element, true) || !element.hasAttribute(attribute)) return;
   const current = element.getAttribute(attribute) ?? "";
   let states = attributeStates.get(element);
+  if (preference !== "en") {
+    const state = states?.get(attribute);
+    if (state && current === state.translated) element.setAttribute(attribute, state.source);
+    else if (state && current !== state.source) states.delete(attribute);
+    return;
+  }
   if (!states) {
     states = new Map();
     attributeStates.set(element, states);

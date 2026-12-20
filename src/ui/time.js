@@ -11,6 +11,9 @@ const CLOCK_SEGMENTS = [
   "4,17 17,17 19,19 17,21 4,21 2,19"
 ];
 const CLOCK_DIGITS = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgecd", "abc", "abcdefg", "abfgcd"];
+const clockTimeFormatter = new Intl.DateTimeFormat("ja-JP", {
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+});
 
 export function renderSevenSegmentClock(value) {
   const text = String(value);
@@ -80,12 +83,7 @@ export function startClock(elementId) {
   let timerId = null;
   const update = () => {
     const now = new Date();
-    const value = new Intl.DateTimeFormat("ja-JP", {
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false
-    }).format(now);
+    const value = clockTimeFormatter.format(now);
     const clockMarkup = renderSevenSegmentClock(value) || value;
     face.innerHTML = clockMarkup;
     const displayTime = document.getElementById("clock-display-time");
