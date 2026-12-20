@@ -118,7 +118,19 @@ export function mergeSeismicAdvisories(previous, incoming) {
   return [...latest.values()];
 }
 
-export async function fetchSeismicAdvisories({ includeLong = false } = {}) {
+export function createSeismicLongRefreshSchedule() {
+  let nextCheck = -Infinity, failures = 0;
+  return {
+    due: (now = Date.now()) => now >= nextCheck,
+    complete(success, now = Date.now()) {
+      failures = success ? 0 : Math.min(failures + 1, 5);
+      const minutes = success ? 15 : Math.min(15, 2 ** (failures - 1));
+      nextCheck = now + minutes * 60000;
+    }
+  };
+}
+
+export async function fetchSeismicAdvisories({ includeLong = false, withStatus = false } = {}) {
   const feeds = [JMA_ENDPOINTS.earthquakeXmlFeed, ...(includeLong ? [JMA_ENDPOINTS.earthquakeXmlLongFeed] : [])];
   const results = await Promise.allSettled(feeds.map(async url => parseSeismicAdvisoryFeed(await fetchText(url, {
     ttlMs: 30000, staleIfError: false
@@ -129,5 +141,11 @@ export async function fetchSeismicAdvisories({ includeLong = false } = {}) {
   const details = await Promise.allSettled([...newest.values()].map(async entry => parseSeismicAdvisory(
     await fetchText(entry.url, { ttlMs: 15 * 60000, staleIfError: false }), entry
   )));
-  return details.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+  const items = details.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
+  const longSucceeded = includeLong && results[1]?.status === "fulfilled"
+    && details.every(result => result.status === "fulfilled");
+  return withStatus ? { items, longSucceeded,
+    failed: results.every(result => result.status === "rejected"),
+    partial: results.some(result => result.status === "rejected") || details.some(result => result.status === "rejected")
+  } : items;
 }

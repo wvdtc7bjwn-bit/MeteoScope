@@ -12,11 +12,11 @@ const source = readFileSync(new URL("../src/map/weatherMap.js", import.meta.url)
 const layers = new Map();
 let waveCalls = 0;
 let language = "ja";
-const context = vm.createContext({ HYPOCENTER_CROSS_IMAGE, HYPOCENTER_UNCERTAIN_IMAGE, map: { addLayer: layer => layers.set(layer.id, layer) }, EEW_SOURCE_ID: "eew", localizeText: value => localizeText(value, language),
+const context = vm.createContext({ HYPOCENTER_CROSS_IMAGE, HYPOCENTER_UNCERTAIN_IMAGE, map: { addLayer: layer => layers.set(layer.id, layer) }, EEW_SOURCE_ID: "eew", SAMPLE_SOURCE_ID: "sample", localizeText: value => localizeText(value, language),
   getJma2001WaveDistances: () => { waveCalls++; return { pDistanceKm: 10, sDistanceKm: 5 }; },
   createGeodesicCircle: () => [[0, 0], [1, 0], [1, 1], [0, 0]] });
 vm.runInContext(source.slice(source.indexOf("const HYPOCENTER_CROSS_ICON_SIZE ="), source.indexOf("let jma2001WaveDistanceCalculator")), context);
-for (const id of ["eew-hypocenter-cross"]) {
+for (const id of ["eew-hypocenter-cross", "sample-cross"]) {
   const position = source.indexOf(`id: "${id}"`);
   const start = source.lastIndexOf("    map.addLayer({", position);
   vm.runInContext(source.slice(start, source.indexOf("\n    });", position) + 8), context);
@@ -29,6 +29,10 @@ const style = (expression, feature) => {
   return compiled.value.evaluate({ zoom: 6 }, feature);
 };
 const marker = layers.get("eew-hypocenter-cross");
+assert.equal(marker.layout["icon-pitch-alignment"], "map");
+assert.equal(marker.layout["icon-rotation-alignment"], "map");
+assert.equal(layers.get("sample-cross").layout["icon-pitch-alignment"], "map");
+assert.equal(layers.get("sample-cross").layout["icon-rotation-alignment"], "map");
 const one = createLocalEewTestEvent("transition-one", { now });
 const first = frame(one).features[0];
 assert.equal(one.isAssumption, false, "one-point estimates retain the reported M/depth rather than becoming assumed values");

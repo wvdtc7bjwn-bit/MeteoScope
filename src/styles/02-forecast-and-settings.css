@@ -1340,6 +1340,10 @@ html[data-theme="light"] .weekly-weather-issued strong {
 /* Wide and landscape layouts keep the weekly row in place and reveal the
    selected three-hourly forecast in a shared stage beneath it. */
 @media (min-width: 801px), (orientation: landscape) and (max-height: 600px) {
+  .weekly-weather-day.is-hourly-selected .weekly-weather-precipitation.is-periodic {
+    visibility: visible;
+  }
+
   .weekly-weather-day.is-hourly-selected {
     background: var(--weekly-panel-card-strong);
     box-shadow: inset 0 0 0 1px rgba(80, 189, 233, 0.32);
@@ -1684,6 +1688,55 @@ html[data-theme="light"] .weekly-weather-issued strong {
   }
 }
 
+/* Use the daily row layout on desktop as well. Keep the shared hourly
+   forecast stage below the list for keyboard and pointer interaction. */
+@media (min-width: 801px) {
+  .weekly-weather-days {
+    display: block;
+    overflow: visible;
+  }
+
+  .weekly-weather-day,
+  .weekly-weather-day.is-first {
+    grid-template:
+      "heading icon label temperature precipitation" minmax(68px, auto)
+      / minmax(70px, .8fr) 72px minmax(110px, 1.5fr) minmax(80px, .8fr) minmax(100px, 1fr);
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--weekly-panel-line);
+    text-align: left;
+  }
+
+  .weekly-weather-day:last-child { border-bottom: 0; }
+  .weekly-weather-day-heading { justify-content: start; margin: 0; }
+  .weekly-weather-day-heading > div { display: grid; justify-items: start; gap: 3px; }
+  .weekly-weather-day .weekly-weather-icon { height: 54px; }
+  .weekly-weather-day .weekly-weather-label { max-height: none; font-size: 14px; }
+  .weekly-weather-day .weekly-weather-temperature {
+    display: grid;
+    justify-content: start;
+    gap: 4px;
+    margin: 0;
+  }
+  .weekly-weather-day .weekly-weather-temperature-item { justify-content: space-between; }
+  .weekly-weather-day .weekly-weather-precipitation { margin: 0; }
+  .weekly-weather-day.has-precipitation-intervals {
+    grid-template-areas:
+      "heading icon label temperature temperature"
+      "precipitation precipitation precipitation precipitation precipitation";
+  }
+  .weekly-weather-day .weekly-weather-precipitation.is-periodic {
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .weekly-weather-day .weekly-weather-precipitation-periods {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 .settings-group {
   display: grid;
   grid-template-rows: max-content;
@@ -1816,6 +1869,19 @@ html[data-theme="light"] .weekly-weather-issued strong {
   font-size: 0.85rem;
 }
 .settings-connection-list dd span { text-align: right; }
+.settings-connection-list dd {
+  align-items: baseline;
+  white-space: nowrap;
+}
+.settings-connection-list dd span { white-space: nowrap; }
+@media (max-width: 480px) {
+  .settings-connection-list dd {
+    gap: 6px;
+    font-size: clamp(9px, 2.65vw, 13px);
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+}
 
 .settings-theme-help {
   margin: 0;
@@ -2760,7 +2826,17 @@ html[data-theme="dark"] .upper-air-model-map-canvas .maplibregl-ctrl button span
 .upper-air-observation-heading time,
 .upper-air-observation-heading a { font-size: 12px; line-height: 1.45; }
 .upper-air-observation-heading time { color: var(--modal-muted); }
-.upper-air-observation-heading a { flex: 0 0 auto; color: var(--segmented-active-label); text-decoration: none; }
+.upper-air-observation-heading a {
+  flex: 0 0 auto;
+  color: var(--modal-foreground);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.upper-air-observation-heading a:focus-visible {
+  outline: 2px solid var(--modal-foreground);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
 
 .upper-air-chart-legend {
   display: flex;

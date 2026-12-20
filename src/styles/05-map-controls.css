@@ -618,6 +618,10 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
 
 .map-detail-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   gap: 5px;
   padding: 11px 13px;
   font-family: var(--font-jp-gothic);
@@ -657,27 +661,35 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
 }
 
 .map-detail-time,
-.map-detail-keep-together,
-.earthquake-map-popup-facts :is(dt, dd),
-.typhoon-forecast-popup-values dt {
+.map-detail-keep-together {
   white-space: nowrap;
+}
+
+.earthquake-map-popup-facts :is(dt, dd),
+.typhoon-forecast-popup-values :is(dt, dd) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .map-detail-time {
   font-variant-numeric: tabular-nums;
+  white-space: normal;
 }
 
 .earthquake-map-popup-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 6px 14px;
+  min-width: 0;
   margin: 4px 0 1px;
   padding-top: 7px;
   border-top: 1px solid var(--glass-divider);
 }
 
 .earthquake-map-popup-facts > div {
-  flex: 1 0 auto;
+  flex: 1 1 72px;
+  min-width: 0;
 }
 
 .earthquake-map-popup-facts dt {
@@ -717,7 +729,7 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
 
 .hypocenter-popup-events :is(th, td):not(:first-child) {
   padding-inline-start: 8px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .map-info-popup[data-variant="simulation"]:has(.earthquake-map-popup) {
@@ -798,6 +810,8 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
   min-height: 44px;
   margin-top: 4px;
   padding: 6px 10px;
@@ -812,6 +826,11 @@ html:is(.is-drawer-transitioning, :has(.mobile-context-dock.is-vertical-dragging
   text-wrap: pretty;
   cursor: pointer;
   pointer-events: auto;
+}
+
+.map-detail-card [data-active-fault-simulation] span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .map-detail-card [data-active-fault-simulation]:focus-visible {

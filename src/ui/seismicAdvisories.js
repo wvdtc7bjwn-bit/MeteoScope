@@ -1,5 +1,6 @@
-import { fetchSeismicAdvisories, formatSeismicAdvisoryText, seismicAdvisoryParagraphs, isNankaiCautionPeriod, isRecentSeismicAdvisory, mergeSeismicAdvisories } from "../jma/seismicAdvisories.js";
+import { createSeismicLongRefreshSchedule, fetchSeismicAdvisories, formatSeismicAdvisoryText, seismicAdvisoryParagraphs, isNankaiCautionPeriod, isRecentSeismicAdvisory, mergeSeismicAdvisories } from "../jma/seismicAdvisories.js";
 import { localizeText } from "./locale.js";
+import { formatConnectionStatus } from "./dataConnectionStatus.js";
 
 const GUIDES = {
   VYSE50: "https://www.jma.go.jp/jma/kishou/know/jishin/nteq/info_criterion.html",
@@ -62,7 +63,16 @@ export function setupSeismicAdvisories() {
       </div>
     </section>`;
   document.body.append(modal);
-  let items = [], selectedCode = "", opener = null, busy = false, lastLong = -Infinity, detailKey = "";
+  let items = [], selectedCode = "", opener = null, busy = false, detailKey = "";
+  const longSchedule = createSeismicLongRefreshSchedule();
+  let lastCompleteFetch = null, longFetchFailed = false;
+  function updateFetchStatus(state) {
+    const node = document.querySelector("[data-jma-advisory-status]");
+    if (!node) return;
+    const last = lastCompleteFetch ? formatConnectionStatus({ lastHttpSuccessAt: lastCompleteFetch }).http : "";
+    node.textContent = state === "success" ? last
+      : `${state === "partial" ? "一部取得失敗" : "取得失敗"}（前回情報を保持）${last ? ` · ${last}` : ""}`;
+  }
   const buttons = new Map();
   const close = () => {
     modal.hidden = true;
@@ -139,10 +149,25 @@ export function setupSeismicAdvisories() {
   async function refresh() {
     if (busy || document.hidden) return;
     busy = true;
-    const includeLong = Date.now() - lastLong >= 15 * 60000;
-    if (includeLong) lastLong = Date.now();
-    try { items = mergeSeismicAdvisories(items, await fetchSeismicAdvisories({ includeLong })); }
-    catch { /* Preserve the last published bulletin until its display window ends. */ }
+    const includeLong = longSchedule.due();
+    try {
+      const result = await fetchSeismicAdvisories({ includeLong, withStatus: true });
+      labels.dataset.connectionState = result.failed ? "unavailable" : "available";
+      if (includeLong) {
+        longFetchFailed = !result.longSucceeded;
+        longSchedule.complete(result.longSucceeded);
+      }
+      const partial = result.partial || longFetchFailed;
+      if (!partial) lastCompleteFetch = new Date().toISOString();
+      updateFetchStatus(result.failed ? "failed" : partial ? "partial" : "success");
+      items = mergeSeismicAdvisories(items, result.items);
+    }
+    catch {
+      labels.dataset.connectionState = "unavailable";
+      updateFetchStatus("failed");
+      if (includeLong) { longFetchFailed = true; longSchedule.complete(false); }
+      /* Preserve the last published bulletin until its display window ends. */
+    }
     finally { busy = false; render(); }
   }
   modal.addEventListener("click", event => {

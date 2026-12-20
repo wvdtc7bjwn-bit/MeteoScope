@@ -53,6 +53,27 @@ export function unwrapLongitudeNear(longitude, referenceLongitude) {
   return unwrappedLongitude;
 }
 
+// Choose the shortest longitude interval for bounds crossing the date line.
+// Coordinates already outside the standard range have been deliberately unwrapped.
+export function unwrapCoordinatesForBounds(coordinates = []) {
+  if (coordinates.length < 2 || coordinates.some(([longitude]) => Math.abs(longitude) > 180)) return coordinates;
+  const longitudes = coordinates.map(([longitude]) => longitude).sort((a, b) => a - b);
+  // An explicit world extent uses both ends of the longitude range.
+  if (longitudes[0] === -180 && longitudes.at(-1) === 180) return coordinates;
+  if (longitudes.at(-1) - longitudes[0] <= 180) return coordinates;
+  let largestGap = -1, west = longitudes[0];
+  for (let index = 0; index < longitudes.length; index++) {
+    const next = longitudes[(index + 1) % longitudes.length] + (index === longitudes.length - 1 ? 360 : 0);
+    if (next - longitudes[index] > largestGap) {
+      largestGap = next - longitudes[index];
+      west = normalizeLongitude(next);
+    }
+  }
+  return coordinates.map(([longitude, latitude]) => [
+    unwrapLongitudeNear(longitude, west + (360 - largestGap) / 2), latitude
+  ]);
+}
+
 export function splitPolygonRingAtAntimeridian(ring = []) {
   if (!Array.isArray(ring) || ring.length < 4) return [];
   const continuousRing = unwrapLineAtAntimeridian(ring);

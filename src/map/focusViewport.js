@@ -1,3 +1,5 @@
+import { unwrapCoordinatesForBounds } from "./geoLine.js";
+
 // Keep a useful map area even when a sheet occupies most of a short screen.
 export function calculateFocusPadding({ width, height, top = 0, bottom = 0, obstructions = [], coordinates = [], preferClearMap = false }) {
   if (width > height && obstructions.length) {
@@ -29,7 +31,7 @@ function findFocusRectangle(width, height, obstructions, coordinates, preferClea
     ...values.filter(value => value > inset && value < limit - inset)])].sort((a, b) => a - b);
   const xs = edges(blocks.flatMap(r => [r.left, r.right]), width);
   const ys = edges(blocks.flatMap(r => [r.top, r.bottom]), height);
-  const points = coordinates.filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite));
+  const points = unwrapCoordinatesForBounds(coordinates.filter(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)));
   const mercatorY = latitude => Math.log(Math.tan(Math.PI / 4 + Math.max(-85, Math.min(85, latitude)) * Math.PI / 360));
   const longitudeSpan = points.length ? (Math.max(...points.map(p => p[0])) - Math.min(...points.map(p => p[0]))) * Math.PI / 180 : 0;
   const latitudes = points.map(p => mercatorY(p[1]));

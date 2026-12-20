@@ -7,6 +7,7 @@ import { CUSTOMIZATION_DEFAULTS } from "../src/preferences/customization.js";
 import { setupTsunamiObservationBarImages } from "../src/map/tsunamiObservationBars.js";
 import { supportsAmedasObservationBars } from "../src/map/amedasObservationBars.js";
 import { createViewportFocus } from "../src/map/focusViewport.js";
+import { unwrapCoordinatesForBounds } from "../src/map/geoLine.js";
 
 const keys = ["requestAnimationFrame", "cancelAnimationFrame", "setTimeout", "clearTimeout", "document"];
 const originals = keys.map((key) => Object.getOwnPropertyDescriptor(globalThis, key));
@@ -529,6 +530,7 @@ assert.equal(pitchMoves[3].pitch, 12, 'leaving tsunami restores the previous pit
 // A coastline focus must carry the pitch through fitBounds, which cancels easeTo.
 const tsunamiFocusTestMoves = [];
 const tsunamiFocusTestContext = vm.createContext({
+  unwrapCoordinatesForBounds,
   map: { fitBounds: (_bounds, options) => tsunamiFocusTestMoves.push(options) },
   maplibregl: { LngLatBounds: class { extend() { return this; } } },
   initialLocationPrefetch: null,

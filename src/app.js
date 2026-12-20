@@ -58,6 +58,7 @@ import { setupOnboardingModal } from "./ui/onboardingModal.js";
 import { setupLegalConsentModal } from "./ui/legalConsentModal.js";
 import { openSettingsModal, refreshSettingsModalView, setupSettingsModal } from "./ui/settingsModal.js";
 import { createDataConnectionStatus } from "./ui/dataConnectionStatus.js";
+import { setupDialogFocus } from "./ui/dialogFocus.js";
 import { getObservationColors, setObservationColors } from "./preferences/observationColors.js";
 import { applyLongPeriodColors } from "./earthquake/longPeriodGroundMotion.js";
 import { startClock } from "./ui/time.js";
@@ -271,6 +272,7 @@ async function fetchWarningTabData(options = {}) {
 }
 
 export function createWeatherApp() {
+  setupDialogFocus();
   applyLongPeriodColors(document.documentElement);
   const localeController = setupLocale();
   const themeController = setupTheme();
@@ -4975,6 +4977,9 @@ if (layerId === "river") {
       return;
     }
     const updateDataConnection = createDataConnectionStatus(document);
+    window.setInterval(() => {
+      if (!document.getElementById("settings-modal")?.hidden) updateDataConnection.refresh();
+    }, 30000);
     eewClient = createWolfxEewClient({
       onUpdate: handleEewUpdate,
       onStatus: (status) => {
@@ -5089,10 +5094,32 @@ if (layerId === "river") {
       onChange: (page) => {
         if (!["earthquake", "tsunami", "tide"].includes(page) || earthquakeSummaryPage === page) return;
         earthquakeSummaryPage = page;
+        const focusGeneration = ++tabAutoFocusGeneration;
         tsunamiCoastFocusPending = shouldAutoFocusTsunamiCoast();
         if (activeTab === "earthquake" && earthquakeContentMode === "earthquake") {
+          const returningToRecent = page === "earthquake" && earthquakeView === "recent" && !earthquakeNearbySearchActive;
+          if (returningToRecent && recentEarthquakeScope !== "world") {
+            const latest = latestDataByTab.earthquake?.earthquakes?.[0];
+            if (latest) activeEarthquakeId = String(latest.id ?? "");
+          }
           refreshActivePanel();
           if (isWorldEarthquakeView()) void refreshWorldEarthquakes();
+          if (returningToRecent && recentEarthquakeScope !== "world" && customization.controls.earthquakeFocus) {
+            if (latestDataByTab.earthquake?.earthquakes?.length) {
+              scheduleTabAutoFocus("earthquake", focusGeneration);
+            } else {
+              void refreshEarthquakeData().then(() => {
+                if (focusGeneration !== tabAutoFocusGeneration || activeTab !== "earthquake"
+                  || earthquakeSummaryPage !== "earthquake" || earthquakeView !== "recent"
+                  || recentEarthquakeScope === "world" || earthquakeNearbySearchActive) return;
+                const latest = latestDataByTab.earthquake?.earthquakes?.[0];
+                if (!latest) return;
+                activeEarthquakeId = String(latest.id ?? "");
+                refreshActivePanel();
+                scheduleTabAutoFocus("earthquake", focusGeneration);
+              });
+            }
+          }
         }
       },
       onEewSelect: selectEewEvent

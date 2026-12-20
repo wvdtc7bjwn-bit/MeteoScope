@@ -65,16 +65,19 @@ export function setupWeeklyWeatherModal(options = {}) {
 export async function openWeeklyWeatherModal() {
   const modal = document.getElementById("weekly-weather-modal");
   if (!modal) return;
+  const openRequest = ++loadSequence;
   modal.hidden = false;
   document.body.classList.add("modal-open");
   document.getElementById("weekly-weather-button")?.setAttribute("aria-expanded", "true");
   await ensureRegionOptions();
+  if (modal.hidden || openRequest !== loadSequence) return;
   await loadWeeklyWeather();
 }
 
 function closeWeeklyWeatherModal() {
   const modal = document.getElementById("weekly-weather-modal");
   if (!modal || modal.hidden) return;
+  ++loadSequence;
   modal.hidden = true;
   document.getElementById("weekly-weather-button")?.setAttribute("aria-expanded", "false");
   if (![...document.querySelectorAll(".warning-modal:not([hidden])")].length) {
@@ -147,6 +150,7 @@ async function loadWeeklyWeather() {
       let locationInfo = getCurrentLocation();
       if (locationInfo?.status !== "found" || !locationInfo.areaCode) {
         await requestCurrentLocation();
+        if (requestId !== loadSequence) return;
         locationInfo = getCurrentLocation();
       }
       if (locationInfo?.status !== "found" || !locationInfo.areaCode) {
@@ -393,7 +397,15 @@ function toggleThreeHourlyForecast(modal, toggle) {
   );
   if (!selectedPanel) return;
   selectedPanel.hidden = false;
-  if (useWideLayout && wideStage) wideStage.hidden = false;
+  if (useWideLayout && wideStage) {
+    wideStage.hidden = false;
+    const body = modal.querySelector(".weekly-weather-body");
+    if (body) {
+      const stageBottom = wideStage.getBoundingClientRect().bottom;
+      const bodyBottom = body.getBoundingClientRect().bottom;
+      if (stageBottom > bodyBottom) body.scrollTop += stageBottom - bodyBottom + 8;
+    }
+  }
 }
 
 function formatThreeHourlyTime(value, language) {

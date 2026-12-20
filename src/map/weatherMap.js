@@ -83,6 +83,7 @@ import { getHypocenterDepthColor } from "./hypocenterDepthStyle.js";
 import {
   splitLineAtAntimeridian,
   unwrapLineAtAntimeridian,
+  unwrapCoordinatesForBounds,
   unwrapLongitudeNear,
   splitPolygonRingAtAntimeridian
 } from "./geoLine.js";
@@ -1691,11 +1692,11 @@ export function createWeatherMap(elementId, options = {}) {
 
   function fitToCoordinates(coordinates, options = {}) {
     if (!map || !Array.isArray(coordinates)) return;
-    const validCoordinates = coordinates.filter((point) =>
+    const validCoordinates = unwrapCoordinatesForBounds(coordinates.filter((point) =>
       Array.isArray(point)
       && point.length === 2
       && point.every((value) => Number.isFinite(value))
-    );
+    ));
     if (validCoordinates.length === 0) return;
     if (validCoordinates.length === 1) {
       flyToLocation(validCoordinates[0], options);
@@ -1860,8 +1861,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         visibility: "none",
         "icon-image": ["case", ["==", ["get", "uncertain"], true], HYPOCENTER_UNCERTAIN_IMAGE, HYPOCENTER_CROSS_IMAGE],
         "icon-size": HYPOCENTER_CROSS_ICON_SIZE,
-        "icon-pitch-alignment": "viewport",
-        "icon-rotation-alignment": "viewport",
+        "icon-pitch-alignment": "map",
+        "icon-rotation-alignment": "map",
         "icon-allow-overlap": true,
         "icon-ignore-placement": true
       },
@@ -2255,8 +2256,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       layout: {
         "icon-image": HYPOCENTER_CROSS_IMAGE,
         "icon-size": HYPOCENTER_CROSS_ICON_SIZE,
-        "icon-pitch-alignment": "viewport",
-        "icon-rotation-alignment": "viewport",
+        "icon-pitch-alignment": "map",
+        "icon-rotation-alignment": "map",
         "icon-allow-overlap": true,
         "icon-ignore-placement": true,
         "symbol-sort-key": ["coalesce", ["get", "sortKey"], 0]
