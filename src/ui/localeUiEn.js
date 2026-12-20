@@ -3,6 +3,7 @@
 export const UI_EN_ENTRIES = `
 震源近傍の地震の検索|Search earthquakes near a hypocenter
 データ接続状況|Data connections
+気象庁 地震臨時情報|JMA special earthquake information
 使い方・接続状況・更新履歴|Guide, connections and updates
 使い方や接続状況、更新履歴を確認できます。|View the guide, connection status and updates.
 P2P・Wolfx の通信方式と接続状態|P2P and Wolfx transport and connection status

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { findMapPopupPosition } from "../src/map/mapPopupPosition.js";
 
 function assertClear(position, obstructions) {
@@ -47,5 +48,15 @@ const landscape = findMapPopupPosition({
 assertClear(landscape, sidePanel);
 assert.ok(landscape.x > sidePanel[0].right);
 assert.equal(landscape.height, portrait.height);
+
+const narrow = findMapPopupPosition({
+  viewportWidth: 320, viewportHeight: 568, width: 244, height: 260,
+  point: { x: 300, y: 260 }, obstructions: []
+});
+assert.ok(narrow && narrow.x >= 12 && narrow.x + narrow.width <= 308);
+const popupStyles = await readFile(new URL("../src/styles/05-map-controls.css", import.meta.url), "utf8");
+assert.match(popupStyles, /\.map-detail-card\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\)/u);
+assert.match(popupStyles, /\.earthquake-map-popup-facts > div\s*\{[\s\S]*?min-width:\s*0/u);
+assert.match(popupStyles, /\.earthquake-map-popup-facts :is\(dt, dd\),[\s\S]*?white-space:\s*normal;[\s\S]*?overflow-wrap:\s*anywhere/u);
 
 console.log("Map cards: summary, bottom navigation, detail sheet, portrait and landscape clearances passed.");
