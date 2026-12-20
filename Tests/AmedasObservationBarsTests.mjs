@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { validateStyleMin } from "@maplibre/maplibre-gl-style-spec";
+import { MercatorCoordinate } from "maplibre-gl";
 import {
   AMEDAS_BAR_LABEL_LAYER_ID,
   AMEDAS_BAR_LAYER_ID,
@@ -86,6 +87,25 @@ assert.deepEqual(updates.at(-1).features.map(({ properties }) => properties.stat
 pitch = 0;
 assert.equal(sync(), false);
 assert.equal(layers.find(({ id }) => id === AMEDAS_BAR_LAYER_ID).layout.visibility, "none");
+
+const originalProjection = MercatorCoordinate.fromLngLat;
+let projections = 0;
+try {
+  MercatorCoordinate.fromLngLat = (...args) => {
+    projections += 1;
+    return originalProjection.apply(MercatorCoordinate, args);
+  };
+  pitch = 25;
+  sync({}, observations);
+  const initialProjections = projections;
+  assert.equal(initialProjections, 2);
+  zoom += 0.5;
+  sync({}, observations);
+  assert.equal(projections, initialProjections, "zoom reuses station projections");
+  assert.deepEqual(updates.at(-1), buildAmedasObservationBars(observations, zoom, 1));
+} finally {
+  MercatorCoordinate.fromLngLat = originalProjection;
+}
 
 const errors = validateStyleMin({
   version: 8,

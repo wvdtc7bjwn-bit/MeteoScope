@@ -1349,8 +1349,9 @@ export function createWeatherMap(elementId, options = {}) {
       setHypocenterAreaSelection(areaPolygon ?? []);
     }
     for (const layerId of [HYPOCENTER_AREA_FILL_LAYER_ID, HYPOCENTER_AREA_LINE_LAYER_ID]) {
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, "visibility", areaVisible ? "visible" : "none");
+      const visibility = areaVisible ? "visible" : "none";
+      if (map.getLayer(layerId) && map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
       }
     }
     let collection = EMPTY_GEOJSON;
@@ -3533,8 +3534,10 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     const visible = activeMode === sampleDataMode
       && !(activeMode === "earthquake" && (activeEews.length > 0 || eewWavesVisible || observedBulletinFeatures.features.length));
     SAMPLE_LAYERS.forEach((layerId) => {
-      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility",
-        visible && (!EARTHQUAKE_SHAPE_LAYERS.has(layerId) || activeMode === "earthquake") ? "visible" : "none");
+      const visibility = visible && (!EARTHQUAKE_SHAPE_LAYERS.has(layerId) || activeMode === "earthquake") ? "visible" : "none";
+      if (map.getLayer(layerId) && map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     });
     syncSamplePointPresentation(visible);
     syncTsunamiCoastBlink();
@@ -3573,12 +3576,16 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     simulationWaves.setVisible(bulletinsVisible);
     EEW_LAYER_IDS.forEach((layerId) => {
       const forecast = layerId === EEW_AREA_FILL_LAYER_ID || layerId === EEW_AREA_LINE_LAYER_ID;
-      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility",
-        visible && !(forecast && observedBulletinFeatures.features.length) ? "visible" : "none");
+      const visibility = visible && !(forecast && observedBulletinFeatures.features.length) ? "visible" : "none";
+      if (map.getLayer(layerId) && map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     });
     for (const layerId of OBSERVED_BULLETIN_LAYERS) {
-      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility",
-        activeMode === "earthquake" && observedBulletinFeatures.features.length ? "visible" : "none");
+      const visibility = activeMode === "earthquake" && observedBulletinFeatures.features.length ? "visible" : "none";
+      if (map.getLayer(layerId) && map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     }
     syncEewHypocenterBlink((bulletinsVisible || (activeMode === "earthquake" && eewWavesVisible))
       && !activeEews.some(event => event.isSimulation));
@@ -3588,7 +3595,10 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       && lastRenderedMode === "earthquake"
       && ["distribution", "history"].includes(lastRenderedData?.earthquakeMapView);
     for (const layerId of [HYPOCENTER_AREA_FILL_LAYER_ID, HYPOCENTER_AREA_LINE_LAYER_ID]) {
-      if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", areaVisible ? "visible" : "none");
+      const visibility = areaVisible ? "visible" : "none";
+      if (map.getLayer(layerId) && map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
+      }
     }
     updateHypocenter3D(activeMode, lastRenderedData ?? {});
   }
@@ -4688,7 +4698,10 @@ function updateRiverFloodLayer(map, mode, data = {}) {
     ? data.riverFlood.riverFeatures
     : EMPTY_GEOJSON);
   RIVER_FLOOD_LAYERS.forEach((layerId) => {
-    if (map.getLayer(layerId)) map.setLayoutProperty(layerId, "visibility", visible ? "visible" : "none");
+    const visibility = visible ? "visible" : "none";
+    if (map.getLayer(layerId) && map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+      map.setLayoutProperty(layerId, "visibility", visibility);
+    }
   });
 }
 function updateWarningMunicipalityPaint(map, mode, data = {}) {

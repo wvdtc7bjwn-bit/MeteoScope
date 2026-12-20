@@ -279,14 +279,22 @@ function buildWarningOutlookAreas(outlookByAreaCode, municipalityIndex, activeAr
 
 export function buildWarningOutlookMap(timelineReports, municipalityIndex, areaHierarchy = null) {
   const outlookByAreaCode = new Map();
+  const detailedTypesByArea = new Map();
 
-  (timelineReports ?? []).forEach((report) => {
-    (report.timeSeries ?? []).forEach((series) => {
-      const timeDefines = series.timeDefines ?? [];
-      ["class20Items", "class10Items"].forEach((bucketName) => {
+  // Class 10 forecasts cover multiple municipalities. Use them only where
+  // the corresponding class 20 forecast is absent.
+  for (const bucketName of ["class20Items", "class10Items"]) {
+    for (const report of timelineReports ?? []) {
+      for (const series of report.timeSeries ?? []) {
+        const timeDefines = series.timeDefines ?? [];
         (series[bucketName] ?? []).forEach((item) => {
           const rows = buildWarningOutlookRows(item.kinds ?? [], timeDefines);
-          if (rows.length === 0) return;
+          const detailedTypes = bucketName === "class20Items"
+            ? new Set((item.kinds ?? []).flatMap((kind) => (kind.significancyParts ?? [])
+              .filter((part) => String(part?.type ?? "").includes("危険度"))
+              .map((part) => normalizeOutlookType(part.type))))
+            : null;
+          if (rows.length === 0 && !detailedTypes?.size) return;
 
           resolveWarningOutlookMunicipalities(
             String(item.areaCode ?? ""),
@@ -294,13 +302,22 @@ export function buildWarningOutlookMap(timelineReports, municipalityIndex, areaH
             areaHierarchy
           ).forEach((resolvedArea) => {
             const areaCode = resolvedArea.code;
+            if (detailedTypes) {
+              const types = detailedTypesByArea.get(areaCode) ?? new Set();
+              detailedTypes.forEach((type) => types.add(type));
+              detailedTypesByArea.set(areaCode, types);
+            }
+            const applicableRows = bucketName === "class10Items"
+              ? rows.filter((row) => !detailedTypesByArea.get(areaCode)?.has(row.type))
+              : rows;
+            if (!applicableRows.length) return;
             const currentRows = outlookByAreaCode.get(areaCode) ?? [];
-            outlookByAreaCode.set(areaCode, mergeOutlookRows(currentRows, rows));
+            outlookByAreaCode.set(areaCode, mergeOutlookRows(currentRows, applicableRows));
           });
         });
-      });
-    });
-  });
+      }
+    }
+  }
 
   return outlookByAreaCode;
 }
@@ -389,13 +406,24 @@ function warningOutlookLabel(code) {
 function mergeOutlookRows(currentRows, nextRows) {
   const rowsByKey = new Map(currentRows.map((row) => [outlookRowKey(row), row]));
   nextRows.forEach((row) => {
-    if (!rowsByKey.has(outlookRowKey(row))) rowsByKey.set(outlookRowKey(row), row);
+    const key = outlookRowKey(row);
+    const current = rowsByKey.get(key);
+    if (!current) {
+      rowsByKey.set(key, row);
+      return;
+    }
+    const slots = new Map(current.slots.map((slot) => [`${slot.time}|${slot.duration}`, slot]));
+    row.slots.forEach((slot) => {
+      const slotKey = `${slot.time}|${slot.duration}`;
+      if (!slots.has(slotKey)) slots.set(slotKey, slot);
+    });
+    rowsByKey.set(key, { ...current, slots: [...slots.values()].sort((a, b) => a.time.localeCompare(b.time)) });
   });
   return [...rowsByKey.values()].slice(0, 10);
 }
 
 function outlookRowKey(row) {
-  return `${row.type}|${row.localName}|${row.slots.map((slot) => `${slot.time}:${slot.code ?? slot.label}`).join(",")}`;
+  return `${row.type}|${row.localName}`;
 }
 
 function buildMunicipalityIndex(data) {
@@ -700,6 +728,7 @@ function normalizeWeatherHazardType(type) {
   if (text.includes("風（風雪）") || text.includes("風(風雪)")) return "暴風(雪)";
   if (text.includes("暴風雪") || text.includes("風雪")) return "暴風雪";
   if (text.includes("暴風") || text.includes("強風") || text.includes("風")) return "暴風";
+  if (text.includes("着雪")) return "着雪";
   if (text.includes("大雪") || text.includes("雪")) return "大雪";
   if (text.includes("波浪") || text.includes("波")) return "波浪";
   if (text.includes("高潮") || text.includes("潮")) return "高潮";

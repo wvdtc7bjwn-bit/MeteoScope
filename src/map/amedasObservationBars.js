@@ -23,18 +23,35 @@ function getBarWidthPixels(zoom, markerScale) {
 }
 
 export function buildAmedasObservationBars(points, zoom, markerScale) {
+  return buildPreparedAmedasObservationBars(prepareAmedasObservationBars(points), zoom, markerScale);
+}
+
+function prepareAmedasObservationBars(points) {
   const observations = points.filter(({ properties }) =>
     Number.isFinite(properties.amedasBarValue) && properties.amedasBarValue > 0
   );
-  if (!observations.length) return EMPTY_BARS;
+  if (!observations.length) return [];
 
   const maximum = observations.reduce((max, point) => Math.max(max, point.properties.amedasBarValue), 0);
+  return observations.map(({ geometry, properties }) => {
+    const center = MercatorCoordinate.fromLngLat(geometry.coordinates);
+    return {
+      x: center.x,
+      y: center.y,
+      stationId: properties.stationId,
+      color: properties.color,
+      height: (properties.amedasBarValue / maximum) * MAX_BAR_HEIGHT_PIXELS
+        / (REFERENCE_WORLD_SIZE * center.meterInMercatorCoordinateUnits())
+    };
+  });
+}
+
+function buildPreparedAmedasObservationBars(observations, zoom, markerScale) {
+  if (!observations.length) return EMPTY_BARS;
   const halfWidth = getBarWidthPixels(zoom, markerScale) / (2 * 512 * 2 ** zoom);
   return {
     type: "FeatureCollection",
-    features: observations.map(({ geometry, properties }) => {
-      const center = MercatorCoordinate.fromLngLat(geometry.coordinates);
-      const { x, y } = center;
+    features: observations.map(({ x, y, stationId, color, height }) => {
       const ring = [
         [x - halfWidth, y - halfWidth],
         [x - halfWidth, y + halfWidth],
@@ -42,12 +59,10 @@ export function buildAmedasObservationBars(points, zoom, markerScale) {
         [x + halfWidth, y - halfWidth]
       ].map(([vertexX, vertexY]) => new MercatorCoordinate(vertexX, vertexY).toLngLat().toArray());
       ring.push(ring[0]);
-      const height = (properties.amedasBarValue / maximum) * MAX_BAR_HEIGHT_PIXELS
-        / (REFERENCE_WORLD_SIZE * center.meterInMercatorCoordinateUnits());
       return {
         type: "Feature",
         geometry: { type: "Polygon", coordinates: [ring] },
-        properties: { stationId: properties.stationId, color: properties.color, height }
+        properties: { stationId, color, height }
       };
     })
   };
@@ -56,6 +71,7 @@ export function buildAmedasObservationBars(points, zoom, markerScale) {
 export function createAmedasObservationBarLayer() {
   let visible = false;
   let renderedPoints;
+  let preparedPoints;
   let renderedZoom;
   let renderedMarkerScale;
   let labelMode = "";
@@ -114,7 +130,8 @@ export function createAmedasObservationBarLayer() {
       };
       if (points !== renderedPoints || markerScale !== renderedMarkerScale
         || (zoom !== renderedZoom && (settleWidth || widthChanged()))) {
-        source.setData(buildAmedasObservationBars(points, zoom, markerScale));
+        if (points !== renderedPoints) preparedPoints = prepareAmedasObservationBars(points);
+        source.setData(buildPreparedAmedasObservationBars(preparedPoints, zoom, markerScale));
         renderedPoints = points;
         renderedZoom = zoom;
         renderedMarkerScale = markerScale;
