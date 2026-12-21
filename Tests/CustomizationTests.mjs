@@ -12,6 +12,9 @@ import { SETTINGS_CATEGORIES } from "../src/ui/settingsNavigation.js";
 const values = new Map();
 const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
 assert.deepEqual(loadCustomization(storage), CUSTOMIZATION_DEFAULTS);
+assert.equal(normalizeCustomization({ appearance: {} }).appearance.glassEffects, true);
+assert.equal(saveCustomization({ appearance: { glassEffects: false } }, storage).appearance.glassEffects, false);
+assert.equal(loadCustomization(storage).appearance.glassEffects, false);
 values.set(CUSTOMIZATION_KEY, "broken json");
 assert.deepEqual(loadCustomization(storage), CUSTOMIZATION_DEFAULTS);
 const invalid = normalizeCustomization({ startup: null, controls: { earthquakeFocus: "false", earthquakeZoom: Infinity },

@@ -445,7 +445,10 @@ html[data-theme="light"] .settings-changelog-entry li::marker {
   padding-inline: 22px;
   font-size: 15px;
 }
-.disaster-map-secondary:hover { border-color: var(--modal-focus, #5cb9e0); }
+.disaster-map-secondary:not(.disaster-map-file-button):hover {
+  border-color: color-mix(in srgb, var(--modal-foreground) 35%, transparent);
+  background: color-mix(in srgb, var(--modal-foreground) 12%, var(--modal-control-surface));
+}
 .disaster-map-file-button:hover { background: #116b90; }
 .disaster-map-secondary:disabled { opacity: .5; cursor: default; }
 .disaster-map-secondary[hidden] { display: none; }

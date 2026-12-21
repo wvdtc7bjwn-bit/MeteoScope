@@ -42,7 +42,7 @@ export function setupMapGlassButtons(weatherMap) {
   const connection = setupMapGlassConnection(controls[0].closest("#map-area"), controls, () => refreshMapRefraction?.());
   controls.forEach((control) => setupGlassButtonPull(control, connection));
 
-  const glassEnabled = () => !document.hidden && !reduction.matches && css.dataset.surfaceAppearance !== "opaque";
+  const glassEnabled = () => !document.hidden && !reduction.matches && css.dataset.glassEffects !== "off" && css.dataset.surfaceAppearance !== "opaque";
   const panelEnabled = () => glassEnabled() && css.dataset.surfaceAppearance !== "translucent";
   // An expanded menu uses its own frost. Fit the rim when its circular trigger settles.
   const controlEnabled = (control) => (control.tagName !== "SECTION" || control.classList.contains("collapsed")) &&
@@ -102,12 +102,16 @@ export function setupMapGlassButtons(weatherMap) {
   }
 
   const refresh = () => {
+    if (!glassEnabled()) {
+      for (const { lens } of panelLenses.values()) lens.destroy();
+      panelLenses.clear();
+    }
     schedule();
     schedulePanelFit();
     refreshMapRefraction?.();
   };
   const observer = new MutationObserver(refresh);
-  observer.observe(css, { attributes: true, attributeFilter: ["data-theme", "data-surface-appearance", "style"] });
+  observer.observe(css, { attributes: true, attributeFilter: ["data-theme", "data-surface-appearance", "data-glass-effects", "style"] });
   if (typeof ResizeObserver === "function") {
     const resize = new ResizeObserver((entries) => {
       if (entries.some(({ target }) => panels.includes(target))) schedulePanelFit();

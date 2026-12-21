@@ -90,6 +90,7 @@ function mountSwitch(button) {
     visual,
     sync,
     press(pointerType, bounds) {
+      if (button.ownerDocument.documentElement.dataset.glassEffects === "off") return;
       held = true;
       pull.press(pointerType, bounds, updateLens);
       if (prefersReducedMotion()) return;

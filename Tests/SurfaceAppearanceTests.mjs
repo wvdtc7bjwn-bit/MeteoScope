@@ -24,8 +24,8 @@ assert.equal(normalizeCustomization({ appearance: { surfaces: "invalid" } }).app
 assert.doesNotThrow(() => applySurfaceAppearance("opaque", null));
 const tuned = saveCustomization({ appearance: { surfaces: "translucent", opacity: 65, blur: 20 } }, storage);
 assert.deepEqual(loadCustomization(storage).appearance, tuned.appearance);
-assert.deepEqual(normalizeCustomization({ appearance: { opacity: 200, blur: -1 } }).appearance, { surfaces: "default", opacity: 100, blur: 0 });
-assert.deepEqual(normalizeCustomization({ appearance: { opacity: "60", blur: Infinity } }).appearance, { surfaces: "default", opacity: null, blur: 12 });
+assert.deepEqual(normalizeCustomization({ appearance: { opacity: 200, blur: -1 } }).appearance, { surfaces: "default", glassEffects: true, opacity: 100, blur: 0 });
+assert.deepEqual(normalizeCustomization({ appearance: { opacity: "60", blur: Infinity } }).appearance, { surfaces: "default", glassEffects: true, opacity: null, blur: 12 });
 const tunedRoot = createRoot();
 applySurfaceAppearance(tuned.appearance, tunedRoot);
 assert.equal(tunedRoot.properties.get("--ui-custom-surface-alpha"), "0.65");

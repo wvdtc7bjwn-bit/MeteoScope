@@ -33,7 +33,7 @@ function createRangeThumb(surface) {
   return {
     press(pointerType, bounds) {
       const press = ++revision;
-      if (view.matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)").matches) {
+      if (surface.ownerDocument.documentElement.dataset.glassEffects === "off" || view.matchMedia("(prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)").matches) {
         spring.set(0, true);
         return;
       }
@@ -50,7 +50,7 @@ function createRangeThumb(surface) {
     move(dx, dy) {
       if (!held) return;
       pull.move(dx, dy);
-      updateLens();
+      // The thumb spring calls updateLens when its shape changes.
     },
     release() {
       held = false;

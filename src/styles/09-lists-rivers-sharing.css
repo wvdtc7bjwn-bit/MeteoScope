@@ -126,8 +126,8 @@ html[data-theme="light"] .connection-status {
 
 .legal-consent-document-back:hover,
 .legal-consent-document-back:focus-visible {
-  border-color: #4aa9d6;
-  background: #1a2c46;
+  border-color: color-mix(in srgb, var(--modal-foreground) 35%, transparent);
+  background: color-mix(in srgb, var(--modal-foreground) 12%, transparent);
   outline: none;
 }
 
@@ -169,9 +169,9 @@ html[data-theme="light"] .connection-status {
 
 .legal-consent-document-trigger:hover,
 .legal-consent-document-trigger:focus-visible {
-  outline: 2px solid #4aa9d6;
+  outline: 2px solid var(--modal-foreground);
   outline-offset: -2px;
-  background: #1a2c46;
+  background: color-mix(in srgb, var(--modal-foreground) 12%, transparent);
 }
 
 .legal-consent-panel[data-legal-consent-view="document"] .legal-consent-body {
@@ -330,7 +330,7 @@ html[data-theme="light"] .legal-consent-header h2 { color: #162337; }
 html[data-theme="light"] .legal-consent-description { color: #45566d; }
 html[data-theme="light"] .legal-consent-document-back { border-color: #ccd7e2; background: #f7f9fb; color: #31445b; }
 html[data-theme="light"] .legal-consent-document-back:hover,
-html[data-theme="light"] .legal-consent-document-back:focus-visible { border-color: #2589bd; background: #eef5f9; }
+html[data-theme="light"] .legal-consent-document-back:focus-visible { border-color: color-mix(in srgb, var(--modal-foreground) 35%, transparent); background: color-mix(in srgb, var(--modal-foreground) 12%, transparent); }
 html[data-theme="light"] .legal-consent-links { border-color: #d6dde6; }
 html[data-theme="light"] .legal-consent-document-trigger { background: #f7f9fb; color: #1f3148; }
 html[data-theme="light"] .legal-consent-document-trigger + .legal-consent-document-trigger { border-color: #d6dde6; }

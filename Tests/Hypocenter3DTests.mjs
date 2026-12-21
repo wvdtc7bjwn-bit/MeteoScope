@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHypocenter3DLayer } from "../src/map/hypocenter3DLayer.js";
 import { getHypocenterMarkerRadius } from "../src/domain/hypocenterDistribution.js";
 import {
   HYPOCENTER_3D_MAX_ITEMS,
@@ -63,5 +64,21 @@ assert.deepEqual(
 assert.equal(projectMercatorPoint(identity, { x: 0, y: 0, z: 0 }, 0, 200), null);
 assert.deepEqual(parseHexColor("#ff8040"), [1, 128 / 255, 64 / 255]);
 assert.deepEqual(parseHexColor("invalid"), [0.55, 0.6, 0.66]);
+
+let coordinateConversions = 0;
+const layer = createHypocenter3DLayer({ MercatorCoordinate: {
+  fromLngLat: () => { coordinateConversions++; return { x: 0, y: 0, z: 0 }; }
+} }, () => "#ef362b");
+const items = [{ longitude: 140, latitude: 35, depthKm: 40, magnitude: 4.5 }];
+const popup = () => "popup";
+layer.setData(items, popup);
+assert.equal(coordinateConversions, 2);
+layer.setData(items, popup);
+assert.equal(coordinateConversions, 2);
+layer.setData([...items], popup);
+assert.equal(coordinateConversions, 4);
+layer.setEnabled(true);
+layer.setEnabled(true);
+layer.setEnabled(false);
 
 console.log("Hypocenter 3D tests passed.");

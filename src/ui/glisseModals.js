@@ -6,7 +6,11 @@ const OPENING_MS = 320;
 // panel while each feature keeps control of focus, dismissal and content.
 export function setupGlisseModals() {
   document.addEventListener("scroll", ({ target }) => {
-    if (target.matches?.(SCROLL_BODY)) target.toggleAttribute("data-glisse-scrolled", target.scrollTop > 1);
+    if (!target.matches?.(SCROLL_BODY)) return;
+    const scrolled = target.scrollTop > 1;
+    if (target.hasAttribute("data-glisse-scrolled") !== scrolled) {
+      target.toggleAttribute("data-glisse-scrolled", scrolled);
+    }
   }, { capture: true, passive: true });
 
   if (!/Chrom(?:e|ium)\//.test(navigator.userAgent) || !CSS.supports("backdrop-filter", 'url("#glass")')) return;
@@ -44,7 +48,7 @@ export function setupGlisseModals() {
 
   const synchronize = () => {
     let panel = null;
-    const standard = !["opaque", "translucent"].includes(root.dataset.surfaceAppearance);
+    const standard = root.dataset.glassEffects !== "off" && !["opaque", "translucent"].includes(root.dataset.surfaceAppearance);
     if (standard && !document.hidden && !reducedTransparency.matches) {
       let front = -Infinity;
       for (const modal of document.querySelectorAll(`${MODAL_SELECTOR}:not([hidden])`)) {
@@ -86,7 +90,7 @@ export function setupGlisseModals() {
   // Built-in panels live at the app root. Temporary dialogs are mounted on body.
   observer.observe(document.getElementById("app"), { childList: true });
   observer.observe(document.body, { childList: true });
-  observer.observe(root, { attributes: true, attributeFilter: ["data-surface-appearance"] });
+  observer.observe(root, { attributes: true, attributeFilter: ["data-surface-appearance", "data-glass-effects"] });
   reducedTransparency.addEventListener("change", synchronize);
   document.addEventListener("visibilitychange", synchronize);
   window.addEventListener("resize", scheduleFit);

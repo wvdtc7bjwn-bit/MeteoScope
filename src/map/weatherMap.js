@@ -133,6 +133,7 @@ const EARTHQUAKE_SHAPE_SOURCE_ID = "earthquake-shapes";
 const TSUNAMI_COAST_LINE_LAYER_ID = "sample-tsunami-area-line";
 const EARTHQUAKE_SHAPE_LAYERS = new Set(["earthquake-coordinate-range", "sample-fill", "sample-tsunami-area-fill", "sample-line", TSUNAMI_COAST_LINE_LAYER_ID, "sample-line-dashed"]);
 const earthquakeCollectionPartsCache = new WeakMap();
+const EMPTY_HYPOCENTER_ITEMS = Object.freeze([]);
 
 function splitEarthquakeCollection(collection) {
   let parts = earthquakeCollectionPartsCache.get(collection);
@@ -1185,8 +1186,9 @@ export function createWeatherMap(elementId, options = {}) {
       && plateDepth3DLayerAvailable
       && plateDepth3DReady;
     PLATE_DEPTH_LAYERS.forEach((layerId) => {
-      if (map.getLayer(layerId)) {
-        map.setLayoutProperty(layerId, "visibility", shouldShow && !showSpatialContours ? "visible" : "none");
+      const visibility = shouldShow && !showSpatialContours ? "visible" : "none";
+      if (map.getLayer(layerId) && map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
+        map.setLayoutProperty(layerId, "visibility", visibility);
       }
     });
     plateDepthSurface3D.setEnabled(
@@ -2156,7 +2158,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         visibility: "none",
         "icon-image": ["get", "amedasMarkerImage"],
         "icon-allow-overlap": true,
-        "icon-ignore-placement": true,
+        "icon-ignore-placement": false,
         "icon-padding": 0,
         "symbol-sort-key": ["coalesce", ["get", "sortKey"], 0]
       },
@@ -2386,7 +2388,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         "text-halo-width": 2,
         "text-halo-blur": 0.4
       }
-    });
+    }, "sample-amedas-value");
 
     map.on("mouseenter", AMEDAS_INTERACTIVE_LAYERS, () => {
       if (activeMode === "amedas") map.getCanvas().style.cursor = "pointer";
@@ -2432,10 +2434,11 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       layout: { visibility: currentLocationVisible ? "visible" : "none" },
       paint: {
         ...CURRENT_LOCATION_PITCH_PAINT,
-        "circle-radius": 17,
-        "circle-color": "rgba(86, 183, 242, 0.18)",
-        "circle-stroke-color": "rgba(216, 230, 247, 0.5)",
-        "circle-stroke-width": 1
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 9, 6, 12, 9, 15.5],
+        "circle-color": "rgba(24, 39, 64, 0.32)",
+        "circle-blur": 0.45,
+        "circle-translate": [0, 2],
+        "circle-translate-anchor": "viewport"
       }
     });
 
@@ -2445,11 +2448,12 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       source: CURRENT_LOCATION_SOURCE_ID,
       layout: { visibility: currentLocationVisible ? "visible" : "none" },
       paint: {
-        ...CURRENT_LOCATION_PITCH_PAINT,
-        "circle-radius": 6,
-        "circle-color": "#56b7f2",
-        "circle-stroke-color": "#f8fbff",
-        "circle-stroke-width": 3
+        "circle-pitch-alignment": "viewport",
+        "circle-pitch-scale": "viewport",
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 5, 6, 6.5, 9, 8.5],
+        "circle-color": "#3268ff",
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 3, 2.5, 6, 3.25, 9, 4.25]
       }
     });
 
@@ -2693,7 +2697,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       && getEarthquakeMapView(data) === "distribution"
       && data.distribution3DEnabled === true;
     hypocenter3D.setData(
-      enabled ? data.distributionItems ?? [] : [],
+      enabled ? data.distributionItems ?? EMPTY_HYPOCENTER_ITEMS : EMPTY_HYPOCENTER_ITEMS,
       buildHypocenterDistributionPopup
     );
     hypocenter3D.setEnabled(enabled);
@@ -2979,9 +2983,25 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         hideMapInfo("earthquake-distribution");
       }
     });
+    let pickFrame = 0;
+    let pickPoint = null;
     map.on("mousemove", (event) => {
       if (activeMode !== "earthquake" || !hypocenter3DEnabled) return;
-      map.getCanvas().style.cursor = hypocenter3D.pick(event.point) ? "pointer" : "";
+      pickPoint = event.point;
+      if (pickFrame) return;
+      pickFrame = window.requestAnimationFrame(() => {
+        pickFrame = 0;
+        if (activeMode !== "earthquake" || !hypocenter3DEnabled || !pickPoint) return;
+        const canvas = map.getCanvas();
+        const cursor = hypocenter3D.pick(pickPoint) ? "pointer" : "";
+        if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
+      });
+    });
+    map.on("mouseout", () => {
+      pickPoint = null;
+      if (pickFrame) window.cancelAnimationFrame(pickFrame);
+      pickFrame = 0;
+      if (activeMode === "earthquake" && hypocenter3DEnabled) map.getCanvas().style.cursor = "";
     });
   }
 
