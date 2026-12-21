@@ -116,7 +116,7 @@
 }
 
 .disaster-dashboard-state > button[data-disaster-dashboard-locate]:hover {
-  border-color: var(--dashboard-accent);
+  border-color: color-mix(in srgb, var(--dashboard-text, var(--text)) 38%, transparent);
 }
 
 .disaster-dashboard-refresh-button {
@@ -135,7 +135,7 @@
 }
 
 .disaster-dashboard-refresh-button:hover {
-  border-color: var(--dashboard-accent);
+  border-color: color-mix(in srgb, var(--dashboard-text, var(--text)) 38%, transparent);
 }
 
 .disaster-dashboard-panel button:focus-visible {

@@ -58,9 +58,7 @@ html:not([data-surface-appearance="opaque"]) #map-area :is(button[data-map-glass
   touch-action: none;
 }
 
-#map-area #locate-button.pressing[data-glass-pulling] {
-  transform: none;
-}
+#map-area #locate-button.pressing { transform: none; }
 
 .map-glass-connection {
   position: absolute;
@@ -183,3 +181,21 @@ html #map-area section[data-map-glass-control][data-map-menu-morph]:is(
   cursor: pointer;
   pointer-events: auto;
 }
+#map-area #locate-button::before {
+  width: 24px;
+  height: 24px;
+  background: #ffffff;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 14.5 27 5l-9.5 22-3.3-9.2L5 14.5Z' fill='black' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 14.5 27 5l-9.5 22-3.3-9.2L5 14.5Z' fill='black' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+html[data-theme="light"] #map-area #locate-button::before {
+  background: #ffffff;
+  filter: drop-shadow(0 1px 2px #23415e);
+}
+#map-area #locate-button.loading::before { animation: none; }
+#map-area #locate-button::before {
+  transform: none;
+  scale: var(--glass-pull-icon-scale, 1);
+  flex: 0 0 24px;
+}
+#map-area #locate-button.marker-hidden::before { background: #9aaaba; opacity: .7; }

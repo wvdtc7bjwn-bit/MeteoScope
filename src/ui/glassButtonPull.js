@@ -20,12 +20,16 @@ export function setupGlassButtonPull(control, connection) {
     if (!pointer && sx === 1 && sy === 1 && x === 0 && y === 0) {
       delete control.dataset.glassPulling;
       control.style.removeProperty("--glass-pull-scale");
+      control.style.removeProperty("--glass-pull-icon-scale");
       control.style.removeProperty("--glass-pull-offset");
       connection?.update(control, true);
       return;
     }
     control.dataset.glassPulling = "";
     control.style.setProperty("--glass-pull-scale", `${sx} ${sy}`);
+    if (control.id === "locate-button") {
+      control.style.setProperty("--glass-pull-icon-scale", `${1 / sx} ${1 / sy}`);
+    }
     control.style.setProperty("--glass-pull-offset", `${x}px ${y}px`);
     connection?.update(control);
   };
@@ -72,6 +76,7 @@ export function setupGlassButtonPull(control, connection) {
   }
 
   button.addEventListener("pointerdown", (event) => {
+    if (button.ownerDocument.documentElement.dataset.glassEffects === "off") return;
     if (!event.isPrimary || event.button !== 0 || pointer || button.matches(":disabled, [aria-disabled='true']")) return;
     draggedPointerId = null;
     if (!standalone && !control.classList.contains("collapsed")) return;

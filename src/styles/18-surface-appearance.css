@@ -203,6 +203,47 @@ html:is([data-surface-appearance="translucent"], [data-surface-appearance="opaqu
 }
 
 .settings-surface-range { display: grid; gap: 8px; margin: 8px 0 24px; }
+
+/* Match the quieter selection used by the mobile dock chips. */
+#main-tabs .tab-button.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  --tab-icon-color: #39adff;
+}
+#main-tabs .tab-button.active .tab-button-label { color: #39adff; }
+#main-tabs .tab-button.active::before { background: var(--tab-icon-color); }
+html[data-theme="light"] #main-tabs .tab-button.active { --tab-icon-color: #006bb6; }
+html[data-theme="light"] #main-tabs .tab-button.active .tab-button-label { color: #006bb6; }
+
+/* Keep controls readable and usable without glass refraction or background blur. */
+html[data-glass-effects="off"] {
+  --ui-standard-filter: none;
+  --ui-standard-reading-filter: none;
+  --ui-standard-modal-filter: none;
+  --ui-standard-clock-filter: none;
+  --ui-standard-fill: var(--glass-shell-static-background);
+  --ui-standard-control-fill: var(--ui-standard-fill);
+  --ui-surface-filter: none;
+}
+html[data-glass-effects="off"] :is(#main-tabs, #mobile-context-dock, #sidebar, #clock,
+  #map-utility-actions, .warning-modal-panel, .hypocenter-date-wheel-sheet,
+  [data-map-glass-control], .glass-switch-visual, .glass-range-thumb) {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  --lg-filter: none;
+  --ui-panel-refraction: initial;
+  --map-glass-filter: none;
+}
+html[data-glass-effects="off"] [data-map-glass-control] {
+  --map-glass-rim: none !important;
+  --ui-panel-refraction: initial !important;
+}
+html[data-glass-effects="off"] :is(.segmented-glisse-probe, .segmented-glisse-labels,
+  .map-glass-connection),
+html[data-glass-effects="off"] :is(.glass-switch-thumb, .glass-range-thumb)::after {
+  display: none !important;
+}
 .settings-surface-range + .settings-surface-range { padding-top: 24px; border-top: 1px solid rgba(148, 163, 184, .18); }
 .settings-surface-range > span:first-child, .settings-surface-range > small { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .settings-surface-range output { color: var(--modal-focus); font-variant-numeric: tabular-nums; }

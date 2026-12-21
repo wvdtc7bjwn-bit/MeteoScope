@@ -35,7 +35,9 @@ export function surfaceSettingsMarkup() {
     ${glassRangeMarkup(`<input type="range" min="${min}" max="${max}" step="1" aria-label="${label}" data-surface-adjustment="${key}" data-surface-unit="${unit}">`)}
     <small><span>${ends[0]}</span><span>${ends[1]}</span></small>
   </label>`;
-  return `<div class="settings-detail-item"><p class="settings-theme-help" id="settings-surface-label">背景の透け具合</p>
+  return `${toggle("appearance", "glassEffects", "Liquid Glass効果を有効にする")}
+    <p class="settings-theme-help">オフにするとガラスの屈折や光の演出を無効にします。ボタンやタブは引き続き操作できます。</p>
+    <div class="settings-detail-item"><p class="settings-theme-help" id="settings-surface-label">背景の透け具合</p>
     <div class="settings-theme-options" role="radiogroup" aria-labelledby="settings-surface-label">${[["default", "標準"], ["translucent", "半透明"], ["opaque", "不透明"]].map(([value, label]) => `<button type="button" role="radio" aria-checked="false" tabindex="-1" data-surface-choice="${value}">${label}</button>`).join("")}</div>
     <p class="settings-theme-help">要約パネル、下部ボタン、時計、地図上のボタン、メニュー、モーダルの背景にまとめて反映します。文字やアイコンの濃さは変わりません。</p></div>
     <div class="settings-detail-item" data-surface-adjustments hidden>

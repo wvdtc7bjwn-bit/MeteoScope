@@ -14,6 +14,8 @@ import {
 export const HYPOCENTER_3D_LAYER_ID = "meteoscope-hypocenter-depth-3d";
 
 export function createHypocenter3DLayer(maplibregl, colorForDepth) {
+  let previousItems = null;
+  let previousPopupForItem = null;
   const state = {
     map: null,
     gl: null,
@@ -100,6 +102,7 @@ export function createHypocenter3DLayer(maplibregl, colorForDepth) {
   return {
     layer,
     setData(items = [], popupForItem = null) {
+      if (items === previousItems && popupForItem === previousPopupForItem) return;
       state.points = normalizeHypocenter3DItems(items, colorForDepth).map((item) => {
         const surfaceCoordinate = maplibregl.MercatorCoordinate.fromLngLat(
           [item.longitude, item.latitude],
@@ -116,11 +119,14 @@ export function createHypocenter3DLayer(maplibregl, colorForDepth) {
           popup: popupForItem?.(item.source) ?? ""
         };
       });
+      previousItems = items;
+      previousPopupForItem = popupForItem;
       rebuildVertices(state);
       uploadBuffers(state);
       state.map?.triggerRepaint();
     },
     setEnabled(enabled) {
+      if (state.enabled === Boolean(enabled)) return;
       state.enabled = Boolean(enabled);
       state.projectedPoints = [];
       state.map?.triggerRepaint();

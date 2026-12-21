@@ -1158,7 +1158,8 @@ p.earthquake-distribution-result {
 }
 
 .earthquake-analysis-plate-button:is(:hover, :focus-visible) {
-  border-color: var(--segmented-active-label);
+  border-color: color-mix(in srgb, var(--text) 35%, transparent);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 
 .earthquake-distribution-chart {

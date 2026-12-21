@@ -86,6 +86,7 @@ export function createPlateDepthSurface3DLayer(maplibregl, colorForDepth) {
       state.map?.triggerRepaint();
     },
     setEnabled(enabled) {
+      if (state.enabled === Boolean(enabled)) return;
       state.enabled = Boolean(enabled);
       state.map?.triggerRepaint();
     }

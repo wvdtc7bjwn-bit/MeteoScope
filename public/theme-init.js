@@ -20,6 +20,7 @@
     const appearance = JSON.parse(localStorage.getItem("meteoscope.customization.v1") || "null")?.appearance;
     const surfaceAppearance = appearance?.surfaces;
     root.dataset.surfaceAppearance = ["translucent", "opaque"].includes(surfaceAppearance) ? surfaceAppearance : "default";
+    root.dataset.glassEffects = appearance?.glassEffects === false ? "off" : "on";
     if (typeof appearance?.opacity === "number" && Number.isFinite(appearance.opacity)) {
       root.style.setProperty("--ui-custom-surface-alpha", String(Math.round(Math.max(40, Math.min(100, appearance.opacity))) / 100));
     }
@@ -27,5 +28,6 @@
     root.style.setProperty("--ui-custom-surface-filter", blur === 0 ? "none" : `blur(${blur}px) saturate(115%)`);
   } catch {
     root.dataset.surfaceAppearance = "default";
+    root.dataset.glassEffects = "on";
   }
 })();

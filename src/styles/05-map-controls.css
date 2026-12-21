@@ -1468,7 +1468,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
 }
 
 .map-community-report-button:is(:hover, :focus-visible) {
-  border-color: rgb(var(--ui-accent-rgb) / 0.46);
+  border-color: color-mix(in srgb, var(--text) 38%, transparent);
   background: rgba(15, 30, 52, 0.88);
 }
 
@@ -1555,7 +1555,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
 }
 
 .disaster-map-open-button:is(:hover, :focus-visible) {
-  border-color: rgb(var(--ui-accent-rgb) / 0.46);
+  border-color: color-mix(in srgb, var(--text) 38%, transparent);
   background: rgba(20, 40, 66, 0.88);
 }
 

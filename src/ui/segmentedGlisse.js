@@ -65,6 +65,7 @@ function drawLabels(root, labels, ink, tabBar) {
 
 export function showSegmentedGlisse(root, growthX, growthY, { travelling = false } = {}) {
   const document = root.ownerDocument;
+  if (document.documentElement.dataset.glassEffects === "off") return null;
   const view = document.defaultView;
   if (!view || view.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return null;
 

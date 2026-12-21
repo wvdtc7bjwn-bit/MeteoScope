@@ -100,11 +100,15 @@ async function testPlatformWiring() {
   assert.match(map, /setCurrentLocationVisible/);
   assert.match(map, /CURRENT_LOCATION_LAYER_IDS/);
   assert.match(map, /const CURRENT_LOCATION_PITCH_PAINT = \{\s*"circle-pitch-alignment": "map",\s*"circle-pitch-scale": "map"/);
-  for (const id of ["current-location-halo", "current-location-dot"]) {
-    const layerStart = map.indexOf(`id: "${id}"`);
-    const layerEnd = map.indexOf("});", layerStart);
-    assert.match(map.slice(layerStart, layerEnd), /\.\.\.CURRENT_LOCATION_PITCH_PAINT/);
-  }
+  const halo = map.slice(map.indexOf('id: "current-location-halo"'), map.indexOf('id: "current-location-dot"'));
+  assert.match(halo, /\.\.\.CURRENT_LOCATION_PITCH_PAINT/);
+  const pin = map.slice(map.indexOf('id: "current-location-dot"'), map.indexOf('id: "typhoon-wind-area-fill"'));
+  assert.match(pin, /"circle-color": "#3268ff"/);
+  assert.match(pin, /"circle-stroke-color": "#ffffff"/);
+  assert.match(pin, /"circle-pitch-alignment": "viewport"/);
+  assert.match(pin, /"circle-radius": \["interpolate", \["linear"\], \["zoom"\]/);
+  assert.match(pin, /"circle-stroke-width": \["interpolate", \["linear"\], \["zoom"\]/);
+  assert.match(halo, /"circle-radius": \["interpolate", \["linear"\], \["zoom"\]/);
 }
 
 await testShortPress();

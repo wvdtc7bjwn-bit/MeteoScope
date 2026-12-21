@@ -123,7 +123,8 @@ const source=readFileSync(new URL("../src/map/weatherMap.js",import.meta.url),"u
 const layer=source.slice(source.indexOf('id: "sample-amedas-value"'),source.indexOf('id: "hypocenter-distribution-count"'));
 assert.doesNotMatch(layer,/"text-field"/,"no independently overlapping numeric glyph layer");
 assert.match(layer,/"icon-allow-overlap": true/);
-assert.match(layer,/"icon-ignore-placement": true/);
+assert.match(layer,/"icon-ignore-placement": false/,"station markers reserve space for label collision detection");
+assert.match(source, /id: "sample-label",[\s\S]*?}, "sample-amedas-value"\);/, "station labels have lower placement priority than markers");
 assert.match(layer,/"icon-opacity-transition": \{ duration: 0 \}/);
 assert.match(source,/const valueLabel = hasValue \? formatAmedasValue\(value\) : "—";/);
 const windLayer = source.slice(source.indexOf('id: "sample-wind-arrow"'), source.indexOf('id: "sample-cross"'));

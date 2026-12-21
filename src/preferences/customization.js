@@ -2,7 +2,7 @@ export const CUSTOMIZATION_KEY = "meteoscope.customization.v1";
 export const LAST_VIEW_KEY = "meteoscope.lastView.v1";
 export const LAST_TAB_KEY = "meteoscope.lastTab.v1";
 export const CUSTOMIZATION_DEFAULTS = Object.freeze({
-  appearance: Object.freeze({ surfaces: "default", opacity: null, blur: 12 }),
+  appearance: Object.freeze({ surfaces: "default", opacity: null, blur: 12, glassEffects: true }),
   startup: Object.freeze({ tab: "radar", viewport: "default", savedView: null }),
   menu: Object.freeze({ hidden: [], pinned: [] }),
   controls: Object.freeze({ earthquakeFocus: true, earthquakeZoom: 7.4, tsunamiFocus: true, tsunamiTilt: true, cameraSpeed: "standard" }),
@@ -68,7 +68,7 @@ export function normalizeSurfaceAppearance(value) {
 export function normalizeAppearance(value = {}) {
   const bounded = (number, min, max, fallback) => typeof number === "number" && Number.isFinite(number)
     ? Math.round(Math.max(min, Math.min(max, number))) : fallback;
-  return { surfaces: normalizeSurfaceAppearance(value?.surfaces),
+  return { surfaces: normalizeSurfaceAppearance(value?.surfaces), glassEffects: flag(value?.glassEffects, true),
     opacity: bounded(value?.opacity, 40, 100, null), blur: bounded(value?.blur, 0, 24, 12) };
 }
 
@@ -76,6 +76,7 @@ export function applySurfaceAppearance(value, root = globalThis.document?.docume
   const appearance = normalizeAppearance(typeof value === "string" ? { surfaces: value } : value);
   if (root) {
     root.dataset.surfaceAppearance = appearance.surfaces;
+    root.dataset.glassEffects = appearance.glassEffects ? "on" : "off";
     if (appearance.opacity === null) root.style?.removeProperty("--ui-custom-surface-alpha");
     else root.style?.setProperty("--ui-custom-surface-alpha", String(appearance.opacity / 100));
     root.style?.setProperty("--ui-custom-surface-filter", appearance.blur === 0 ? "none" : `blur(${appearance.blur}px) saturate(115%)`);
