@@ -105,7 +105,8 @@ async function testPlatformWiring() {
   const pin = map.slice(map.indexOf('id: "current-location-dot"'), map.indexOf('id: "typhoon-wind-area-fill"'));
   assert.match(pin, /"circle-color": "#3268ff"/);
   assert.match(pin, /"circle-stroke-color": "#ffffff"/);
-  assert.match(pin, /"circle-pitch-alignment": "viewport"/);
+  assert.match(pin, /\.\.\.CURRENT_LOCATION_PITCH_PAINT/);
+  assert.match(halo, /"circle-translate-anchor": "map"/);
   assert.match(pin, /"circle-radius": \["interpolate", \["linear"\], \["zoom"\]/);
   assert.match(pin, /"circle-stroke-width": \["interpolate", \["linear"\], \["zoom"\]/);
   assert.match(halo, /"circle-radius": \["interpolate", \["linear"\], \["zoom"\]/);
