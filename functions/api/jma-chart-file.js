@@ -22,7 +22,8 @@ export async function onRequest({ request }) {
   const type = getJmaChartFileType(url);
   if (!type) return respond(400, "invalid_chart_url");
   try {
-    const upstream = await fetch(url, { redirect: "error", cf: { cacheTtl: 900, cacheEverything: true } });
+    // Workers supports manual redirects. Never follow a redirect from the allowlisted host.
+    const upstream = await fetch(url, { redirect: "manual", cf: { cacheTtl: 900, cacheEverything: true } });
     if (!upstream.ok) return respond(upstream.status === 404 ? 404 : 502, "chart_unavailable");
     const declaredType = (upstream.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
     if (declaredType !== type || Number(upstream.headers.get("content-length")) > MAX_BYTES) return respond(502, "invalid_chart_file");
