@@ -34,7 +34,7 @@ try {
   globalThis.fetch = async (url, options) => {
     calls++;
     assert.equal(url, archive);
-    assert.equal(options.redirect, "error");
+    assert.equal(options.redirect, "manual");
     return new Response("%PDF-test", { headers: { "Content-Type": "application/pdf" } });
   };
   assert.equal((await onRequest({ request: request("https://example.com/") })).status, 400);
