@@ -2440,7 +2440,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
         "circle-color": "rgba(24, 39, 64, 0.32)",
         "circle-blur": 0.45,
         "circle-translate": [0, 2],
-        "circle-translate-anchor": "viewport"
+        "circle-translate-anchor": "map"
       }
     });
 
@@ -2450,8 +2450,7 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
       source: CURRENT_LOCATION_SOURCE_ID,
       layout: { visibility: currentLocationVisible ? "visible" : "none" },
       paint: {
-        "circle-pitch-alignment": "viewport",
-        "circle-pitch-scale": "viewport",
+        ...CURRENT_LOCATION_PITCH_PAINT,
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 5, 6, 6.5, 9, 8.5],
         "circle-color": "#3268ff",
         "circle-stroke-color": "#ffffff",
