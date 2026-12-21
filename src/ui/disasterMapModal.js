@@ -1,4 +1,4 @@
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { loadPdfJs } from "./pdfLibrary.js";
 import { setupMunicipalHazardMaps } from "./municipalHazardMaps.js";
 import { setupSegmentedControls, syncMobileDockSegmentIndicators } from "./leftPanel.js";
 
@@ -25,7 +25,6 @@ const ANNOTATION_CATEGORIES = {
 
 let disasterMapInitialized = false;
 let localPdfUrl = "";
-let pdfjsModulePromise;
 let clearActivePdfViewer = null;
 
 export async function getStoredDisasterMapPdfInfo() {
@@ -1133,16 +1132,6 @@ function releaseLocalPdfUrl() {
   if (!localPdfUrl) return;
   URL.revokeObjectURL(localPdfUrl);
   localPdfUrl = "";
-}
-
-async function loadPdfJs() {
-  if (!pdfjsModulePromise) {
-    pdfjsModulePromise = import("pdfjs-dist").then((pdfjsLib) => {
-      pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-      return pdfjsLib;
-    });
-  }
-  return pdfjsModulePromise;
 }
 
 async function saveStoredPdf(file) {

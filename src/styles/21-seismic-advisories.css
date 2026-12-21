@@ -16,7 +16,7 @@
   min-height: 36px;
   padding: 6px 11px;
   border: 2px solid var(--advisory-edge, #b48a3d);
-  border-radius: 10px;
+  border-radius: 999px;
   background: #101010;
   color: #f5f5f5;
   font-family: inherit;

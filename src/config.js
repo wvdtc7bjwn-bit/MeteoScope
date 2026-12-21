@@ -1,4 +1,5 @@
 import { getAmedasPrecipitationLevels } from "./amedasPrecipitationPeriod.js";
+import { MRI_PLATE_SURFACE_VERSION } from "./map/data/mriPlateSurfaceVersion.js";
 import { getObservationColorScheme } from "./preferences/observationColors.js";
 import { JMA_AMEDAS_LEVELS, JMA_PRECIPITATION_LEVELS } from "./jma/observationColors.js";
 
@@ -35,6 +36,7 @@ export const MAP_DATA_ENDPOINTS = {
   tectonicPlateBoundaries: publicAsset("data/usgs-plate-boundaries-japan.geojson"),
   slab2DepthContours: publicAsset("data/usgs-slab2-depth-contours-japan.geojson"),
   mriPlateDepthContours: publicAsset("data/mri-jma-plate-depth-contours.geojson"),
+  mriPlateDepthSurface: publicAsset(`data/mri-jma-plate-depth-surface.geojson?v=${MRI_PLATE_SURFACE_VERSION}`),
   slab2Surface: publicAsset("data/usgs-slab2-surface-japan.geojson?v=20260720-7")
 };
 

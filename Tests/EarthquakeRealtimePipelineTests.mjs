@@ -103,7 +103,7 @@ const changes = [];
 const timers = new Map();
 const controller = createEarthquakeBulletinDisplay({ now: () => now,
   setTimer: (callback, delay) => { const id = ++nextTimer; timers.set(id, { callback, at: now + delay }); return id; },
-  clearTimer: id => timers.delete(id), onChange: (report, visible) => changes.push({ report, visible }) });
+  clearTimer: id => timers.delete(id), onChange: (report, visible, tickerVisible) => changes.push({ report, visible, tickerVisible }) });
 function advance(ms) { now += ms; for (const [id, timer] of [...timers]) if (timer.at <= now) { timers.delete(id); timer.callback(); } }
 assert.equal(controller.accept(prompt), false, "No active EEW");
 assert.equal(controller.accept(prompt, [], { activeEew: true }), true);
@@ -115,6 +115,7 @@ advance(1);
 assert.equal(controller.isMapVisible(first), false);
 assert.equal(controller.get(), first, "Ticker remains after map expiry");
 assert.equal(changes.at(-1).visible, false);
+assert.equal(changes.at(-1).tickerVisible, true, "速報のテロップは続報まで表示");
 now = issued + 60_000;
 assert.equal(controller.accept(destination, [prompt]), true, "Same event updates after EEW ends");
 assert.equal(controller.get().maxIntensity, "3");
@@ -122,9 +123,11 @@ now = issued + 120000;
 assert.equal(controller.accept(detail, [destination], { activeEew: true }), true);
 const second = controller.get();
 assert.equal(controller.isMapVisible(second), true);
+assert.equal(changes.at(-1).tickerVisible, false, "確定震度でテロップを消す");
 advance(10000);
 assert.equal(controller.isMapVisible(second), false);
 assert.equal(controller.get(), second);
+assert.equal(changes.at(-1).tickerVisible, false, "地図の表示終了後もテロップを再表示しない");
 assert.equal(controller.accept(prompt, [detail], { activeEew: true }), false);
 now = issued + 300000;
 assert.equal(controller.accept(prompt, [], { activeEew: true }), false);
@@ -135,6 +138,13 @@ assert.equal(controller.accept({ ...prompt, reportTimeRaw: "invalid" }, [], { ac
 controller.clear();
 assert.equal(controller.get(), null);
 assert.equal(timers.size, 0);
+now = issued;
+assert.equal(controller.accept(prompt, [], { activeEew: true }), true);
+const pendingBulletin = controller.get();
+now = issued + 300_000;
+assert.equal(controller.accept(xmlDetail, [pendingBulletin]), true, "遅れて届いた同一地震の確定震度でもテロップを終了");
+assert.equal(changes.at(-1).tickerVisible, false);
+controller.clear();
 const bulletinText = formatEarthquakeBulletin({ ...detail, intensityAreas: [
   { areaName: "Area A", intensity: "5-" }, { areaName: "Area B", intensity: "4" },
   { areaName: "Area C", intensity: "4" }, { areaName: "Area B", intensity: "4" }

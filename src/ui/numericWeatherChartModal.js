@@ -1,5 +1,6 @@
 import { createUpperAirArchivePicker, formatUpperAirChartTime } from "./upperAirArchivePicker.js";
 import { setupSegmentedControls, syncMobileDockSegmentIndicators } from "./leftPanel.js";
+import { bindChartPreview } from "./weatherChartPreview.js";
 
 const JMA_NUMERIC_MAP_BASE = "https://www.jma.go.jp/bosai/numericmap/";
 const JMA_LONG_FORECAST_BASE = "https://www.data.jma.go.jp/cpd/data/longfcst/fax/";
@@ -159,6 +160,7 @@ function fillChartList(list, links) {
     const { title, actions } = products.get(chart.code);
     const label = chart.time ? formatUpperAirChartTime(chart.time) : "画像を開く";
     const link = createChartLink(chart.href, label, "numeric-weather-chart-run-link");
+    bindChartPreview(link, () => ({ url: chart.href, title: `${chart.label} · ${label}` }));
     link.id = `${title.id}-${chart.time ?? "image"}`;
     link.setAttribute("aria-labelledby", `${title.id} ${link.id}`);
     actions.append(link);

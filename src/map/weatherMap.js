@@ -341,6 +341,8 @@ const PLATE_DEPTH_SOURCE_ID = "usgs-slab2-depth-contours";
 const PLATE_DEPTH_LINE_LAYER_ID = "usgs-slab2-depth-contour-line";
 const PLATE_DEPTH_LABEL_LAYER_ID = "usgs-slab2-depth-contour-label";
 const PLATE_DEPTH_LAYERS = [PLATE_DEPTH_LINE_LAYER_ID, PLATE_DEPTH_LABEL_LAYER_ID];
+// Plate geometry remains visible at overview zooms. Labels retain their own threshold.
+const PLATE_GEOMETRY_MIN_ZOOM = 0;
 const PLATE_DEPTH_COLOR_EXPRESSION = [
   "interpolate", ["linear"], ["to-number", ["get", "depthKm"], 0],
   0, "#ef362b",
@@ -1162,14 +1164,14 @@ export function createWeatherMap(elementId, options = {}) {
         id,
         type: "line",
         source: PLATE_BOUNDARY_SOURCE_ID,
-        minzoom: 3,
+        minzoom: PLATE_GEOMETRY_MIN_ZOOM,
         maxzoom: 11,
         filter: ["==", ["get", "LABEL"], label],
         layout: { visibility: activeMode === "earthquake" && plateBoundaryVisible ? "visible" : "none", "line-cap": "round", "line-join": "round" },
         paint: {
           "line-color": color,
           "line-opacity": 0.86,
-          "line-width": ["interpolate", ["linear"], ["zoom"], 3, 1.4, 6, 2.2, 10, 3.4],
+          "line-width": ["interpolate", ["linear"], ["zoom"], 0, 1.1, 3, 1.4, 6, 2.2, 10, 3.4],
           ...(dashArray ? { "line-dasharray": dashArray } : {})
         }
       }, beforeLayerId);
@@ -1180,27 +1182,27 @@ export function createWeatherMap(elementId, options = {}) {
     if (!map?.getSource(SAMPLE_SOURCE_ID)) return;
     const shouldShow = activeMode === "earthquake" && plateDepthContoursVisible;
     if (shouldShow) ensurePlateDepthContourLayers();
-    const wantsSpatialContours = shouldShow && hypocenter3DEnabled && plateDepthSource === "slab2";
+    const wantsSpatialContours = shouldShow && hypocenter3DEnabled;
     if (wantsSpatialContours && !plateDepth3DReady) void ensurePlateDepth3DData();
     const showSpatialContours = wantsSpatialContours
       && plateDepth3DLayerAvailable
       && plateDepth3DReady;
+    const showSpatialSurface = showSpatialContours && plateDepthSurface3DLayerAvailable && plateDepthSurface3DReady;
     PLATE_DEPTH_LAYERS.forEach((layerId) => {
       const visibility = shouldShow && !showSpatialContours ? "visible" : "none";
       if (map.getLayer(layerId) && map.getLayoutProperty?.(layerId, "visibility") !== visibility) {
         map.setLayoutProperty(layerId, "visibility", visibility);
       }
     });
-    plateDepthSurface3D.setEnabled(
-      showSpatialContours && plateDepthSurface3DLayerAvailable && plateDepthSurface3DReady
-    );
+    plateDepthSurface3D.setEnabled(showSpatialSurface);
     plateDepth3D.setEnabled(showSpatialContours);
   }
 
   async function ensurePlateDepth3DData() {
     if (plateDepth3DReady || plateDepth3DLoadPromise) return plateDepth3DLoadPromise;
     const generation = plateDepthLoadGeneration;
-    const surfaceRequest = fetch(MAP_DATA_ENDPOINTS.slab2Surface, { cache: "force-cache" })
+    const surfaceUrl = plateDepthSource === "mri" ? MAP_DATA_ENDPOINTS.mriPlateDepthSurface : MAP_DATA_ENDPOINTS.slab2Surface;
+    const surfaceRequest = fetch(surfaceUrl, { cache: "force-cache" })
       .then(async (response) => {
         if (!response.ok) {
           console.warn(`[MeteoScope] Plate surface request failed: ${response.status}`);
@@ -1217,7 +1219,7 @@ export function createWeatherMap(elementId, options = {}) {
       surfaceRequest
     ])
       .then(async ([contourResponse, surface]) => {
-        if (!contourResponse.ok) throw new Error(`USGS Slab2 contour request failed: ${contourResponse.status}`);
+        if (!contourResponse.ok) throw new Error(`Plate contour request failed: ${contourResponse.status}`);
         const contours = await contourResponse.json();
         if (generation !== plateDepthLoadGeneration) return;
         plateDepth3D.setData(contours);
@@ -1248,13 +1250,13 @@ export function createWeatherMap(elementId, options = {}) {
       id: PLATE_DEPTH_LINE_LAYER_ID,
       type: "line",
       source: PLATE_DEPTH_SOURCE_ID,
-      minzoom: 3,
+      minzoom: PLATE_GEOMETRY_MIN_ZOOM,
       maxzoom: 12,
       layout: { visibility, "line-cap": "round", "line-join": "round" },
       paint: {
         "line-color": PLATE_DEPTH_COLOR_EXPRESSION,
         "line-opacity": ["interpolate", ["linear"], ["zoom"], 3, 0.58, 6, 0.72, 10, 0.82],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.8, 6, 1.25, 10, 2]
+        "line-width": ["interpolate", ["linear"], ["zoom"], 0, 0.65, 3, 0.8, 6, 1.25, 10, 2]
       }
     }, beforeLayerId);
     map.addLayer({

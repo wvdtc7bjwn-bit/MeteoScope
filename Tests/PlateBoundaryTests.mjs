@@ -114,6 +114,9 @@ assert.match(app, /setPlateBoundaryVisible/u);
 assert.match(app, /setPlateDepthContoursVisible/u);
 assert.match(map, /activeMode === "earthquake" && plateBoundaryVisible/u);
 assert.match(map, /activeMode === "earthquake" && plateDepthContoursVisible/u);
+assert.match(map, /const PLATE_GEOMETRY_MIN_ZOOM = 0/u);
+assert.match(map, /source: PLATE_BOUNDARY_SOURCE_ID,\s*minzoom: PLATE_GEOMETRY_MIN_ZOOM/u);
+assert.match(map, /source: PLATE_DEPTH_SOURCE_ID,\s*minzoom: PLATE_GEOMETRY_MIN_ZOOM/u);
 assert.match(map, /createPlateDepth3DLayer/u);
 assert.match(map, /createPlateDepthSurface3DLayer/u);
 assert.match(map, /plateDepth3D\.setEnabled/u);
@@ -145,6 +148,8 @@ assert.match(hypocenter3DLayer, /getDepth3DZoomScale\(state\.map\?\.getZoom\(\)\
 assert.match(plateDepth3DLayer, /getDepth3DZoomScale\(state\.map\?\.getZoom\(\)\)/u);
 assert.match(plateDepthSurface3DLayer, /gl\.TRIANGLES/u);
 assert.match(plateDepthSurface3DLayer, /getDepth3DZoomScale\(state\.map\?\.getZoom\(\)\)/u);
+assert.doesNotMatch(map, /mri-plate-boundary-band/u, "平面表示に接続面を重ねない");
+assert.match(map, /showSpatialSurface = showSpatialContours && plateDepthSurface3DLayerAvailable && plateDepthSurface3DReady/u);
 assert.match(index, /Web版で3D表示/u);
 
 console.log("USGS plate boundary and Slab2 contour data tests passed");

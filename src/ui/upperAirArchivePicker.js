@@ -1,3 +1,5 @@
+import { bindChartPreview } from "./weatherChartPreview.js";
+
 const OFFICIAL_ARCHIVE_URL = "https://www.data.jma.go.jp/yoho/wxchart/archive/index.html";
 const LEVELS = [850, 700, 500, 300];
 
@@ -60,7 +62,7 @@ export function createUpperAirArchivePicker() {
   openLink.target = "_blank";
   openLink.rel = "noopener noreferrer";
   const openLabel = document.createElement("strong");
-  openLabel.textContent = "選んだ高層天気図を開く ↗";
+  openLabel.textContent = "選んだ高層天気図を表示";
   const selectedDetails = document.createElement("small");
   openLink.append(openLabel, selectedDetails);
   openLink.hidden = true;
@@ -77,11 +79,17 @@ export function createUpperAirArchivePicker() {
   let monthsPromise;
   let preferredMonth;
   let charts = [];
+  let selectedChart;
+  bindChartPreview(openLink, () => selectedChart && ({
+    url: selectedChart.url,
+    title: selectedDetails.textContent
+  }));
 
   function updateLink() {
     const selected = charts.find((chart) =>
       String(chart.level) === level.select.value && chart.date === day.select.value && chart.hour === hour.select.value
     );
+    selectedChart = selected;
     openLink.hidden = !selected;
     if (!selected) return;
     openLink.href = selected.url;
