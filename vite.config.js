@@ -10,6 +10,7 @@ import { onRequestGet as handleEarthquakeHistoryEventRequest } from "./functions
 import { onRequestGet as handleEarthquakeRecentRequest } from "./functions/api/earthquake-recent.js";
 import { onRequest as handleJmaDisasterCasesRequest } from "./functions/api/jma-disaster-cases.js";
 import { onRequest as handleJmaUpperAirArchiveRequest } from "./functions/api/jma-upper-air-archive.js";
+import { onRequest as handleJmaChartFileRequest } from "./functions/api/jma-chart-file.js";
 import { findLatestUpperAirObservation } from "./functions/api/upper-air.js";
 import { buildGfsSubsetUrl, getLatestGfsCycle, parseGfsPointProfile, normalizeGfsCoordinates } from "./functions/api/gfs-profile.js";
 import { baseMapTileManifest } from "./src/map/data/baseMapTileManifest.js";
@@ -24,7 +25,7 @@ function isLoopbackRequest(request) {
 }
 
 export default defineConfig({
-  plugins: [inlineStartupTheme(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localUpperAirApi(), localGfsProfileApi()],
+  plugins: [inlineStartupTheme(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localReadOnlyPagesApi("jma-chart-file", "/api/jma-chart-file", handleJmaChartFileRequest), localUpperAirApi(), localGfsProfileApi()],
   base: "/",
   server: {
     fs: { deny: [".env", ".env.*", ".dev.vars", ".dev.vars.*", ".npmrc", "*.{crt,pem,key,p12,pfx}", "**/.git/**", "**/.cache/early-access/**", "**/.private-data/**"] },

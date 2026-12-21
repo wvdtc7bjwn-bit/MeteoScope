@@ -144,6 +144,7 @@ import {
   createRealtimeEarthquakeClient,
   mergeRealtimeEarthquakes,
   reconcileEarthquakeSources,
+  isSameEarthquake,
   isConfirmedEarthquakeReport,
   isNewEarthquakeReport
 } from "./earthquake/realtimeEarthquake.js";
@@ -398,15 +399,15 @@ export function createWeatherApp() {
   const earthquakeBulletinTicker = createEarthquakeBulletinTicker();
   let lastBulletinTickerReport = null;
   const earthquakeBulletin = createEarthquakeBulletinDisplay({
-    onChange(report, mapVisible) {
+    onChange(report, mapVisible, tickerVisible) {
       if (report !== lastBulletinTickerReport) {
         lastBulletinTickerReport = report;
-        earthquakeBulletinTicker.update(report);
+        earthquakeBulletinTicker.update(tickerVisible ? report : null);
       }
       weatherMap?.setEarthquakeBulletin(null);
       if (!report || !mapVisible) return;
       void attachEarthquakeMapDataList([report]).then(([mapped]) => {
-        if (earthquakeBulletin.get() === report && mapped) earthquakeBulletinTicker.update(mapped);
+        if (tickerVisible && earthquakeBulletin.get() === report && mapped) earthquakeBulletinTicker.update(mapped);
         if (earthquakeBulletin.isMapVisible(report)) weatherMap?.setEarthquakeBulletin(mapped);
       }).catch(error => console.warn("[MeteoScope] earthquake bulletin map preparation failed", error));
     }
@@ -821,6 +822,12 @@ export function createWeatherApp() {
       return mergeEarthquakeRealtimeData(nextBase, realtimeEarthquakeState.earthquakes, { fromXml });
     }
     const activeEewForBulletin = getDisplayedEewEvents().some(event => !event.isCancel);
+    if (!simulationEewEvent && fromXml && earthquakeBulletin.get()) {
+      const currentBulletin = earthquakeBulletin.get();
+      const confirmed = (data.earthquakes ?? []).find(item =>
+        isConfirmedEarthquakeReport(item) && isSameEarthquake(item, currentBulletin));
+      if (confirmed) earthquakeBulletin.accept(confirmed, [currentBulletin], { activeEew: activeEewForBulletin });
+    }
     if (!simulationEewEvent && fromXml && realtimeEarthquakeState.connection.status !== "connected"
       && (activeEewForBulletin || earthquakeBulletin.get())) {
       const incoming = merged.find((item) => isNewEarthquakeReport(item, previousItems));

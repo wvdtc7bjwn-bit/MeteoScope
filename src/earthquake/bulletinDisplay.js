@@ -32,15 +32,18 @@ export function formatEarthquakeBulletin(report) {
   return { title, message: [...facts, ...observations].join("　") || "震度調査中" };
 }
 
-// The ticker remains until the next accepted bulletin. Only the map has a timer.
+// 確定震度の発表後はテロップを終了し、地図の表示時間は維持する。
 export function createEarthquakeBulletinDisplay({
   now = () => Date.now(), setTimer = setTimeout, clearTimer = clearTimeout, onChange = () => {}
 } = {}) {
   let report = null, mapUntil = 0, timer = null;
+  function notify(mapVisible) {
+    onChange(report, mapVisible, Boolean(report && getEarthquakeReportStage(report) !== 30));
+  }
   function clear() {
     if (timer !== null) clearTimer(timer);
     timer = null; report = null; mapUntil = 0;
-    onChange(null, false);
+    notify(false);
   }
   return {
     accept(incoming, previous = [], { activeEew = false } = {}) {
@@ -50,28 +53,34 @@ export function createEarthquakeBulletinDisplay({
       if (stage === 20 && !same) return false;
       if (!activeEew && !report) return false;
       const issued = Date.parse(incoming.reportTimeRaw ?? "");
-      if (!Number.isFinite(issued) || now() - issued > 120_000 || issued - now() > 30_000) return false;
+      if (!Number.isFinite(issued) || (now() - issued > 120_000 && !(stage === 30 && same)) || issued - now() > 30_000) return false;
       const merged = mergeRealtimeEarthquakes(same ? [report] : previous, [incoming])
         .find(item => isSameEarthquake(item, incoming));
       if (!merged) return false;
       report = merged;
+      if (stage === 30 && same && now() - issued > 120_000) {
+        if (timer !== null) clearTimer(timer);
+        timer = null; mapUntil = 0;
+        notify(false);
+        return true;
+      }
       if (stage === 20) {
-        onChange(report, now() < mapUntil);
+        notify(now() < mapUntil);
         return true;
       }
       if (!shouldShowEarthquakeBulletinOnMap(incoming)) return false;
       if (timer !== null) clearTimer(timer);
       if (!activeEew && !same) {
         timer = null; mapUntil = 0;
-        onChange(report, false);
+        notify(false);
         return true;
       }
       mapUntil = now() + EARTHQUAKE_BULLETIN_MAP_MS;
       timer = setTimer(() => {
         timer = null; mapUntil = 0;
-        onChange(report, false);
+        notify(false);
       }, EARTHQUAKE_BULLETIN_MAP_MS);
-      onChange(report, true);
+      notify(true);
       return true;
     },
     get: () => report,

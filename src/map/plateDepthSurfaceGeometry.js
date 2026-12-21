@@ -43,6 +43,7 @@ export function buildPlateDepthSurface(collection, options = {}) {
         const triangles = buildSurfaceTriangles(pair.shallow.line, pair.deep.line, {
           shallowDepthKm,
           deepDepthKm,
+          preserveContourVertices: options.preserveContourVertices === true,
           maximumBridgeDistanceKm: bandMaximumBridgeDistanceKm
         });
         if (!triangles.length) continue;
@@ -240,8 +241,8 @@ function buildSurfaceTriangles(shallowLine, deepLine, configuration) {
 }
 
 function buildAdaptiveSurfaceTriangles(shallowLine, deepLine, configuration) {
-  const shallow = resampleLineForAdaptiveSurface(shallowLine);
-  const deep = resampleLineForAdaptiveSurface(deepLine);
+  const shallow = resampleLineForAdaptiveSurface(shallowLine, configuration.preserveContourVertices);
+  const deep = resampleLineForAdaptiveSurface(deepLine, configuration.preserveContourVertices);
   const completeSurface = buildCompleteSurfaceTriangles(shallow, deep, configuration);
   if (completeSurface.length) return completeSurface;
   let closest = { shallowIndex: 0, deepIndex: 0, distanceKm: Number.POSITIVE_INFINITY };
@@ -369,7 +370,19 @@ function walkAdaptiveSurface(shallow, deep, start, direction, configuration) {
   return triangles;
 }
 
-function resampleLineForAdaptiveSurface(line) {
+function resampleLineForAdaptiveSurface(line, preserveVertices = false) {
+  if (preserveVertices) {
+    const points = [line[0]];
+    for (let index = 1; index < line.length; index++) {
+      const start = line[index - 1], end = line[index];
+      const steps = Math.max(1, Math.ceil(coordinateDistanceKm(start, end) / 40));
+      for (let step = 1; step <= steps; step++) {
+        const ratio = step / steps;
+        points.push([start[0] + (end[0] - start[0]) * ratio, start[1] + (end[1] - start[1]) * ratio]);
+      }
+    }
+    return points;
+  }
   const pointCount = Math.max(
     MIN_RESAMPLE_POINTS,
     Math.min(MAX_ADAPTIVE_RESAMPLE_POINTS, Math.ceil(lineLengthKm(line) / 40) + 1)

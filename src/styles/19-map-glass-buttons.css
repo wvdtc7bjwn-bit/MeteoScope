@@ -1,4 +1,23 @@
 /* Glisse's button field and menu frost, on the existing map controls. */
+:root { --map-header-control-top: max(20px, env(safe-area-inset-top, 0px)); }
+@media (max-width: 800px) {
+  :root { --map-header-control-top: max(18px, env(safe-area-inset-top, 0px)); }
+}
+
+#map-utility-menu-toggle, #clock {
+  top: var(--map-header-control-top);
+  height: var(--map-header-control-height);
+}
+
+#map-utility-menu-toggle {
+  border-radius: 50%;
+  aspect-ratio: 1;
+}
+
+#clock {
+  border-radius: 999px;
+}
+
 [data-map-glass-control] {
   --map-glass-fill: var(--ui-standard-control-fill);
   --map-glass-soften: blur(0.8px);
