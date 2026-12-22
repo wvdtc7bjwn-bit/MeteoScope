@@ -2632,7 +2632,7 @@ html[data-theme="light"] .numeric-weather-chart-panel {
 .weather-chart-preview-heading { display: grid; gap: 3px; min-width: 0; }
 .weather-chart-preview-heading span { color: var(--modal-muted); font-size: 11px; font-weight: 700; }
 .weather-chart-preview-heading strong { font-size: clamp(15px, 2.2vw, 20px); line-height: 1.35; overflow-wrap: anywhere; }
-.weather-chart-preview :is(button, a) {
+.weather-chart-preview :is(button, a):not(.warning-modal-close) {
   color: inherit;
   background: var(--modal-control-surface);
   border: 1px solid var(--modal-control-border);
@@ -2644,7 +2644,7 @@ html[data-theme="light"] .numeric-weather-chart-panel {
 }
 .weather-chart-preview :is(button, a):focus-visible,
 .weather-chart-preview-viewport:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-.weather-chart-preview :is(button, a):not(:disabled):hover { background: color-mix(in srgb, var(--modal-foreground) 13%, var(--modal-control-surface)); }
+.weather-chart-preview :is(button, a):not(:disabled, .warning-modal-close):hover { background: color-mix(in srgb, var(--modal-foreground) 13%, var(--modal-control-surface)); }
 .weather-chart-preview [hidden] { display: none !important; }
 .weather-chart-preview button:disabled { opacity: .45; cursor: default; }
 .weather-chart-preview :is(.weather-chart-icon-button, .weather-chart-preview-original, .weather-chart-fit-button) {
@@ -2656,25 +2656,11 @@ html[data-theme="light"] .numeric-weather-chart-panel {
 }
 .weather-chart-preview .weather-chart-icon-button { width: 44px; padding: 0; }
 .weather-chart-preview .weather-chart-preview-close {
+  position: relative;
+  inset: auto;
   border-radius: 50%;
   flex: 0 0 44px;
   height: 44px;
-}
-html:not([data-glass-effects="off"], [data-surface-appearance="opaque"]) .weather-chart-preview .weather-chart-preview-close {
-    --lg-finish: blur(12px) saturate(1.5);
-    background: linear-gradient(145deg, rgb(255 255 255 / .2), rgb(255 255 255 / .04) 55%, rgb(0 0 0 / .08)), color-mix(in srgb, var(--ui-modal-card) 65%, transparent);
-    -webkit-backdrop-filter: var(--lg-filter, blur(12px) saturate(1.5));
-    backdrop-filter: var(--lg-filter, blur(12px) saturate(1.5));
-    border-color: color-mix(in srgb, var(--ui-modal-foreground) 22%, transparent);
-    box-shadow: inset 0 1px 1px rgb(255 255 255 / .3), 0 2px 7px rgb(0 0 0 / .14);
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  html:not([data-glass-effects="off"], [data-surface-appearance="opaque"]) .weather-chart-preview .weather-chart-preview-close {
-    background: var(--ui-modal-card);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    box-shadow: none;
-  }
 }
 .weather-chart-preview svg { width: 20px; height: 20px; flex: none; }
 .weather-chart-preview footer { padding: 10px 16px; flex: none; }
