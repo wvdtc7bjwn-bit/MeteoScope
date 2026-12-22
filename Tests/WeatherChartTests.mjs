@@ -33,7 +33,9 @@ assert.deepEqual(
   [
     "等圧線",
     "高気圧",
-    "低気圧・熱帯低気圧・温帯低気圧",
+    "低気圧",
+    "熱帯低気圧",
+    "温帯低気圧",
     "台風",
     "寒冷前線",
     "温暖前線",
@@ -101,7 +103,18 @@ for (const [type, overviewLabel] of [
   for (const zoom of [0, 2]) {
     assert.equal(labelExpression.value.evaluate({ zoom }, feature).toString(), overviewLabel);
   }
-  assert.equal(labelExpression.value.evaluate({ zoom: 3 }, feature).toString(), label);
+  assert.equal(labelExpression.value.evaluate({ zoom: 3 }, feature).toString(), overviewLabel);
+}
+
+const centerRing = layerDefinitions.get("weather-chart-pressure-point");
+const ringExpression = createPropertyExpression(centerRing.paint["circle-color"], "circle-color", latest.paint_circle["circle-color"]);
+assert.equal(ringExpression.result, "success");
+for (const [type, color] of [["高気圧", "#2455d6"], ["低気圧", "#c91f2c"], ["熱帯低気圧", "#c91f2c"], ["温帯低気圧", "#c91f2c"], ["台風", "#c91f2c"]]) {
+  const feature = { type: 1, properties: { pressureCenterType: getPressureCenterDescriptor(type).centerType } };
+  const actual = ringExpression.value.evaluate({ zoom: 4 }, feature);
+  assert.ok(actual, `${type} must have a visible ring`);
+  const rgb = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16));
+  assert.equal(actual.toString(), `rgba(${rgb.join(",")},1)`);
 }
 
 const feedXml = `<feed xmlns="http://www.w3.org/2005/Atom">${[

@@ -3,7 +3,7 @@ import { SEGMENTED_PRESS_SELECTOR } from "./segmentedPress.js";
 import { beginGlassRangePress } from "./glassRangePress.js";
 import { GLASS_SWITCH_SELECTOR, setupGlassSwitches } from "./glassSwitch.js";
 
-const buttonScope = ":is(.warning-modal-panel, #map-utility-actions) button";
+const buttonScope = ":is(.warning-modal-panel, #map-utility-actions) button, .weather-chart-preview .warning-modal-close";
 const SWITCH_HOLD_MS = 150;
 
 export function setupGlassControlInteractions(doc = document) {

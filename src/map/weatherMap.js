@@ -4556,21 +4556,13 @@ function addWeatherChartLayers(map) {
       visibility: "none"
     },
     paint: {
-      "circle-color": [
-        "match",
-        ["get", "kind"],
-        "high",
-        "#1b7dff",
-        "low",
-        "#ff3b30",
-        "typhoon",
-        "#ff5a36",
-        "#f8fbff"
-      ],
-      "circle-opacity": 0.9,
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 3, 9, 7, 13, 10, 17],
+      "circle-color": ["match", ["get", "pressureCenterType"],
+        "high", "#2455d6", "#c91f2c"],
+      "circle-opacity": 1,
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 0, 10, 3, 11, 7, 13, 10, 15],
       "circle-stroke-color": "#f8fbff",
-      "circle-stroke-width": 1.4
+      "circle-stroke-width": 1.2,
+      "circle-stroke-opacity": 1
     }
   });
 
@@ -4603,16 +4595,10 @@ function addWeatherChartLayers(map) {
     source: WEATHER_CHART_POINT_SOURCE_ID,
     layout: {
       visibility: "none",
-      "text-field": [
-        "step", ["zoom"],
-        ["match", ["get", "pressureCenterType"],
-          "extratropical-low", "温",
-          "tropical-depression", "熱",
-          ["get", "label"]],
-        WEATHER_CHART_CENTER_DETAIL_ZOOM, ["get", "label"]
-      ],
+      "text-field": ["match", ["get", "pressureCenterType"],
+        "extratropical-low", "温", "tropical-depression", "熱", ["get", "label"]],
       "text-font": ["Noto Sans JP"],
-      "text-size": ["interpolate", ["linear"], ["zoom"], 0, 12, WEATHER_CHART_CENTER_DETAIL_ZOOM, 14, 7, 18, 10, 24],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 0, 13, 3, 15, 7, 18, 10, 20],
       "text-allow-overlap": true,
       "text-ignore-placement": true,
       "text-offset": [0, 0],
@@ -4620,9 +4606,9 @@ function addWeatherChartLayers(map) {
     },
     paint: {
       "text-color": "#f8fbff",
-      "text-halo-color": "rgba(5, 9, 20, 0.92)",
-      "text-halo-width": 2.2,
-      "text-halo-blur": 0.25
+      "text-halo-color": "#f8fbff",
+      "text-halo-width": 0.35,
+      "text-halo-blur": 0
     }
   });
 
@@ -4639,7 +4625,7 @@ function addWeatherChartLayers(map) {
       "text-size": ["interpolate", ["linear"], ["zoom"], 3, 8, 7, 10, 10, 13],
       "text-allow-overlap": true,
       "text-ignore-placement": true,
-      "text-offset": [0, 1.25],
+      "text-offset": [0, 1.85],
       "text-anchor": "top"
     },
     paint: {

@@ -259,15 +259,18 @@ html[data-theme="light"] .legend-weather-chart-isobar {
 .legend-swatch:is(
   .legend-weather-chart-high,
   .legend-weather-chart-low,
+  .legend-weather-chart-tropical,
+  .legend-weather-chart-extratropical,
   .legend-weather-chart-typhoon
 ) {
   display: inline-grid;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   box-sizing: border-box;
   place-items: center;
   border-radius: 50%;
   border: 1px solid #f8fbff;
+  background: var(--pressure-fill);
   color: #f8fbff;
   font-size: 10px;
   font-weight: 900;
@@ -275,11 +278,12 @@ html[data-theme="light"] .legend-weather-chart-isobar {
   text-shadow: 0 1px 1px rgba(5, 9, 20, 0.46);
 }
 
-.legend-weather-chart-high { background: #1b7dff; }
-.legend-weather-chart-low { background: #ff3b30; }
-.legend-weather-chart-typhoon { background: #ff5a36; }
+.legend-weather-chart-high { --pressure-fill: #2455d6; }
+:is(.legend-weather-chart-low, .legend-weather-chart-tropical, .legend-weather-chart-extratropical, .legend-weather-chart-typhoon) { --pressure-fill: #c91f2c; }
 .legend-weather-chart-high::before { content: "高"; }
 .legend-weather-chart-low::before { content: "低"; }
+.legend-weather-chart-tropical::before { content: "熱"; }
+.legend-weather-chart-extratropical::before { content: "温"; }
 .legend-weather-chart-typhoon::before { content: "台"; }
 
 .legend-swatch:is(

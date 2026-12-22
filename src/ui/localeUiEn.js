@@ -591,6 +591,8 @@ JVDNの火山ページを開く|Open the JVDN volcano page
 前24時間降水量（移動合計）|Precipitation over the preceding 24 hours (rolling total)
 全国予報を読み込めません。時刻表示は継続します。|Cannot load nationwide forecasts. The clock will continue.
 台風・熱帯低気圧|Typhoons and tropical depressions
+熱帯低気圧|Tropical depression
+温帯低気圧|Extratropical low
 大型|Large
 超大型|Very large
 単一予想|Single forecast

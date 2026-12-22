@@ -1,5 +1,3 @@
-import { setupGlassButtonPull } from "./glassButtonPull.js";
-
 let activePreview;
 
 const ZOOM_LEVELS = [1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
@@ -11,39 +9,7 @@ export function stepWeatherChartZoom(zoom, direction) {
     : [...ZOOM_LEVELS].reverse().find((level) => level < zoom - 0.001) ?? 1;
 }
 
-function setupPreviewCloseGlass(button) {
-  const root = document.documentElement;
-  const reduced = matchMedia("(prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active)");
-  let disposed = false;
-  let pullReady = false;
-  const enabled = () => root.dataset.glassEffects !== "off" && root.dataset.surfaceAppearance !== "opaque" && !reduced.matches;
-  async function refresh() {
-    if (!enabled()) { button.style.removeProperty("--lg-filter"); return; }
-    try {
-      const [lens, glass] = await Promise.all([
-        import("../vendor/glisse/lens.ts"), import("../vendor/glisse/button.ts")
-      ]);
-      if (disposed || !enabled() || !button.isConnected) return;
-      if (!pullReady) { setupGlassButtonPull(button); pullReady = true; }
-      if (/Chrom(?:e|ium)\//.test(navigator.userAgent) && CSS.supports("backdrop-filter", 'url("#glass")')) {
-        lens.fitBackdropLens(button, { ...glass.GLASS, strength: 2.4, dispersion: 0.3 });
-      }
-    } catch { /* The CSS glass surface remains available without the lens. */ }
-  }
-  const observer = new MutationObserver(() => void refresh());
-  observer.observe(root, { attributes: true, attributeFilter: ["data-glass-effects", "data-surface-appearance", "data-theme"] });
-  reduced.addEventListener("change", refresh);
-  void refresh();
-  return () => {
-    disposed = true;
-    observer.disconnect();
-    reduced.removeEventListener("change", refresh);
-    button.style.removeProperty("--lg-filter");
-  };
-}
-
 const icons = {
-  close: '<path d="m6 6 12 12M18 6 6 18"/>',
   minus: '<path d="M5 12h14"/>',
   plus: '<path d="M5 12h14M12 5v14"/>',
   external: '<path d="M13 5h6v6m0-6L9 15M10 5H5v14h14v-5"/>',
@@ -61,6 +27,18 @@ export function getChartFileEndpoint(location = globalThis.location) {
 export function getWeatherChartFitSize(width, height, viewportWidth, viewportHeight, zoom = 1) {
   const scale = Math.min(Math.max(1, viewportWidth - 24) / width, Math.max(1, viewportHeight - 24) / height) * zoom;
   return { width: width * scale, height: height * scale, scale };
+}
+
+// Bound both canvas allocation and PDF.js's effective scale on memory-limited devices.
+export function getWeatherChartCanvasRatio(width, height, deviceRatio, pdfScale, maxPixels = 2_000_000) {
+  if (![width, height, deviceRatio, pdfScale, maxPixels].every(value => Number.isFinite(value) && value > 0)) return 0;
+  return Math.min(deviceRatio, 2, Math.sqrt(maxPixels / (width * height)), 4096 / width, 4096 / height, 4 / pdfScale);
+}
+
+function releaseCanvas(canvas) {
+  if (!canvas) return;
+  canvas.width = 0;
+  canvas.height = 0;
 }
 
 export function bindChartPreview(link, getChart) {
@@ -100,8 +78,10 @@ function openWeatherChartPreview({ url, title }, trigger) {
   const name = document.createElement("strong");
   name.textContent = title || "天気図";
   heading.append(source, name);
-  const close = iconButton("close", "天気図を閉じる");
-  close.classList.add("weather-chart-preview-close");
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "warning-modal-close weather-chart-preview-close";
+  close.setAttribute("aria-label", "天気図を閉じる");
   header.append(heading, close);
 
   const viewport = document.createElement("div");
@@ -168,6 +148,7 @@ function openWeatherChartPreview({ url, title }, trigger) {
   let resizeTimer;
   let renderTimer;
   let scrollTimer;
+  let scrollPending = false;
   let wheelFrame;
   let wheelZoom;
 
@@ -197,26 +178,30 @@ function openWeatherChartPreview({ url, title }, trigger) {
     baseTask?.cancel();
     baseLoadingPage = pageNumber;
     const base = pdfPage.getViewport({ scale: 1 });
-    const fit = getWeatherChartFitSize(base.width, base.height, viewport.clientWidth, viewport.clientHeight);
-    const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (fit.width * fit.height)));
+    // Keep a sharp, bounded full-page backing while the detail view moves.
+    const baseScale = Math.min(4, Math.sqrt(2_000_000 / (base.width * base.height)), 4096 / Math.max(base.width, base.height));
     const canvas = document.createElement("canvas");
     canvas.className = "weather-chart-pdf-base";
     canvas.draggable = false;
-    const view = pdfPage.getViewport({ scale: fit.scale * ratio });
+    const view = pdfPage.getViewport({ scale: baseScale });
     canvas.width = Math.max(1, Math.ceil(view.width));
     canvas.height = Math.max(1, Math.ceil(view.height));
     canvas.style.left = canvas.style.top = "0px";
     baseTask = pdfPage.render({ canvas, viewport: view });
     const task = baseTask;
     basePromise = task.promise.then(() => {
-      if (disposed || task !== baseTask || page !== pageNumber) return;
+      if (disposed || task !== baseTask || page !== pageNumber) { releaseCanvas(canvas); return; }
+      const previousBase = baseCanvas;
       basePage = pageNumber;
       baseCanvas = canvas;
       if (surface) {
+        const oldDetails = [...surface.querySelectorAll(".weather-chart-pdf-detail")];
         setSize(canvas, { width: surface.clientWidth, height: surface.clientHeight });
         surface.replaceChildren(canvas);
+        oldDetails.forEach(releaseCanvas);
       }
-    }).finally(() => {
+      if (previousBase !== canvas) releaseCanvas(previousBase);
+    }).catch(error => { releaseCanvas(canvas); throw error; }).finally(() => {
       if (task === baseTask) { baseLoadingPage = undefined; basePromise = undefined; }
     });
     return basePromise;
@@ -224,8 +209,11 @@ function openWeatherChartPreview({ url, title }, trigger) {
 
   async function renderPage() {
     clearTimeout(renderTimer);
+    renderTimer = undefined;
+    scrollPending = false;
     const current = ++generation;
-    renderTask?.cancel();
+    const previousTask = renderTask;
+    previousTask?.cancel();
     try {
       if (image) {
         setSize(image, fittedSize(image.naturalWidth, image.naturalHeight));
@@ -256,11 +244,15 @@ function openWeatherChartPreview({ url, title }, trigger) {
         const bounds = surface.getBoundingClientRect();
         const visible = viewport.getBoundingClientRect();
         // Render the visible area with a margin so high zoom stays sharp without a huge canvas.
-        const left = Math.min(Math.max(0, size.width - 1), Math.max(0, visible.left - bounds.left - 64));
-        const top = Math.min(Math.max(0, size.height - 1), Math.max(0, visible.top - bounds.top - 64));
-        const width = Math.max(1, Math.min(size.width - left, visible.right - bounds.left + 64 - left));
-        const height = Math.max(1, Math.min(size.height - top, visible.bottom - bounds.top + 64 - top));
-        const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(7_000_000 / (width * height)), 8192 / Math.max(width, height));
+        const margin = 160;
+        const left = Math.min(Math.max(0, size.width - 1), Math.max(0, visible.left - bounds.left - margin));
+        const top = Math.min(Math.max(0, size.height - 1), Math.max(0, visible.top - bounds.top - margin));
+        const width = Math.max(1, Math.min(size.width - left, visible.right - bounds.left + margin - left));
+        const height = Math.max(1, Math.min(size.height - top, visible.bottom - bounds.top + margin - top));
+        // Wait for cancellation before allocating another detail canvas.
+        if (previousTask) await previousTask.promise.catch(() => {});
+        if (disposed || current !== generation) return;
+        const ratio = getWeatherChartCanvasRatio(width, height, window.devicePixelRatio || 1, size.scale);
         const view = pdfPage.getViewport({ scale: size.scale * ratio });
         const canvas = document.createElement("canvas");
         canvas.className = "weather-chart-pdf-detail";
@@ -270,11 +262,24 @@ function openWeatherChartPreview({ url, title }, trigger) {
         setSize(canvas, { width, height });
         canvas.style.left = `${left}px`;
         canvas.style.top = `${top}px`;
-        renderTask = pdfPage.render({ canvas, viewport: view, transform: [1, 0, 0, 1, -left * ratio, -top * ratio] });
-        await renderTask.promise;
-        if (disposed || current !== generation) return;
-        if (baseCanvas) surface.replaceChildren(baseCanvas, canvas);
-        else surface.replaceChildren(canvas);
+        const task = pdfPage.render({ canvas, viewport: view, transform: [1, 0, 0, 1, -left * ratio, -top * ratio] });
+        renderTask = task;
+        let displayed = false;
+        try {
+          await task.promise;
+          if (disposed || current !== generation) return;
+          const oldDetails = [...surface.querySelectorAll(".weather-chart-pdf-detail")];
+          if (baseCanvas) surface.replaceChildren(baseCanvas, canvas);
+          else surface.replaceChildren(canvas);
+          displayed = true;
+          oldDetails.forEach(releaseCanvas);
+        } finally {
+          if (!displayed) releaseCanvas(canvas);
+          if (renderTask === task) {
+            renderTask = undefined;
+            scheduleScrollRender();
+          }
+        }
       }
       updateControls();
     } catch (error) {
@@ -308,8 +313,11 @@ function openWeatherChartPreview({ url, title }, trigger) {
     if (pdf) {
       generation++;
       renderTask?.cancel();
+      clearTimeout(scrollTimer);
+      scrollTimer = undefined;
+      scrollPending = false;
       clearTimeout(renderTimer);
-      renderTimer = setTimeout(() => void renderPage(), 100);
+      renderTimer = setTimeout(() => void renderPage(), 250);
     }
   }
 
@@ -324,12 +332,16 @@ function openWeatherChartPreview({ url, title }, trigger) {
   }
 
   async function load() {
+    generation++;
     renderTask?.cancel();
     baseTask?.cancel();
+    surface?.querySelectorAll?.("canvas").forEach(releaseCanvas);
+    releaseCanvas(baseCanvas);
     if (loadingTask) void loadingTask.destroy().catch(() => {});
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     loadingTask = objectUrl = pdf = image = surface = undefined;
     baseTask = basePromise = baseLoadingPage = basePage = baseCanvas = undefined;
+    page = zoom = 1;
     updateControls();
     status.classList.add("is-loading");
     status.textContent = "天気図を読み込んでいます…";
@@ -344,7 +356,7 @@ function openWeatherChartPreview({ url, title }, trigger) {
         const library = await loadPdfJs();
         const data = await blob.arrayBuffer();
         if (disposed) return;
-        loadingTask = library.getDocument({ data });
+        loadingTask = library.getDocument({ data, canvasMaxAreaInBytes: 16 * 1024 * 1024 });
         pdf = await loadingTask.promise;
       } else if (blob.type === "image/png") {
         objectUrl = URL.createObjectURL(blob);
@@ -366,7 +378,6 @@ function openWeatherChartPreview({ url, title }, trigger) {
     if (disposed) return;
     disposed = true;
     controller.abort();
-    disposeCloseGlass();
     observer.disconnect();
     clearTimeout(resizeTimer);
     clearTimeout(renderTimer);
@@ -374,6 +385,8 @@ function openWeatherChartPreview({ url, title }, trigger) {
     cancelAnimationFrame(wheelFrame);
     renderTask?.cancel();
     baseTask?.cancel();
+    surface?.querySelectorAll?.("canvas").forEach(releaseCanvas);
+    releaseCanvas(baseCanvas);
     if (loadingTask) void loadingTask.destroy().catch(() => {});
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     dialog.remove();
@@ -424,12 +437,17 @@ function openWeatherChartPreview({ url, title }, trigger) {
       if (pending) changeZoom(pending.value, pending.focus);
     });
   }, { passive: false });
-  viewport.addEventListener("scroll", () => {
-    if (!pdf || zoom <= 1 || scrollTimer) return;
+  function scheduleScrollRender() {
+    if (!scrollPending || disposed || !pdf || zoom <= 1 || renderTimer || scrollTimer || renderTask) return;
     scrollTimer = setTimeout(() => {
       scrollTimer = undefined;
-      if (!disposed) void renderPage();
+      if (!disposed && !renderTimer && !renderTask && scrollPending) void renderPage();
     }, 80);
+  }
+  viewport.addEventListener("scroll", () => {
+    if (!pdf || zoom <= 1) return;
+    scrollPending = true;
+    scheduleScrollRender();
   }, { passive: true });
   let lastTouchTime = 0;
   viewport.addEventListener("dblclick", (event) => {
@@ -503,7 +521,6 @@ function openWeatherChartPreview({ url, title }, trigger) {
   viewport.addEventListener("pointercancel", endPointer);
   updateControls();
   dialog.showModal();
-  const disposeCloseGlass = setupPreviewCloseGlass(close);
   observer.observe(viewport);
   close.focus();
   void load();

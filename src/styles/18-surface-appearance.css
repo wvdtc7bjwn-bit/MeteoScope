@@ -106,13 +106,13 @@ html:not([data-surface-appearance="opaque"], [data-surface-appearance="transluce
   --modal-muted: var(--ui-standard-muted);
 }
 
-html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) .warning-modal-panel :is(.warning-modal-close, .settings-navigation-back) {
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) :is(.warning-modal-panel, .weather-chart-preview) :is(.warning-modal-close, .settings-navigation-back) {
   --ui-standard-modal-button: var(--modal-control-surface);
   background: var(--ui-standard-modal-button) !important;
   border-color: var(--modal-control-border) !important;
 }
 
-html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) .warning-modal-panel :is(.warning-modal-close, .settings-navigation-back):is(:hover, :focus-visible) {
+html:not([data-surface-appearance="opaque"], [data-surface-appearance="translucent"]) :is(.warning-modal-panel, .weather-chart-preview) :is(.warning-modal-close, .settings-navigation-back):is(:hover, :focus-visible) {
   --ui-standard-modal-button: color-mix(in srgb, var(--modal-control-surface), var(--modal-foreground) 10%);
 }
 

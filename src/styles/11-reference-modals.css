@@ -888,7 +888,8 @@ html[data-theme="light"] .warning-modal .warning-modal-panel {
   font-weight: 400;
   letter-spacing: 0;
 }
-.warning-modal .warning-modal-panel .warning-modal-close {
+.warning-modal .warning-modal-panel .warning-modal-close,
+.weather-chart-preview .warning-modal-close {
   width: 44px;
   height: 44px;
   min-width: 44px;
@@ -929,7 +930,9 @@ html[data-theme="light"] .warning-modal .warning-modal-panel {
   max-width: 100%;
 }
 .warning-modal-panel .warning-modal-close::before,
-.warning-modal-panel .warning-modal-close::after { background: currentColor; }
+.warning-modal-panel .warning-modal-close::after,
+.weather-chart-preview .warning-modal-close::before,
+.weather-chart-preview .warning-modal-close::after { background: currentColor; }
 /* Comfortable touch targets without changing switches, map controls or charts. */
 :where(.warning-modal:not(#settings-modal)) .warning-modal-panel :is(button, a[role="button"]):not(.warning-modal-close):not(.settings-switch):not(.maplibregl-ctrl button):not(.disaster-map-modes button):not(:where(.upper-air-mode-switch > button)) {
   min-height: 44px;

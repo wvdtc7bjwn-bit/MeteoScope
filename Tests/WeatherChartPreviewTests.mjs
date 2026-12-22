@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { getJmaChartFileType, onRequest } from "../functions/api/jma-chart-file.js";
 import { numericWeatherChartGroups } from "../src/ui/numericWeatherChartModal.js";
-import { getChartFileEndpoint, getWeatherChartFitSize, stepWeatherChartZoom } from "../src/ui/weatherChartPreview.js";
+import { getChartFileEndpoint, getWeatherChartCanvasRatio, getWeatherChartFitSize, stepWeatherChartZoom } from "../src/ui/weatherChartPreview.js";
 
 const charts = numericWeatherChartGroups.flatMap(({ links }) => links);
 for (const chart of charts) {
@@ -26,6 +26,13 @@ assert.equal(stepWeatherChartZoom(8, 1), 10);
 assert.equal(stepWeatherChartZoom(10, 1), 10);
 assert.equal(stepWeatherChartZoom(10, -1), 8);
 assert.equal(stepWeatherChartZoom(1, -1), 1);
+for (const [width, height, scale] of [[430, 900, 0.5], [1920, 1080, 2], [8000, 1200, 20]]) {
+  const ratio = getWeatherChartCanvasRatio(width, height, 3, scale);
+  assert.ok(width * height * ratio * ratio <= 2_000_001);
+  assert.ok(Math.max(width, height) * ratio <= 4096);
+  assert.ok(scale * ratio <= 4);
+}
+assert.equal(getWeatherChartCanvasRatio(0, 100, 2, 1), 0);
 
 const request = (url, method = "GET") => new Request(`https://app.example/api/jma-chart-file?url=${encodeURIComponent(url)}`, { method });
 const originalFetch = globalThis.fetch;

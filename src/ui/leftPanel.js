@@ -1992,7 +1992,9 @@ export function getWeatherChartLegendItems() {
   return [
     ["等圧線", "legend-weather-chart-isobar"],
     ["高気圧", "legend-weather-chart-high"],
-    ["低気圧・熱帯低気圧・温帯低気圧", "legend-weather-chart-low"],
+    ["低気圧", "legend-weather-chart-low"],
+    ["熱帯低気圧", "legend-weather-chart-tropical"],
+    ["温帯低気圧", "legend-weather-chart-extratropical"],
     ["台風", "legend-weather-chart-typhoon"],
     ["寒冷前線", "legend-weather-chart-cold-front"],
     ["温暖前線", "legend-weather-chart-warm-front"],
