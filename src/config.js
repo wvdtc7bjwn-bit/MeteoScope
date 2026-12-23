@@ -47,7 +47,9 @@ export const DEFAULT_VIEW = {
   maxZoom: 10
 };
 
-export const JAPAN_OVERVIEW_BOUNDS = [[122.8, 24], [154.1, 46]];
+// Frame the main islands at launch. The southwestern islands remain in view
+// below the main islands on tall screens.
+export const JAPAN_OVERVIEW_BOUNDS = [[128, 30], [146, 46]];
 
 export const JMA_ENDPOINTS = {
   // NOTE: These are intentionally centralized so Codex can replace or extend them

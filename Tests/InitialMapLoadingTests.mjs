@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import { DEFAULT_VIEW, JAPAN_OVERVIEW_BOUNDS } from "../src/config.js";
 import { createMapStartupRecovery } from "../src/mapStartupRecovery.js";
 import { isConstrainedStartupDevice } from "../src/startupDeviceProfile.js";
+import { calculateJapanOverviewPadding } from "../src/map/focusViewport.js";
 
 const [html, app, weatherMap, main, serviceWorker, headers, manifestSource] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
@@ -123,6 +124,7 @@ let overlayPadding = { top: 62, bottom: 220, left: 26, right: 26 };
 const overview = {
   DEFAULT_VIEW,
   JAPAN_OVERVIEW_BOUNDS,
+  calculateJapanOverviewPadding,
   showJapanOverview: true,
   japanOverviewLayout: "",
   satelliteGlobePreviousView: null,
@@ -139,8 +141,16 @@ runInNewContext(weatherMap.slice(
 ), overview);
 overview.fitJapanOverview();
 assert.deepEqual(overviewFits[0], {
-  bounds: JAPAN_OVERVIEW_BOUNDS, padding: overlayPadding, maxZoom: DEFAULT_VIEW.zoom, duration: 0
+  bounds: JAPAN_OVERVIEW_BOUNDS,
+  padding: calculateJapanOverviewPadding({ width: 430, height: 932 }, overlayPadding),
+  maxZoom: DEFAULT_VIEW.zoom, duration: 0
 });
+const portraitPadding = calculateJapanOverviewPadding({ width: 645, height: 1398 },
+  { top: 100, bottom: 300, left: 26, right: 26 });
+assert.equal(portraitPadding.left, 103);
+assert.equal(portraitPadding.bottom, 491, "Portrait overview places Japan above the dock");
+const landscapePadding = { top: 60, bottom: 200, left: 26, right: 26 };
+assert.deepEqual(calculateJapanOverviewPadding({ width: 1200, height: 800 }, landscapePadding), landscapePadding);
 overlayPadding = { ...overlayPadding, bottom: 200 };
 overview.fitJapanOverview();
 assert.equal(overviewFits.length, 1, "Changing just the panels must not move the overview");
@@ -250,10 +260,41 @@ assert.match(app, /classList\.remove\("app-initializing"\)/);
 assert.match(app, /loader\.hidden = true/);
 assert.match(app, /function showInitialMapLoadingError\(reset = false\)/);
 assert.match(app, /function startLocationWatchOnLaunch\(\)/);
-assert.match(app, /requestAndFocusCurrentPosition\(\{\s*announceLoading: false, setBusy: false, initialFocus: true, flyTo: !preferInitialEarthquakeFocus\s*\}\)/);
+assert.match(app, /requestAndFocusCurrentPosition\(\{\s*announceLoading: false, setBusy: false, flyTo: false\s*\}\)/);
 assert.match(app, /focusInitialEarthquake: activeTab === "earthquake" && !launchOptions\.initialView/);
-assert.match(app, /flyToLocation\(coordinates, \{ prefetchBasemap: options\.initialFocus \}\)/);
+assert.match(app, /focusInitialTyphoon: activeTab === "typhoon" && !launchOptions\.initialView/);
+assert.match(app, /function startLocationWatch\([\s\S]*?applyCurrentPosition\(position\)\.catch/);
 assert.match(app, /void startLocationWatchOnLaunch\(\)/);
+
+// A background location fix must not move the map. An explicit locate action
+// during the same request must still move it once the fix arrives.
+for (const manualLocate of [false, true]) {
+  let deliverPosition;
+  let watchCallback;
+  const moves = [];
+  const busy = [];
+  const locationContext = {
+    locationRequest: null, locationFocusRequested: false, locationBusyRequested: false,
+    locationWatchId: null, LOCATION_WATCH_OPTIONS: {},
+    navigator: { geolocation: { watchPosition: (callback) => { watchCallback = callback; return 1; } } },
+    requestCurrentPosition: () => new Promise((resolve) => { deliverPosition = resolve; }),
+    applyCurrentPosition: async (position, options = {}) => { if (options.flyTo) moves.push(position); },
+    setLocateButtonBusy: (value) => busy.push(value),
+    getPositionCoordinates: (position) => position.coordinates,
+    weatherMap: { flyToLocation: (coordinates) => moves.push(coordinates) }
+  };
+  runInNewContext(app.slice(app.indexOf("  async function locateCurrentPosition()"),
+    app.indexOf("  async function applyCurrentPosition(")), locationContext);
+  const startup = locationContext.startLocationWatchOnLaunch();
+  const manual = manualLocate ? locationContext.locateCurrentPosition() : null;
+  const position = { coordinates: [139, 35] };
+  deliverPosition(position);
+  await Promise.all([startup, manual]);
+  assert.equal(moves.length, manualLocate ? 1 : 0);
+  assert.deepEqual(busy, manualLocate ? [true, false] : []);
+  watchCallback(position);
+  assert.equal(moves.length, manualLocate ? 1 : 0, "watch updates must not move the camera");
+}
 
 assert.match(weatherMap, /registerWorldTileProtocol\(maplibregl\)/);
 assert.match(weatherMap, /"world-land": createWorldSource\(\)/);

@@ -287,8 +287,6 @@ export function createWeatherApp() {
   applySurfaceAppearance(customization.appearance);
   const launchOptions = getLaunchOptions(customization);
   let activeTab = launchOptions.initialTab;
-  const preferInitialEarthquakeFocus = launchOptions.initialTab === "earthquake"
-    && !launchOptions.initialView && customization.controls.earthquakeFocus;
   let activeAmedasMetric = AMEDAS_METRICS[0].id;
   let activeAmedasPrecipitationPeriod = loadAmedasPrecipitationPeriod();
   let selectedAmedasStationId = "";
@@ -452,7 +450,8 @@ export function createWeatherApp() {
   let currentKikikuruRequestId = 0;
   let locationWatchId = null;
   let locationRequest = null;
-  let hasFocusedInitialLocation = false;
+  let locationFocusRequested = false;
+  let locationBusyRequested = false;
   let locationResolveRequestId = 0;
   let lastResolvedLocation = null;
   let weatherChartEnabled = false;
@@ -947,14 +946,14 @@ export function createWeatherApp() {
     focusEewOnce();
   }
 
-  async function selectTab(tabId, { focusInitialEarthquake = false } = {}) {
+  async function selectTab(tabId, { focusInitialEarthquake = false, focusInitialTyphoon = false } = {}) {
     const switchStartedAt = performance.now();
     const tab = TABS.find((item) => item.id === tabId) ?? TABS[0];
     const previousTabId = activeTab;
     const tabChanged = activeTab !== tab.id;
     const requestId = ++activeLoadRequestId;
     if (tabChanged) pendingTabMapMode = null;
-    const shouldFocus = tabChanged || focusInitialEarthquake;
+    const shouldFocus = tabChanged || focusInitialEarthquake || focusInitialTyphoon;
     if (tabChanged) {
       closeLegendToggle();
       closeMapLayerToggles();
@@ -4150,11 +4149,11 @@ if (layerId === "river") {
 
   async function startLocationWatchOnLaunch() {
     await requestAndFocusCurrentPosition({
-      announceLoading: false, setBusy: false, initialFocus: true, flyTo: !preferInitialEarthquakeFocus
+      announceLoading: false, setBusy: false, flyTo: false
     });
   }
 
-  async function requestAndFocusCurrentPosition({ announceLoading, setBusy, flyTo = true, initialFocus = false }) {
+  async function requestAndFocusCurrentPosition({ announceLoading, setBusy, flyTo = true }) {
     if (!navigator.geolocation) {
       currentLocationInfo = {
         status: "error",
@@ -4165,9 +4164,12 @@ if (layerId === "river") {
       refreshActivePanel();
       return;
     }
+    if (flyTo) locationFocusRequested = true;
+    if (setBusy) {
+      locationBusyRequested = true;
+      setLocateButtonBusy(true);
+    }
     if (locationRequest) return locationRequest;
-
-    if (setBusy) setLocateButtonBusy(true);
     if (announceLoading) {
       currentLocationInfo = {
         status: "loading",
@@ -4179,7 +4181,13 @@ if (layerId === "river") {
     locationRequest = (async () => {
       try {
         const position = await requestCurrentPosition();
-        await applyCurrentPosition(position, { forceResolve: true, flyTo, initialFocus });
+        const shouldFlyTo = locationFocusRequested;
+        locationFocusRequested = false;
+        await applyCurrentPosition(position, { forceResolve: true, flyTo: shouldFlyTo });
+        if (locationFocusRequested) {
+          const coordinates = getPositionCoordinates(position);
+          if (coordinates) weatherMap?.flyToLocation(coordinates);
+        }
         if (locationWatchId === null) startLocationWatch({ announceLoading: false });
       } catch (error) {
         currentLocationInfo = buildCurrentLocationError(error);
@@ -4187,7 +4195,9 @@ if (layerId === "river") {
         refreshSettingsModalView();
         refreshActivePanel();
       } finally {
-        if (setBusy) setLocateButtonBusy(false);
+        if (locationBusyRequested) setLocateButtonBusy(false);
+        locationBusyRequested = false;
+        locationFocusRequested = false;
         locationRequest = null;
       }
     })();
@@ -4218,9 +4228,7 @@ if (layerId === "river") {
 
     locationWatchId = navigator.geolocation.watchPosition(
       (position) => {
-        const shouldFocus = !launchOptions.initialView && !preferInitialEarthquakeFocus
-          && !hasFocusedInitialLocation && Boolean(getPositionCoordinates(position));
-        applyCurrentPosition(position, { flyTo: shouldFocus, initialFocus: shouldFocus }).catch((error) => {
+        applyCurrentPosition(position).catch((error) => {
           console.warn("[MeteoScope] current location watch update failed", error);
         });
       },
@@ -4252,8 +4260,7 @@ if (layerId === "river") {
 
     weatherMap?.showCurrentLocation(coordinates, position.coords.accuracy);
     if (options.flyTo) {
-      hasFocusedInitialLocation = true;
-      weatherMap?.flyToLocation(coordinates, { prefetchBasemap: options.initialFocus });
+      weatherMap?.flyToLocation(coordinates);
     }
 
     const fix=normalizeLocationFix({accuracy:position.coords.accuracy,positionTimestamp:position.timestamp});
@@ -5430,7 +5437,8 @@ if (layerId === "river") {
         void refreshEarlyAccess();
       };
       const loadSelectedTab = () => selectTab(activeTab, {
-        focusInitialEarthquake: activeTab === "earthquake" && !launchOptions.initialView
+        focusInitialEarthquake: activeTab === "earthquake" && !launchOptions.initialView,
+        focusInitialTyphoon: activeTab === "typhoon" && !launchOptions.initialView
       });
 
       if (isConstrainedStartupDevice()) {

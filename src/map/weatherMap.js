@@ -10,7 +10,7 @@ import { getSkiResortFeatureAt, SKI_RESORT_MAX_ZOOM, syncSkiResortLayer } from "
 import { HIMAWARI_AREAS, HIMAWARI_SUBSATELLITE_POINT } from "../jma/himawariSatellite.js";
 import { getHimawariGlobeTileUrl, HIMAWARI_TILE_SIZE, registerHimawariGlobeTileProtocol } from "./himawariGlobeTiles.js";
 import { createHimawariSky } from "./himawariSky.js";
-import { calculateFocusPadding, createViewportFocus } from "./focusViewport.js";
+import { calculateFocusPadding, calculateJapanOverviewPadding, createViewportFocus } from "./focusViewport.js";
 import { HYPOCENTER_CROSS_IMAGE, HYPOCENTER_UNCERTAIN_IMAGE, setupHypocenterMarkerImages } from "./hypocenterMarker.js";
 import { findMapPopupPosition } from "./mapPopupPosition.js";
 import { buildEarthquakeMapCard } from "./mapDetailCard.js";
@@ -3260,7 +3260,8 @@ map.addSource(WEATHER_CHART_POINT_SOURCE_ID, {
     if (!clientWidth || !clientHeight) return;
     const layout = `${clientWidth}x${clientHeight}`;
     if (layout === japanOverviewLayout) return;
-    const padding = getFocusPadding({ overview: true, followViewport: true, focusCoordinates: JAPAN_OVERVIEW_BOUNDS });
+    const padding = calculateJapanOverviewPadding({ width: clientWidth, height: clientHeight },
+      getFocusPadding({ overview: true, followViewport: true, focusCoordinates: JAPAN_OVERVIEW_BOUNDS }));
     japanOverviewLayout = layout;
     map.fitBounds(JAPAN_OVERVIEW_BOUNDS, { padding, maxZoom: DEFAULT_VIEW.zoom, duration: 0 });
   }

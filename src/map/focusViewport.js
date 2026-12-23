@@ -1,5 +1,17 @@
 import { unwrapCoordinatesForBounds } from "./geoLine.js";
 
+export function calculateJapanOverviewPadding({ width, height }, padding) {
+  if (width >= height) return padding;
+  const side = Math.round(width * 0.16);
+  return {
+    ...padding,
+    left: Math.max(padding.left, side),
+    right: Math.max(padding.right, side),
+    bottom: Math.max(padding.bottom, Math.min(padding.top + Math.round(height * 0.28),
+      height - padding.top - Math.min(180, height * 0.5)))
+  };
+}
+
 // Keep a useful map area even when a sheet occupies most of a short screen.
 export function calculateFocusPadding({ width, height, top = 0, bottom = 0, obstructions = [], coordinates = [], preferClearMap = false }) {
   if (width > height && obstructions.length) {
