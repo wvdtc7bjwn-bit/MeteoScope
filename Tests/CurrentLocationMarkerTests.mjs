@@ -92,9 +92,11 @@ async function testMovementCancelsLongPress() {
 }
 
 async function testPlatformWiring() {
-  const [app, map] = await Promise.all([
+  const [app, map, glassPull, glassStyles] = await Promise.all([
     readFile(new URL("../src/app.js", import.meta.url), "utf8"),
-    readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8")
+    readFile(new URL("../src/map/weatherMap.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/ui/glassButtonPull.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/styles/19-map-glass-buttons.css", import.meta.url), "utf8")
   ]);
   assert.match(app, /setupLongPressButton\(document\.getElementById\("locate-button"\)/);
   assert.match(map, /setCurrentLocationVisible/);
@@ -110,6 +112,10 @@ async function testPlatformWiring() {
   assert.match(pin, /"circle-radius": \["interpolate", \["linear"\], \["zoom"\]/);
   assert.match(pin, /"circle-stroke-width": \["interpolate", \["linear"\], \["zoom"\]/);
   assert.match(halo, /"circle-radius": \["interpolate", \["linear"\], \["zoom"\]/);
+  assert.doesNotMatch(glassPull, /locate-button|--glass-pull-icon-scale/);
+  assert.doesNotMatch(glassStyles, /--glass-pull-icon-scale/);
+  assert.match(glassStyles, /html\[data-theme="light"\] #map-area #locate-button::before\s*\{\s*background: #263e52;\s*filter: none;/);
+  assert.match(glassStyles, /html\[data-theme="light"\] #map-area #locate-button\.loading::before\s*\{[\s\S]*?border-top-color: #263e52;/);
 }
 
 await testShortPress();

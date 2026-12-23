@@ -46,8 +46,8 @@ assert.equal(cameraDuration("slow", 850, true), 0, "system reduced motion always
 assert.equal(cameraDuration("fast", 320), 160);
 
 const appSource = readFileSync(new URL("../src/app.js", import.meta.url), "utf8");
-assert.match(appSource, /const preferInitialEarthquakeFocus = launchOptions\.initialTab === "earthquake"\s*&& !launchOptions\.initialView && customization\.controls\.earthquakeFocus/);
-assert.match(appSource, /initialFocus: true, flyTo: !preferInitialEarthquakeFocus/);
+assert.match(appSource, /function startLocationWatchOnLaunch\(\)[\s\S]*?setBusy: false, flyTo: false/);
+assert.match(appSource, /function locateCurrentPosition\(\)[\s\S]*?announceLoading: true, setBusy: true/);
 const focusCalls = [];
 const focus = vm.createContext({ TSUNAMI_DEFAULT_PITCH: 30, customization: normalizeCustomization({ controls: { earthquakeFocus: false } }),
   latestDataByTab: { earthquake: { earthquakes: [{ id: "sample", coordinates: [140, 35], intensityStations: [{ coordinates: [141, 36] }] }] } },
