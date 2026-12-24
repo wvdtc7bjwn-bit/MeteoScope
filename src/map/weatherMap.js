@@ -1,5 +1,6 @@
 import { normalizeCustomization, cameraDuration } from "../preferences/customization.js";
 import { createMapInformationController } from "./mapInformation.js";
+import { getCommunityReportDisplayPosition } from "./communityReportPosition.js";
 import { LIGHTNING_RADAR_ZOOM_LEVELS, RAIN_RADAR_ZOOM_LEVELS } from "./radarRasterLevels.js";
 import { createRadarFrameRenderer } from "./radarFrameRenderer.js";
 import { getSnowOverviewUrl, registerSnowDepthOverview } from "./snowDepthOverview.js";
@@ -3745,7 +3746,7 @@ function createCommunityReportFeatureCollection(reports = []) {
     const meta = communityWeatherMeta(report.weather);
     return [{
       type: "Feature",
-      geometry: { type: "Point", coordinates: [longitude, latitude] },
+      geometry: { type: "Point", coordinates: getCommunityReportDisplayPosition(longitude, latitude, report.id) },
       properties: {
         id: String(report.id || ""),
         isOwn: report.isOwn === true,
