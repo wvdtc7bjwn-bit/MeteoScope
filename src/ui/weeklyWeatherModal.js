@@ -532,5 +532,5 @@ function renderState(body, title, message, loading = false, retry = false) {
 }
 
 function formatTemperature(value) {
-  return Number.isFinite(value) ? `${value}°` : "－";
+  return Number.isFinite(value) ? `${value}℃` : "－";
 }

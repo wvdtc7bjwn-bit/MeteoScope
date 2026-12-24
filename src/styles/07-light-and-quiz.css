@@ -1645,8 +1645,12 @@ html:not([data-early-access="active"]) :is([data-earthquake-nearby-search], #upp
   width: 276px;
   max-height: min(60dvh, 420px, var(--map-info-available-height, 420px));
   overflow-y: auto;
+  scrollbar-width: none;
   overscroll-behavior: contain;
   pointer-events: auto;
+}
+.map-info-popup:has(.community-map-popup)::-webkit-scrollbar {
+  display: none;
 }
 .community-popup-header,
 .community-popup-location,
