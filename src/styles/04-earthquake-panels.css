@@ -2770,6 +2770,8 @@ html #sidebar:has(.current-panel.is-amedas) {
 .weather-time-timeline {
   --weather-time-step: 40px;
   --weather-time-shift: 0px;
+  --weather-time-marker-color: #55c7ff;
+  --weather-time-current-text: #e4eff5;
   position: relative;
   width: 100%;
   height: 68px;
@@ -2803,6 +2805,7 @@ html #sidebar:has(.current-panel.is-amedas) {
 .weather-time-labels {
   top: 0;
   height: 22px;
+  font-variant-numeric: tabular-nums;
 }
 
 .weather-time-labels span {
@@ -2822,12 +2825,12 @@ html #sidebar:has(.current-panel.is-amedas) {
 .weather-time-labels span.is-current {
   box-sizing: border-box;
   max-width: none;
-  padding: 2px 6px;
-  border: 1px solid color-mix(in srgb, #63c7ff 72%, transparent);
+  padding: 2px 7px;
+  border: 1px solid var(--weather-time-marker-color);
   border-radius: 999px;
-  color: #e8f4fa;
-  background: color-mix(in srgb, #63c7ff 15%, transparent);
-  box-shadow: inset 0 0 0 1px rgba(220, 239, 248, 0.08), 0 2px 7px rgba(0, 8, 20, 0.22);
+  color: var(--weather-time-current-text);
+  background: transparent;
+  font-weight: 800;
 }
 
 .weather-time-ticks {
@@ -2851,25 +2854,17 @@ html #sidebar:has(.current-panel.is-amedas) {
   background: rgba(244, 247, 250, 0.68);
 }
 
-.weather-time-ticks span.active {
-  z-index: 3;
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: 0 0 3px rgba(5, 14, 28, 0.72);
-}
-
 .weather-time-active-marker {
   position: absolute;
-  z-index: 2;
-  top: 22px;
-  bottom: 2px;
+  z-index: 3;
+  top: 27px;
+  bottom: 5px;
   left: 50%;
-  width: 6px;
+  width: 4px;
   transform: translateX(-50%);
   border-radius: 999px;
   pointer-events: none;
-  background: #63c7ff;
-  box-shadow: 0 0 0 1px rgba(14, 41, 60, 0.74), 0 2px 7px rgba(30, 115, 153, 0.26);
+  background: var(--weather-time-marker-color);
 }
 
 .weather-time-range,

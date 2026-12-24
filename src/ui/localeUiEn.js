@@ -1162,6 +1162,8 @@ PLUM法|PLUM method
 IPF法・複数点|IPF · Multiple stations
 EEW受信を再接続中|Reconnecting EEW feed
 EEW自動フォーカス|EEW auto-focus
+地震発生時に自動で移動|Automatically open Earthquakes
+新しい地震情報や緊急地震速報を受信すると、地震タブに移動します。|Open the Earthquakes tab when a new earthquake report or early warning arrives.
 EEW動作テスト|EEW test
 震央分布・速報の表示|Epicenters and early warnings
 ローカルEEW動作テストの種類|Local EEW test scenario

@@ -114,8 +114,8 @@ async function testPlatformWiring() {
   assert.match(halo, /"circle-radius": \["interpolate", \["linear"\], \["zoom"\]/);
   assert.doesNotMatch(glassPull, /locate-button|--glass-pull-icon-scale/);
   assert.doesNotMatch(glassStyles, /--glass-pull-icon-scale/);
-  assert.match(glassStyles, /html\[data-theme="light"\] #map-area #locate-button::before\s*\{\s*background: #263e52;\s*filter: none;/);
-  assert.match(glassStyles, /html\[data-theme="light"\] #map-area #locate-button\.loading::before\s*\{[\s\S]*?border-top-color: #263e52;/);
+  assert.match(glassStyles, /html\[data-theme="light"\] #map-area #locate-button \.map-locate-icon\s*\{\s*color: #243d58;/);
+  assert.doesNotMatch(glassStyles, /#locate-button\s*\{[^}]*--map-glass-fill/);
 }
 
 await testShortPress();

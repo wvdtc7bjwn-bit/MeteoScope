@@ -119,6 +119,13 @@ export function setupSettingsModal(options = {}) {
       return;
     }
 
+    if (event.target.closest("[data-settings-earthquake-auto-tab]")) {
+      const state = settingsOptions.getState?.() ?? {};
+      settingsOptions.onEarthquakeAutoTabChange?.(state.earthquakeAutoTabEnabled === false);
+      renderSettingsEarthquake();
+      return;
+    }
+
     if (event.target.closest("[data-settings-eew-auto-focus]")) {
       const state = settingsOptions.getState?.() ?? {};
       settingsOptions.onEewAutoFocusChange?.(state.eewAutoFocusEnabled === false);
@@ -374,6 +381,10 @@ function closeSettingsModal() {
 }
 
 function renderSettingsEarthquake() {
+  const autoTabButton = document.getElementById("settings-earthquake-auto-tab");
+  if (autoTabButton) {
+    autoTabButton.setAttribute("aria-checked", String(settingsOptions.getState?.()?.earthquakeAutoTabEnabled !== false));
+  }
   const state = settingsOptions.getState?.() ?? {};
   const faultSource = document.getElementById("settings-active-fault-source");
   if (faultSource) {

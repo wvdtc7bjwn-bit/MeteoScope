@@ -60,6 +60,19 @@ vm.runInNewContext(`${detailZoomDeclaration}\n${frontDeclarations}\n${setupLayer
   MAP_THEME_COLORS: { dark: {} }
 });
 
+const isobarWidth = createPropertyExpression(
+  layerDefinitions.get("weather-chart-isobar-line").paint["line-width"],
+  "line-width", latest.paint_line["line-width"]
+);
+assert.equal(isobarWidth.result, "success", JSON.stringify(isobarWidth.value));
+for (const zoom of [3, 5, 7, 10]) {
+  const width = (pressure) => isobarWidth.value.evaluate({ zoom }, { type: 2, properties: { pressure } });
+  assert.equal(width("1000"), width("1020"));
+  assert.ok(width("1000") > width("1004"));
+  assert.ok(width("1020") > width("1016"));
+  assert.equal(width(""), width("1004"));
+}
+
 for (const kind of ["cold", "warm"]) {
   const symbol = layerDefinitions.get(`weather-chart-front-stationary-${kind}-symbol`);
   assert.equal(symbol.layout["symbol-placement"], "point");

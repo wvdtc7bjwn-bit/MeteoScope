@@ -364,6 +364,7 @@ const eewEvents = [{ eventId: "eew-A", canRenderWaves: true }];
 const calls = [];
 const appCtx = vm.createContext({ realtimeEarthquakeUpdateId: 0, realtimeEarthquakeState: { connection: connected },
   simulationEewEvent: null,
+  earthquakeAutoTab: { accept: () => false },
   latestDataByTab: { earthquake: { earthquakes: [] } }, activeEarthquakeId: "", activeTab: "earthquake", earthquakeContentMode: "earthquake",
   TABS: [{ id: "earthquake" }], recordDiagnostic() {}, getDisplayedEewEvents: () => eewEvents,
   earthquakeBulletin: { accept: (report) => { calls.push(report.issueType); return true; } }, refreshActivePanel() { panelUpdates++; },

@@ -364,6 +364,7 @@ const refreshErrors = [];
 let earthquakeResponse = async () => ({ earthquakes: [{id:'new'}], earthquakeFeedStatus: 'ok' });
 const renderedEarthquakeStatuses = [];
 const refreshCtx = vm.createContext({
+  simulationEewEvent: null, earthquakeAutoTab: { accept: () => false },
   tabAutoFocusSettled: new Promise(resolve => { settleFocus = resolve; }),
   activeTab: 'earthquake', earthquakeContentMode: 'earthquake', document: { hidden: false },
   earthquakeRefreshRequest: null, lastEarthquakeRefreshStartedAt: 0,

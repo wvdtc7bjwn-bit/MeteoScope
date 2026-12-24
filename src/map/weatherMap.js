@@ -3819,8 +3819,11 @@ function communityWeatherMeta(value) {
     sunny: { label: "晴れ", color: "#e8a52d" },
     cloudy: { label: "くもり", color: "#78899c" },
     "light-rain": { label: "弱い雨", color: "#378bc4" },
+    rain: { label: "普通の雨", color: "#2477b6" },
     "heavy-rain": { label: "強い雨", color: "#165ea8" },
+    "light-snow": { label: "弱い雪", color: "#a6cddd" },
     snow: { label: "雪", color: "#8fbfd8" },
+    "heavy-snow": { label: "強い雪", color: "#538eaf" },
     thunder: { label: "雷", color: "#8064b8" },
     fog: { label: "霧", color: "#6f9298" },
     "cherry-buds": { label: "桜・つぼみ", category: "季節の便り・桜", icon: "community-cherry-petal", color: "#a66c88" },
@@ -4486,6 +4489,8 @@ function fillWeatherFrontTooth(context, left, baseY, width, depth) {
 }
 
 function addWeatherChartLayers(map) {
+  const pressure = ["to-number", ["get", "pressure"], 0];
+  const majorIsobar = ["all", [">", pressure, 0], ["==", ["%", pressure, 20], 0]];
   map.addLayer({
     id: "weather-chart-isobar-line",
     type: "line",
@@ -4499,7 +4504,10 @@ function addWeatherChartLayers(map) {
     paint: {
       "line-color": MAP_THEME_COLORS.dark.weatherIsobar,
       "line-opacity": ["interpolate", ["linear"], ["zoom"], 3, 0.45, 6, 0.72, 9, 0.88],
-      "line-width": ["interpolate", ["linear"], ["zoom"], 3, 0.65, 7, 1.15, 10, 1.8]
+      "line-width": ["interpolate", ["linear"], ["zoom"],
+        3, ["case", majorIsobar, 1.2, 0.65],
+        7, ["case", majorIsobar, 1.9, 1.15],
+        10, ["case", majorIsobar, 2.9, 1.8]]
     }
   });
 

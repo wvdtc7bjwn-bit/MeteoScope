@@ -7,7 +7,7 @@ export const COMMUNITY_REPORT_ACCOUNT_DAILY_LIMIT = 12;
 export const COMMUNITY_REPORT_GLOBAL_DAILY_LIMIT = 2400;
 
 export const COMMUNITY_WEATHER_TYPES = Object.freeze([
-  "sunny", "cloudy", "light-rain", "heavy-rain", "snow", "thunder", "fog",
+  "sunny", "cloudy", "light-rain", "rain", "heavy-rain", "light-snow", "snow", "heavy-snow", "thunder", "fog",
   "cherry-buds", "cherry-start", "cherry-peak", "cherry-falling",
   "autumn-start", "autumn-peak", "autumn-falling",
   "snow-cover-start", "snow-cover-present", "snow-cover-melting"

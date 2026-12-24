@@ -285,7 +285,9 @@
         <button id="warning-chat-button" class="disaster-map-open-button" type="button" aria-label="気象・地震・津波についてAIに質問する" title="防災チャット（先行機能）" aria-haspopup="dialog" aria-controls="warning-chat-modal" aria-expanded="false" hidden><span class="map-utility-app-icon"><svg class="map-utility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 19H8l-4 3v-5a3 3 0 0 1-1-2V9a3 3 0 0 1 3-3h4m11 6v3a4 4 0 0 1-4 4"/><path d="M16.5 3a6 6 0 0 0 4.5 4.5 6 6 0 0 0-4.5 4.5A6 6 0 0 0 12 7.5 6 6 0 0 0 16.5 3ZM7 11h2m-2 4h6"/></svg></span><span class="map-utility-label">AIチャット</span></button>
         <button id="settings-button" class="disaster-map-open-button map-settings-open-button" type="button" aria-label="設定を開く" title="設定" aria-haspopup="dialog" aria-controls="settings-modal" aria-expanded="false"><span class="map-utility-app-icon"><svg class="map-utility-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9m4 0h3M4 12h3m4 0h9M4 18h10m4 0h2"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></svg></span><span class="map-utility-label">設定</span></button>
       </div>
-      <button id="locate-button" class="map-locate-button" type="button" aria-label="現在地へ移動。長押しで現在地マーカーを非表示" title="現在地へ移動。長押しで現在地マーカーを非表示" aria-keyshortcuts="Shift+Enter" data-map-glass-control></button>
+      <button id="locate-button" class="map-locate-button" type="button" aria-label="現在地へ移動。長押しで現在地マーカーを非表示" title="現在地へ移動。長押しで現在地マーカーを非表示" aria-keyshortcuts="Shift+Enter" data-map-glass-control>
+        <svg class="map-locate-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M5 14.5 27 5l-9.5 22-3.3-9.2L5 14.5Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
       <button id="community-report-map-open" class="map-community-report-button" type="button" data-community-report-open aria-label="現在地の様子を投稿" title="現在地の様子を投稿" aria-haspopup="dialog" aria-controls="community-report-modal" hidden data-map-glass-control></button>
       <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
         <symbol id="map-layer-stack-icon" viewBox="0 0 32 32">
@@ -718,6 +720,13 @@
           <section class="settings-group settings-earthquake-group" data-settings-section="display">
             <button class="settings-group-title settings-group-toggle" type="button" aria-expanded="false" data-settings-group-toggle><span class="settings-group-title-copy"><strong>地震情報</strong><small>震央分布・速報の表示</small></span></button>
             <div class="settings-group-content" hidden>
+              <div class="settings-detail-item settings-toggle-item">
+                <div class="settings-switch-row">
+                  <div class="settings-switch-copy"><strong>地震発生時に自動で移動</strong></div>
+                  <button id="settings-earthquake-auto-tab" aria-describedby="settings-earthquake-auto-tab-note" class="settings-switch" type="button" role="switch" aria-checked="true" aria-label="地震発生時に自動で移動" data-settings-earthquake-auto-tab></button>
+                </div>
+                <p class="settings-item-note" id="settings-earthquake-auto-tab-note">新しい地震情報や緊急地震速報を受信すると、地震タブに移動します。</p>
+              </div>
               <div class="settings-detail-item settings-toggle-item" hidden>
                 <div class="settings-switch-row">
                   <div class="settings-switch-copy"><strong>EEW自動フォーカス</strong></div>
@@ -1453,7 +1462,10 @@
         </header>
         <div class="community-report-body">
           <p class="community-report-lead">近くの利用者へ、天気や季節の景色、周辺の危険を共有できます。正確な位置は保存せず、投稿は1日12回までです。</p>
-          <p id="community-report-location" class="community-report-location"></p>
+          <div class="community-report-location-row">
+            <p id="community-report-location" class="community-report-location" aria-live="polite"></p>
+            <button id="community-report-locate" type="button" hidden>現在地を取得</button>
+          </div>
           <div id="community-report-account-required" class="community-report-requirement" hidden>
             <p>MeteoScopeアカウントへのログインが必要です。</p>
             <button id="community-report-open-account" type="button">アカウント設定を開く</button>
@@ -1463,47 +1475,68 @@
               <legend>何を投稿しますか？</legend>
               <div class="community-report-topic-options">
                 <label><input type="radio" name="topic" value="weather" checked /><span>天気</span></label>
+                <label><input type="radio" name="topic" value="snow" /><span>積雪</span></label>
                 <label><input type="radio" name="topic" value="cherry" /><span>桜</span></label>
                 <label><input type="radio" name="topic" value="autumn" /><span>紅葉</span></label>
               </div>
             </fieldset>
-            <label data-community-topic="weather">天気・積雪の様子
-              <select name="weather" required>
-                <option value="">選択してください</option>
-                <optgroup label="天気">
-                  <option value="sunny">晴れ</option><option value="cloudy">くもり</option>
-                  <option value="light-rain">弱い雨</option><option value="heavy-rain">強い雨</option>
-                  <option value="snow">雪</option><option value="thunder">雷</option><option value="fog">霧</option>
-                </optgroup>
-                <optgroup label="積雪の様子">
-                  <option value="snow-cover-start">積もり始め</option>
-                  <option value="snow-cover-present">雪が積もっている</option>
-                  <option value="snow-cover-melting">雪解け</option>
-                </optgroup>
-              </select>
-            </label>
-            <label data-community-topic="cherry" hidden>桜の様子
-              <select name="cherry" disabled>
-                <option value="">選択してください</option>
-                <option value="cherry-buds">つぼみ</option>
-                <option value="cherry-start">咲き始め</option>
-                <option value="cherry-peak">見頃</option>
-                <option value="cherry-falling">散り始め</option>
-              </select>
-            </label>
-            <label data-community-topic="autumn" hidden>紅葉の様子
-              <select name="autumn" disabled>
-                <option value="">選択してください</option>
-                <option value="autumn-start">色づき始め</option>
-                <option value="autumn-peak">見頃</option>
-                <option value="autumn-falling">落葉が進む</option>
-              </select>
-            </label>
+            <fieldset class="community-report-observation" data-community-topic="weather">
+              <legend>現在の天気</legend>
+              <p class="community-observation-heading">空模様</p>
+              <div class="community-observation-options community-observation-sky">
+                <label><input type="radio" name="weather" value="sunny" required><span>晴れ</span></label>
+                <label><input type="radio" name="weather" value="cloudy"><span>くもり</span></label>
+              </div>
+              <p class="community-observation-heading">雨の強さ</p>
+              <div class="community-observation-options community-observation-rain">
+                <label><input type="radio" name="weather" value="light-rain"><span>弱い雨</span></label>
+                <label><input type="radio" name="weather" value="rain"><span>普通の雨</span></label>
+                <label><input type="radio" name="weather" value="heavy-rain"><span>強い雨</span></label>
+              </div>
+              <p class="community-observation-heading">雪の降り方</p>
+              <div class="community-observation-options community-observation-rain">
+                <label><input type="radio" name="weather" value="light-snow"><span>弱い雪</span></label>
+                <label><input type="radio" name="weather" value="snow"><span>普通の雪</span></label>
+                <label><input type="radio" name="weather" value="heavy-snow"><span>強い雪</span></label>
+              </div>
+              <p class="community-observation-heading">その他</p>
+              <div class="community-observation-options community-observation-sky">
+                <label><input type="radio" name="weather" value="thunder"><span>雷</span></label>
+                <label><input type="radio" name="weather" value="fog"><span>霧</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="community-report-observation" data-community-topic="snow" hidden disabled>
+              <legend>積雪の様子</legend>
+              <div class="community-observation-options">
+                <label><input type="radio" name="snow" value="snow-cover-start" required><span>積もり始め</span></label>
+                <label><input type="radio" name="snow" value="snow-cover-present"><span>積雪あり</span></label>
+                <label><input type="radio" name="snow" value="snow-cover-melting"><span>雪解け</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="community-report-observation" data-community-topic="cherry" hidden disabled>
+              <legend>桜の様子</legend>
+              <div class="community-observation-options">
+                <label><input type="radio" name="cherry" value="cherry-buds" required><span>つぼみ</span></label>
+                <label><input type="radio" name="cherry" value="cherry-start"><span>咲き始め</span></label>
+                <label><input type="radio" name="cherry" value="cherry-peak"><span>見頃</span></label>
+                <label><input type="radio" name="cherry" value="cherry-falling"><span>散り始め</span></label>
+              </div>
+            </fieldset>
+            <fieldset class="community-report-observation" data-community-topic="autumn" hidden disabled>
+              <legend>紅葉の様子</legend>
+              <div class="community-observation-options">
+                <label><input type="radio" name="autumn" value="autumn-start" required><span>色づき始め</span></label>
+                <label><input type="radio" name="autumn" value="autumn-peak"><span>見頃</span></label>
+                <label><input type="radio" name="autumn" value="autumn-falling"><span>落葉が進む</span></label>
+              </div>
+            </fieldset>
             <label>ひとこと（任意）
               <textarea name="comment" maxlength="80" rows="3" placeholder="例：風が強く、傘が差しにくいです"></textarea>
               <small class="community-report-comment-help"><span id="community-report-comment-count">0</span>/80文字・URLや個人情報は入力しないでください</small>
             </label>
-            <div class="community-report-form-grid">
+            <details class="community-report-extra">
+              <summary>体感・気温（任意）</summary>
+              <div class="community-report-form-grid">
               <label>体感
                 <select name="sensation">
                   <option value="">未選択</option><option value="cold">寒い</option><option value="cool">涼しい</option>
@@ -1511,7 +1544,8 @@
                 </select>
               </label>
               <label>気温（任意）<input name="temperature" type="number" inputmode="decimal" min="-50" max="60" step="0.1" placeholder="例 24.5" /></label>
-            </div>
+              </div>
+            </details>
             <fieldset>
               <legend>周辺の危険（3つまで）</legend>
               <div class="community-hazard-options">

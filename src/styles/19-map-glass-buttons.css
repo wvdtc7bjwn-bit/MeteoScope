@@ -200,37 +200,22 @@ html #map-area section[data-map-glass-control][data-map-menu-morph]:is(
   cursor: pointer;
   pointer-events: auto;
 }
-#map-area #locate-button::before {
-  width: 24px;
-  height: 24px;
-  background: #ffffff;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 14.5 27 5l-9.5 22-3.3-9.2L5 14.5Z' fill='black' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 14.5 27 5l-9.5 22-3.3-9.2L5 14.5Z' fill='black' stroke='black' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+/* Match the layer control's outline icon and shared glass surface. */
+#map-area #locate-button .map-locate-icon {
+  flex: 0 0 21px;
+  color: #f8fbff;
+  pointer-events: none;
 }
+
 html[data-theme="light"] #map-area #locate-button {
-  --map-glass-fill: rgb(245 249 253 / 0.92);
-  color: #263e52;
-  border-color: #a9bbc9;
+  color: #243d58;
 }
-html[data-theme="light"] #map-area #locate-button::before {
-  background: #263e52;
-  filter: none;
+
+html[data-theme="light"] #map-area #locate-button .map-locate-icon {
+  color: #243d58;
 }
-html[data-theme="light"] #map-area #locate-button.marker-hidden::before {
-  background: #526a7e;
-}
-html[data-theme="light"] #map-area #locate-button.loading::before {
-  background: transparent;
-  border-color: rgb(38 62 82 / 0.28);
-  border-top-color: #263e52;
-}
+
 html[data-theme="light"] #map-area #locate-button:focus-visible {
   outline: 2px solid #35647d;
   outline-offset: 3px;
 }
-#map-area #locate-button.loading::before { animation: none; }
-#map-area #locate-button::before {
-  transform: none;
-  flex: 0 0 24px;
-}
-#map-area #locate-button.marker-hidden::before { background: #9aaaba; opacity: .7; }
