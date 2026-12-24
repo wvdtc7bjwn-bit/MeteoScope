@@ -894,9 +894,10 @@ assert.match(panel, /const currentIndex = frames\.findIndex\(\(frame\) => frame\
 assert.match(panel, /class="\$\{frame\?\.isCurrent \? "is-current" : ""\}"/);
 assert.match(
   styles,
-  /\.weather-time-labels span\.is-current\s*\{[\s\S]*?border:\s*1px solid color-mix\(in srgb, #63c7ff 72%, transparent\);[\s\S]*?border-radius:\s*999px;/
+  /\.weather-time-labels span\.is-current\s*\{[^}]*border:\s*1px solid var\(--weather-time-marker-color\);[^}]*border-radius:\s*999px;[^}]*background:\s*transparent;/
 );
-assert.match(styles, /\.weather-time-ticks span\.active\s*\{[\s\S]*?z-index:\s*3;[\s\S]*?opacity:\s*1;/);
+assert.doesNotMatch(styles, /\.weather-time-ticks span\.active\s*\{[^}]*opacity:\s*0;/);
+assert.match(styles, /\.weather-time-active-marker\s*\{[\s\S]*?top:\s*27px;[\s\S]*?bottom:\s*5px;[\s\S]*?background:\s*var\(--weather-time-marker-color\);/);
 assert.doesNotMatch(panel, /function updateSliderFromPointer/);
 assert.match(
   panel,
@@ -970,7 +971,7 @@ assert.match(
 );
 assert.match(styles, /\.weather-time-timeline\s*\{[\s\S]*?-webkit-touch-callout:\s*none;/);
 assert.match(styles, /\.weather-time-timeline\.is-dragging :is\(\.weather-time-labels, \.weather-time-ticks\)\s*\{[\s\S]*?transition:\s*none;/);
-assert.match(styles, /\.weather-time-ticks span\.active\s*\{[\s\S]*?opacity:\s*1;/);
+assert.doesNotMatch(styles, /\.weather-time-ticks span\.active\s*\{[^}]*opacity:\s*0;/);
 assert.match(styles, /\.weather-time-active-marker\s*\{[\s\S]*?left:\s*50%/);
 assert.match(styles, /\.weather-time-(?:labels|ticks)[\s\S]*?translateX\(var\(--weather-time-shift\)\)/);
 assert.match(
@@ -983,7 +984,7 @@ assert.match(
 );
 assert.match(
   styles,
-  /html\[data-theme="light"\] \.weather-time-active-marker\s*\{[\s\S]*?background:\s*#63c7ff;/
+  /html\[data-theme="light"\] \.weather-time-timeline\s*\{[\s\S]*?--weather-time-marker-color:\s*#168bd1;/
 );
 assert.match(
   styles,

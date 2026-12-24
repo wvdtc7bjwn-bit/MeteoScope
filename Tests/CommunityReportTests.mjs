@@ -204,7 +204,7 @@ assert.match(webModal, /roundReportCoordinate/u);
 assert.doesNotMatch(webModal, /validateEarlyAccess|community-report-access-required/u);
 assert.match(webModal, /data\.get\("comment"\)/u);
 assert.match(webModal, /setSubmitEnabled\(false\)/u);
-assert.match(webModal, /select\.disabled = !active/u);
+assert.match(webModal, /field\.disabled = !active/u);
 assert.doesNotMatch(webModal, /form\.querySelectorAll\("input, select, textarea, button"\)/u);
 assert.match(webMap, /community-report-cluster/u);
 assert.match(webMap, /getClusterLeaves\(clusterID, count, 0\)/u);
@@ -225,17 +225,18 @@ assert.match(webMap, /if \(!hitReport\) hideMapInfo\("community-report"\)/u);
 assert.doesNotMatch(webSummary, /mobile-dock-community-report-open/u);
 assert.match(webIndex, /data-community-report-open/u);
 assert.match(webIndex, /map-community-report-button/u);
-for (const topic of ["weather", "cherry", "autumn"]) {
+for (const topic of ["weather", "snow", "cherry", "autumn"]) {
   assert.ok(webIndex.includes(`data-community-topic="${topic}"`), `${topic} must be selectable`);
 }
 assert.match(webModal, /import \{ getCurrentLanguage, localizeText \} from "\.\/locale\.js";/u);
 assert.match(webModal, /Reporting area: Get your current location/u);
 assert.match(webModal, /updateReportTopic\(event\.target\.value\)/u);
-assert.doesNotMatch(webIndex, /name="topic" value="snow-cover"|name="snowCover"/u);
-const weatherChoices = /<select name="weather" required>([\s\S]*?)<\/select>/u.exec(webIndex)?.[1];
-assert.ok(weatherChoices, "Weather choices must exist");
-for (const observation of ["snow", "snow-cover-start", "snow-cover-present", "snow-cover-melting"]) {
-  assert.ok(weatherChoices.includes(`value="${observation}"`), `${observation} must be available in Weather`);
+const weatherChoices = /<fieldset[^>]*data-community-topic="weather"[^>]*>([\s\S]*?)<\/fieldset>/u.exec(webIndex)?.[1];
+const snowChoices = /<fieldset[^>]*data-community-topic="snow"[^>]*>([\s\S]*?)<\/fieldset>/u.exec(webIndex)?.[1];
+assert.ok(weatherChoices && snowChoices, "Weather and snow cover choices must exist separately");
+for (const observation of ["light-rain", "rain", "heavy-rain", "light-snow", "snow", "heavy-snow", "snow-cover-start", "snow-cover-present", "snow-cover-melting"]) {
+  const choices = observation.startsWith("snow-cover-") ? snowChoices : weatherChoices;
+  assert.ok(choices.includes(`value="${observation}"`), `${observation} must be available in its topic`);
   const normalized = normalizeCommunityReportInput({ weather: observation, latitude: 35.68, longitude: 139.76, areaName: "千代田区" });
   assert.equal(normalized.error, undefined);
   assert.equal(normalized.weather, observation, "Keep snow observation codes compatible with existing markers");

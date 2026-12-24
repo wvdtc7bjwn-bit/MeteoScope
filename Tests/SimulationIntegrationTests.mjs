@@ -19,6 +19,7 @@ ctx.eewState.activeEvents = [real]; assert.equal(ctx.getDisplayedEewEvents()[0],
 let stops = 0;
 const renderedSummaryPages = [];
 Object.assign(ctx, {
+  earthquakeAutoTab: { accept: () => false },
   earlyAccessEnabled: true, activeTab: "earthquake", earthquakeContentMode: "earthquake",
   continuedEewWaves: [], getEewSummaryEvents: () => [...ctx.getDisplayedEewEvents(), ...ctx.continuedEewWaves],
   earthquakeSummaryPage: "earthquake", selectedEewEventId: "", TABS: [{ id: "earthquake" }], latestDataByTab: {},

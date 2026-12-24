@@ -5,29 +5,37 @@ import { getCurrentLanguage, localizeText } from "./locale.js";
 let contextProvider = () => ({});
 let submittedHandler = () => {};
 let openAccountHandler = () => {};
+let locateHandler = async () => {};
 let initialized = false;
-const REPORT_TOPIC_FIELDS = Object.freeze({ weather: "weather", cherry: "cherry", autumn: "autumn" });
+const REPORT_TOPIC_FIELDS = Object.freeze({ weather: "weather", snow: "snow", cherry: "cherry", autumn: "autumn" });
 const REPORT_TOPIC_EXAMPLES = Object.freeze({
   weather: "例：風が強く、傘が差しにくいです",
+  snow: "例：屋根にうっすら雪が積もりました",
   cherry: "例：公園の桜が咲き始めました",
   autumn: "例：山の斜面が赤く色づいています"
 });
 
-export function setupCommunityReportModal({ getContext, onSubmitted, onOpenAccount } = {}) {
+export function setupCommunityReportModal({ getContext, onSubmitted, onOpenAccount, onLocate } = {}) {
   contextProvider = typeof getContext === "function" ? getContext : contextProvider;
   submittedHandler = typeof onSubmitted === "function" ? onSubmitted : submittedHandler;
   openAccountHandler = typeof onOpenAccount === "function" ? onOpenAccount : openAccountHandler;
+  locateHandler = typeof onLocate === "function" ? onLocate : locateHandler;
   if (initialized) return;
   initialized = true;
   document.querySelectorAll("[data-community-report-close]").forEach((element) => {
     element.addEventListener("click", closeCommunityReportModal);
   });
   document.getElementById("community-report-form")?.addEventListener("submit", submitReport);
+  document.getElementById("community-report-form")?.addEventListener("invalid", (event) => {
+    const details = event.target?.closest("details");
+    if (details) details.open = true;
+  }, true);
   document.getElementById("community-report-form")?.addEventListener("change", (event) => {
     if (event.target?.name === "topic") {
       updateReportTopic(event.target.value);
       return;
     }
+    if (event.target?.name === "weather") syncDuplicateHazards();
     if (event.target?.name !== "hazards") return;
     const selected = document.querySelectorAll("#community-report-form input[name='hazards']:checked");
     if (selected.length <= 3) return;
@@ -41,6 +49,19 @@ export function setupCommunityReportModal({ getContext, onSubmitted, onOpenAccou
   document.getElementById("community-report-open-account")?.addEventListener("click", () => {
     closeCommunityReportModal();
     openAccountHandler();
+  });
+  document.getElementById("community-report-locate")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    setStatus("現在地を取得しています…", "checking");
+    try {
+      await locateHandler();
+      if (!document.getElementById("community-report-modal")?.hidden) await openCommunityReportModal();
+    } catch {
+      setStatus("現在地を取得できませんでした。", "error");
+    } finally {
+      button.disabled = false;
+    }
   });
   updateReportTopic("weather");
 }
@@ -146,6 +167,8 @@ function renderLocation(location) {
   const element = document.getElementById("community-report-location");
   if (!element) return;
   const isEnglish = getCurrentLanguage() === "en";
+  const locateButton = document.getElementById("community-report-locate");
+  if (locateButton) locateButton.hidden = location?.status === "found" && Array.isArray(location.coordinates);
   if (location?.status === "found") {
     const areaName = localizeText(location.areaName || "現在地周辺");
     element.textContent = isEnglish
@@ -168,14 +191,24 @@ function updateReportTopic(topic) {
   form.querySelectorAll("[data-community-topic]").forEach((field) => {
     const active = field.dataset.communityTopic === topic;
     field.hidden = !active;
-    const select = field.querySelector("select");
-    if (select) {
-      select.disabled = !active;
-      select.required = active;
-    }
+    field.disabled = !active;
   });
+  syncDuplicateHazards();
   const comment = form.querySelector("textarea[name='comment']");
   if (comment) comment.placeholder = localizeText(REPORT_TOPIC_EXAMPLES[topic] || REPORT_TOPIC_EXAMPLES.weather);
+}
+
+function syncDuplicateHazards() {
+  const form = document.getElementById("community-report-form");
+  if (!form) return;
+  const topic = form.querySelector('input[name="topic"]:checked')?.value;
+  const weather = form.querySelector('input[name="weather"]:checked')?.value;
+  const thunder = form.querySelector('input[name="hazards"][value="thunder"]');
+  if (!thunder) return;
+  const duplicate = topic === "weather" && weather === "thunder";
+  thunder.disabled = duplicate;
+  if (duplicate) thunder.checked = false;
+  if (thunder.parentElement) thunder.parentElement.hidden = duplicate;
 }
 
 function setSubmitEnabled(enabled) {

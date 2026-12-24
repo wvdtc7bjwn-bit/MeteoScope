@@ -30,6 +30,7 @@ import {
   saveEarthquakeDistributionRecentXmlVisibility
 } from "./preferences/mapPreferences.js";
 import { createEewAutoFocus } from "./eew/eewAutoFocus.js";
+import { createEarthquakeAutoTab } from "./earthquake/autoTabNavigation.js";
 import { loadEarthquakeHistoryRecentEnabled, saveEarthquakeHistoryRecentEnabled } from "./preferences/earthquakeHistory.js";
 import { fetchRecentEarthquakeDetail } from "./jma/earthquakeRecent.js";
 import { fetchSnowDepthFrame } from "./jma/snowDepth.js";
@@ -361,6 +362,7 @@ export function createWeatherApp() {
   let earthquakeSummaryPage = "earthquake";
   let tsunamiCoastFocusPending = false;
   const eewAutoFocus = createEewAutoFocus();
+  const earthquakeAutoTab = createEarthquakeAutoTab({ isSameEvent: isSameEarthquake });
   let eewState = {
     activeEvents: [],
     recentEvents: [],
@@ -383,6 +385,7 @@ export function createWeatherApp() {
   let eewClient = null;
   let realtimeEarthquakeClient = null;
   let wolfxEarthquakeClient = null;
+  let wolfxEarthquakeInitialized = false;
   let realtimeEarthquakeState = {
     earthquakes: [],
     connection: { status: "stopped", source: "" },
@@ -512,7 +515,7 @@ export function createWeatherApp() {
   let backgroundPrefetchStarted = false;
   let communityReports = [];
   let communityReportsRequest = null;
-  let communityReportsVisible = loadOptionalLayerVisibility("community-reports");
+  let communityReportsVisible = loadOptionalLayerVisibility("community-reports", true);
   let skiResortsVisible = loadOptionalLayerVisibility("ski-resorts");
   let scheduledMapRenderFrame = 0;
   let mapRenderGeneration = 0;
@@ -685,6 +688,7 @@ export function createWeatherApp() {
 
     const current = latestDataByTab.earthquake ?? {};
     const isNewReport = incoming && isNewEarthquakeReport(incoming, current.earthquakes ?? []);
+    if (!simulationEewEvent && isNewReport && earthquakeAutoTab.accept(incoming)) navigateToNewEarthquake();
     if (!simulationEewEvent && isNewReport) {
       earthquakeBulletin.accept(incoming, current.earthquakes ?? [], {
         activeEew: getDisplayedEewEvents().some(event => !event.isCancel)
@@ -894,6 +898,11 @@ export function createWeatherApp() {
     syncEewConnectionIndicator();
     syncEewAlertIndicator();
     const displayedEvents = getDisplayedEewEvents();
+    if (earlyAccessEnabled && !localEewTestEvent && !simulationEewEvent) {
+      const shouldNavigate = displayedEvents.filter((event) => !event.isCancel).map((event) =>
+        earthquakeAutoTab.accept(event, { isEew: true })).some(Boolean);
+      if (shouldNavigate) navigateToNewEarthquake();
+    }
     syncEewWaveAnimation();
     const summaryEvents = getEewSummaryEvents();
     if (!summaryEvents.some((eew) => eew.eventId === selectedEewEventId)) {
@@ -944,6 +953,18 @@ export function createWeatherApp() {
     const tab = TABS.find((item) => item.id === "earthquake");
     if (tab) updateCurrentView(tab, latestDataByTab.earthquake ?? {});
     focusEewOnce();
+  }
+
+  function navigateToNewEarthquake() {
+    if (activeTab === "earthquake" && earthquakeContentMode === "earthquake") return;
+    if (earthquakeContentMode === "volcano") {
+      toggleEarthquakeContentMode();
+      return;
+    }
+    earthquakeView = "recent";
+    earthquakeSummaryPage = "earthquake";
+    recentEarthquakeScope = "japan";
+    void selectTab("earthquake");
   }
 
   async function selectTab(tabId, { focusInitialEarthquake = false, focusInitialTyphoon = false } = {}) {
@@ -4123,6 +4144,11 @@ if (layerId === "river") {
         const previousEarthquakes = latestDataByTab.earthquake?.earthquakes ?? [];
         latestDataByTab.earthquake = mergeRefreshedData("earthquake",latestDataByTab.earthquake,nextData);
         const shouldFocusLatestEarthquake = followLatestEarthquakeUpdate(previousEarthquakes, earthquakes);
+        if (!simulationEewEvent && previousEarthquakes.length && earthquakes.length
+          && Date.parse(earthquakes[0].eventTimeRaw || "") > Date.parse(previousEarthquakes[0].eventTimeRaw || "")
+          && earthquakeAutoTab.accept(earthquakes[0]) && activeTab !== "earthquake") {
+          navigateToNewEarthquake();
+        }
         if (activeTab === "earthquake") {
           const tab = TABS.find((item) => item.id === "earthquake");
           updateCurrentView(tab, latestDataByTab.earthquake);
@@ -4752,6 +4778,7 @@ if (layerId === "river") {
       activeFaultGsjAllowed: earlyAccessState.activeFaultSource === "gsj",
       activeFaultSourceStatus: earlyAccessActiveFaultDataState.status,
       eewAutoFocusEnabled: eewAutoFocus.enabled,
+      earthquakeAutoTabEnabled: earthquakeAutoTab.enabled,
       earlyAccessEnabled,
       earlyAccessState
     };
@@ -5074,8 +5101,15 @@ if (layerId === "river") {
     wolfxEarthquakeClient = createWolfxEarthquakeClient({
       onConnection: status => updateDataConnection("wolfx-earthquake", status),
       onUpdate: () => {
-        const incoming = realtimeEarthquakeState.connection.status === "connected"
-          ? null : wolfxEarthquakeClient?.getEarthquakes()[0] ?? null;
+        const reports = wolfxEarthquakeClient?.getEarthquakes() ?? [];
+        let initialReports = false;
+        if (!wolfxEarthquakeInitialized && reports.length) {
+          wolfxEarthquakeInitialized = true;
+          initialReports = true;
+          reports.forEach((report) => earthquakeAutoTab.accept(report));
+        }
+        const incoming = initialReports || realtimeEarthquakeState.connection.status === "connected"
+          ? null : reports[0] ?? null;
         void handleRealtimeEarthquakeUpdate({ ...realtimeEarthquakeState, incoming });
       }
     });
@@ -5507,6 +5541,7 @@ if (layerId === "river") {
       onEarthquakeHistoryRecentChange: setEarthquakeHistoryRecentEnabled,
       onActiveFaultSourceChange: setActiveFaultSourcePreference,
       onEewAutoFocusChange: (enabled) => eewAutoFocus.setEnabled(enabled),
+      onEarthquakeAutoTabChange: (enabled) => earthquakeAutoTab.setEnabled(enabled),
       onRefreshEarlyAccess: refreshEarlyAccess,
       onOpenGuide: onboarding.open,
       tabs: TABS,
@@ -5550,6 +5585,7 @@ if (layerId === "river") {
     setupMapUtilityMenu();
     setupCommunityReportModal({
       getContext: () => ({ currentLocation: currentLocationInfo }),
+      onLocate: locateCurrentPosition,
       onSubmitted: () => refreshCommunityReports({ force: true }),
       onOpenAccount: () => {
         void openDisasterQuizModal().catch(error => console.warn("[MeteoScope] failed to open quiz", error));

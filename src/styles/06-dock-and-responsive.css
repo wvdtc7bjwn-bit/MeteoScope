@@ -2225,11 +2225,11 @@
   }
 
   .mobile-weather-timeline-axis .weather-time-labels span {
-    font-size: 9px;
+    font-size: 10px;
   }
 
   .mobile-weather-timeline-axis .weather-time-labels span.is-current {
-    padding: 2px 4px;
+    padding: 1px 5px;
   }
 
   .mobile-weather-timeline-axis .weather-time-ticks {
@@ -2247,9 +2247,8 @@
   }
 
   .mobile-weather-timeline-axis .weather-time-active-marker {
-    top: 20px;
-    bottom: 1px;
-    width: 6px;
+    top: 16px;
+    bottom: 3px;
   }
 
   .mobile-dock-chip-grid {

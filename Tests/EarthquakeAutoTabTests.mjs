@@ -1,0 +1,22 @@
+import assert from "node:assert/strict";
+import { createEarthquakeAutoTab } from "../src/earthquake/autoTabNavigation.js";
+
+const values = new Map();
+const storage = { getItem: (key) => values.get(key), setItem: (key, value) => values.set(key, value) };
+const now = Date.parse("2026-12-21T12:00:00Z");
+const controller = createEarthquakeAutoTab({ storage, now: () => now, isSameEvent: (a, b) => a.jmaEventId === b.jmaEventId });
+const report = { jmaEventId: "one", eventTimeRaw: "2026-12-21T11:59:00Z" };
+assert.equal(controller.enabled, true);
+assert.equal(controller.accept(report), true);
+assert.equal(controller.accept({ ...report, reportTimeRaw: "2026-12-21T12:00:00Z" }), false);
+assert.equal(controller.accept({ eventId: "one", announcedTime: report.eventTimeRaw }, { isEew: true }), false);
+assert.equal(controller.accept({ ...report, jmaEventId: "old", eventTimeRaw: "2026-12-20T12:00:00Z" }), false);
+assert.equal(controller.accept({ ...report, jmaEventId: "test", isTraining: true }), false);
+controller.setEnabled(false);
+assert.equal(controller.accept({ ...report, jmaEventId: "two" }), false);
+assert.equal(createEarthquakeAutoTab({ storage }).enabled, false);
+controller.setEnabled(true);
+assert.equal(controller.accept({ ...report, jmaEventId: "two" }), false);
+assert.equal(controller.accept({ eventId: "three", announcedTime: report.eventTimeRaw }, { isEew: true }), true);
+assert.equal(controller.accept({ ...report, jmaEventId: "three" }), false);
+console.log("Earthquake automatic tab navigation passed");
