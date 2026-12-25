@@ -7,7 +7,7 @@ import {
 import {
   getJmaWeeklyWeatherLabel
 } from "./weeklyWeatherGlyph.js";
-import { renderWeeklyWeatherIcon } from "./weeklyWeatherIcon.js";
+import { getWeeklyWeatherCodeFromText, renderWeeklyWeatherIcon } from "./weeklyWeatherIcon.js";
 import {
   getCurrentLanguage,
   localizeText
@@ -356,12 +356,14 @@ function renderThreeHourlyForecast(forecast, language) {
     <article class="weekly-weather-hourly-item" role="listitem">
       <time datetime="${escapeHtml(forecast.dateTime)}">${escapeHtml(formatThreeHourlyTime(forecast.dateTime, language))}</time>
       <div class="weekly-weather-hourly-main">
-        <div class="weekly-weather-hourly-icon">${renderWeeklyWeatherIcon(forecast.weatherCode, sourceWeatherLabel)}</div>
+        <div class="weekly-weather-hourly-icon">${renderWeeklyWeatherIcon(getWeeklyWeatherCodeFromText(sourceWeatherLabel) || forecast.weatherCode, sourceWeatherLabel)}</div>
         <p class="weekly-weather-hourly-temperature"><b>${escapeHtml(formatTemperature(forecast.temperature))}</b></p>
       </div>
       <strong class="weekly-weather-hourly-condition" title="${escapeHtml(localizeText(sourceWeatherLabel, language))}">${escapeHtml(localizeText(sourceWeatherLabel, language))}</strong>
       <div class="weekly-weather-hourly-wind-row">
-        <span class="weekly-weather-hourly-wind-arrow" aria-hidden="true">${escapeHtml(windArrow)}</span>
+        <span class="weekly-weather-hourly-wind-arrow" aria-hidden="true">${windArrow === null
+          ? "・"
+          : `<svg viewBox="0 0 24 24" focusable="false" style="transform: rotate(${windArrow}deg)"><path d="M3 11h12l-3.5-4.5L22 12l-10.5 5.5L15 13H3z" fill="currentColor"/></svg>`}</span>
         <p class="weekly-weather-hourly-wind"><b>${escapeHtml(wind)}</b></p>
       </div>
     </article>
@@ -443,15 +445,15 @@ export function formatThreeHourlyWindSpeedRange(value, language = "ja") {
 
 function getThreeHourlyWindArrow(value) {
   return {
-    北: "↓",
-    北東: "↙",
-    東: "←",
-    南東: "↖",
-    南: "↑",
-    南西: "↗",
-    西: "→",
-    北西: "↘"
-  }[String(value ?? "").trim()] ?? "・";
+    北: 90,
+    北東: 135,
+    東: 180,
+    南東: 225,
+    南: 270,
+    南西: 315,
+    西: 0,
+    北西: 45
+  }[String(value ?? "").trim()] ?? null;
 }
 
 function localizeWindDirection(value, language) {

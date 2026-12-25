@@ -94,16 +94,42 @@ html[data-theme="light"] :is(
   z-index: 449;
   top: calc(max(12px, env(safe-area-inset-top)) + 54px);
   left: max(12px, env(safe-area-inset-left));
-  max-width: min(360px, calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right))));
-  padding: 3px 5px;
-  border-radius: 3px;
-  background: var(--glass-shell-static-background);
   color: var(--text, #d8e6f7);
-  font-size: 11px;
-  line-height: 1.35;
 }
 
-#ski-resort-attribution a { color: inherit; }
+#ski-resort-attribution summary {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--glass-shell-border, #596578);
+  border-radius: 50%;
+  background: var(--glass-shell-static-background);
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+  list-style: none;
+}
+
+#ski-resort-attribution summary::-webkit-details-marker { display: none; }
+
+.ski-attribution-content {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#ski-resort-attribution .ski-attribution-content {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(300px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--glass-shell-static-background);
+  box-shadow: 0 4px 16px #0004;
+}
+
+.ski-attribution-content a { color: inherit; }
 
 /* Apply the same stable composition to the map's fixed controls. Otherwise
    their individual backdrop layers leave grey halos in device emulation. */

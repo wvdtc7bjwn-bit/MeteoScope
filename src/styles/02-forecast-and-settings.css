@@ -230,12 +230,6 @@
   max-width: 100%;
   object-fit: contain;
 }
-.weekly-weather-hourly-icon .weekly-weather-image {
-  width: 36px;
-  height: 20px;
-  max-height: 100%;
-}
-
 .weekly-weather-glyph-main,
 .weekly-weather-glyph-accent {
   fill: none;
@@ -598,6 +592,12 @@
   font-size: 22px;
   font-weight: 500;
   line-height: 1;
+}
+
+.weekly-weather-hourly-wind-arrow svg {
+  display: block;
+  width: 1em;
+  height: 1em;
 }
 
 .weekly-weather-hourly-wind-row {
@@ -1099,8 +1099,8 @@ html[data-theme="light"] .weekly-weather-issued strong {
     overflow: visible;
   }
 
-  .weekly-weather-hourly-icon .weekly-weather-glyph,
-  .weekly-weather-day.is-first .weekly-weather-hourly-icon .weekly-weather-glyph {
+  .weekly-weather-hourly-icon :is(.weekly-weather-glyph, .weekly-weather-image),
+  .weekly-weather-day.is-first .weekly-weather-hourly-icon :is(.weekly-weather-glyph, .weekly-weather-image) {
     width: 31px;
     height: 18px;
   }
@@ -1405,7 +1405,7 @@ html[data-theme="light"] .weekly-weather-issued strong {
     overflow: visible;
   }
 
-  .weekly-weather-hourly-icon .weekly-weather-glyph {
+  .weekly-weather-hourly-icon :is(.weekly-weather-glyph, .weekly-weather-image) {
     width: 50px;
     height: 28px;
   }
@@ -1627,8 +1627,8 @@ html[data-theme="light"] .weekly-weather-issued strong {
     height: 17px;
   }
 
-  .weekly-weather-hourly-icon .weekly-weather-glyph,
-  .weekly-weather-day.is-first .weekly-weather-hourly-icon .weekly-weather-glyph {
+  .weekly-weather-hourly-icon :is(.weekly-weather-glyph, .weekly-weather-image),
+  .weekly-weather-day.is-first .weekly-weather-hourly-icon :is(.weekly-weather-glyph, .weekly-weather-image) {
     width: 29px;
     height: 17px;
   }

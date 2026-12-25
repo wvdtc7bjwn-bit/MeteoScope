@@ -64,7 +64,7 @@ import { setupDialogFocus } from "./ui/dialogFocus.js";
 import { getObservationColors, setObservationColors } from "./preferences/observationColors.js";
 import { applyLongPeriodColors } from "./earthquake/longPeriodGroundMotion.js";
 import { startClock } from "./ui/time.js";
-import { createCurrentLocationWeather } from "./ui/currentLocationWeather.js";
+import { createCurrentLocationWeather, getLocationWeatherErrorMessage } from "./ui/currentLocationWeather.js";
 import { setupClockDisplayMode } from "./ui/clockDisplayMode.js";
 import { fetchRadarTimes, findAmedasRadarFrame, findLatestRadarObservationIndex, findRadarObservationFrameIndexAtTime } from "./jma/radar.js";
 import { selectTyphoonRadarFrame } from "./typhoonRadarOverlay.js";
@@ -4217,7 +4217,7 @@ if (layerId === "river") {
         if (locationWatchId === null) startLocationWatch({ announceLoading: false });
       } catch (error) {
         currentLocationInfo = buildCurrentLocationError(error);
-        currentLocationWeather.clear(Number(error?.code) === 1 ? "位置情報オフ" : "現在地を取得できません");
+        currentLocationWeather.clear(getLocationWeatherErrorMessage(error));
         refreshSettingsModalView();
         refreshActivePanel();
       } finally {
@@ -4263,7 +4263,7 @@ if (layerId === "river") {
           stopLocationWatch();
         }
         currentLocationInfo = buildCurrentLocationError(error);
-        currentLocationWeather.clear(Number(error?.code) === 1 ? "位置情報オフ" : "現在地を取得できません");
+        currentLocationWeather.clear(getLocationWeatherErrorMessage(error));
         refreshSettingsModalView();
         refreshActivePanel();
       },

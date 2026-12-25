@@ -32,7 +32,7 @@ const {
   isSupportedJmaWeeklyWeatherCode,
   renderWeeklyWeatherGlyph
 } = await import("../src/ui/weeklyWeatherGlyph.js");
-const { renderWeeklyWeatherIcon } = await import("../src/ui/weeklyWeatherIcon.js");
+const { renderWeeklyWeatherIcon, getWeeklyWeatherCodeFromText } = await import("../src/ui/weeklyWeatherIcon.js");
 const { WEEKLY_WEATHER_ICON_CODES } = await import("../src/ui/weeklyWeatherIconCodes.js");
 const {
   formatThreeHourlyWindSpeedRange,
@@ -637,11 +637,16 @@ for (const weatherCode of officialWeatherCodes) {
   );
 }
 assert.equal(isSupportedJmaWeeklyWeatherCode("999"), false);
+assert.equal(getWeeklyWeatherCodeFromText("くもり時々晴れ"), "201");
+assert.equal(getWeeklyWeatherCodeFromText("雨または雪"), "304");
+assert.equal(getWeeklyWeatherCodeFromText("雪または雨"), "340");
+assert.match(renderWeeklyWeatherIcon(getWeeklyWeatherCodeFromText("雨または雪")), /weekly-weather-icons\/304\.png/u);
+assert.match(renderWeeklyWeatherIcon(getWeeklyWeatherCodeFromText("くもり時々晴れ")), /weekly-weather-icons\/201\.png/u);
 assert.match(renderWeeklyWeatherIcon("999", "晴"), /weekly-weather-glyph/u);
 for (const [label, code] of [["晴れ", "100"], ["くもり", "200"], ["雨", "300"], ["雪", "400"]]) {
   assert.match(renderWeeklyWeatherIcon("", label), new RegExp(`/weekly-weather-icons/${code}\\.png`));
 }
-assert.match(renderWeeklyWeatherIcon("", "雨のち雪"), /weekly-weather-glyph/u);
+assert.match(renderWeeklyWeatherIcon("", "雨のち雪"), /weekly-weather-icons\/315\.png/u);
 
 const [index, app, styles, modal, glyph, viteConfig] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),

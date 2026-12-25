@@ -2004,6 +2004,8 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 
 #clock:has(.new-year-countdown:not([hidden])) {
   max-width: calc(100vw - var(--sidebar-width, 0px) - 92px);
+  gap: 6px;
+  padding-inline: 12px;
 }
 
 #clock:has(.new-year-countdown:not([hidden])) #clock-display-button {
@@ -2013,23 +2015,36 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 @media (max-width: 800px) {
   #clock:has(.new-year-countdown:not([hidden])) {
     max-width: calc(100vw - 78px);
-    gap: clamp(4px, 1.1vw, 8px);
-    padding-inline-end: 8px;
+    gap: 5px;
+    padding-inline: 9px;
   }
+  #clock:has(.new-year-countdown:not([hidden])) .clock-face { width: 108px; }
 }
 
 .new-year-countdown {
+  position: relative;
   display: grid;
   flex: none;
-  inline-size: clamp(80px, 20vw, 108px);
-  gap: 3px;
-  border-inline-end: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-  padding-inline-end: clamp(5px, 1vw, 10px);
+  inline-size: clamp(72px, 18vw, 96px);
+  gap: 2px;
   text-align: center;
   white-space: nowrap;
 }
 
 .new-year-countdown[hidden] { display: none; }
+
+.current-location-weather:not([hidden]) ~ .new-year-countdown::before,
+.new-year-countdown::after {
+  content: "";
+  position: absolute;
+  inset-block: 15%;
+  width: 1px;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  pointer-events: none;
+}
+
+.current-location-weather:not([hidden]) ~ .new-year-countdown::before { inset-inline-start: -4px; }
+.new-year-countdown::after { inset-inline-end: -4px; }
 
 .new-year-countdown-title {
   font-size: 9px;
@@ -2049,7 +2064,21 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 }
 
 .new-year-countdown-days {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
   font-size: .85em;
+}
+
+.new-year-countdown .clock-seven-segment {
+  display: block;
+  width: 100%;
+  height: .9em;
+  max-width: none;
+}
+
+.new-year-countdown-days .clock-seven-segment {
+  width: auto;
 }
 
 .new-year-countdown-days:empty,
@@ -2058,7 +2087,8 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 }
 
 .new-year-countdown-time {
-  flex: 0 0 8ch;
+  flex: 1 1 auto;
+  min-width: 0;
   text-align: right;
 }
 

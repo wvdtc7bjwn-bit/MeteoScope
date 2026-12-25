@@ -1,5 +1,20 @@
 import { fetchWeeklyForecastForLocation } from "../jma/weeklyForecastXml.js";
 import { renderWeeklyWeatherIcon } from "./weeklyWeatherIcon.js";
+import { localizeText } from "./locale.js";
+
+export function getLocationWeatherErrorMessage(error) {
+  switch (Number(error?.code)) {
+    case 1: return "位置情報が未許可";
+    case 3: return "現在地の取得が時間超過";
+    default: return "現在地の取得に失敗";
+  }
+}
+
+const LOCATION_HELP = {
+  "位置情報が未許可": "ブラウザの位置情報設定で、このサイトの利用を許可してください。",
+  "現在地の取得が時間超過": "通信や端末の位置情報設定を確認し、現在地ボタンから再取得してください。",
+  "現在地の取得に失敗": "現在地ボタンから再取得してください。"
+};
 
 // JMA's three-hour weather describes the interval beginning at dateTime.
 export function findCurrentWeatherForecast(forecast, now = Date.now()) {
@@ -39,11 +54,12 @@ export function createCurrentLocationWeather({ fetchForecast = fetchWeeklyForeca
     element.querySelector(".current-location-weather-icon").innerHTML = slot ? renderWeeklyWeatherIcon(slot.weatherCode, slot.weather) : "";
     element.querySelector(".current-location-weather-icon").hidden = !slot;
     const text = element.querySelector(".current-location-weather-text");
-    text.textContent = slot ? "" : message;
+    text.textContent = slot ? "" : localizeText(message);
     text.hidden = Boolean(slot);
     const label = element.querySelector(".current-location-weather-copy small");
     if (label) label.textContent = slot ? slot.forecastType === "daily" ? "今日の予報" : "3時間予報" : "現在地・予報";
-    element.title = slot ? `現在地付近の${slot.forecastType === "daily" ? "今日の予報" : "３時間予報"}：${message}` : message;
+    element.title = slot ? `現在地付近の${slot.forecastType === "daily" ? "今日の予報" : "３時間予報"}：${message}`
+      : [message, LOCATION_HELP[message]].filter(Boolean).map((part) => localizeText(part)).join(" ");
     element.setAttribute("aria-label", `${element.title}。週間天気予報を開く`);
   }
 
