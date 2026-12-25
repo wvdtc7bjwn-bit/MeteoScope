@@ -191,12 +191,6 @@ function renderForecast(body, forecast) {
   const days = forecast.days ?? [];
   const threeHourlyByDate = groupForecastsByDate(forecast.threeHourlyForecasts);
   const precipitationByDate = groupForecastsByDate(forecast.precipitationIntervals);
-  const daysWithThreeHourlyForecasts = days
-    .map((day) => ({
-      day,
-      forecasts: threeHourlyByDate.get(forecastDateKey(day.date)) ?? []
-    }))
-    .filter(({ forecasts }) => forecasts.length);
   const officeName = forecast.officeName || forecast.publishingOffice;
   const summaryLabel = officeName && officeName !== forecast.areaName
     ? officeName
@@ -221,14 +215,6 @@ function renderForecast(body, forecast) {
         language,
         threeHourlyByDate.get(forecastDateKey(day.date)) ?? [],
         precipitationByDate.get(forecastDateKey(day.date)) ?? []
-      )).join("")}
-    </div>
-    <div class="weekly-weather-wide-hourly-stage" data-weekly-weather-wide-hourly-stage hidden>
-      ${daysWithThreeHourlyForecasts.map(({ day, forecasts }) => renderThreeHourlyPanel(
-        day,
-        forecasts,
-        language,
-        "wide"
       )).join("")}
     </div>
     <footer class="weekly-weather-source">
@@ -267,7 +253,7 @@ function renderDay(day, index, language, threeHourlyForecasts, precipitationInte
     : "";
   const dateKey = forecastDateKey(day.date);
   const hourlyAttributes = threeHourlyForecasts.length
-    ? ` data-weekly-weather-hourly-toggle="${escapeHtml(dateKey)}" tabindex="0" aria-controls="weekly-weather-hourly-${escapeHtml(dateKey)} weekly-weather-hourly-${escapeHtml(dateKey)}-wide" aria-expanded="false"`
+    ? ` data-weekly-weather-hourly-toggle="${escapeHtml(dateKey)}" tabindex="0" aria-controls="weekly-weather-hourly-${escapeHtml(dateKey)}" aria-expanded="false"`
     : "";
 
   return `
@@ -325,15 +311,14 @@ function groupForecastsByDate(forecasts = []) {
   return grouped;
 }
 
-function renderThreeHourlyPanel(day, forecasts, language, layout = "inline") {
+function renderThreeHourlyPanel(day, forecasts, language) {
   const dateKey = forecastDateKey(day.date);
-  const isWide = layout === "wide";
   return `
     <section
-      id="weekly-weather-hourly-${escapeHtml(dateKey)}${isWide ? "-wide" : ""}"
-      class="weekly-weather-hourly-panel${isWide ? " is-wide" : " is-inline"}"
+      id="weekly-weather-hourly-${escapeHtml(dateKey)}"
+      class="weekly-weather-hourly-panel is-inline"
       data-weekly-weather-hourly-panel="${escapeHtml(dateKey)}"
-      data-weekly-weather-hourly-layout="${layout}"
+      data-weekly-weather-hourly-layout="inline"
       aria-label="${escapeHtml(localizeText("3時間ごとの予報", language))}"
       hidden
     >
@@ -376,11 +361,6 @@ function toggleThreeHourlyForecast(modal, toggle) {
     .filter((panel) => panel.getAttribute("data-weekly-weather-hourly-panel") === dateKey);
   if (!selectedPanels.length) return;
   const shouldOpen = toggle.getAttribute("aria-expanded") !== "true";
-  const useWideLayout = window.matchMedia(
-    "(min-width: 801px), (orientation: landscape) and (max-height: 600px)"
-  ).matches;
-  const selectedLayout = useWideLayout ? "wide" : "inline";
-  const wideStage = modal.querySelector("[data-weekly-weather-wide-hourly-stage]");
   modal.querySelectorAll("[data-weekly-weather-hourly-toggle]").forEach((button) => {
     button.setAttribute("aria-expanded", "false");
     button.classList.remove("is-hourly-expanded");
@@ -389,25 +369,15 @@ function toggleThreeHourlyForecast(modal, toggle) {
   modal.querySelectorAll("[data-weekly-weather-hourly-panel]").forEach((panel) => {
     panel.hidden = true;
   });
-  if (wideStage) wideStage.hidden = true;
   if (!shouldOpen) return;
   toggle.setAttribute("aria-expanded", "true");
   toggle.classList.add("is-hourly-selected");
-  if (!useWideLayout) toggle.classList.add("is-hourly-expanded");
+  toggle.classList.add("is-hourly-expanded");
   const selectedPanel = selectedPanels.find(
-    (panel) => panel.getAttribute("data-weekly-weather-hourly-layout") === selectedLayout
+    (panel) => panel.getAttribute("data-weekly-weather-hourly-layout") === "inline"
   );
   if (!selectedPanel) return;
   selectedPanel.hidden = false;
-  if (useWideLayout && wideStage) {
-    wideStage.hidden = false;
-    const body = modal.querySelector(".weekly-weather-body");
-    if (body) {
-      const stageBottom = wideStage.getBoundingClientRect().bottom;
-      const bodyBottom = body.getBoundingClientRect().bottom;
-      if (stageBottom > bodyBottom) body.scrollTop += stageBottom - bodyBottom + 8;
-    }
-  }
 }
 
 function formatThreeHourlyTime(value, language) {

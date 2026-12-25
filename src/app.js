@@ -1,4 +1,5 @@
 import { mergeRefreshedData, mergeWarningTabData } from "./app/refreshedData.js";
+import { setupLandscapeMapControls } from "./ui/landscapeMapControls.js";
 import { isConstrainedStartupDevice } from "./startupDeviceProfile.js";
 import { loadCustomization, saveCustomization, resolveStartup, storeCustomizationValue, applySurfaceAppearance, LAST_TAB_KEY, LAST_VIEW_KEY } from "./preferences/customization.js";
 import { createLocalTemperatureController } from "./location/localTemperatureController.js";
@@ -5021,6 +5022,7 @@ if (layerId === "river") {
   }
 
   function start() {
+    setupLandscapeMapControls();
     let userServicesStarted = false;
     weatherMap = createWeatherMap("map", {
       customization,

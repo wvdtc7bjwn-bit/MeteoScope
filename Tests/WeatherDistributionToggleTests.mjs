@@ -181,6 +181,12 @@ for (const trailing of [false, true]) {
   const end = mapMenuPose(1, trigger, card, trailing, false);
   assert.deepEqual([end.left, end.top, end.width, end.height], [0, 0, 236, 186]);
   assert.equal(end.contentOpacity, 1);
+  const downwardStart = mapMenuPose(0, trigger, card, trailing, true, true);
+  const downwardEnd = mapMenuPose(1, trigger, card, trailing, true, true);
+  assert.deepEqual([downwardStart.left, downwardStart.top, downwardStart.width, downwardStart.height],
+    [trailing ? 192 : 0, 0, 44, 44]);
+  assert.equal(downwardStart.glyphTransform, "translate(0px, 0px) rotate(0deg) scale(1)");
+  assert.deepEqual([downwardEnd.left, downwardEnd.top, downwardEnd.width, downwardEnd.height], [0, 0, 236, 186]);
 }
 
 function sliderFixture(selected = "weather-distribution", inDetailPanel = false) {

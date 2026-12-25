@@ -11,7 +11,7 @@ function curve(points, at) {
   return points[index] + (points[index + 1] - points[index]) * (at * (points.length - 1) - index);
 }
 
-export function mapMenuPose(value, from, to, trailing, leaving) {
+export function mapMenuPose(value, from, to, trailing, leaving, anchorTop = false) {
   const t = clamp(value);
   const dip = t < 0.4 ? Math.sin((Math.PI * t) / 0.4) ** 2 : 0;
   const grown = clamp((t - 0.27) / 0.73) ** 1.45;
@@ -21,9 +21,9 @@ export function mapMenuPose(value, from, to, trailing, leaving) {
   const height = Math.min(to.height, Math.max(from.height * (1 - 0.2 * dip) + (to.height - from.height) * grown, tall));
   const inset = 0.41 * from.width * curve(INSET, t);
   const left = trailing ? to.width - width - inset : inset;
-  const top = to.height - rise - height;
+  const top = anchorTop ? rise : to.height - rise - height;
   const tilt = curve(TILT, t);
-  const lean = trailing ? -tilt : tilt;
+  const lean = (trailing ? -tilt : tilt) * (anchorTop ? -1 : 1);
   const roundness = Math.min(width, height) / 2;
   const corner = roundness + (to.radius - roundness) * clamp((t - 0.9) / 0.09) ** 2;
   const egg = tilt / LEAN;
@@ -34,10 +34,10 @@ export function mapMenuPose(value, from, to, trailing, leaving) {
   const x = left + width / 2;
   const y = top + height / 2;
   const glyphX = x - (trailing ? to.width - from.width / 2 : from.width / 2);
-  const glyphY = y - (to.height - from.height / 2);
+  const glyphY = y - (anchorTop ? from.height / 2 : to.height - from.height / 2);
   const scale = Math.min(1, (1.3 * width) / to.width);
   const across = left + (width - to.width * scale) / 2;
-  const start = top + height - to.height * scale;
+  const start = anchorTop ? top : top + height - to.height * scale;
   const hidden = Math.max(0, to.height - height / scale);
   return {
     width, height, left, top, lean,
@@ -47,7 +47,7 @@ export function mapMenuPose(value, from, to, trailing, leaving) {
     glyphTransform: `translate(${glyphX}px, ${glyphY}px) rotate(${lean}deg) scale(${width / from.width})`,
     contentOpacity: leaving ? clamp((t - 0.55) / 0.45) : clamp((t - 0.3) / 0.4),
     contentTransform: `translate(${x}px, ${y}px) rotate(${lean}deg) translate(${across - x}px, ${start - y}px) scale(${scale})`,
-    contentClip: `inset(${hidden}px ${to.width - (left + width - across) / scale}px 0 ${(left - across) / scale}px round ${corners(scale)})`,
+    contentClip: `inset(${anchorTop ? 0 : hidden}px ${to.width - (left + width - across) / scale}px ${anchorTop ? hidden : 0}px ${(left - across) / scale}px round ${corners(scale)})`,
     contentBlur: t < 0.3 || t === 1 ? "none" : `blur(${6 * (1 - grown)}px)`
   };
 }

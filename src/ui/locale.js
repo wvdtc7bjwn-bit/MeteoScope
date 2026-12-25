@@ -536,6 +536,8 @@ const EXACT_TRANSLATIONS = new Map(Object.entries({
   "現在地・警報注意報": "Current location · Warnings and advisories",
   "位置情報の利用が許可されていません。": "Location access is not allowed.",
   "位置情報が未許可": "Location permission needed",
+  "地図の操作ボタンを表示": "Show map controls",
+  "地図の操作ボタンを閉じる": "Hide map controls",
   "スキー場データの出典": "Ski resort data attribution",
   "から日本の施設を抽出しています。": " provides the Japanese resort locations.",
   "。施設を選ぶと、": ". Selecting a resort retrieves data via ",

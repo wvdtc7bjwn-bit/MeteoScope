@@ -92,9 +92,16 @@ html[data-theme="light"] :is(
 #ski-resort-attribution {
   position: absolute;
   z-index: 449;
-  top: calc(max(12px, env(safe-area-inset-top)) + 54px);
-  left: max(12px, env(safe-area-inset-left));
+  top: calc(max(20px, env(safe-area-inset-top)) + var(--map-header-control-height, 48px) + 10px);
+  left: max(20px, env(safe-area-inset-left));
   color: var(--text, #d8e6f7);
+}
+
+@media (max-width: 800px), (orientation: landscape) and (max-height: 600px) {
+  #ski-resort-attribution {
+    top: calc(max(10px, env(safe-area-inset-top)) + var(--map-header-control-height, 42px) + 10px);
+    left: max(12px, env(safe-area-inset-left));
+  }
 }
 
 #ski-resort-attribution summary {
@@ -897,7 +904,8 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
     --map-control-lower-bottom: calc(max(calc(var(--mobile-sidebar-visible-height, 48dvh) + 70px), calc(max(0px, env(safe-area-inset-bottom)) + 220px)) - 14px);
     --map-control-step: 52px;
   }
-  .map-weather-distribution-toggle {
+  #map-area .map-weather-distribution-toggle,
+  #map-area .map-weather-distribution-toggle.map-earthquake-layer-toggle {
     right: 17px;
   }
 
@@ -921,6 +929,136 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
     bottom: var(--map-control-lower-bottom);
   }
 
+}
+
+.landscape-map-controls-toggle { display: none; }
+
+@media (orientation: landscape) {
+  #map-area {
+    --map-control-step: 52px;
+    --map-control-edge: max(12px, env(safe-area-inset-right));
+  }
+
+  .landscape-map-controls-toggle {
+    position: absolute;
+    z-index: 451;
+    display: grid;
+    place-items: center;
+    right: var(--map-control-edge);
+    bottom: var(--map-control-lower-bottom);
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--glass-shell-border, #596578);
+    border-radius: 50%;
+    background: var(--glass-shell-static-background);
+    color: var(--text, #d8e6f7);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .landscape-map-controls-toggle svg {
+    width: 22px;
+    height: 22px;
+    transition: transform 260ms cubic-bezier(.22, 1, .36, 1);
+  }
+  .landscape-map-controls-toggle[aria-expanded="true"] svg { transform: rotate(45deg) scale(.92); }
+  #map-area :is(.landscape-map-controls-toggle, .legend-toggle, .weather-distribution-toggle-button, .map-locate-button, .map-community-report-button, .map-simulation-button):focus-visible {
+    outline: 2px solid rgb(88 191 255 / .75);
+    outline-offset: 2px;
+  }
+
+  html[data-theme="light"] #map-area :is(.landscape-map-controls-toggle, .legend-toggle, .weather-distribution-toggle-button, .map-locate-button, .map-community-report-button, .map-simulation-button):focus-visible {
+    outline-color: rgb(32 116 190 / .7);
+  }
+
+  #map-area :is(.map-community-report-button, .map-locate-button, .map-weather-distribution-toggle, .map-left-controls),
+  #map-area section[data-map-menu].map-weather-distribution-toggle {
+    --control-travel: 52px;
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    /* Opacity on a glass surface or its parent creates a backdrop root. */
+    transition: translate 320ms cubic-bezier(.22, 1, .36, 1),
+      scale 320ms cubic-bezier(.22, 1, .36, 1), visibility 0s;
+    transition-delay: 0ms;
+    transform-origin: right center;
+  }
+
+  #map-area .map-weather-distribution-toggle,
+  #map-area section[data-map-menu].map-weather-distribution-toggle { --control-travel: 104px; }
+  #map-area .map-community-report-button { --control-travel: 156px; }
+  #map-area .map-left-controls { --control-travel: 208px; }
+  #map-area:has(.map-community-report-button[hidden]) .map-left-controls { --control-travel: 156px; }
+
+  #map-area:not(.is-landscape-controls-open) :is(.map-community-report-button, .map-locate-button, .map-weather-distribution-toggle, .map-left-controls),
+  #map-area:not(.is-landscape-controls-open) section[data-map-menu].map-weather-distribution-toggle {
+    visibility: hidden;
+    pointer-events: none;
+    translate: var(--control-travel) 0;
+    scale: .12;
+    transition-delay: 0ms, 0ms, 320ms;
+  }
+
+  .map-community-report-button {
+    left: auto;
+    right: calc(var(--map-control-edge) + 3 * var(--map-control-step));
+    bottom: var(--map-control-lower-bottom);
+  }
+
+  .map-locate-button {
+    right: calc(var(--map-control-edge) + var(--map-control-step));
+    bottom: var(--map-control-lower-bottom);
+  }
+
+  #map-area .map-weather-distribution-toggle,
+  #map-area .map-weather-distribution-toggle.map-earthquake-layer-toggle {
+    right: calc(var(--map-control-edge) + 2 * var(--map-control-step));
+    --layer-picker-bottom: var(--map-control-lower-bottom);
+    top: calc(100% - var(--map-control-lower-bottom) - 44px);
+    bottom: auto;
+    max-height: max(44px, calc(var(--map-control-lower-bottom) + 32px));
+    transform-origin: top right;
+  }
+
+  #map-area .map-left-controls,
+  #map-area .map-left-controls:not(.has-simulation) {
+    left: auto;
+    right: calc(var(--map-control-edge) + 4 * var(--map-control-step));
+    top: calc(100% - var(--map-control-lower-bottom) - 44px);
+    bottom: auto;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  #map-area:has(.map-left-controls.has-simulation) {
+    --map-control-step: 52px;
+  }
+
+  #map-area .map-left-controls > .map-simulation-button {
+    position: absolute;
+    top: 0;
+    right: calc(100% + 8px);
+  }
+
+  .map-legend {
+    max-height: max(44px, calc(var(--map-control-lower-bottom) + 32px));
+    transform-origin: top right;
+  }
+
+  .map-legend.collapsed {
+    max-height: 44px;
+  }
+
+  #map-area:has(.map-community-report-button[hidden]) .map-left-controls {
+    right: calc(var(--map-control-edge) + 3 * var(--map-control-step));
+  }
+}
+
+@media (orientation: landscape) and (prefers-reduced-motion: reduce) {
+  #map-area :is(.landscape-map-controls-toggle svg, .map-community-report-button, .map-locate-button, .map-weather-distribution-toggle, .map-left-controls) {
+    transition: none;
+  }
 }
 
 /* iPad-sized viewports use static surfaces in both orientations. Remove even

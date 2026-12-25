@@ -62,6 +62,8 @@ export function createMapMenuDisclosure(root, toggle, content, {
   };
 
   const startMotion = (initial) => {
+    const anchorTop = view.matchMedia("(orientation: landscape)").matches;
+    const useTrailingEdge = anchorTop || trailing;
     const style = view.getComputedStyle(root);
     const to = {
       width: root.clientWidth, height: root.clientHeight,
@@ -83,7 +85,8 @@ export function createMapMenuDisclosure(root, toggle, content, {
     body.style.padding = style.padding;
     root.style.setProperty("--map-menu-width", style.width);
     root.style.setProperty("--map-menu-height", style.height);
-    root.dataset.mapMenuMorph = trailing ? "end" : "start";
+    root.dataset.mapMenuMorph = useTrailingEdge ? "end" : "start";
+    if (anchorTop) root.dataset.mapMenuAnchor = "top";
     root.append(surface, body, glyph, hit);
     keepFocus(() => body.append(toggle, content));
     hit.addEventListener("click", () => setOpen(!open));
@@ -95,7 +98,7 @@ export function createMapMenuDisclosure(root, toggle, content, {
         settle();
         return;
       }
-      const pose = mapMenuPose(value, trigger, to, trailing, !open);
+      const pose = mapMenuPose(value, trigger, to, useTrailingEdge, !open, anchorTop);
       Object.assign(surface.style, {
         width: `${pose.width}px`, height: `${pose.height}px`, borderRadius: pose.radius,
         transform: `translate(${pose.left}px, ${pose.top}px) rotate(${pose.lean}deg)`
@@ -127,6 +130,7 @@ export function createMapMenuDisclosure(root, toggle, content, {
         hit.remove();
         delete root.dataset.mapMenuMotion;
         delete root.dataset.mapMenuMorph;
+        delete root.dataset.mapMenuAnchor;
         root.style.removeProperty("--map-menu-width");
         root.style.removeProperty("--map-menu-height");
       }

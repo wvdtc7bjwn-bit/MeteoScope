@@ -789,10 +789,12 @@ html[data-theme="light"] #map-layer-toggle .weather-distribution-toggle-choices 
 .warning-modal {
   --modal-frame-width: 960px;
   --modal-frame-height: 800px;
-  --modal-frame-top: max(16px, env(safe-area-inset-top, 0px));
-  --modal-frame-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  --modal-frame-vertical: max(16px, env(safe-area-inset-top, 0px), env(safe-area-inset-bottom, 0px));
+  --modal-frame-top: var(--modal-frame-vertical);
+  --modal-frame-bottom: var(--modal-frame-vertical);
   --modal-frame-left: max(16px, env(safe-area-inset-left, 0px));
   --modal-frame-right: max(16px, env(safe-area-inset-right, 0px));
+  place-items: center !important;
   padding: var(--modal-frame-top) var(--modal-frame-right) var(--modal-frame-bottom) var(--modal-frame-left) !important;
 }
 .warning-modal .warning-modal-panel {

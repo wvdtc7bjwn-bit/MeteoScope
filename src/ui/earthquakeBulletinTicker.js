@@ -12,16 +12,18 @@ export function createEarthquakeBulletinTicker() {
     const viewport = element?.querySelector(".earthquake-bulletin-message");
     const track = viewport?.firstElementChild;
     if (!viewport || !track) return;
-    const motion = motionPreference?.matches ? null : getEarthquakeTickerMotion(track.scrollWidth, viewport.clientWidth);
+    const motion = motionPreference?.matches ? null : getEarthquakeTickerMotion(track.offsetWidth, viewport.clientWidth);
     viewport.classList.toggle("is-scrolling", Boolean(motion));
     viewport.tabIndex = motion ? 0 : -1;
     if (motion) {
+      track.dataset.repeatText = track.textContent;
       viewport.style.setProperty("--bulletin-scroll-distance", `${motion.distance}px`);
       viewport.style.setProperty("--bulletin-scroll-duration", `${motion.duration}s`);
       viewport.setAttribute("role", "button");
       const action = viewport.classList.contains("is-paused") ? "スクロールを再開" : "スクロールを一時停止";
       viewport.setAttribute("aria-label", `${action}。 ${track.textContent}`);
     } else {
+      delete track.dataset.repeatText;
       viewport.removeAttribute("role");
       viewport.removeAttribute("aria-label");
     }
