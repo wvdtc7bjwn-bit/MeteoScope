@@ -18,6 +18,17 @@
   border-radius: 999px;
 }
 
+@media (orientation: landscape) {
+  #map-area :is(#map-utility-menu-toggle, #clock) {
+    box-sizing: border-box;
+    top: var(--map-header-control-top);
+    height: var(--map-header-control-height);
+    min-height: var(--map-header-control-height);
+    max-height: var(--map-header-control-height);
+    margin-block: 0;
+  }
+}
+
 [data-map-glass-control] {
   --map-glass-fill: var(--ui-standard-control-fill);
   --map-glass-soften: blur(0.8px);
@@ -188,6 +199,11 @@ html #map-area section[data-map-glass-control][data-map-menu-morph]:is(
 [data-map-menu-morph="end"] :is(.map-menu-morph-glyph, .map-menu-morph-hit) {
   right: 0;
   left: auto;
+}
+
+[data-map-menu-anchor="top"] :is(.map-menu-morph-glyph, .map-menu-morph-hit) {
+  top: 0;
+  bottom: auto;
 }
 
 .map-menu-morph-glyph {

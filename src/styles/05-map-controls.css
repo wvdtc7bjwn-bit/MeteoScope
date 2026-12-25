@@ -80,6 +80,7 @@
 }
 
 .legend-list::-webkit-scrollbar,
+.weather-distribution-toggle-choices::-webkit-scrollbar,
 .disaster-dashboard-body::-webkit-scrollbar,
 .legal-consent-document-content::-webkit-scrollbar {
   display: none;
@@ -1329,6 +1330,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
   padding: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: none;
   overscroll-behavior: contain;
   border: 0;
   border-radius: 10px;
@@ -1692,7 +1694,7 @@ html[data-theme="light"] #weather-distribution-toggle .weather-distribution-togg
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   padding: 18px 14px;
   border: 1px solid rgba(255, 255, 255, .16);
   border-radius: 22px;
@@ -1885,6 +1887,10 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 }
 
 /* Anchor the panel to the visible menu button at every viewport size. */
+#map-utility-actions::-webkit-scrollbar {
+  display: none;
+}
+
 #map-utility-actions {
   top: var(--utility-menu-top, 20px);
   left: var(--utility-menu-left, calc(var(--sidebar-width) + 72px));

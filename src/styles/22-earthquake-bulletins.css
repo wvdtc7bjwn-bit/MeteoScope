@@ -16,6 +16,7 @@
 }
 
 .earthquake-bulletin-message > span {
+  position: relative;
   display: block;
   width: max-content;
   padding: 5px 12px 7px;
@@ -25,10 +26,18 @@
 .earthquake-bulletin-message.is-scrolling > span {
   animation: earthquakeBulletinScroll var(--bulletin-scroll-duration, 12s) linear infinite;
 }
+.earthquake-bulletin-message.is-scrolling > span::after {
+  content: attr(data-repeat-text);
+  position: absolute;
+  top: 0;
+  left: 100%;
+  padding: 5px 12px 7px;
+  white-space: nowrap;
+}
 .earthquake-bulletin-message.is-paused > span { animation-play-state: paused; }
 .earthquake-bulletin-message:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
 @keyframes earthquakeBulletinScroll {
-  0%, 8% { transform: translateX(0); }
+  0% { transform: translateX(0); }
   100% { transform: translateX(calc(-1 * var(--bulletin-scroll-distance))); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -39,6 +48,7 @@
     overflow-wrap: anywhere;
     animation: none !important;
   }
+  .earthquake-bulletin-message > span::after { display: none; }
 }
 body.has-earthquake-bulletin #remote-notice-ticker {
   top: calc(var(--earthquake-bulletin-top, 88px) + 130px);
@@ -58,4 +68,18 @@ body.has-earthquake-bulletin #remote-notice-ticker {
     width: auto;
   }
   .earthquake-bulletin-message { font-size: 13px; }
+}
+
+@media (orientation: landscape) and (min-width: 601px) {
+  body.has-earthquake-bulletin .earthquake-bulletin-ticker {
+    top: var(--notice-menu-top, calc(var(--map-header-control-top, 20px) - 8px));
+    left: var(--notice-menu-right, 68px);
+    right: auto;
+    width: min(400px, max(0px, calc(var(--notice-clock-left, 55vw) - var(--notice-menu-right, 68px) - 12px)));
+    margin-top: 0;
+  }
+
+  body.has-earthquake-bulletin #remote-notice-ticker {
+    top: calc(var(--notice-menu-top, 12px) + 66px);
+  }
 }
