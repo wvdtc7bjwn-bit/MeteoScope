@@ -21,25 +21,28 @@ assert.match(segmentClock, /<span class="clock-readable-time">08:26:36<\/span>/)
 assert.equal((segmentClock.match(/<rect /g) ?? []).length, 4);
 assert.equal((segmentClock.match(/<polygon /g) ?? []).length, 35);
 assert.equal(renderSevenSegmentClock("<script>"), "");
+assert.match(renderSevenSegmentClock("6"), /clock-seven-segment/u);
+assert.match(renderSevenSegmentClock("2027"), /clock-readable-time">2027/u);
+assert.match(renderSevenSegmentClock("152:51:25"), /clock-readable-time">152:51:25/u);
 
 const countdownAt = time => getNewYearCountdown(Date.parse(time));
 assert.equal(countdownAt("2026-11-30T14:59:59.999Z"), null);
 assert.deepEqual(countdownAt("2026-11-30T15:00:00Z"), {
-  year: 2027, days: 31, time: "00:00:00", isNewYearsDay: false
+  year: 2027, time: "744:00:00", isNewYearsDay: false
 });
 assert.deepEqual(countdownAt("2026-12-05T00:30:12+09:00"), {
-  year: 2027, days: 26, time: "23:29:48", isNewYearsDay: false
+  year: 2027, time: "647:29:48", isNewYearsDay: false
 });
 assert.deepEqual(countdownAt("2026-12-31T14:59:59.999Z"), {
-  year: 2027, days: 0, time: "00:00:01", isNewYearsDay: false
+  year: 2027, time: "00:00:01", isNewYearsDay: false
 });
 assert.deepEqual(countdownAt("2026-12-31T15:00:00.000Z"), {
-  year: 2027, days: 0, time: "00:00:00", isNewYearsDay: true
+  year: 2027, time: "00:00:00", isNewYearsDay: true
 });
 assert.equal(countdownAt("2027-01-01T23:59:59+09:00").isNewYearsDay, true);
 assert.equal(countdownAt("2027-01-02T00:00:00+09:00"), null);
 assert.deepEqual(countdownAt("2027-12-01T00:00:00+09:00"), {
-  year: 2028, days: 31, time: "00:00:00", isNewYearsDay: false
+  year: 2028, time: "744:00:00", isNewYearsDay: false
 });
 
 assert.deepEqual(buildNationwideForecastRegions([{

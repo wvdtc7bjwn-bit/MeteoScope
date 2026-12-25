@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { createCurrentLocationWeather, findCurrentWeatherForecast, findCurrentLocationForecast } from "../src/ui/currentLocationWeather.js";
+import { createCurrentLocationWeather, findCurrentWeatherForecast, findCurrentLocationForecast, getLocationWeatherErrorMessage } from "../src/ui/currentLocationWeather.js";
 import { startClock } from "../src/ui/time.js";
+
+assert.equal(getLocationWeatherErrorMessage({ code: 1 }), "位置情報が未許可");
+assert.equal(getLocationWeatherErrorMessage({ code: 3 }), "現在地の取得が時間超過");
+assert.equal(getLocationWeatherErrorMessage({ code: 2 }), "現在地の取得に失敗");
 
 const slots = { threeHourlyForecasts: [
   { dateTime: "2026-11-08T12:00:00+09:00", duration: "PT3H", weather: "晴れ" },

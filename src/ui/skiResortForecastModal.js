@@ -79,11 +79,9 @@ async function renderSkiResortForecast() {
     const forecast = await fetchGridForecast(activeResort.coordinates, modelId);
     if (sequence !== renderSequence) return;
     renderGridForecast(body, forecast, MODELS[modelId]);
-    const credit = document.getElementById("ski-resort-attribution");
+    const credit = document.querySelector("#ski-resort-attribution .ski-attribution-content");
     if (credit) {
       const copy = credit.cloneNode(true);
-      copy.removeAttribute("id");
-      copy.hidden = false;
       body.querySelector(".ski-resort-forecast-sources").append(copy);
     }
   } catch (error) {

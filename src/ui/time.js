@@ -2,13 +2,13 @@ import { formatJstDate } from "../utils/jstDateTime.js";
 import { getCurrentLanguage } from "./locale.js";
 
 const CLOCK_SEGMENTS = [
-  "2,1 5,0 18,0 20,2 17,4 4,4",
-  "19,3 21,5 21,16 19,18 15,16 15,5",
-  "19,20 21,22 21,33 19,35 15,33 15,22",
-  "4,34 17,34 20,36 18,38 5,38 2,36",
-  "1,20 5,22 5,33 1,35 0,33 0,22",
-  "1,3 5,5 5,16 1,18 0,16 0,5",
-  "4,17 17,17 19,19 17,21 4,21 2,19"
+  "2,1 5,0 18,0 20,1.8 17,3.4 4,3.4",
+  "19,3 21,5 21,16 19,18 17.5,16 17.5,5",
+  "19,20 21,22 21,33 19,35 17.5,33 17.5,22",
+  "4,34.6 17,34.6 20,36.2 18,38 5,38 2,36.2",
+  "1,20 3.5,22 3.5,33 1,35 0,33 0,22",
+  "1,3 3.5,5 3.5,16 1,18 0,16 0,5",
+  "4,17.5 17,17.5 19,19 17,20.5 4,20.5 2,19"
 ];
 const CLOCK_DIGITS = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgecd", "abc", "abcdefg", "abfgcd"];
 const clockTimeFormatter = new Intl.DateTimeFormat("ja-JP", {
@@ -17,7 +17,7 @@ const clockTimeFormatter = new Intl.DateTimeFormat("ja-JP", {
 
 export function renderSevenSegmentClock(value) {
   const text = String(value);
-  if (!/^\d{2}:\d{2}:\d{2}$/.test(text)) return "";
+  if (!/^(?:\d{2,3}:\d{2}:\d{2}|\d{1,4})$/.test(text)) return "";
   let offset = 0;
   const shapes = [...text].map((character) => {
     if (character === ":") {
@@ -38,16 +38,16 @@ export function renderSevenSegmentClock(value) {
 
 export function getNewYearCountdown(now = Date.now()) {
   const [year, month, day] = formatJstDate(new Date(now).toISOString()).split("-").map(Number);
-  if (month === 1 && day === 1) return { year, days: 0, time: "00:00:00", isNewYearsDay: true };
+  if (month === 1 && day === 1) return { year, time: "00:00:00", isNewYearsDay: true };
   if (month !== 12) return null;
 
   const targetYear = year + 1;
   const target = Date.parse(`${targetYear}-01-01T00:00:00+09:00`);
   const seconds = Math.ceil((target - now) / 1000);
-  const time = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
     .map(value => String(value).padStart(2, "0"))
     .join(":");
-  return { year: targetYear, days: Math.floor(seconds / 86400), time, isNewYearsDay: false };
+  return { year: targetYear, time, isNewYearsDay: false };
 }
 
 function renderNewYearCountdown(now) {
@@ -65,13 +65,10 @@ function renderNewYearCountdown(now) {
   const heading = countdown.isNewYearsDay
     ? (isEnglish ? "Happy New Year" : "謹賀新年")
     : (isEnglish ? `Until ${countdown.year}` : "年越しまで");
-  const dayLabel = countdown.days
-    ? `${countdown.days}${isEnglish ? "d" : "日"}`
-    : "";
   const value = countdown.isNewYearsDay ? String(countdown.year) : countdown.time;
   if (title.textContent !== heading) title.textContent = heading;
-  if (days.textContent !== dayLabel) days.textContent = dayLabel;
-  if (time.textContent !== value) time.textContent = value;
+  if (days.textContent) days.textContent = "";
+  if (time.textContent !== value) time.innerHTML = renderSevenSegmentClock(value) || value;
   board.classList.toggle("is-new-year", countdown.isNewYearsDay);
 }
 

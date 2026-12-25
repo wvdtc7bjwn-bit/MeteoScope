@@ -5,7 +5,7 @@ const CLUSTER_LAYER = "ski-resort-clusters";
 const COUNT_LAYER = "ski-resort-cluster-counts";
 const RESORT_LAYER = "ski-resort-markers";
 const MARKER_IMAGE = "ski-resort-mountain";
-const COLOR = "#304e8c";
+const COLOR = "#17566a";
 const JST_MONTH = new Intl.DateTimeFormat("en", { timeZone: "Asia/Tokyo", month: "numeric" });
 export const SKI_RESORT_MAX_ZOOM = 14;
 
@@ -92,7 +92,7 @@ function addSkiResortLayer(map, { onSelect, onClusterSelect }) {
       "text-field": ["step", ["zoom"], "", 11, ["get", "name"]],
       "text-font": ["Noto Sans JP"],
       "text-anchor": "top",
-      "text-offset": [0, 1.25],
+      "text-offset": [0, 1.4],
       "text-size": 12,
       "text-max-width": 12,
       "text-optional": true
@@ -129,24 +129,38 @@ function addSkiResortLayer(map, { onSelect, onClusterSelect }) {
 
 function createSkiResortMarker() {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 56;
+  canvas.width = canvas.height = 64;
   const context = canvas.getContext("2d");
   context.scale(2, 2);
+  // A compact circular badge stays legible over both light and dark map tiles.
   context.beginPath();
-  context.roundRect(1, 1, 26, 26, 6);
+  context.arc(16, 16, 14, 0, Math.PI * 2);
+  context.fillStyle = "#173746";
+  context.fill();
+  context.beginPath();
+  context.arc(16, 15, 13, 0, Math.PI * 2);
   context.fillStyle = COLOR;
   context.fill();
-  context.strokeStyle = "#f3f7ff";
+  context.strokeStyle = "#b9e5ee";
   context.lineWidth = 1.5;
   context.stroke();
   context.beginPath();
-  context.moveTo(5, 20);
-  context.lineTo(11, 10);
-  context.lineTo(14, 14);
-  context.lineTo(18, 7);
-  context.lineTo(24, 20);
+  context.moveTo(6.5, 21);
+  context.lineTo(12.5, 11.5);
+  context.lineTo(15.5, 15.5);
+  context.lineTo(19.5, 8.5);
+  context.lineTo(25.5, 21);
   context.closePath();
-  context.fillStyle = "#fff";
+  context.fillStyle = "#d3edf2";
   context.fill();
-  return context.getImageData(0, 0, 56, 56);
+  context.beginPath();
+  context.moveTo(16.7, 13.5);
+  context.lineTo(19.5, 8.5);
+  context.lineTo(22.3, 14.3);
+  context.lineTo(19.6, 12.8);
+  context.lineTo(18.7, 15);
+  context.closePath();
+  context.fillStyle = "#ffffff";
+  context.fill();
+  return context.getImageData(0, 0, 64, 64);
 }
