@@ -14,8 +14,10 @@ P2P 地震情報|P2P earthquakes
 Wolfx 地震情報|Wolfx earthquakes
 Wolfx 津波観測|Wolfx tsunami observations
 Wolfx 地震・津波情報|Wolfx earthquakes and tsunamis
+Wolfx 地震・津波・緊急地震速報|Wolfx earthquakes, tsunamis and early warnings
 WebSocket（共通）|WebSocket (shared)
 HTTP 地震補完|HTTP earthquake fallback
+HTTP 緊急地震速報補完|HTTP early warning fallback
 HTTP 津波補完|HTTP tsunami fallback
 Wolfx 緊急地震速報|Wolfx earthquake early warnings
 HTTP 履歴取得|HTTP history

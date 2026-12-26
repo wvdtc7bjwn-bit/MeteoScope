@@ -240,10 +240,10 @@ const longPeriodMarkup = ctx.buildEarthquakeMobileContextMarkup({ ...destination
 assert.match(longPeriodMarkup, /mobile-dock-earthquake-depth-value">10[^]*?mobile-dock-earthquake-depth-unit">km[^]*?>最大階級3</);
 assert.doesNotMatch(ctx.buildEarthquakeMobileContextMarkup({ ...destination, longPeriod: { maxClass: 0 } }), /最大階級/);
 const waitingMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", { isSimulation: true, simulationMagnitudeBasis: "Mw", waitingForDetection: true, hypocenter: "東京都２３区", magnitude: null, depth: null, maxIntensity: null });
-assert.match(waitingMarkup, /mobile-dock-earthquake-intensity[^]*?<span>—<\/span>/u, "the simulation intensity is pending before the first bulletin");
-assert.match(waitingMarkup, /mobile-dock-eew-headline[^]*?<strong>—<\/strong>/u, "the simulation hypocenter is pending before the first bulletin");
-assert.match(waitingMarkup, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
-assert.match(waitingMarkup, /mobile-dock-eew-fact-label">深さ<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
+assert.match(waitingMarkup, /mobile-dock-earthquake-intensity[^]*?<span>ー<\/span>/u, "the simulation intensity is pending before the first bulletin");
+assert.match(waitingMarkup, /mobile-dock-eew-headline[^]*?<strong>ー<\/strong>/u, "the simulation hypocenter is pending before the first bulletin");
+assert.match(waitingMarkup, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">ー<\/strong>/u);
+assert.match(waitingMarkup, /mobile-dock-eew-fact-label">深さ<\/small>\s*<strong class="mobile-dock-eew-fact-value">ー<\/strong>/u);
 assert.doesNotMatch(waitingMarkup, /M調査中|深さ調査中|東京都２３区|>\?</);
 const firstReportMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", { isSimulation: true, simulationMagnitudeBasis: "Mw", serial: 1, hypocenter: "東京都２３区", magnitude: 4.6, depth: 30, maxIntensity: "3" });
 assert.match(firstReportMarkup, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">4\.6<\/strong>/u);
@@ -255,11 +255,11 @@ assert.match(onePointMarkup, /mobile-dock-eew-fact-value">5\.8<\/strong>/u);
 assert.match(onePointMarkup, /深さ40km/);
 assert.doesNotMatch(onePointMarkup, /M仮定値|深さ仮定値/);
 const assumedMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", createLocalEewTestEvent("assumption"));
-assert.match(assumedMarkup, /M<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
+assert.match(assumedMarkup, /M<\/small>\s*<strong class="mobile-dock-eew-fact-value">ー<\/strong>/u);
 
 const levelMarkup = ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", createLocalEewTestEvent("level"));
-assert.match(levelMarkup, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
-assert.match(levelMarkup, /mobile-dock-eew-fact-label">深さ<\/small>\s*<strong class="mobile-dock-eew-fact-value">10<\/strong>/u);
+assert.match(levelMarkup, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">ー<\/strong>/u);
+assert.match(levelMarkup, /mobile-dock-eew-fact-label">深さ<\/small>\s*<strong class="mobile-dock-eew-fact-value">ー<\/strong>/u);
 assert.doesNotMatch(levelMarkup, /M0\.0|M仮定値|深さ仮定値/, "CodeType level-method compatibility values are not measured source parameters");
 
 const renderEew = event => ctx.buildEarthquakeMobileContextMarkup(null, null, "none", null, "ok", event);
@@ -296,7 +296,7 @@ const feedWithSimulationMetadata = renderEew({...createLocalEewTestEvent("one-po
   simulationMagnitudeDisplay:{value:7.6,scale:"M",converted:true}});
 assert.match(feedWithSimulationMetadata,/mobile-dock-eew-fact-value">5\.8</);assert.doesNotMatch(feedWithSimulationMetadata,/M7\.6|換算参考値/);
 const missingSimulationMagnitude = renderEew({ isSimulation: true, simulationMagnitudeBasis: "Mw", magnitude: null });
-assert.match(missingSimulationMagnitude, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">—<\/strong>/u);
+assert.match(missingSimulationMagnitude, /mobile-dock-eew-fact-label">M<\/small>\s*<strong class="mobile-dock-eew-fact-value">ー<\/strong>/u);
 assert.match(renderEew({isSimulation:true,simulationMagnitudeBasis:"Mw",magnitude:9,
   simulationMagnitudeDisplay:{value:9,scale:"Mw",converted:false}}), /mobile-dock-eew-fact-value">9\.0</);
 const compactSimulationSummary=renderEew({isSimulation:true,simulationMagnitudeBasis:"Mw",hypocenter:"四国沖",magnitude:6.8,depth:30,

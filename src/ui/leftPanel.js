@@ -3424,35 +3424,36 @@ function buildEarthquakeMobileContextMarkup(
     const simulationIntensityUnavailable = eew.isSimulation && eew.intensityEstimateAvailable === false;
     const intensityColor = isCancellation ? "#64748b" : getEarthquakeIntensityColor(eew.maxIntensity);
     const intensityTextClass = getEarthquakeIntensityTextClass(eew.maxIntensity);
-    const hasMagnitude = eew.magnitude !== null && eew.magnitude !== undefined
+    const provisionalSource = eew.isAssumption === true || eew.hypocenterMethod === "level";
+    const hasMagnitude = !provisionalSource && eew.magnitude !== null && eew.magnitude !== undefined
       && String(eew.magnitude).trim() !== "" && Number.isFinite(Number(eew.magnitude));
-    const hasDepth = eew.depth !== null && eew.depth !== undefined
+    const hasDepth = !provisionalSource && eew.depth !== null && eew.depth !== undefined
       && String(eew.depth).trim() !== "" && Number.isFinite(Number(eew.depth));
     const simulatedMw = eew.isSimulation && eew.simulationMagnitudeBasis === "Mw";
     const displayMagnitude = simulatedMw ? eew.simulationMagnitudeDisplay : null;
     const convertedMagnitude = hasMagnitude && displayMagnitude?.converted === true && displayMagnitude.scale === "M"
       && Number.isFinite(displayMagnitude.value);
     const magnitudeValue = convertedMagnitude ? displayMagnitude.value : Number(eew.magnitude);
-    const magnitude = simulationPending || eew.isAssumption ? "M—" : hasMagnitude ? `M${magnitudeValue.toFixed(1)}` : "M—";
+    const magnitude = simulationPending || eew.isAssumption ? "Mー" : hasMagnitude ? `M${magnitudeValue.toFixed(1)}` : "Mー";
     const magnitudeNote = simulatedMw && hasMagnitude && !simulationPending && !eew.isAssumption && eew.hypocenterMethod !== "level"
       ? getCurrentLanguage() === "en"
         ? convertedMagnitude ? `${magnitude} (converted reference; source Mw${Number(eew.magnitude).toFixed(1)})`
           : `${magnitude} (Mw${Number(eew.magnitude).toFixed(1)} value; not converted to Mj)`
         : convertedMagnitude ? `${magnitude}（換算参考値・換算元Mw${Number(eew.magnitude).toFixed(1)}）`
           : `${magnitude}（Mw${Number(eew.magnitude).toFixed(1)}の値・Mjへの換算なし）` : "";
-    const depth = simulationPending || eew.isAssumption ? "深さ—" : hasDepth
+    const depth = simulationPending || eew.isAssumption ? "深さー" : hasDepth
       ? `${Number(eew.depth) === 0 ? "ごく浅い" : `深さ${Number(eew.depth)}km`}`
-      : "深さ—";
+      : "深さー";
     const magnitudeFactValue = simulationPending
-      ? "—"
+      ? "ー"
       : eew.isAssumption
-        ? "—"
-        : hasMagnitude ? magnitudeValue.toFixed(1) : "—";
+        ? "ー"
+        : hasMagnitude ? magnitudeValue.toFixed(1) : "ー";
     const depthFactValue = simulationPending
-      ? "—"
+      ? "ー"
       : eew.isAssumption
-        ? "—"
-        : hasDepth ? (Number(eew.depth) === 0 ? "ごく浅い" : String(Number(eew.depth))) : "—";
+        ? "ー"
+        : hasDepth ? (Number(eew.depth) === 0 ? "ごく浅い" : String(Number(eew.depth))) : "ー";
     const depthFactUnit = hasDepth && Number(eew.depth) !== 0 && !simulationPending && !eew.isAssumption
       ? "km"
       : "";
@@ -3509,7 +3510,7 @@ function buildEarthquakeMobileContextMarkup(
       ? ` is-note${eewNotice.tone === "caution" ? " is-notice" : ""}`
       : supportingClass;
     const hypocenterName = String(eew.hypocenter ?? "").trim();
-    const hasHypocenterName = Boolean(hypocenterName) && !/^(?:震源調査中|震源不明|不明|—|-)$/u.test(hypocenterName);
+    const hasHypocenterName = Boolean(hypocenterName) && !/^(?:震源調査中|震源不明|不明|未確定|ー|—|-)$/u.test(hypocenterName);
     const primaryMarkup = `
       <div class="mobile-dock-eew-header">
         <div class="mobile-dock-eew-meta">
@@ -3523,11 +3524,11 @@ function buildEarthquakeMobileContextMarkup(
       <div class="mobile-dock-earthquake-main mobile-dock-eew-main" role="alert" aria-live="assertive">
         <em class="mobile-dock-earthquake-intensity ${intensityTextClass}">
           <small>${isCancellation ? "速報" : eew.isSimulation ? "参考最大" : "予想最大"}</small>
-          <span>${escapeHtml(simulationPending || simulationIntensityUnavailable ? "—" : isCancellation ? "取消" : (eew.maxIntensity || "?"))}</span>
+          <span>${escapeHtml(simulationPending || simulationIntensityUnavailable ? "ー" : isCancellation ? "取消" : (eew.maxIntensity || "ー"))}</span>
         </em>
         <div class="mobile-dock-eew-content">
           <div class="mobile-dock-eew-headline">
-            <strong>${escapeHtml(simulationPending || !hasHypocenterName ? "—" : hypocenterName)}</strong>
+            <strong>${escapeHtml(simulationPending || !hasHypocenterName ? "ー" : hypocenterName)}</strong>
             ${!simulationPending && hasHypocenterName ? `<span class="mobile-dock-eew-headline-context">${eew.hypocenterMethod === "level" ? "で揺れ" : "で地震"}</span>` : ""}
           </div>
           <div class="mobile-dock-eew-facts"${isCancellation ? " hidden" : ""}>
