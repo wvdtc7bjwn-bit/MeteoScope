@@ -1,4 +1,5 @@
 import { parseJstDateTime } from "../utils/jstDateTime.js";
+import { WolfxSharedSocket } from "../utils/wolfxSharedSocket.js";
 
 const WOLFX_EEW_WEBSOCKET_URL = "wss://ws-api.wolfx.jp/jma_eew";
 const WOLFX_EEW_HTTP_URL = "https://api.wolfx.jp/jma_eew.json";
@@ -202,12 +203,14 @@ export function normalizeWolfxEew(payload, { receivedAt = Date.now(), transport 
   const originTime = parseJstDateTime(payload.OriginTime);
   const latitude = asFiniteNumber(payload.Latitude, { min: -90, max: 90 });
   const longitude = asFiniteNumber(payload.Longitude, { min: -180, max: 180 });
-  const depth = asFiniteNumber(payload.Depth, { min: 0, max: 1_000 });
-  const rawMagnitude = asFiniteNumber(payload.Magnitude ?? payload.Magunitude, { min: 0, max: 10.5 });
-  const magnitude = rawMagnitude !== null && rawMagnitude > 0 ? rawMagnitude : null;
-  const isCancel = asBoolean(payload.isCancel);
   const isAssumption = asBoolean(payload.isAssumption);
   const method = getMethodMetadata(payload, { isAssumption });
+  const provisionalSource = isAssumption || method.hypocenterMethod === "level";
+  // Wolfx uses fixed compatibility values for these source methods.
+  const depth = provisionalSource ? null : asFiniteNumber(payload.Depth, { min: 0, max: 1_000 });
+  const rawMagnitude = asFiniteNumber(payload.Magnitude ?? payload.Magunitude, { min: 0, max: 10.5 });
+  const magnitude = !provisionalSource && rawMagnitude !== null && rawMagnitude > 0 ? rawMagnitude : null;
+  const isCancel = asBoolean(payload.isCancel);
   const detection = getDetectionPointMetadata(payload);
   const plumObservationPointCount = getPlumObservationPointCount(payload);
   if (method.ipfOne && detection.status === "unknown") {
@@ -405,7 +408,7 @@ export function createWolfxEewClient({
   onUpdate,
   onStatus,
   onDiagnostic,
-  WebSocketImpl = globalThis.WebSocket,
+  WebSocketImpl = globalThis.WebSocket ? WolfxSharedSocket : undefined,
   fetchImpl = globalThis.fetch,
   windowRef = globalThis.window,
   documentRef = globalThis.document,
@@ -571,11 +574,24 @@ export function createWolfxEewClient({
       return;
     }
     const isCurrent = () => !stopped && generation === socketGeneration && socket === nextSocket;
+    const finishConnection = (closeSocket = false) => {
+      if (!isCurrent()) return;
+      socket = null;
+      clearTimeoutRef(connectTimer);
+      connectTimer = 0;
+      clearIntervalRef(heartbeatTimer);
+      clearIntervalRef(healthTimer);
+      heartbeatTimer = healthTimer = 0;
+      if (closeSocket) {
+        try { nextSocket.close(); } catch { /* no-op */ }
+      }
+      scheduleReconnect();
+    };
     connectTimer = setTimeoutRef(() => {
       connectTimer = 0;
       if (isCurrent() && nextSocket.readyState === WebSocketImpl.CONNECTING) {
         onDiagnostic?.({ type: "connection-timeout" });
-        nextSocket.close();
+        finishConnection(true);
       }
     }, CONNECT_TIMEOUT_MS);
 
@@ -593,16 +609,17 @@ export function createWolfxEewClient({
       clearIntervalRef(healthTimer);
       heartbeatTimer = setIntervalRef(() => {
         if (!isCurrent() || nextSocket.readyState !== WebSocketImpl.OPEN) return;
-        try { nextSocket.send("ping"); } catch { nextSocket.close(); }
+        try { nextSocket.send("ping"); } catch { finishConnection(true); }
       }, HEARTBEAT_INTERVAL_MS);
       healthTimer = setIntervalRef(() => {
-        if (isCurrent() && now() - Date.parse(lastConnectedAt ?? "") >= HEARTBEAT_INTERVAL_MS) {
+        if (isCurrent() && Date.parse(lastMessageAt ?? "") > Date.parse(lastConnectedAt ?? "") &&
+          now() - Date.parse(lastConnectedAt ?? "") >= HEARTBEAT_INTERVAL_MS) {
           reconnectDelay = RECONNECT_MIN_MS;
         }
         const lastMessageTimestamp = Date.parse(lastMessageAt ?? "");
         if (!isCurrent() || !Number.isFinite(lastMessageTimestamp) || now() - lastMessageTimestamp <= CONNECTION_STALE_MS) return;
         setStatus("stale", "heartbeat timeout");
-        nextSocket.close();
+        finishConnection(true);
       }, 15_000);
     });
     nextSocket.addEventListener("message", (event) => {
@@ -611,7 +628,7 @@ export function createWolfxEewClient({
       const text = String(event.data ?? "");
       if (!text || text === "pong") return;
       if (text === "ping") {
-        try { nextSocket.send("pong"); } catch { nextSocket.close(); }
+        try { nextSocket.send("pong"); } catch { finishConnection(true); }
         return;
       }
       try {
@@ -625,21 +642,11 @@ export function createWolfxEewClient({
         onDiagnostic?.({ type: "message-error", message: cleanText(error?.message, "解析失敗", 120) });
       }
     });
-    nextSocket.addEventListener("close", () => {
-      if (!isCurrent()) return;
-      clearTimeoutRef(connectTimer);
-      connectTimer = 0;
-      clearIntervalRef(heartbeatTimer);
-      clearIntervalRef(healthTimer);
-      heartbeatTimer = 0;
-      healthTimer = 0;
-      socket = null;
-      scheduleReconnect();
-    });
+    nextSocket.addEventListener("close", () => finishConnection());
     nextSocket.addEventListener("error", () => {
       if (!isCurrent()) return;
       onDiagnostic?.({ type: "socket-error" });
-      nextSocket.close();
+      finishConnection(true);
     });
   }
 

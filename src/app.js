@@ -60,7 +60,7 @@ import { setupSeismicAdvisories } from "./ui/seismicAdvisories.js";
 import { setupOnboardingModal } from "./ui/onboardingModal.js";
 import { setupLegalConsentModal } from "./ui/legalConsentModal.js";
 import { openSettingsModal, refreshSettingsModalView, setupSettingsModal } from "./ui/settingsModal.js";
-import { createDataConnectionStatus } from "./ui/dataConnectionStatus.js";
+import { createDataConnectionStatus, formatConnectionStatus } from "./ui/dataConnectionStatus.js";
 import { setupDialogFocus } from "./ui/dialogFocus.js";
 import { getObservationColors, setObservationColors } from "./preferences/observationColors.js";
 import { applyLongPeriodColors } from "./earthquake/longPeriodGroundMotion.js";
@@ -370,6 +370,7 @@ export function createWeatherApp() {
     connection: { status: "stopped", lastConnectedAt: null, lastMessageAt: null },
     updatedAt: null
   };
+  let wolfxSharedConnection = { status: "stopped" };
   const localEewTestEnabled = isLocalEewTestEnvironment(window.location);
   let localEewTestEvent = null;
   let localEewTestEvents = [];
@@ -851,19 +852,12 @@ export function createWeatherApp() {
   function syncEewConnectionIndicator() {
     const indicator = document.getElementById("eew-connection-indicator");
     if (!indicator) return;
-    const status = String(eewState.connection?.status ?? "stopped");
-    const reconnecting = status === "reconnecting" || (status === "connecting"
-      && ["error", "reconnecting"].includes(indicator.dataset.state));
+    const status = wolfxSharedConnection.status;
     const isError = ["stale", "unsupported", "error", "disconnected"].includes(status);
-    indicator.hidden = !earlyAccessEnabled || (!isError && !reconnecting);
-    const connected = status === "connected";
-    const httpAvailable = Date.now() - Date.parse(eewState.connection?.lastHttpSuccessAt ?? "") < 90_000;
-    const label = reconnecting ? (httpAvailable ? "Wolfx再接続中（HTTPで30秒ごとに確認）" : "Wolfxへ再接続中") : connected
-      ? "Wolfx接続中"
-      : status === "connecting"
-        ? "Wolfxへ接続中"
-        : "Wolfx接続異常";
-    indicator.dataset.state = isError ? "error" : reconnecting ? "reconnecting" : "idle";
+    const pending = ["connecting", "reconnecting"].includes(status);
+    indicator.hidden = !isError && !pending;
+    const label = `Wolfx共通 WebSocket：${formatConnectionStatus(wolfxSharedConnection).socket}`;
+    indicator.dataset.state = isError ? "error" : pending ? "reconnecting" : "idle";
     indicator.setAttribute("aria-label", label);
     indicator.title = label;
   }
@@ -5101,7 +5095,11 @@ if (layerId === "river") {
       }
     });
     wolfxEarthquakeClient = createWolfxEarthquakeClient({
-      onConnection: status => updateDataConnection("wolfx-earthquake", status),
+      onConnection: status => {
+        wolfxSharedConnection = { ...wolfxSharedConnection, ...status };
+        updateDataConnection("wolfx-earthquake", status);
+        syncEewConnectionIndicator();
+      },
       onUpdate: () => {
         const reports = wolfxEarthquakeClient?.getEarthquakes() ?? [];
         let initialReports = false;

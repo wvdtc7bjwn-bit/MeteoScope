@@ -1447,15 +1447,17 @@ html[data-theme="light"] .weekly-weather-issued strong {
 
 .settings-connection-list {
   display: grid;
-  gap: 0;
+  gap: 8px;
   margin: 0;
 }
 
 .settings-connection-list > div {
   display: grid;
-  gap: 5px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--settings-divider, rgba(142, 173, 211, 0.22));
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid var(--settings-divider, rgba(142, 173, 211, 0.22));
+  border-radius: 14px;
+  background: rgba(128, 145, 168, 0.06);
 }
 
 .settings-connection-list dt { font-weight: 700; }
@@ -1466,19 +1468,48 @@ html[data-theme="light"] .weekly-weather-issued strong {
   margin: 0;
   font-size: 0.85rem;
 }
-.settings-connection-list dd span { text-align: right; }
+.settings-connection-list dd > span { text-align: right; }
 .settings-connection-list dd {
   align-items: baseline;
-  white-space: nowrap;
+  flex-wrap: wrap;
 }
-.settings-connection-list dd span { white-space: nowrap; }
-@media (max-width: 480px) {
-  .settings-connection-list dd {
-    gap: 6px;
-    font-size: clamp(9px, 2.65vw, 13px);
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
+.settings-connection-list dd > span {
+  margin-left: auto;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  max-width: 100%;
+}
+.settings-connection-list .connection-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  line-height: 1.3;
+}
+.connection-status-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.settings-connection-list [data-tone="good"] { color: var(--connection-good, #83c9b1); }
+.settings-connection-list [data-tone="pending"] { color: var(--connection-pending, #e5b36e); }
+.settings-connection-list [data-tone="bad"] { color: var(--connection-bad, #e8a09a); }
+.settings-connection-list [data-tone="muted"] { opacity: 0.72; }
+.connection-status-time { color: inherit; opacity: 0.72; font-size: 0.7rem; }
+html[data-theme="light"] .settings-connection-list {
+  --connection-good: #28745b;
+  --connection-pending: #87580e;
+  --connection-bad: #a7443d;
 }
 
 .settings-theme-help {

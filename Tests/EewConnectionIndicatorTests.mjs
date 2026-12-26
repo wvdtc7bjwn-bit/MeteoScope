@@ -1,46 +1,43 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import { formatConnectionStatus } from "../src/ui/dataConnectionStatus.js";
 
 const app = await readFile(new URL("../src/app.js", import.meta.url), "utf8");
 const start = app.indexOf("  function syncEewConnectionIndicator() {");
 const end = app.indexOf("  function syncEewAlertIndicator() {", start);
 assert.ok(start >= 0 && end > start);
 const indicator = { hidden: true, dataset: {}, attributes: {}, setAttribute(name, value) { this.attributes[name] = value; } };
-const state = { eewState: { connection: {} }, earlyAccessEnabled: true,
+const state = { wolfxSharedConnection: {}, formatConnectionStatus,
   document: { getElementById: () => indicator } };
 vm.createContext(state);
 vm.runInContext(`${app.slice(start, end)}; this.sync = syncEewConnectionIndicator;`, state);
 
-for (const status of [undefined, "stopped", "suspended", "connecting", "connected"]) {
-  state.eewState.connection.status = status;
+for (const status of [undefined, "stopped", "suspended", "connected"]) {
+  state.wolfxSharedConnection.status = status;
   state.sync();
   assert.equal(indicator.hidden, true, `${status} does not show an abnormal-connection indicator`);
   assert.notEqual(indicator.dataset.state, "error");
 }
 for (const status of ["stale", "unsupported", "error", "disconnected"]) {
-  state.eewState.connection.status = status;
+  state.wolfxSharedConnection.status = status;
   state.sync();
-  assert.equal(indicator.hidden, false, `${status} shows the red blinking state`);
+  assert.equal(indicator.hidden, false, `${status} shows the error state`);
   assert.equal(indicator.dataset.state, "error");
-  assert.equal(indicator.attributes["aria-label"], "Wolfx接続異常");
-  state.earlyAccessEnabled = false;
-  state.sync();
-  assert.equal(indicator.hidden, true, "an inactive Wolfx feature never shows an alarm");
-  state.earlyAccessEnabled = true;
+  assert.match(indicator.attributes["aria-label"], /^Wolfx共通 WebSocket：/u);
 }
 for (const status of ["reconnecting", "connecting"]) {
-  state.eewState.connection.status = status;
+  state.wolfxSharedConnection.status = status;
   state.sync();
   assert.equal(indicator.hidden, false, "reconnection stays visible throughout the retry");
   assert.equal(indicator.dataset.state, "reconnecting", "reconnection uses the orange state");
-  assert.equal(indicator.attributes["aria-label"], "Wolfxへ再接続中");
+  assert.match(indicator.attributes["aria-label"], /^Wolfx共通 WebSocket：/u);
 }
-state.eewState.connection.status = "reconnecting";
-state.eewState.connection.lastHttpSuccessAt = new Date().toISOString();
+state.wolfxSharedConnection.status = "reconnecting";
+state.wolfxSharedConnection.httpFailed = true;
 state.sync();
-assert.equal(indicator.attributes["aria-label"], "Wolfx再接続中（HTTPで30秒ごとに確認）");
-state.eewState.connection.status = "connected";
+assert.equal(indicator.attributes["aria-label"], "Wolfx共通 WebSocket：接続失敗・再試行中");
+state.wolfxSharedConnection.status = "connected";
 state.sync();
 assert.equal(indicator.hidden, true, "recovery immediately hides the previous alarm");
 state.document.getElementById = () => null;

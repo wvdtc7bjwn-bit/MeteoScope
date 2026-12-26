@@ -1973,8 +1973,8 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
   border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 50%;
   box-sizing: border-box;
-  background: #ef3d35;
-  box-shadow: 0 0 0 2px rgba(239, 61, 53, 0.14), 0 0 8px rgba(239, 61, 53, 0.72);
+  background: #df7770;
+  box-shadow: 0 0 0 2px rgba(223, 119, 112, 0.2);
 }
 
 .eew-connection-indicator[hidden] {
@@ -1982,11 +1982,11 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 }
 
 .eew-connection-indicator[data-state="reconnecting"] {
-  background: #f29b38;
-  box-shadow: 0 0 0 2px rgba(242, 155, 56, 0.14), 0 0 8px rgba(242, 155, 56, 0.72);
+  background: #d9a454;
+  box-shadow: 0 0 0 2px rgba(217, 164, 84, 0.22);
 }
 
-.eew-connection-indicator:is([data-state="error"], [data-state="reconnecting"]) {
+.eew-connection-indicator[data-state="error"] {
   animation: eew-connection-alert 1.4s ease-in-out infinite;
 }
 
@@ -1996,7 +1996,7 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .eew-connection-indicator:is([data-state="error"], [data-state="reconnecting"]) {
+  .eew-connection-indicator[data-state="error"] {
     animation: none;
   }
 }
