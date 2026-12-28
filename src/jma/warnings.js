@@ -30,7 +30,7 @@ export async function fetchWarningMap(options = {}) {
   const includeEarlyWarnings = includeDetails && Boolean(options.includeEarlyWarnings);
   const signal = options.signal;
   const [warningReports, municipalityIndexData, earlyData] = await Promise.all([
-    fetchWarningReports({ signal }),
+    fetchWarningReports({ signal, requireComplete: Boolean(options.requireComplete) }),
     fetchWarningMunicipalityIndex(signal),
     includeEarlyWarnings ? fetchEarlyWarningData({ signal }) : null
   ]);
@@ -114,6 +114,7 @@ function fetchWarningMetadata(url, signal) {
 
 export async function fetchWarningReports(options = {}) {
   const signal = options.signal;
+  const requireComplete = Boolean(options.requireComplete);
   try {
     const timestampPayload = await fetchJson(JMA_ENDPOINTS.warningsMapTime, {
       ttlMs: WARNING_MAP_TIME_TTL_MS,
@@ -141,6 +142,7 @@ export async function fetchWarningReports(options = {}) {
     baseUrl: JMA_ENDPOINTS.warningsBase,
     unavailableLabel: "warning JSON",
     fallbackValue: [],
+    requireComplete,
     signal
   });
   return reportsByOffice.flat();
@@ -183,7 +185,7 @@ async function fetchWarningTimelineReports({ officeCode, signal } = {}) {
   return reportsByOffice.filter(Boolean);
 }
 
-async function fetchWarningOfficePayloads({ baseUrl, unavailableLabel, fallbackValue, signal }) {
+async function fetchWarningOfficePayloads({ baseUrl, unavailableLabel, fallbackValue, requireComplete = false, signal }) {
   const payloads = [];
   const officeCodeBatches = chunkItems(JMA_WARNING_OFFICE_CODES, WARNING_OFFICE_BATCH_SIZE);
   for (let batchIndex = 0; batchIndex < officeCodeBatches.length; batchIndex += 1) {
@@ -193,6 +195,7 @@ async function fetchWarningOfficePayloads({ baseUrl, unavailableLabel, fallbackV
         return await fetchJson(`${baseUrl}/${officeCode}.json`, { signal });
       } catch (error) {
         if (error?.name === "AbortError") throw error;
+        if (requireComplete) throw error;
         console.warn(`[MeteoScope] ${unavailableLabel} unavailable: ${officeCode}`, error);
         return fallbackValue;
       }

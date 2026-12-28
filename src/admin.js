@@ -1,6 +1,8 @@
 import { escapeHtmlStringPadded as escapeHtml } from "./utils/html.js";
 import { setupLocale } from "./ui/locale.js";
+import { renderSevenSegmentClock } from "./ui/time.js";
 import { renderWarningChatUsage } from "./ui/adminWarningChatUsage.js";
+import { renderWarningRegionAreas, renderWarningStatus } from "./ui/adminWarningStatus.js";
 import { createAdminWorkspace, filterAdminAccounts, loadAdminResources, setAdminMessage as setMessage } from "./ui/adminWorkspace.js";
 
 const API_BASE = "/api/admin";
@@ -21,6 +23,13 @@ let nextAccountOffset = null;
 let workspace;
 let failedResources = [];
 let dashboardLoading = false;
+let warningStatusSnapshot = null;
+let warningStatusSummary = null;
+let warningStatusLastAttemptAt = 0;
+let warningStatusFetchedLabel = "";
+let warningStatusLoading = false;
+let usageLoading = false;
+const WARNING_STATUS_REFRESH_MS = 2 * 60 * 1000;
 
 const elements = {
   loginView: document.getElementById("login-view"),
@@ -31,6 +40,11 @@ const elements = {
   dashboardMessage: document.getElementById("dashboard-message"),
   logoutButton: document.getElementById("logout-button"),
   refreshStatusButton: document.getElementById("refresh-status-button"),
+  refreshWarningStatusButton: document.getElementById("refresh-warning-status-button"),
+  warningStatusMessage: document.getElementById("warning-status-message"),
+  warningStatusTime: document.getElementById("warning-status-time"),
+  warningStatusCounts: document.getElementById("warning-status-counts"),
+  warningStatusRegions: document.getElementById("warning-status-regions"),
   refreshQuotaButton: document.getElementById("refresh-quota-button"),
   statusList: document.getElementById("status-list"),
   quotaOverallStatus: document.getElementById("quota-overall-status"),
@@ -70,12 +84,47 @@ const elements = {
 };
 
 setupLocale();
+const systemDarkTheme = window.matchMedia("(prefers-color-scheme: dark)");
+function syncAdminTheme() {
+  let preference = "system";
+  try { preference = window.localStorage.getItem("meteoscope-theme") || "system"; } catch { /* Storage may be unavailable. */ }
+  document.documentElement.dataset.adminTheme = preference === "dark" || (preference !== "light" && systemDarkTheme.matches)
+    ? "dark" : "light";
+}
+syncAdminTheme();
+systemDarkTheme.addEventListener?.("change", syncAdminTheme);
+window.addEventListener("storage", event => { if (event.key === "meteoscope-theme") syncAdminTheme(); });
+const consoleClock = document.getElementById("admin-clock");
+const jstClockFormat = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23"
+});
+function updateConsoleClock() {
+  if (!consoleClock) return;
+  const now = new Date();
+  const value = jstClockFormat.format(now);
+  if (consoleClock.dataset.value !== value) {
+    consoleClock.innerHTML = renderSevenSegmentClock(value);
+    consoleClock.dataset.value = value;
+  }
+  consoleClock.dateTime = now.toISOString();
+}
+updateConsoleClock();
+setInterval(updateConsoleClock, 1000);
+setInterval(() => {
+  if (!elements.dashboardView.hidden && workspace?.activeId === "warning-status"
+      && Date.now() - warningStatusLastAttemptAt >= WARNING_STATUS_REFRESH_MS) {
+    void refreshWarningStatus();
+  }
+}, 30_000);
 void initialize();
 
 async function initialize() {
   bindEvents();
   workspace = createAdminWorkspace(elements.dashboardView, id => {
     if (!elements.dashboardView.hidden) history.replaceState(null, "", `#${id}`);
+    if (id === "usage-monitoring" && !elements.dashboardView.hidden) void refreshDailyUsage();
+    if (id === "warning-status" && !elements.dashboardView.hidden
+        && Date.now() - warningStatusLastAttemptAt >= WARNING_STATUS_REFRESH_MS) void refreshWarningStatus();
   });
   window.addEventListener("hashchange", () => {
     if (!elements.dashboardView.hidden) workspace.selectSection(location.hash.slice(1));
@@ -98,6 +147,28 @@ async function initialize() {
 }
 
 function bindEvents() {
+  document.getElementById("refresh-usage-button").addEventListener("click", () => { void refreshDailyUsage(); });
+  const passwordForm = document.getElementById("admin-password-form");
+  const passwordMessage = document.getElementById("admin-password-message");
+  passwordForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    const button = passwordForm.querySelector('button[type="submit"]');
+    if (button.disabled) return;
+    const values = Object.fromEntries(new FormData(passwordForm));
+    if (values.newPassword !== values.confirmPassword) {
+      setMessage(passwordMessage, "新しいパスワードが一致しません。", "error");
+      return;
+    }
+    button.disabled = true;
+    setMessage(passwordMessage, "変更中…");
+    try {
+      await requestJson("/password", { method: "PUT", body: values });
+      passwordForm.reset();
+      setMessage(passwordMessage, "パスワードを変更しました。", "success");
+    } catch (error) {
+      setMessage(passwordMessage, error.message || "変更できませんでした。", "error");
+    } finally { button.disabled = false; }
+  });
   elements.loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = elements.loginForm.querySelector('button[type="submit"]');
@@ -130,6 +201,14 @@ function bindEvents() {
       setMessage(elements.dashboardMessage, "稼働状況を更新しました。", "success");
     });
   });
+
+  elements.refreshWarningStatusButton.addEventListener("click", () => { void refreshWarningStatus(); });
+  elements.warningStatusRegions.addEventListener("toggle", event => {
+    const region = event.target.closest("[data-warning-region]");
+    if (!region?.open || !warningStatusSnapshot) return;
+    const group = warningStatusSummary?.groups[Number(region.dataset.warningRegion)];
+    if (group) renderWarningRegionAreas(region, group);
+  }, true);
 
   elements.refreshQuotaButton?.addEventListener("click", () => {
     void refreshCloudflareQuota();
@@ -199,10 +278,38 @@ function bindEvents() {
   });
 }
 
+async function refreshDailyUsage() {
+  if (usageLoading) return;
+  usageLoading = true;
+  const button = document.getElementById("refresh-usage-button");
+  const message = document.getElementById("usage-message");
+  const rows = document.getElementById("usage-rows");
+  button.disabled = true;
+  message.textContent = "取得中…";
+  try {
+    const data = await requestJson("/daily-usage");
+    const tabs = ["amedas", "warnings", "radar", "typhoon", "earthquake"];
+    const byDay = new Map(data.days.map(item => [item.day, item.users]));
+    const byTab = new Map(data.tabs.map(item => [`${item.day}:${item.tab}`, item.users]));
+    rows.innerHTML = [...byDay].map(([day, users]) => `<tr><th scope="row">${escapeHtml(day)}</th><td>${formatInteger(users)}</td>${tabs.map(tab => `<td>${formatInteger(byTab.get(`${day}:${tab}`) ?? 0)}</td>`).join("")}</tr>`).join("");
+    message.textContent = byDay.size ? "" : "計測データはまだありません。";
+  } catch {
+    message.textContent = "利用状況を取得できませんでした。D1のマイグレーションと接続を確認してください。";
+  } finally { usageLoading = false; button.disabled = false; }
+}
+
 function showLogin() {
   elements.loginView.hidden = false;
   elements.dashboardView.hidden = true;
   elements.logoutButton.hidden = true;
+  warningStatusSnapshot = null;
+  warningStatusSummary = null;
+  warningStatusLastAttemptAt = 0;
+  warningStatusFetchedLabel = "";
+  elements.warningStatusCounts.replaceChildren();
+  elements.warningStatusRegions.replaceChildren();
+  elements.warningStatusMessage.textContent = "表示時に取得します。";
+  elements.warningStatusTime.textContent = "";
   elements.password.focus();
 }
 
@@ -212,6 +319,40 @@ function showDashboard() {
   elements.logoutButton.hidden = false;
   setMessage(elements.loginMessage, "");
   workspace?.selectSection(location.hash.slice(1));
+}
+
+async function refreshWarningStatus() {
+  if (warningStatusLoading || elements.dashboardView.hidden) return;
+  warningStatusLoading = true;
+  warningStatusLastAttemptAt = Date.now();
+  elements.refreshWarningStatusButton.disabled = true;
+  elements.warningStatusMessage.textContent = "取得中…";
+  try {
+    const { fetchWarningMap } = await import("./jma/warnings.js");
+    const snapshot = await fetchWarningMap({ requireComplete: true });
+    if (elements.dashboardView.hidden) return;
+    const summary = renderWarningStatus(snapshot, {
+      counts: elements.warningStatusCounts,
+      regions: elements.warningStatusRegions
+    });
+    warningStatusSnapshot = snapshot;
+    warningStatusSummary = summary;
+    const noReport = !snapshot.raw?.length;
+    elements.warningStatusMessage.textContent = noReport
+      ? "発表データが空です。現在の発表状況を確認できません。"
+      : summary.total ? `${summary.groups.length}都道府県で発表中` : "現在、発表中の警報・注意報はありません。";
+    warningStatusFetchedLabel = `気象庁の発表 ${snapshot.latestTime || "時刻不明"} ・ 取得 ${formatAdminDate(new Date())}`;
+    elements.warningStatusTime.textContent = warningStatusFetchedLabel;
+  } catch {
+    if (elements.dashboardView.hidden) return;
+    elements.warningStatusMessage.textContent = warningStatusSnapshot
+      ? "更新できませんでした。以下は前回取得した情報です。"
+      : "警報・注意報を取得できませんでした。更新をお試しください。";
+    elements.warningStatusTime.textContent = warningStatusSnapshot ? `${warningStatusFetchedLabel} ・ 更新失敗` : "";
+  } finally {
+    warningStatusLoading = false;
+    elements.refreshWarningStatusButton.disabled = false;
+  }
 }
 
 function dashboardResources() {
@@ -537,8 +678,9 @@ function pushBroadcastStatusLabel(status) {
 }
 
 function formatAdminDate(value) {
+  if (!value) return "--";
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? "--" : new Intl.DateTimeFormat("ja-JP", { dateStyle: "short", timeStyle: "short" }).format(date);
+  return Number.isNaN(date.getTime()) ? "--" : new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", dateStyle: "short", timeStyle: "short" }).format(date);
 }
 
 function renderStatus(status) {
@@ -551,7 +693,7 @@ function renderStatus(status) {
   const rows = [
     ...bindingRows,
     ["取得時刻", status.nowJst || "--"],
-    ["設定更新", status.configUpdatedAt || "--"],
+    ["設定更新", formatAdminDate(status.configUpdatedAt)],
     ["現在地投稿（UTC当日）", status.communityReports?.migrationRequired
       ? "D1 migration 0009の適用が必要"
       : status.communityReports?.configured

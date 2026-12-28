@@ -1,3 +1,4 @@
+import { trackDailyTab } from './usageTracking.js';
 import { mergeRefreshedData, mergeWarningTabData } from "./app/refreshedData.js";
 import { setupLandscapeMapControls } from "./ui/landscapeMapControls.js";
 import { isConstrainedStartupDevice } from "./startupDeviceProfile.js";
@@ -984,6 +985,7 @@ export function createWeatherApp() {
       warningDetailsRequest.controller.abort();
     }
     activeTab = tab.id;
+    void trackDailyTab(tab.id);
     syncSkiResortUi();
     if (customization.startup.tab === "previous") storeCustomizationValue(LAST_TAB_KEY, activeTab);
     if (activeTab !== "amedas") jmaTemperatureController.update({ enabled: false });

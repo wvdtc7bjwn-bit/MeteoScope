@@ -64,6 +64,7 @@ const dockTabs = [];
 const noop = () => {};
 let tabArrival;
 const context = vm.createContext({
+  trackDailyTab: noop,
   customization: CUSTOMIZATION_DEFAULTS,
   performance, console, TABS: [{ id: "radar" }, { id: "earthquake" }, { id: "amedas" }],
   activeTab: "radar", tabAutoFocusGeneration: 0, activeLoadRequestId: 0,

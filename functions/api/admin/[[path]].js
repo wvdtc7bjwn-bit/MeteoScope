@@ -8,6 +8,8 @@ import { deleteMeteoScopeAccount, listMeteoScopeAccounts, normalizeAccountID } f
 import { setAccountActiveFaultSource, setAccountEarlyAccess } from "../../_shared/accountEarlyAccess.js";
 import { invalidateAllQuizLeaderboardCaches } from "../../_shared/quizLeaderboardCache.js";
 import { constantTimeEqual } from "../../_shared/quizSecurity.js";
+import { readAdminPassword, verifyAdminPassword, updateAdminPassword } from "../../_shared/adminPassword.js";
+import { readDailyUsage } from "../../_shared/dailyUsage.js";
 import { requestRateLimit } from "../../_shared/requestRateLimit.js";
 import { readBoundedBody, readBoundedJson, RequestBodyError } from "../../_shared/requestBody.js";
 import {
@@ -50,6 +52,12 @@ export async function onRequest(context) {
 
     const auth = await isAuthenticated(request, env);
     if (!auth.ok) return json({ error: "認証が必要です。" }, { status: 401 });
+
+    if (route === "password" && method === "PUT") {
+      if (origin !== url.origin) return json({ error: "許可されていない接続元です。" }, { status: 403 });
+      return await changePassword(request, env);
+    }
+    if (route === "daily-usage" && method === "GET") return json(await readDailyUsage(requireDb(env)));
 
     if ((route === "" || route === "status") && method === "GET") return await status(env);
     if (route === "quota" && method === "GET") return await quota(env);
@@ -110,10 +118,11 @@ async function login(request, env) {
       status: 429, headers: { "Retry-After": String(rate.retryAfter) }
     });
   }
-  if (typeof payload.password !== "string" || !constantTimeEqual(payload.password, env.ADMIN_PASSWORD)) {
+  const credential = await readAdminPassword(env);
+  if (!await verifyAdminPassword(payload.password, env, credential)) {
     return json({ error: "パスワードが違います。" }, { status: 401 });
   }
-  const token = await createSessionToken(env);
+  const token = await createSessionToken(env, credential?.version);
   return json(
     { authenticated: true },
     {
@@ -122,6 +131,28 @@ async function login(request, env) {
       }
     }
   );
+}
+
+async function changePassword(request, env) {
+  const payload = await readBoundedJson(request, 4096);
+  if (typeof payload.newPassword !== "string" || payload.newPassword.length < 12 || payload.newPassword.length > 128
+      || payload.newPassword !== payload.confirmPassword) {
+    return json({ error: "新しいパスワードは12〜128文字で入力し、確認欄と一致させてください。" }, { status: 400 });
+  }
+  const rate = await requestRateLimit(request, requireDb(env), {
+    action: "admin-password-change", limit: 5, windowSeconds: 15 * 60,
+    secret: `meteoscope:admin-login:${env.ADMIN_SESSION_SECRET}`
+  });
+  if (!rate.allowed) return json({ error: "しばらく待ってから再試行してください。" }, { status: 429 });
+  const previous = await readAdminPassword(env);
+  if (!await verifyAdminPassword(payload.currentPassword, env, previous)) {
+    return json({ error: "現在のパスワードが違います。" }, { status: 403 });
+  }
+  if (payload.newPassword === payload.currentPassword) return json({ error: "異なるパスワードを入力してください。" }, { status: 400 });
+  const updated = await updateAdminPassword(env, previous, payload.newPassword);
+  if (!updated) return json({ error: "別の変更が行われました。再ログインしてください。" }, { status: 409 });
+  const token = await createSessionToken(env, updated.version);
+  return json({ updated: true }, { headers: { "Set-Cookie": buildSessionCookie(token) } });
 }
 
 function logout() {
@@ -514,11 +545,12 @@ async function isAuthenticated(request, env) {
   return { ok: await verifySessionToken(token, env) };
 }
 
-async function createSessionToken(env) {
+async function createSessionToken(env, version) {
   const now = Math.floor(Date.now() / 1000);
   const payload = {
     iat: now,
-    exp: now + SESSION_TTL_SECONDS
+    exp: now + SESSION_TTL_SECONDS,
+    version: version ?? null
   };
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
   const signature = await sign(encodedPayload, env);
@@ -532,7 +564,9 @@ async function verifySessionToken(token, env) {
   if (!constantTimeEqual(signature, expected)) return false;
   try {
     const payload = JSON.parse(base64UrlDecode(encodedPayload));
-    return Number(payload.exp || 0) > Math.floor(Date.now() / 1000);
+    if (Number(payload.exp || 0) <= Math.floor(Date.now() / 1000)) return false;
+    const credential = await readAdminPassword(env);
+    return (payload.version ?? null) === (credential?.version ?? null);
   } catch {
     return false;
   }

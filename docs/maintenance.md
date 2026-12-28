@@ -100,5 +100,9 @@ CSSは`Tests/helpers/readStylesheet.mjs`でimport順に展開しています。
 ## 管理者認証と通知
 
 - 管理画面を公開する環境のCloudflare Pages Secretsに `ADMIN_PASSWORD` と、別に生成した32文字以上の `ADMIN_SESSION_SECRET` を設定します。署名鍵を変更すると、既存の管理者セッションは失効します。ログインの試行制限はD1の既存 `quiz_rate_limits` テーブルを使います。
+- 管理画面の「管理者パスワード」から変更すると、D1の `app_records` にハッシュとセッションの識別子を保存します。変更後はD1の値を優先します。管理者がログインできなくなった場合は、Cloudflare側で新しい `ADMIN_PASSWORD` を設定したうえで、対象環境の `app_records` からキー `admin-password-v1` を削除すると初期設定に戻ります。復旧操作は既存セッションも確認してください。
 - 管理者のMFAにはCloudflare Accessを使います。管理画面と `/api/admin/*` の両方を対象にし、別の公開ホストからも同じ管理APIへ直接アクセスできないように対象ホストとポリシーを確認します。
 - 通知の定期処理はWorkerのScheduled Triggerから実行されます。運用者がHTTPで実行する場合は、対象のPagesまたはWorkerに `PUSH_CHECK_TOKEN` を設定し、POSTの `X-Push-Check-Token` ヘッダーで渡します。
+# 利用状況の集計
+
+`0014_daily_usage.sql` を対象のD1に適用すると日別・タブ別の計測が有効になります。管理画面の「利用状況」は直近30日をUTCで集計します。同じブラウザーの同日内の利用を重複して数えません。記録は90日を目安に既存の通知用定期処理で削除します。計測開始前の件数は復元できません。

@@ -61,6 +61,16 @@ try {
   assert.equal(mapRequests, 2);
   assert.equal(updated.activeAreas.length, 99, "次の発表の解除も地図へ反映できる");
   assert.ok(!updated.activeAreas.some(area => area.areaCode === areas[0].code));
+
+  wallTime += 21_000;
+  timestamp = new Date(Date.parse(timestamp) + 1000).toISOString();
+  globalThis.fetch = async (url) => {
+    if (url === JMA_ENDPOINTS.warningMunicipalityIndex) return Response.json({ areas });
+    if (url === JMA_ENDPOINTS.warningsMapTime) return Response.json({ latestControlDatetime: timestamp });
+    throw new Error("取得失敗");
+  };
+  await assert.rejects(fetchWarningMap({ requireComplete: true }), /取得失敗/,
+    "管理画面では一部の取得失敗を発表なしとして扱わない");
 } finally {
   globalThis.fetch = originalFetch;
   Date.now = originalDateNow;

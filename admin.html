@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)" />
-  <meta name="theme-color" content="#11161c" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#171c24" />
   <meta name="robots" content="noindex,nofollow" />
   <title>MeteoScope 管理</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -16,9 +15,10 @@
   <a class="admin-skip-link" href="#admin-main">本文へ移動</a>
   <header class="admin-topbar">
     <a class="admin-brand" href="/" aria-label="MeteoScopeへ戻る">
-      <span class="admin-brand-mark" aria-hidden="true">M</span>
-      <span class="admin-brand-copy"><strong>MeteoScope</strong><small>運用管理</small></span>
+      <span class="admin-brand-mark" aria-hidden="true"><img src="/icons/icon-192.png" width="38" height="38" alt="" /></span>
+      <span class="admin-brand-copy"><strong>MeteoScope</strong><small>運用管制室</small></span>
     </a>
+    <div class="admin-console-clock" aria-label="日本標準時"><span aria-hidden="true">JST</span><time id="admin-clock">--:--:--</time></div>
     <div class="admin-topbar-actions">
       <a class="admin-back-link" href="/">アプリへ戻る<span aria-hidden="true"> ↗</span></a>
       <button id="logout-button" class="admin-secondary-button" type="button" hidden>ログアウト</button>
@@ -27,6 +27,12 @@
 
   <main id="admin-main" class="admin-shell" tabindex="-1">
     <section id="login-view" class="admin-auth-layout">
+      <div class="admin-auth-intro">
+        <span class="admin-auth-line" aria-hidden="true"></span>
+        <p class="admin-auth-kicker">MeteoScope 管理画面</p>
+        <h1>観測と運用を、<br />ひとつの場所に。</h1>
+        <p>稼働状況の確認から、お知らせや通知の管理まで。必要な操作にすぐ届く画面です。</p>
+      </div>
       <div class="admin-card admin-login-card">
         <div class="admin-login-heading">
           <h1>管理者ログイン</h1>
@@ -51,6 +57,11 @@
             <p>監視</p>
             <a href="#system-status">稼働状況</a>
             <a href="#free-tier-monitoring">使用量・無料枠</a>
+            <a href="#usage-monitoring">利用状況</a>
+          </div>
+          <div class="admin-nav-group">
+            <p>防災情報</p>
+            <a href="#warning-status">警報・注意報</a>
           </div>
           <div class="admin-nav-group">
             <p>利用者対応</p>
@@ -63,6 +74,7 @@
             <p>システム</p>
             <a href="#maintenance-settings">メンテナンス</a>
             <a href="#cache-management">キャッシュ</a>
+            <a href="#admin-password-management">管理者パスワード</a>
           </div>
         </nav>
       </aside>
@@ -75,12 +87,45 @@
         </div>
 
         <div class="admin-grid">
+          <section id="admin-password-management" aria-labelledby="admin-password-title">
+            <header class="admin-page-header"><div><h1 id="admin-password-title" tabindex="-1">管理者パスワード</h1><p>変更すると、ほかの管理者セッションは失効します。</p></div></header>
+            <form id="admin-password-form" class="admin-setting-panel">
+              <label class="admin-field"><span>現在のパスワード</span><input name="currentPassword" type="password" autocomplete="current-password" required /></label>
+              <label class="admin-field"><span>新しいパスワード（12〜128文字）</span><input name="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+              <label class="admin-field"><span>新しいパスワードの確認</span><input name="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required /></label>
+              <button class="admin-primary-button" type="submit">パスワードを変更</button>
+              <p id="admin-password-message" class="admin-message" role="status" aria-live="polite"></p>
+            </form>
+          </section>
           <section id="system-status" aria-labelledby="system-status-title">
             <header class="admin-page-header">
               <div><h1 id="system-status-title" tabindex="-1">稼働状況</h1><p>保存先の接続と、現在地投稿の利用状況を確認できます。</p></div>
               <button id="refresh-status-button" class="admin-small-button" type="button">更新</button>
             </header>
             <dl id="status-list" class="admin-status-list admin-status-list--system" aria-live="polite"></dl>
+          </section>
+
+          <section id="warning-status" aria-labelledby="warning-status-title">
+            <header class="admin-page-header">
+              <div><h1 id="warning-status-title" tabindex="-1">警報・注意報</h1><p>気象庁が発表中の気象警報・注意報を確認します。</p></div>
+              <button id="refresh-warning-status-button" class="admin-small-button" type="button">更新</button>
+            </header>
+            <p id="warning-status-message" class="admin-warning-status-message" role="status" aria-live="polite">表示時に取得します。</p>
+            <p id="warning-status-time" class="admin-warning-status-time"></p>
+            <dl id="warning-status-counts" class="admin-status-list admin-status-list--system" aria-label="発表状況"></dl>
+            <p class="admin-note admin-warning-count-note">区分別件数は、各市区町村で最も重い発表を数えています。</p>
+            <div id="warning-status-regions" class="admin-warning-regions"></div>
+            <p class="admin-note admin-warning-status-note">市区町村別の発表状況です。詳細は<a href="/?tab=warnings">アプリの警報・注意報</a>で確認できます。</p>
+          </section>
+
+          <section id="usage-monitoring" aria-labelledby="usage-title">
+            <header class="admin-page-header"><div><h1 id="usage-title" tabindex="-1">利用状況</h1><p>直近30日間のブラウザー数とタブ別利用数（UTC）</p></div>
+              <button id="refresh-usage-button" class="admin-small-button" type="button">更新</button></header>
+            <p id="usage-message" class="admin-note" role="status" aria-live="polite"></p>
+            <div class="admin-usage-table-wrap"><table class="admin-usage-table"><thead><tr>
+              <th scope="col">日付</th><th scope="col">利用数</th><th scope="col">アメダス</th><th scope="col">警報</th><th scope="col">レーダー</th><th scope="col">台風</th><th scope="col">地震</th>
+            </tr></thead><tbody id="usage-rows"></tbody></table></div>
+            <p class="admin-note">各日同じブラウザーは1件です。各タブも日ごとに重複を除きます。計測開始前のデータはありません。</p>
           </section>
 
           <section id="free-tier-monitoring" aria-labelledby="free-tier-title">

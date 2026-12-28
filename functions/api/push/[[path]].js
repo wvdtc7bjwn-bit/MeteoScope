@@ -1,5 +1,6 @@
 import { readJson } from "../../_shared/d1Store.js";
 import { cleanupExpiredCommunityReports } from "../../_shared/communityReports.js";
+import { cleanupDailyUsage } from "../../_shared/dailyUsage.js";
 import { isAuthorizedPushCheck, parseWebPushEndpoint } from "../../_shared/pushSecurity.js";
 import { readBoundedJson, RequestBodyError } from "../../_shared/requestBody.js";
 
@@ -69,6 +70,8 @@ export async function runPushMaintenance(env, options = {}) {
   let webSubscriptionMigration = { migrated: 0, skipped: true };
   let retention = { ran: false, skipped: true };
   if (dailyMaintenance) {
+    try { await cleanupDailyUsage(env.NOTIFICATIONS_DB, now); }
+    catch { console.error("[Push API] daily usage cleanup failed"); }
     try {
       webSubscriptionMigration = await migrateWebSubscriptionsToAdminOnly(env, now);
     } catch {

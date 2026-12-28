@@ -12,7 +12,7 @@ export function createAdminWorkspace(root, onNavigate = () => {}) {
       return option;
     }));
   }
-  let activeId = panels[0]?.id;
+  let activeId = panels.find(panel => panel.id === 'system-status')?.id ?? panels[0]?.id;
   function selectSection(id, { focus = false, scroll = false } = {}) {
     if (id === 'early-access-management') id = 'account-management';
     const panel = panels.find(item => item.id === id);
@@ -23,6 +23,12 @@ export function createAdminWorkspace(root, onNavigate = () => {}) {
       if (link.getAttribute('href') === `#${id}`) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });
+    const selectedLink = links.find(link => link.getAttribute('href') === `#${id}`);
+    const nav = root.querySelector('.admin-nav');
+    if (selectedLink && nav?.clientWidth && nav.scrollWidth > nav.clientWidth) {
+      const left = selectedLink.offsetLeft - nav.offsetLeft - (nav.clientWidth - selectedLink.clientWidth) / 2;
+      nav.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+    }
     if (select) select.value = id;
     if (focus) panel.querySelector('h1')?.focus({ preventScroll: true });
     if (focus || scroll) {

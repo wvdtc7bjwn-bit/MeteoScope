@@ -1,5 +1,6 @@
 import { onRequest as handleFocalMechanismRequest } from "./functions/api/jma-focal-mechanism.js";
 import { defineConfig } from "vite";
+import { localDailyUsageApi } from "./scripts/devDailyUsage.js";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { onRequest as handleWeeklyWeatherRequest } from "./functions/api/weekly-weather.js";
@@ -25,17 +26,25 @@ function isLoopbackRequest(request) {
 }
 
 export default defineConfig({
-  plugins: [inlineStartupTheme(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localReadOnlyPagesApi("jma-chart-file", "/api/jma-chart-file", handleJmaChartFileRequest), localUpperAirApi(), localGfsProfileApi()],
+  plugins: [localDailyUsageApi({ isLoopbackRequest, apiTarget: cloudflareApiTarget }), inlineStartupTheme(), baseMapPreloadHints(), localWarningChatApi(), localReadOnlyPagesApi("jma-focal-mechanism", "/api/jma-focal-mechanism", handleFocalMechanismRequest), localReadOnlyPagesApi("earthquake-recent", "/api/earthquake-recent", handleEarthquakeRecentRequest), localActiveFaultApi(), localWeeklyWeatherApi(), localEarthquakeHistoryApi(), localEarthquakeHistoryEventApi(), localJmaDisasterCasesApi(), localJmaUpperAirArchiveApi(), localReadOnlyPagesApi("jma-chart-file", "/api/jma-chart-file", handleJmaChartFileRequest), localUpperAirApi(), localGfsProfileApi()],
   base: "/",
   server: {
-    fs: { deny: [".env", ".env.*", ".dev.vars", ".dev.vars.*", ".npmrc", "*.{crt,pem,key,p12,pfx}", "**/.git/**", "**/.cache/early-access/**", "**/.private-data/**"] },
+    fs: { deny: [".env", ".env.*", ".dev.vars", ".dev.vars.*", ".npmrc", "*.{crt,pem,key,p12,pfx}", "**/.git/**", "**/.cache/early-access/**", "**/.cache/dev-usage/**", "**/.private-data/**"] },
     watch: { ignored: ["**/.cache", "**/.cache/**"] },
     proxy: {
       "/api": {
         target: cloudflareApiTarget,
         changeOrigin: true,
         secure: true,
-        ws: true
+        ws: true,
+        configure(proxy) {
+          proxy.on("proxyReq", (proxyRequest, request) => {
+            if (!isLoopbackRequest(request)) return;
+            const localOrigin = `http://${request.headers.host}`;
+            if (request.headers.origin !== localOrigin) return;
+            proxyRequest.setHeader("Origin", new URL(cloudflareApiTarget).origin);
+          });
+        }
       }
     }
   },
