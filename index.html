@@ -8,6 +8,7 @@
     html[data-theme="light"] { --startup-background: #edf4fa; color-scheme: light; }
   </style>
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <link rel="preload" as="image" href="%BASE_URL%map-startup-sky.webp" fetchpriority="high" />
   <!-- Match MapLibre's initial same-origin GeoJSON requests before its worker starts. -->
   <link rel="preload" as="fetch" href="%BASE_URL%data/jma-weather-warning-municipalities-map.geojson" crossorigin />
   <link rel="preload" as="fetch" href="%BASE_URL%data/japan-prefectures-map.geojson" crossorigin />
@@ -46,14 +47,14 @@
     #app-startup-loader {
       --startup-accent: #78cdf2;
       --startup-track: #2b4057;
-      --startup-sweep: rgba(120, 205, 242, 0.30);
       --startup-error: #ffb39d;
       --startup-control: #142942;
       position: fixed;
       inset: 0;
       z-index: 20000;
       overflow: auto;
-      background: var(--startup-background);
+      background: linear-gradient(180deg, rgba(5, 20, 43, 0.32), rgba(5, 20, 43, 0.52) 54%, rgba(5, 20, 43, 0.68)),
+        url("%BASE_URL%map-startup-sky.webp") center 55% / cover no-repeat, var(--startup-background);
       color: #f4f8ff;
       font-family: system-ui, sans-serif;
       font-size: 14px;
@@ -65,10 +66,10 @@
     html[data-theme="light"] #app-startup-loader {
       --startup-accent: #116d9d;
       --startup-track: #bacddd;
-      --startup-sweep: rgba(17, 109, 157, 0.22);
       --startup-error: #a13e2f;
       --startup-control: #f8fbff;
-      color: #142338;
+      --startup-control: #173047;
+      color: #f4f8ff;
     }
 
     #app-startup-loader[hidden] {
@@ -78,36 +79,94 @@
     .app-startup-content {
       --startup-retry-height: 44px;
       box-sizing: border-box;
-      /* Keep centering stable when the mobile browser toolbar changes height. */
       min-block-size: 100vh;
       min-block-size: 100svh;
       display: grid;
-      grid-template:
-        "." var(--startup-retry-height)
-        "indicator" 58px
-        "message" auto
-        "retry" minmax(var(--startup-retry-height), auto)
-        / minmax(0, 26rem);
-      place-content: center;
       justify-items: center;
-      gap: 12px;
-      padding-block: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+      align-items: end;
+      padding-block: max(16px, env(safe-area-inset-top)) max(clamp(24px, 9vh, 100px), env(safe-area-inset-bottom));
+      padding-block-end: max(clamp(24px, 9svh, 100px), env(safe-area-inset-bottom));
       padding-inline: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
     }
 
+    .app-startup-status {
+      box-sizing: border-box;
+      display: grid;
+      grid-template-columns: 38px auto;
+      column-gap: 11px;
+      align-items: center;
+      gap: 10px;
+      max-width: 100%;
+      padding: 10px 18px;
+      border: 1px solid rgba(221, 238, 255, 0.2);
+      border-radius: 22px;
+      background: rgba(8, 25, 48, 0.64);
+      box-shadow: 0 6px 22px rgba(4, 15, 34, 0.16);
+      animation: startup-brand-in 700ms ease-out both;
+    }
+
+    .app-startup-logo {
+      display: block;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid rgba(221, 238, 255, 0.22);
+    }
+
+    .app-startup-copy { display: grid; gap: 1px; }
+    .app-startup-brand {
+      font-size: 1rem;
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: 0.025em;
+    }
+
     .app-startup-message {
-      grid-area: message;
-      min-block-size: 2.9em;
-      font-size: 1.0625rem;
-      font-weight: 400;
+      font-size: 0.75rem;
+      font-weight: 500;
       line-height: 1.45;
-      letter-spacing: 0.03em;
-      text-align: center;
+      letter-spacing: 0.05em;
+      text-align: start;
       text-wrap: balance;
+      text-shadow: 0 1px 5px rgba(3, 15, 35, 0.8);
+    }
+
+    .app-startup-progress {
+      position: relative;
+      width: 100%;
+      height: 3px;
+      margin-top: 5px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(190, 224, 247, 0.22);
+    }
+    .app-startup-progress::after {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 42%;
+      border-radius: inherit;
+      background: #9cddff;
+      animation: startup-progress-sweep 1.6s ease-in-out infinite;
+    }
+    #app-startup-loader:not([data-state="error"]) .app-startup-message {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    #app-startup-loader[data-state="error"] .app-startup-progress { display: none; }
+    @keyframes startup-progress-sweep {
+      from { transform: translateX(-110%); }
+      to { transform: translateX(250%); }
     }
 
     .app-startup-retry {
-      grid-area: retry;
+      grid-column: 1 / -1;
+      justify-self: center;
       box-sizing: border-box;
       min-height: var(--startup-retry-height);
       padding: 8px 18px;
@@ -122,59 +181,16 @@
     .app-startup-retry[hidden] { display: none; }
     .app-startup-retry:focus-visible { outline: 2px solid var(--startup-accent); outline-offset: 3px; }
 
-    .app-startup-indicator {
-      grid-area: indicator;
-      position: relative;
-      width: 58px;
-      height: 58px;
-      box-sizing: border-box;
-      border: 1px solid var(--startup-track);
-      border-radius: 50%;
-      overflow: hidden;
-      background: repeating-radial-gradient(circle, transparent 0 8px, var(--startup-track) 8px 9px);
-    }
-    .app-startup-indicator::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: inherit;
-      background: conic-gradient(from -52deg, transparent, var(--startup-sweep) 50deg, var(--startup-accent) 52deg, transparent 53deg);
-      animation: app-startup-sweep 2.5s linear infinite;
-    }
-    .app-startup-indicator::after {
-      content: "";
-      position: absolute;
-      inset: 50% auto auto 50%;
-      width: 4px;
-      height: 4px;
-      transform: translate(-50%, -50%);
-      border-radius: 50%;
-      background: var(--startup-accent);
-    }
-
-    #app-startup-loader[data-state="error"] .app-startup-indicator {
-      border-color: var(--startup-error);
+    #app-startup-loader[data-state="error"] .app-startup-message {
       color: var(--startup-error);
-      background: none;
     }
-    #app-startup-loader[data-state="error"] .app-startup-indicator::before {
-      content: "!";
-      display: grid;
-      place-items: center;
-      background: none;
-      font-size: 22px;
-      animation: none;
+    @keyframes startup-brand-in {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
     }
-    #app-startup-loader[data-state="error"] .app-startup-indicator::after { content: none; }
-
-    @keyframes app-startup-sweep {
-      to { transform: rotate(360deg); }
-    }
-
     @media (prefers-reduced-motion: reduce) {
-      .app-startup-indicator::before {
-        animation: none;
-      }
+      .app-startup-status { animation: none; }
+      .app-startup-progress::after { animation: none; width: 45%; }
     }
   </style>
   <link rel="stylesheet" href="/src/style.css" />
@@ -183,9 +199,15 @@
   <div id="connection-status" class="connection-status" role="status" aria-live="polite" hidden></div>
   <div id="app-startup-loader" data-state="loading">
     <div class="app-startup-content">
-      <span class="app-startup-indicator" aria-hidden="true"></span>
-      <span class="app-startup-message" role="status">地図を読み込み中</span>
-      <button class="app-startup-retry" type="button" hidden>再試行</button>
+      <div class="app-startup-status">
+        <img class="app-startup-logo" src="%BASE_URL%icons/icon-192.png" width="38" height="38" alt="" />
+        <div class="app-startup-copy">
+          <span class="app-startup-brand">MeteoScope</span>
+          <span class="app-startup-message" role="status">地図を読み込み中</span>
+          <span class="app-startup-progress" aria-hidden="true"></span>
+        </div>
+        <button class="app-startup-retry" type="button" hidden>再試行</button>
+      </div>
     </div>
   </div>
   <div id="app">
