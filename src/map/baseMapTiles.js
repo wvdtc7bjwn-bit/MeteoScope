@@ -5,8 +5,14 @@ export const VECTOR_BASE_MAP_ENABLED = import.meta.env?.VITE_MAP_GEOMETRY === "v
 export const BASE_MAP_PROTOCOL = "meteoscope-basemap";
 const availableTiles = new Set(manifest.tiles);
 const registered = new WeakMap();
-const MEMORY_BYTES = 4 * 1024 * 1024;
-const MAX_PREFETCH_TILES = 6;
+const MEMORY_BYTES = 16 * 1024 * 1024;
+const MAX_PREFETCH_TILES = 10;
+
+export function versionMapGeometryUrl(url, kind) {
+  const hash = manifest.inputHashes[kind];
+  if (!hash) throw new Error("Unknown map geometry");
+  return `${url}${url.includes("?") ? "&" : "?"}mapVersion=${hash}`;
+}
 
 export function createBaseMapTileLoader(fetcher = globalThis.fetch, origin = globalThis.location?.origin, { memoryBytes = MEMORY_BYTES } = {}) {
   let firstRequest = true;
@@ -87,7 +93,12 @@ export function createBaseMapTileLoader(fetcher = globalThis.fetch, origin = glo
   );
   load.prefetch = async (bounds, zoom) => {
     load.cancelPrefetch();
-    const keys = planBaseMapPrefetch(bounds, zoom).filter(key => !memory.has(key) && !inFlight.has(key)).slice(0, MAX_PREFETCH_TILES);
+    const nearby = [
+      ...planBaseMapPrefetch(bounds, zoom).slice(0, 6),
+      ...planBaseMapPrefetch(bounds, zoom + 1, { visible: true }).slice(0, 3),
+      ...planBaseMapPrefetch(bounds, zoom - 1, { visible: true }).slice(0, 1)
+    ];
+    const keys = [...new Set(nearby)].filter(key => !memory.has(key) && !inFlight.has(key)).slice(0, MAX_PREFETCH_TILES);
     if (!keys.length) return;
     const controller = new AbortController(); prefetchController = controller;
     // Only two background requests; visible tiles never wait for this queue.
@@ -131,7 +142,7 @@ export function createMunicipalitySource(vector = VECTOR_BASE_MAP_ENABLED) {
   return vector ? {
     type: "vector", tiles: [`${BASE_MAP_PROTOCOL}://tiles/{z}/{x}/{y}.pbf`], minzoom: 0,
     maxzoom: manifest.maxZoom, promoteId: { municipalities: "code", prefectures: "code" }
-  } : { type: "geojson", data: JMA_ENDPOINTS.warningMunicipalitiesMap, promoteId: "code" };
+  } : { type: "geojson", data: versionMapGeometryUrl(JMA_ENDPOINTS.warningMunicipalitiesMap, "municipalities"), promoteId: "code" };
 }
 export function baseMapSourceLayer(name, vector = VECTOR_BASE_MAP_ENABLED) {
   return vector ? { "source-layer": name } : {};

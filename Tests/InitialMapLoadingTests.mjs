@@ -303,8 +303,8 @@ assert.doesNotMatch(weatherMap, /source: "world-countries"/);
 assert.doesNotMatch(weatherMap, /\bglyphs\s*:/);
 assert.match(weatherMap, /localIdeographFontFamily:/);
 assert.match(weatherMap, /\[MUNICIPALITY_SOURCE_ID\]: createMunicipalitySource\(\)/);
-assert.match(await readFile(new URL("../src/map/baseMapTiles.js", import.meta.url), "utf8"), /data: JMA_ENDPOINTS\.warningMunicipalitiesMap/);
-assert.match(weatherMap, /data: JMA_ENDPOINTS\.prefecturesMap/);
+assert.match(await readFile(new URL("../src/map/baseMapTiles.js", import.meta.url), "utf8"), /data: versionMapGeometryUrl\(JMA_ENDPOINTS\.warningMunicipalitiesMap, "municipalities"\)/);
+assert.match(weatherMap, /data: versionMapGeometryUrl\(JMA_ENDPOINTS\.prefecturesMap, "prefectures"\)/);
 
 assert.match(main, /navigator\.serviceWorker\.register\("\/sw\.js", \{ updateViaCache: "none" \}\)/);
 assert.doesNotMatch(main, /window\.location\.reload\(\)/, "worker activation must preserve the running document");

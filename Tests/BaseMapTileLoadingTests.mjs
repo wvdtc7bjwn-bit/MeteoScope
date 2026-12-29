@@ -57,9 +57,16 @@ assert.equal(warmPending.length,2,"cancelled background work starts no more tile
 const warmed=[];
 const bounded=createBaseMapTileLoader(async target=>{warmed.push(target);return reply();},"http://localhost");
 await bounded.prefetch(bounds,8);
-assert.equal(warmed.length,Math.min(6,candidates.length));
+const warmPlan = [...new Set([
+  ...candidates.slice(0, 6),
+  ...planBaseMapPrefetch(bounds, 9, { visible: true }).slice(0, 3),
+  ...planBaseMapPrefetch(bounds, 7, { visible: true }).slice(0, 1)
+])];
+assert.equal(warmed.length, Math.min(10, warmPlan.length));
+assert(warmed.some(target => /\/9\//u.test(target)), "zoom-in tiles are prepared");
+assert(warmed.some(target => /\/7\//u.test(target)), "zoom-out tiles are prepared");
 await bounded({url:url(candidates[0])});
-assert.equal(warmed.length,Math.min(6,candidates.length),"a prefetched tile needs no foreground request");
+assert.equal(warmed.length,Math.min(10,warmPlan.length),"a prefetched tile needs no foreground request");
 const focusTiles = planBaseMapPrefetch(bounds, 8, { visible: true });
 assert.ok(focusTiles.length);
 assert.ok(focusTiles.every(key => !candidates.includes(key)), "Destination and adjacent tiles are separate");

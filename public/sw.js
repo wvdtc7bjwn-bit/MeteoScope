@@ -1,5 +1,8 @@
 self.__meteoscopePendingNotificationTask = null;
 const APP_SHELL_CACHE = "meteoscope-shell-v10";
+const MAP_GEOMETRY_CACHE = "meteoscope-map-geometry-v1";
+const MAP_TILE_CACHE = "meteoscope-map-tiles-v1";
+const mapCacheWriteCounts = new Map();
 const CACHED_NAVIGATION_WAIT_MS = 2000;
 const APP_SHELL_URLS = [
   "/",
@@ -47,6 +50,18 @@ self.addEventListener("fetch", (event) => {
     if (url.pathname === "/" || url.pathname === "/index.html") {
       event.respondWith(networkFirstNavigation(request, event));
     }
+    return;
+  }
+
+  if (/^\/data\/(?:jma-weather-warning-municipalities-map|japan-prefectures-map|japan-lakes)\.geojson$/u.test(url.pathname)
+    && /^[a-f0-9]{64}$/u.test(url.searchParams.get("mapVersion") || "")) {
+    event.respondWith(cacheMapData(request, event, MAP_GEOMETRY_CACHE, 9));
+    return;
+  }
+  if (/^\/data\/base-map-tiles\/[a-f0-9]{12}\/\d+\/\d+\/\d+\.pbf$/u.test(url.pathname)) {
+    // A complete map build is under 1,500 tiles. Keep visited areas across
+    // navigation instead of dropping them after only 256 requests.
+    event.respondWith(cacheMapData(request, event, MAP_TILE_CACHE, 1536, 64));
     return;
   }
 
@@ -169,5 +184,25 @@ async function cacheFirstStatic(request) {
   if (cached) return cached;
   const response = await fetch(request);
   if (response.ok) await cache.put(request, response.clone());
+  return response;
+}
+
+async function cacheMapData(request, event, cacheName, maxEntries, pruneEvery = 1) {
+  const cache = await caches.open(cacheName).catch(() => null);
+  const cached = await cache?.match(request).catch(() => null);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (cache && response.ok && response.type !== "opaque"
+    && !/\b(?:no-store|no-cache)\b/iu.test(response.headers.get("cache-control") || "")) {
+    event.waitUntil((async () => {
+      await cache.put(request, response.clone());
+      const writes = (mapCacheWriteCounts.get(cacheName) || 0) + 1;
+      mapCacheWriteCounts.set(cacheName, writes);
+      if (writes % pruneEvery === 0) {
+        const keys = await cache.keys();
+        for (const key of keys.slice(0, Math.max(0, keys.length - maxEntries))) await cache.delete(key);
+      }
+    })().catch(() => {}));
+  }
   return response;
 }

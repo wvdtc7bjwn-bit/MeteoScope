@@ -18,7 +18,7 @@ import { buildEarthquakeMapCard } from "./mapDetailCard.js";
 import { fitSingleLineText } from "../ui/fitSingleLineText.js";
 import { addTsunamiObservationBarLayer, setupTsunamiObservationBarImages, TSUNAMI_OBSERVATION_BAR_LAYER_ID } from "./tsunamiObservationBars.js";
 import { createEarthquakeCoordinateRange } from "../earthquake/coordinateRange.js";
-import { VECTOR_BASE_MAP_ENABLED, registerBaseMapProtocol, createMunicipalitySource, baseMapSourceLayer, getCoarsestRenderedTileZoom, municipalityStateTarget } from "./baseMapTiles.js";
+import { VECTOR_BASE_MAP_ENABLED, registerBaseMapProtocol, createMunicipalitySource, baseMapSourceLayer, getCoarsestRenderedTileZoom, municipalityStateTarget, versionMapGeometryUrl } from "./baseMapTiles.js";
 import { hasReadyMapGeometry, waitForInitialMapGeometry } from "./initialMapReadiness.js";
 import { JAPAN_TERRAIN_BOUNDS, getGlobalTerrainPaint, getTerrainBoundaryPaint, getTerrainRasterTone, registerTerrainTileProtocol, terrainTileTemplate } from "./terrainTiles.js";
 import { normalizeTerrainCoverage, normalizeTerrainLayerColorMode } from "../preferences/mapPreferences.js";
@@ -618,6 +618,8 @@ export function createWeatherMap(elementId, options = {}) {
       minZoom: DEFAULT_VIEW.minZoom,
       maxZoom: DEFAULT_VIEW.maxZoom,
       renderWorldCopies: true,
+      // Retain nearby and adjacent-zoom geometry after a pan or pinch.
+      maxTileCacheZoomLevels: 7,
       // Keep relevant coarse tiles that are still loading during a zoom.
       // They can cover the view until the detailed raster tiles arrive.
       cancelPendingTileRequestsWhileZooming: false,
@@ -4052,10 +4054,10 @@ function createBaseStyle(theme = "dark", lakesVisible = true) {
       "world-land": createWorldSource(),
       [MUNICIPALITY_SOURCE_ID]: createMunicipalitySource(),
       ...(!VECTOR_BASE_MAP_ENABLED ? { "japan-lakes": {
-        type: "geojson", data: `${APP_BASE_URL}data/japan-lakes.geojson`
+        type: "geojson", data: versionMapGeometryUrl(`${APP_BASE_URL}data/japan-lakes.geojson`, "lakes")
       } } : {}),
       ...(!VECTOR_BASE_MAP_ENABLED ? { [PREFECTURE_SOURCE_ID]: {
-        type: "geojson", data: JMA_ENDPOINTS.prefecturesMap
+        type: "geojson", data: versionMapGeometryUrl(JMA_ENDPOINTS.prefecturesMap, "prefectures")
       } } : {}),
     },
     layers: [
