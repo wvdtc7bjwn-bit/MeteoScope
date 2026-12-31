@@ -27,12 +27,6 @@
 
   <main id="admin-main" class="admin-shell" tabindex="-1">
     <section id="login-view" class="admin-auth-layout">
-      <div class="admin-auth-intro">
-        <span class="admin-auth-line" aria-hidden="true"></span>
-        <p class="admin-auth-kicker">MeteoScope 管理画面</p>
-        <h1>観測と運用を、<br />ひとつの場所に。</h1>
-        <p>稼働状況の確認から、お知らせや通知の管理まで。必要な操作にすぐ届く画面です。</p>
-      </div>
       <div class="admin-card admin-login-card">
         <div class="admin-login-heading">
           <h1>管理者ログイン</h1>
@@ -119,7 +113,7 @@
           </section>
 
           <section id="usage-monitoring" aria-labelledby="usage-title">
-            <header class="admin-page-header"><div><h1 id="usage-title" tabindex="-1">利用状況</h1><p>直近30日間のブラウザー数とタブ別利用数（UTC）</p></div>
+            <header class="admin-page-header"><div><h1 id="usage-title" tabindex="-1">利用状況</h1><p>直近30日間のブラウザー数とタブ別利用数（UTC）</p><p id="usage-source-note" hidden>接続先の Pages に保存された利用状況を表示しています。</p></div>
               <button id="refresh-usage-button" class="admin-small-button" type="button">更新</button></header>
             <p id="usage-message" class="admin-note" role="status" aria-live="polite"></p>
             <div class="admin-usage-table-wrap"><table class="admin-usage-table"><thead><tr>

@@ -1,10 +1,10 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { recordDailyUsage, readDailyUsage } from "../functions/_shared/dailyUsage.js";
+import { recordDailyUsage } from "../functions/_shared/dailyUsage.js";
 
 // Keep development usage separate from the production D1 database.
-export function localDailyUsageApi({ isLoopbackRequest, apiTarget }) {
+export function localDailyUsageApi({ isLoopbackRequest }) {
   let database;
   function getDatabase() {
     if (database) return database;
@@ -29,7 +29,9 @@ export function localDailyUsageApi({ isLoopbackRequest, apiTarget }) {
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const path = new URL(request.url ?? "/", "http://localhost").pathname;
-        if (path !== "/api/daily-usage" && path !== "/api/admin/daily-usage") return next();
+        // Admin reads use the authenticated Pages API proxy, just like other
+        // admin resources. Only local app events are written to SQLite.
+        if (path !== "/api/daily-usage") return next();
         response.setHeader("Cache-Control", "no-store");
         response.setHeader("Content-Type", "application/json; charset=utf-8");
         const finish = (status, body) => {
@@ -38,18 +40,6 @@ export function localDailyUsageApi({ isLoopbackRequest, apiTarget }) {
         };
         if (!isLoopbackRequest(request)) return finish(403, {});
         try {
-          if (path === "/api/admin/daily-usage" && request.method === "GET") {
-            const cookie = String(request.headers.cookie ?? "").split(";")
-              .map(part => part.trim()).find(part => part.startsWith("weather_viewer_admin=")) ?? "";
-            if (!cookie) return finish(401, { error: "認証が必要です。" });
-            const session = await fetch(new URL("/api/admin/session", apiTarget), {
-              headers: { Cookie: cookie },
-              signal: AbortSignal.timeout(10000)
-            });
-            if (!session.ok) return finish(503, { error: "管理者認証を確認できませんでした。" });
-            if (!(await session.json()).authenticated) return finish(401, { error: "認証が必要です。" });
-            return finish(200, await readDailyUsage(getDatabase()));
-          }
           if (path !== "/api/daily-usage" || request.method !== "POST") return finish(405, {});
           if (request.headers.origin !== `http://${request.headers.host}`) return finish(403, {});
           let body = "";

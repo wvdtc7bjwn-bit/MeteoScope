@@ -151,13 +151,20 @@ Wolfxへ再接続中|Reconnecting to Wolfx
 起動時の表示・メニュー・外観|Startup, feature menu and appearance
 起動時の表示、機能メニュー、外観や言語を設定します。|Choose what opens at startup, customize the feature menu, and change the appearance or language.
 起動時の表示|Startup view
-最初のタブと地図範囲|Initial tab and map view
+最初のタブ・地図範囲・写真|Initial tab, map view and photo
 最初に開くタブ|Tab to open at startup
 前回のタブ|Last used tab
 最初に表示する地図|Map view at startup
 標準の日本周辺|Default view of Japan
 保存した地図範囲|Saved map view
 前回の地図範囲|Last used map view
+起動写真|Startup photo
+写真の表示時間|Photo display time
+最低3秒|At least 3 seconds
+地図を読み込んだらすぐ閉じる|Close when the map is ready
+すべてからランダム|Random from all photos
+季節に合わせる|Match the season
+全写真から選び、画面の向きに合う写真を優先します。「季節に合わせる」では今の季節と通年の写真を表示します。|All photos are eligible, with a preference for the screen orientation. Match the season shows photos tagged for the current season and year-round photos.
 今の地図範囲を保存|Save current map view
 地図範囲はまだ保存されていません。|No map view has been saved yet.
 次回の起動から適用します。リンクで指定されたタブを優先します。地図範囲はこの端末内に保存します。|Applies the next time the app opens. A tab specified in a link takes priority. The map view is saved on this device.

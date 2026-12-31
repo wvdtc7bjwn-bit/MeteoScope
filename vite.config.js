@@ -413,8 +413,14 @@ function baseMapPreloadHints() {
       });
     },
     transformIndexHtml(html) {
-      if (!vectorEnabled) return html;
-      return html.replace(/<link rel="preload" as="fetch" href="[^"<>]*data\/(?:jma-weather-warning-municipalities-map|japan-prefectures-map|jma-weather-warning-municipality-fixes)\.geojson" crossorigin\s*\/>/g, "");
+      const preload = /<link rel="preload" as="fetch" href="([^"<>]*data\/(jma-weather-warning-municipalities-map|japan-prefectures-map|jma-weather-warning-municipality-fixes)\.geojson)" crossorigin\s*\/>/g;
+      if (vectorEnabled) return html.replace(preload, "");
+      const hashes = baseMapTileManifest.inputHashes;
+      return html.replace(preload, (tag, url, name) => {
+        const kind = name === "jma-weather-warning-municipalities-map" ? "municipalities"
+          : name === "japan-prefectures-map" ? "prefectures" : null;
+        return kind && hashes[kind] ? tag.replace(url, `${url}?mapVersion=${hashes[kind]}`) : tag;
+      });
     }
   };
 }

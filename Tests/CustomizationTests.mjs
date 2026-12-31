@@ -12,6 +12,12 @@ import { SETTINGS_CATEGORIES } from "../src/ui/settingsNavigation.js";
 const values = new Map();
 const storage = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
 assert.deepEqual(loadCustomization(storage), CUSTOMIZATION_DEFAULTS);
+assert.equal(loadCustomization(storage).startup.photoMode, "random");
+assert.equal(loadCustomization(storage).startup.photoDuration, "untilReady");
+assert.equal(normalizeCustomization({ startup: { photoMode: "seasonal" } }).startup.photoMode, "seasonal");
+assert.equal(normalizeCustomization({ startup: { photoMode: "unknown" } }).startup.photoMode, "random");
+assert.equal(normalizeCustomization({ startup: { photoDuration: "untilReady" } }).startup.photoDuration, "untilReady");
+assert.equal(normalizeCustomization({ startup: { photoDuration: "unknown" } }).startup.photoDuration, "untilReady");
 assert.equal(normalizeCustomization({ appearance: {} }).appearance.glassEffects, true);
 assert.equal(saveCustomization({ appearance: { glassEffects: false } }, storage).appearance.glassEffects, false);
 assert.equal(loadCustomization(storage).appearance.glassEffects, false);
@@ -148,6 +154,8 @@ assert.equal(layout.get("sample-label:text-size")[4], 10, "AMeDAS size does not 
 
 const groups = [...customizationSettingsMarkup().matchAll(/<section\s+class="(settings-group(?: [^"]+)?)"([^>]*)>/g)];
 assert.equal(groups.length, 4);
+assert.match(customizationSettingsMarkup(), /data-customization-key="photoMode"/);
+assert.match(customizationSettingsMarkup(), /data-customization-key="photoDuration"/);
 for (const [, classes, attributes] of groups) {
   const categories = SETTINGS_CATEGORIES.filter(category => category.selector.split(", ").some(selector =>
     selector.startsWith(".") ? classes.split(" ").includes(selector.slice(1)) : attributes.includes('data-settings-section="support"')));

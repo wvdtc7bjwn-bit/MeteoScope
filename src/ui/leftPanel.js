@@ -6460,10 +6460,11 @@ function buildEarthquakeArchivePager(snapshot, requestedEnd, mobile = false) {
   if (!pages) return "";
   const current = page.index;
   const control = mobile ? " data-mobile-dock-control" : "";
+  const mobileArrow = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg>';
   return `<nav class="earthquake-archive-pager" aria-label="${localizeText("検索結果のページ")}"${control}>
-    <button type="button" data-earthquake-archive-list-more data-next-visible-count="${current - 1}"${control}${page.hasPrevious ? "" : " disabled"} aria-label="${localizeText("前のページ")}">‹</button>
+    <button type="button" data-earthquake-archive-list-more data-next-visible-count="${current - 1}"${control}${page.hasPrevious ? "" : " disabled"} aria-label="${localizeText("前のページ")}">${mobile ? mobileArrow : "‹"}</button>
     <span aria-live="polite">${current.toLocaleString("ja-JP")} / ${pages.toLocaleString("ja-JP")}</span>
-    <button type="button" data-earthquake-archive-list-more data-next-visible-count="${current + 1}"${control}${page.hasNext ? "" : " disabled"} aria-label="${localizeText("次のページ")}">›</button>
+    <button type="button" data-earthquake-archive-list-more data-next-visible-count="${current + 1}"${control}${page.hasNext ? "" : " disabled"} aria-label="${localizeText("次のページ")}">${mobile ? mobileArrow : "›"}</button>
   </nav>`;
 }
 

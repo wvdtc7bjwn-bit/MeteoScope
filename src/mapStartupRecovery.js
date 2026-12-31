@@ -25,3 +25,8 @@ export function createMapStartupRecovery({ setTimer, clearTimer, retryMap, canAu
 
   return { cancel, retry, schedule };
 }
+
+export function getStartupPhotoDelay(mode, shownAt, now) {
+  if (mode !== "minimum3s") return 0;
+  return Math.max(0, Math.ceil(3000 - Math.max(0, now - shownAt)));
+}

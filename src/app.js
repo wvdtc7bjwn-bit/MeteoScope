@@ -123,7 +123,7 @@ import { createAdminNoticePush } from "./push/adminNoticePush.js";
 import { setupRemoteConfig } from "./remoteConfig.js";
 import { setupTheme } from "./ui/theme.js";
 import { getCurrentLanguage, localizeText, setupLocale } from "./ui/locale.js";
-import { createMapStartupRecovery } from "./mapStartupRecovery.js";
+import { createMapStartupRecovery, getStartupPhotoDelay } from "./mapStartupRecovery.js";
 import { fetchEarlyAccessActiveFaultSegments, validateEarlyAccess } from "./ui/earlyAccess.js";
 import { CommunityReportClient } from "./domain/communityReportClient.js";
 import { openCommunityReportModal, setupCommunityReportModal } from "./ui/communityReportModal.js";
@@ -4925,6 +4925,7 @@ if (layerId === "river") {
   }
 
   let completeMapStartup = null;
+  let initialMapReady = false;
   const mapStartupRecovery = createMapStartupRecovery({
     setTimer: (callback, delay) => window.setTimeout(callback, delay),
     clearTimer: (timer) => window.clearTimeout(timer),
@@ -5003,15 +5004,33 @@ if (layerId === "river") {
 
   function monitorInitialMapLoad(readiness) {
     void readiness.then((ready) => {
+      if (initialMapReady) return;
       if (!ready) {
         showInitialMapLoadingError();
         return;
       }
-      finishInitialMapLoading();
-      const complete = completeMapStartup;
-      completeMapStartup = null;
-      complete?.();
+      initialMapReady = true;
+      mapStartupRecovery.cancel();
+      const loader = document.getElementById("app-startup-loader");
+      if (loader) {
+        delete loader.dataset.failed;
+        loader.dataset.state = "ready";
+        const retryButton = loader.querySelector(".app-startup-retry");
+        if (retryButton) retryButton.hidden = true;
+      }
+      const now = performance.now();
+      const delay = loader ? getStartupPhotoDelay(customization.startup.photoDuration,
+        window.MeteoScopeStartupPhotoShownAt ?? 0, now) : 0;
+      const complete = () => {
+        finishInitialMapLoading();
+        const onComplete = completeMapStartup;
+        completeMapStartup = null;
+        onComplete?.();
+      };
+      if (delay) window.setTimeout(complete, delay);
+      else complete();
     }, (error) => {
+      if (initialMapReady) return;
       console.warn("[MeteoScope] map readiness failed", error);
       showInitialMapLoadingError();
     });

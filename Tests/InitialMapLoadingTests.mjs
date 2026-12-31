@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { DEFAULT_VIEW, JAPAN_OVERVIEW_BOUNDS } from "../src/config.js";
-import { createMapStartupRecovery } from "../src/mapStartupRecovery.js";
+import { createMapStartupRecovery, getStartupPhotoDelay } from "../src/mapStartupRecovery.js";
 import { isConstrainedStartupDevice } from "../src/startupDeviceProfile.js";
 import { calculateJapanOverviewPadding } from "../src/map/focusViewport.js";
 
@@ -75,6 +75,80 @@ assert.doesNotMatch(serviceWorker, /site-dark\.webmanifest/);
 assert.doesNotMatch(serviceWorker, /icon-dark-/);
 assert.match(html, /地図を読み込み中/);
 assert.match(html, /class="app-startup-retry"[^>]*hidden/);
+
+const startupPhotos = await readFile(new URL("../public/startup-photos.js", import.meta.url), "utf8");
+const photoFiles = await readdir(new URL("../public/startup-photos/", import.meta.url));
+assert.equal(photoFiles.filter((name) => /^photo-\d{3}\.webp$/u.test(name)).length, 65);
+const startupStorage = new Map();
+function launchWithPhoto(landscape, date = "2027-01-15T03:00:00Z", photoMode = "random") {
+  const preloads = [];
+  const styles = new Map();
+  const credit = { textContent: "", hidden: true };
+  const media = { matches: landscape, addEventListener: (_, listener) => { media.onChange = listener; } };
+  const FixedDate = class extends Date {
+    constructor(...args) { super(...(args.length ? args : [date])); }
+  };
+  const document = {
+    currentScript: { src: "https://example.test/startup-photos.js" },
+    documentElement: { style: { setProperty: (name, value) => styles.set(name, value) } },
+    getElementById: (id) => id === "app-startup-photo-credit" ? credit : null,
+    createElement: () => ({}),
+    head: { append: (element) => { element.isConnected = true; preloads.push(element); } }
+  };
+  runInNewContext(startupPhotos, { document, URL, Date: FixedDate, Intl, window: { matchMedia: () => media }, localStorage: {
+    getItem: (key) => key === "meteoscope.customization.v1"
+      ? JSON.stringify({ startup: { photoMode } }) : startupStorage.get(key) ?? null,
+    setItem: (key, value) => startupStorage.set(key, value)
+  } });
+  assert.equal(preloads.length, 1, "起動時に選んだ写真だけを先読みする");
+  assert.equal(preloads[0].as, "image");
+  assert.equal(styles.get("--startup-photo"), `url("${preloads[0].href}")`);
+  assert.equal(credit.hidden, false);
+  assert.ok(credit.textContent && !credit.textContent.startsWith("写真提供："), "起動写真には提供者名だけを表示する");
+  return { media, preloads, styles, credit };
+}
+for (const landscape of [false, true]) {
+  const shownPhotos = new Set();
+  for (let launch = 0; launch < 65; launch += 1) {
+    const { preloads } = launchWithPhoto(landscape);
+    const url = preloads[0].href;
+    shownPhotos.add(url);
+  }
+  assert.equal(shownPhotos.size, 65, "ランダム設定では全65枚を重複なく表示する");
+}
+const winterLandscape = new Set();
+for (let launch = 0; launch < 35; launch += 1) {
+  const url = launchWithPhoto(true, "2027-01-15T03:00:00Z", "seasonal").preloads[0].href;
+  const id = Number(url.match(/photo-(\d{3})\.webp$/u)?.[1]);
+  assert.ok(![4, 5, 23, 24, 34, 38, 40, 44, 47, 50, 54, 55, 57, 62].includes(id), "冬は他の季節の写真を表示しない");
+  winterLandscape.add(id);
+}
+assert.equal(winterLandscape.size, 35);
+assert.ok([2, 22, 60].every(id => winterLandscape.has(id)), "冬の写真をすべて選べる");
+assert.ok(winterLandscape.has(3), "通年の写真も季節設定で表示する");
+const springPortrait = new Set();
+for (let launch = 0; launch < 51; launch += 1) {
+  const url = launchWithPhoto(false, "2027-04-15T03:00:00Z", "seasonal").preloads[0].href;
+  springPortrait.add(Number(url.match(/photo-(\d{3})\.webp$/u)?.[1]));
+}
+assert.equal(springPortrait.size, 51);
+assert.ok([24, 47, 54].every(id => springPortrait.has(id)), "指定した3枚は春に表示する");
+assert.ok(springPortrait.has(1), "通年の写真も春に表示する");
+assert.ok(!springPortrait.has(34), "季節設定の春には夏の写真を表示しない");
+assert.doesNotMatch(launchWithPhoto(false, "2027-06-15T03:00:00Z", "seasonal").preloads[0].href,
+  /photo-(?:024|047|054)\.webp$/u, "夏には春の写真を表示しない");
+assert.match(launchWithPhoto(true, "2027-02-28T15:00:00Z", "seasonal").preloads[0].href,
+  /photo-(?!002|022|060)\d{3}\.webp$/u, "日本時間で春になったら冬の写真を表示しない");
+const rotatedPhoto = launchWithPhoto(false);
+const portraitUrl = rotatedPhoto.preloads[0].href;
+rotatedPhoto.media.matches = true;
+rotatedPhoto.media.onChange();
+const landscapeUrl = rotatedPhoto.preloads[0].href;
+assert.notEqual(portraitUrl, landscapeUrl, "横向きに変わったら横長の写真を表示する");
+assert.equal(rotatedPhoto.preloads.length, 1, "向きを変えても先読みリンクを増やさない");
+rotatedPhoto.media.matches = false;
+rotatedPhoto.media.onChange();
+assert.equal(rotatedPhoto.preloads[0].href, portraitUrl, "元の向きに戻したら同じ写真を使う");
 
 let pendingTimer = null;
 let retryCount = 0;
@@ -258,6 +332,10 @@ assert.match(app, /monitorInitialMapLoad\(Promise\.resolve\(\)\.then\(\(\) => we
 assert.match(app, /completeMapStartup = \(\) => \{\s*if \(!legalConsent\.showIfRequired\(\)\) startUserServices\(\);/);
 assert.match(app, /classList\.remove\("app-initializing"\)/);
 assert.match(app, /loader\.hidden = true/);
+assert.match(app, /getStartupPhotoDelay\(customization\.startup\.photoDuration/);
+assert.equal(getStartupPhotoDelay("minimum3s", 400, 900), 2500);
+assert.equal(getStartupPhotoDelay("minimum3s", 400, 3400), 0);
+assert.equal(getStartupPhotoDelay("untilReady", 400, 900), 0);
 assert.match(app, /function showInitialMapLoadingError\(reset = false\)/);
 assert.match(app, /function startLocationWatchOnLaunch\(\)/);
 assert.match(app, /requestAndFocusCurrentPosition\(\{\s*announceLoading: false, setBusy: false, flyTo: false\s*\}\)/);

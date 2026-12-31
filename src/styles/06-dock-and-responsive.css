@@ -919,27 +919,58 @@
   }
 
   .mobile-dock-earthquake-distribution-summary.is-archive-summary {
+    position: relative;
+    height: 58px;
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: minmax(0, 1fr) 13px;
+    grid-template-rows: 30px 26px;
     column-gap: 10px;
     row-gap: 2px;
   }
-  .mobile-dock-earthquake-distribution-summary.is-archive-summary:has(> .earthquake-archive-pager) {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    column-gap: 6px;
+  .mobile-dock-earthquake-distribution-summary.is-archive-summary::before {
+    position: absolute;
+    top: 31px;
+    right: 0;
+    left: 0;
+    height: 1px;
+    background: color-mix(in srgb, currentColor 14%, transparent);
+    content: "";
+    pointer-events: none;
   }
   .is-archive-summary > .earthquake-archive-pager {
-    grid-column: 3;
-    grid-row: 1;
-    gap: 3px;
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    gap: 1px;
   }
   .is-archive-summary > .earthquake-archive-pager button {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
-    font-size: 19px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border-color: color-mix(in srgb, currentColor 18%, transparent);
+    background: color-mix(in srgb, currentColor 9%, transparent);
   }
-  .is-archive-summary > .earthquake-archive-pager span { min-width: 32px; font-size: 10px; }
+  .is-archive-summary > .earthquake-archive-pager button svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .is-archive-summary > .earthquake-archive-pager button:first-of-type svg {
+    transform: rotate(180deg);
+  }
+  .is-archive-summary > .earthquake-archive-pager button:disabled {
+    opacity: .5;
+  }
+  .is-archive-summary > .earthquake-archive-pager span {
+    min-width: 28px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: -.03em;
+  }
 
   .mobile-dock-archive-period {
     display: grid;
@@ -954,28 +985,34 @@
   }
 
   .mobile-dock-archive-period > strong {
+    overflow: hidden;
     font-size: clamp(11px, 3.2vw, 14px);
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .mobile-dock-archive-count {
     display: grid;
-    grid-template-rows: 12px 22px;
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-rows: 10px 19px;
     align-content: center;
     align-items: center;
     justify-items: end;
-    gap: 2px;
+    justify-self: end;
+    gap: 1px;
     min-width: 0;
     text-align: right;
   }
 
   .mobile-dock-archive-count > strong {
     grid-row: 2;
-    font-size: 21px;
+    font-size: 18px;
     font-variant-numeric: tabular-nums;
     line-height: 1;
+    white-space: nowrap;
   }
 
   .mobile-dock-archive-count small {
@@ -995,16 +1032,21 @@
 
   .is-archive-summary .mobile-dock-earthquake-distribution-range-hint {
     grid-column: 1 / -1;
+    grid-row: 2;
+    align-self: center;
     box-sizing: border-box;
     overflow: hidden;
-    border-top: 1px solid currentColor;
     color: inherit;
-    opacity: .72;
-    font-size: 10px;
+    opacity: .84;
+    font-size: 10.5px;
+    font-weight: 600;
     line-height: 11px;
     text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .is-archive-summary:has(> .earthquake-archive-pager) .mobile-dock-earthquake-distribution-range-hint {
+    grid-column: 1;
   }
 
   .mobile-dock-earthquake-summary-viewport {

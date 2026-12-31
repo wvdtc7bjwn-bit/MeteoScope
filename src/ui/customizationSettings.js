@@ -7,9 +7,12 @@ const toggle = (group, key, label) => `<div class="settings-detail-item settings
 const group = (key, title, description, content) => `<section class="settings-group settings-customization-${key}-group"><button class="settings-group-title settings-group-toggle" type="button" aria-expanded="false" data-settings-group-toggle><span class="settings-group-title-copy"><strong>${title}</strong><small>${description}</small></span></button><div class="settings-group-content" hidden>${content}<button type="button" class="settings-tab-order-reset" data-customization-reset="${key}">${key === "menu" ? "表示・お気に入りを標準に戻す" : "標準に戻す"}</button><p class="settings-theme-help" data-customization-status="${key}" role="status"></p></div></section>`;
 
 export function customizationSettingsMarkup() {
-  return group("startup", "起動時の表示", "最初のタブと地図範囲", [
+  return group("startup", "起動時の表示", "最初のタブ・地図範囲・写真", [
     select("startup", "tab", "最初に開くタブ", [["radar", "雨雲レーダー"], ["amedas", "AMeDAS"], ["warnings", "警報・注意報"], ["typhoon", "台風"], ["earthquake", "地震"], ["previous", "前回のタブ"]]),
     select("startup", "viewport", "最初に表示する地図", [["default", "標準の日本周辺"], ["saved", "保存した地図範囲"], ["previous", "前回の地図範囲"]]),
+    select("startup", "photoMode", "起動写真", [["random", "すべてからランダム"], ["seasonal", "季節に合わせる"]]),
+    select("startup", "photoDuration", "写真の表示時間", [["untilReady", "地図を読み込んだらすぐ閉じる"], ["minimum3s", "最低3秒"]]),
+    '<p class="settings-theme-help">全写真から選び、画面の向きに合う写真を優先します。「季節に合わせる」では今の季節と通年の写真を表示します。</p>',
     '<button type="button" class="settings-account-action" data-customization-save-view>今の地図範囲を保存</button><p class="settings-theme-help" data-customization-view-status></p><p class="settings-theme-help">次回の起動から適用します。リンクで指定されたタブを優先します。地図範囲はこの端末内に保存します。</p>'
   ].join("")) + group("menu", "機能メニューの編集", "表示する機能・お気に入り", '<p class="settings-theme-help">お気に入りを先頭に表示します。並び順はメニューの長押しで変更できます。設定は常に表示します。</p><div data-customization-menu-list></div>')
     + group("controls", "地図の操作", "自動フォーカス・地図移動の速さ", [

@@ -3,7 +3,7 @@ export const LAST_VIEW_KEY = "meteoscope.lastView.v1";
 export const LAST_TAB_KEY = "meteoscope.lastTab.v1";
 export const CUSTOMIZATION_DEFAULTS = Object.freeze({
   appearance: Object.freeze({ surfaces: "default", opacity: null, blur: 12, glassEffects: true }),
-  startup: Object.freeze({ tab: "radar", viewport: "default", savedView: null }),
+  startup: Object.freeze({ tab: "radar", viewport: "default", photoMode: "random", photoDuration: "untilReady", savedView: null }),
   menu: Object.freeze({ hidden: [], pinned: [] }),
   controls: Object.freeze({ earthquakeFocus: true, earthquakeZoom: 7.4, tsunamiFocus: true, tsunamiTilt: true, cameraSpeed: "standard" }),
   information: Object.freeze({ stationNames: true, stationValues: true, markerScale: 1, boundaries: true, boundaryOpacity: 1 })
@@ -24,7 +24,10 @@ export function normalizeCustomization(value = {}) {
   return {
     appearance: normalizeAppearance(appearance),
     startup: { tab: choose(startup?.tab, [...TABS, "previous"], "radar"),
-      viewport: choose(startup?.viewport, ["default", "saved", "previous"], "default"), savedView: normalizeMapView(startup?.savedView) },
+      viewport: choose(startup?.viewport, ["default", "saved", "previous"], "default"),
+      photoMode: choose(startup?.photoMode, ["random", "seasonal"], "random"),
+      photoDuration: choose(startup?.photoDuration, ["untilReady", "minimum3s"], "untilReady"),
+      savedView: normalizeMapView(startup?.savedView) },
     menu: { hidden: ids(menu?.hidden).filter(id => id !== "settings-button"), pinned: ids(menu?.pinned) },
     controls: { earthquakeFocus: flag(controls?.earthquakeFocus, true),
       earthquakeZoom: choose(controls?.earthquakeZoom, [6, 7.4, 9], 7.4),

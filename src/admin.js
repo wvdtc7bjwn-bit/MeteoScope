@@ -29,7 +29,12 @@ let warningStatusLastAttemptAt = 0;
 let warningStatusFetchedLabel = "";
 let warningStatusLoading = false;
 let usageLoading = false;
+let loginCooldownTimer = null;
 const WARNING_STATUS_REFRESH_MS = 2 * 60 * 1000;
+if (["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)) {
+  const usageSourceNote = document.getElementById("usage-source-note");
+  if (usageSourceNote) usageSourceNote.hidden = false;
+}
 
 const elements = {
   loginView: document.getElementById("login-view"),
@@ -90,6 +95,8 @@ function syncAdminTheme() {
   try { preference = window.localStorage.getItem("meteoscope-theme") || "system"; } catch { /* Storage may be unavailable. */ }
   document.documentElement.dataset.adminTheme = preference === "dark" || (preference !== "light" && systemDarkTheme.matches)
     ? "dark" : "light";
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = document.documentElement.dataset.adminTheme === "dark" ? "#171c24" : "#ffffff";
 }
 syncAdminTheme();
 systemDarkTheme.addEventListener?.("change", syncAdminTheme);
@@ -184,9 +191,13 @@ function bindEvents() {
       showDashboard();
       await refreshDashboard();
     } catch (error) {
-      setMessage(elements.loginMessage, error.message || "ログインできませんでした。", "error");
+      if (error.retryAfter > 0) {
+        startLoginCooldown(button, error.retryAfter);
+      } else {
+        setMessage(elements.loginMessage, error.message || "ログインできませんでした。", "error");
+      }
     } finally {
-      button.disabled = false;
+      if (!loginCooldownTimer) button.disabled = false;
     }
   });
 
@@ -1183,6 +1194,27 @@ async function purgeCache() {
   setMessage(elements.dashboardMessage, response.message || "完了しました。", response.ok ? "success" : "error");
 }
 
+function startLoginCooldown(button, seconds) {
+  if (loginCooldownTimer) clearInterval(loginCooldownTimer);
+  const until = Date.now() + seconds * 1000;
+  let previousMinutes = -1;
+  const update = () => {
+    const remaining = Math.max(0, Math.ceil((until - Date.now()) / 1000));
+    const minutes = Math.ceil(remaining / 60);
+    button.disabled = remaining > 0;
+    if (!remaining) {
+      clearInterval(loginCooldownTimer);
+      loginCooldownTimer = null;
+      setMessage(elements.loginMessage, "ログインを再試行できます。");
+    } else if (minutes !== previousMinutes) {
+      previousMinutes = minutes;
+      setMessage(elements.loginMessage, `ログイン試行回数の上限に達しました。約${minutes}分後に再試行できます。`, "error");
+    }
+  };
+  loginCooldownTimer = setInterval(update, 1000);
+  update();
+}
+
 async function requestJson(path, options = {}) {
   const response = await fetch(`${API_BASE}${path}`, {
     method: options.method || "GET",
@@ -1195,7 +1227,9 @@ async function requestJson(path, options = {}) {
   if (!response.ok) {
     if (response.status === 401 && !options.ignoreUnauthorized) showLogin();
     if (response.status === 401 && options.ignoreUnauthorized) return payload;
-    throw new Error(payload.error || `HTTP ${response.status}`);
+    const error = new Error(payload.error || `HTTP ${response.status}`);
+    if (response.status === 429) error.retryAfter = Number(response.headers.get("Retry-After")) || 0;
+    throw error;
   }
   return payload;
 }
