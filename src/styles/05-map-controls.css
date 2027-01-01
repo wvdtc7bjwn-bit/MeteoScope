@@ -2108,10 +2108,34 @@ html[data-theme="light"] .map-utility-actions .disaster-map-open-button:focus-vi
 }
 
 .new-year-countdown.is-new-year .new-year-countdown-ornament {
-  display: inline-block;
-  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-  font-size: 1.2em;
-  line-height: 1;
+  display: none;
+}
+
+.new-year-countdown.is-new-year {
+  color: #f4d79c;
+  cursor: pointer;
+}
+
+.new-year-countdown.is-new-year:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.new-year-countdown.is-new-year .new-year-countdown-title {
+  font-family: "Yu Mincho", "Hiragino Mincho ProN", serif;
+  font-size: clamp(11px, 2.8vw, 15px);
+  font-weight: 700;
+  letter-spacing: .12em;
+  opacity: 1;
+}
+
+.new-year-countdown.is-new-year .new-year-countdown-time {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: .85em;
+  font-weight: 400;
+  letter-spacing: .14em;
+  line-height: 1.2;
 }
 
 #clock:has(.new-year-countdown:not([hidden])) .current-location-weather-copy small {

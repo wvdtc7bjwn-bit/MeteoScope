@@ -1,5 +1,6 @@
 import { formatJstDate } from "../utils/jstDateTime.js";
 import { getCurrentLanguage } from "./locale.js";
+import { showNewYearFireworks } from "./newYearFireworks.js";
 
 const CLOCK_SEGMENTS = [
   "2,1 5,0 18,0 20,1.8 17,3.4 4,3.4",
@@ -68,8 +69,19 @@ function renderNewYearCountdown(now) {
   const value = countdown.isNewYearsDay ? String(countdown.year) : countdown.time;
   if (title.textContent !== heading) title.textContent = heading;
   if (days.textContent) days.textContent = "";
-  if (time.textContent !== value) time.innerHTML = renderSevenSegmentClock(value) || value;
+  if (countdown.isNewYearsDay) {
+    if (time.textContent !== value || time.firstElementChild) time.textContent = value;
+  } else if (time.textContent !== value || !time.firstElementChild) {
+    time.innerHTML = renderSevenSegmentClock(value) || value;
+  }
   board.classList.toggle("is-new-year", countdown.isNewYearsDay);
+  if (countdown.isNewYearsDay) {
+    board.setAttribute("role", "button");
+    board.setAttribute("tabindex", "0");
+    board.setAttribute("aria-label", isEnglish ? "Play New Year fireworks" : "謹賀新年、花火を表示");
+  } else {
+    for (const attr of ["role", "tabindex", "aria-label"]) board.removeAttribute(attr);
+  }
 }
 
 export function startClock(elementId) {
@@ -78,6 +90,15 @@ export function startClock(elementId) {
   const face = element.querySelector(".clock-face") ?? element;
 
   let timerId = null;
+  const greeting = document.getElementById("new-year-countdown");
+  const celebrate = event => {
+    if (!greeting?.classList.contains("is-new-year")) return;
+    if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+    event.preventDefault();
+    showNewYearFireworks();
+  };
+  greeting?.addEventListener("click", celebrate);
+  greeting?.addEventListener("keydown", celebrate);
   const update = () => {
     const now = new Date();
     const value = clockTimeFormatter.format(now);
@@ -93,5 +114,7 @@ export function startClock(elementId) {
   update();
   return () => {
     if (timerId !== null) window.clearTimeout(timerId);
+    greeting?.removeEventListener("click", celebrate);
+    greeting?.removeEventListener("keydown", celebrate);
   };
 }
