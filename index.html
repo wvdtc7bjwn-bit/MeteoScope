@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="color-scheme" content="dark light" />
   <style>
+    @font-face {
+      font-family: "MeteoScope Script";
+      src: url("%BASE_URL%fonts/DancingScript.ttf") format("truetype");
+      font-style: normal;
+      font-weight: 400 700;
+      font-display: swap;
+    }
     html { --startup-background: #071225; background: var(--startup-background); color-scheme: dark; }
     html[data-theme="light"] { --startup-background: #edf4fa; color-scheme: light; }
   </style>
@@ -53,7 +60,7 @@
       inset: 0;
       z-index: 20000;
       overflow: auto;
-      background: linear-gradient(180deg, rgba(5, 20, 43, 0.32), rgba(5, 20, 43, 0.52) 54%, rgba(5, 20, 43, 0.68)),
+      background: linear-gradient(180deg, rgba(5, 20, 43, 0.04), rgba(5, 20, 43, 0.08) 54%, rgba(5, 20, 43, 0.18)),
         var(--startup-photo, url("%BASE_URL%startup-photos/photo-001.webp")) var(--startup-photo-position, center 55%) / var(--startup-photo-size, cover) no-repeat, var(--startup-background);
       color: #f4f8ff;
       font-family: system-ui, sans-serif;
@@ -94,7 +101,7 @@
       inset: auto max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) auto;
       max-width: min(70vw, 320px);
       color: rgba(255, 255, 255, 0.72);
-      font-family: "Segoe Script", "Apple Chancery", "Brush Script MT", cursive;
+      font-family: "MeteoScope Script", "Apple Chancery", cursive;
       font-size: clamp(17px, 2.2vw, 25px);
       font-style: italic;
       font-weight: 400;
