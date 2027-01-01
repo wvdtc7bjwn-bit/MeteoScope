@@ -124,7 +124,7 @@
   const media = window.matchMedia("(orientation: landscape)");
   const selectedByOrientation = {};
   let resizePhoto = () => {};
-  window.addEventListener("resize", () => resizePhoto());
+  window.addEventListener?.("resize", () => resizePhoto());
   const preload = document.createElement("link");
   preload.rel = "preload";
   preload.as = "image";
@@ -163,9 +163,11 @@
       document.documentElement.style.setProperty("--startup-photo-size", `${width}px auto`);
     };
     let preloadRatio = 0;
-    const image = new Image();
-    image.onload = () => { preloadRatio = image.naturalWidth / image.naturalHeight; applySize(); };
-    if (crop) image.src = url;
+    if (crop && typeof Image !== "undefined") {
+      const image = new Image();
+      image.onload = () => { preloadRatio = image.naturalWidth / image.naturalHeight; applySize(); };
+      image.src = url;
+    }
     resizePhoto = applySize;
     applySize();
     setCredit();
