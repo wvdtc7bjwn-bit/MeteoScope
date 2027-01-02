@@ -55,6 +55,8 @@ AMeDAS|AMeDAS
 ログイン状態と登録情報|Sign-in status and account details
 ヘルプ|Help
 使い方を確認し、ご意見の送信や更新履歴の確認ができます。|Read the guide, send feedback and view updates.
+© 無断転載禁止|© Reproduction prohibited without permission
+データの出典|Data sources
 出典・利用条件|Sources and terms
 情報出典・規約・ライセンス|Sources, terms and licenses
 データの出典、利用条件、プライバシーとライセンスを確認できます。|View data sources, terms, privacy and licenses.

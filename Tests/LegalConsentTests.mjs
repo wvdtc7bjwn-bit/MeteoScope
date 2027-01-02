@@ -23,7 +23,7 @@ assert.match(html, /id="legal-consent-privacy" type="checkbox"/);
 assert.match(html, /data-legal-consent-accept disabled/);
 assert.doesNotMatch(html, /legal-consent-modal[\s\S]{0,500}data-legal-consent-close/);
 
-assert.match(consentModule, /LEGAL_CONSENT_VERSION = "2026-11-13"/);
+assert.match(consentModule, /LEGAL_CONSENT_VERSION = "2027-01-02"/);
 assert.match(consentModule, /termsConsent\.checked && privacyConsent\.checked/);
 assert.match(consentModule, /localStorage\.setItem\(STORAGE_KEY, LEGAL_CONSENT_VERSION\)/);
 assert.match(consentModule, /#app > :not\(#legal-consent-modal\)/);
@@ -35,8 +35,8 @@ assert.match(settingsModule, /import \{ loadLegalDocumentMarkup \} from "\.\/leg
 assert.match(settingsModule, /await loadLegalDocumentMarkup\(kind\)/);
 assert.match(html, /data-settings-legal-document="terms"/);
 assert.match(html, /data-settings-legal-document="privacy"/);
-assert.match(terms, /最終更新日：2026年12月4日/);
-assert.match(privacy, /最終更新日：2026年12月4日/);
+assert.match(terms, /最終更新日：2027年1月2日/);
+assert.match(privacy, /最終更新日：2027年1月2日/);
 assert.match(privacy, /アイコン画像.*Cloudflare D1へ保存/u);
 assert.match(privacy, /投稿時に公開を選択した場合は、その時点の登録画像を投稿の有効期間中に表示/u);
 assert.match(privacy, /アカウント削除時にはアイコン画像/u);

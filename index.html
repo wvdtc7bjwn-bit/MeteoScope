@@ -112,6 +112,15 @@
       pointer-events: none;
     }
     .app-startup-photo-credit[hidden] { display: none; }
+    .app-startup-photo-notice {
+      position: fixed;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(10px, env(safe-area-inset-bottom));
+      color: rgba(255, 255, 255, .85);
+      font: 500 11px/1.4 system-ui, sans-serif;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, .85);
+      pointer-events: none;
+    }
 
     .app-startup-status {
       box-sizing: border-box;
@@ -239,6 +248,7 @@
       </div>
     </div>
     <span id="app-startup-photo-credit" class="app-startup-photo-credit" hidden></span>
+    <span class="app-startup-photo-notice">© 無断転載禁止</span>
   </div>
   <div id="app">
     <nav id="main-tabs" aria-label="表示切替">
@@ -437,7 +447,7 @@
           </div>
         </details>
       </div>
-      <div id="map-attribution"><a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>の公開データをMeteoScopeが加工・可視化 / <a href="https://www.p2pquake.net/develop/json_api_v2/" target="_blank" rel="noopener noreferrer">地震情報取得: P2P地震情報</a> / <a href="https://xml.kishou.go.jp/" target="_blank" rel="noopener noreferrer">地震・津波: 気象庁防災情報XML</a> / <a href="https://wolfx.jp/docs/open-api/" target="_blank" rel="noopener noreferrer">緊急地震速報取得: Wolfx</a> / <a href="https://www.jma.go.jp/bosai/map.html#contents=estimated_intensity_map" target="_blank" rel="noopener noreferrer">推計震度分布: 気象庁</a> / <a href="https://www.jma.go.jp/bosai/volcano/" target="_blank" rel="noopener noreferrer">火山: 気象庁 火山情報</a> / <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">背景地図: 国土地理院</a> / <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener noreferrer">湖沼: 国土数値情報（2005年・MeteoScope加工）</a> / <a href="https://www.arcgis.com/home/item.html?id=dd9f222b9b61428abd2d26414c10928f&amp;sublayer=0" target="_blank" rel="noopener noreferrer">河川形状: ESRIジャパン株式会社・気象庁</a> / <a href="https://www.jma.go.jp/bosai/map.html#contents=hypo" target="_blank" rel="noopener noreferrer">活断層（気象庁・MeteoScope加工）</a> / <a href="https://gbank.gsj.jp/activefault/" target="_blank" rel="noopener noreferrer">活動セグメント: 産総研地質調査総合センター 活断層データベース（MeteoScope加工）</a> / <a href="https://earthquake.usgs.gov/arcgis/rest/services/eq/map_plateboundaries/MapServer" target="_blank" rel="noopener noreferrer">プレート境界: USGS</a> / <a href="https://www.usgs.gov/data/slab2-a-comprehensive-subduction-zone-geometry-model" target="_blank" rel="noopener noreferrer">プレート面・等深線: USGS Slab2</a> / MapLibre GL JS</div>
+      <div id="map-attribution"><details class="map-attribution-details"><summary aria-label="データの出典">出典</summary><div class="map-attribution-links"><a href="https://www.jma.go.jp/" target="_blank" rel="noopener noreferrer">気象庁</a>の公開データをMeteoScopeが加工・可視化 / <a href="https://www.p2pquake.net/develop/json_api_v2/" target="_blank" rel="noopener noreferrer">地震情報取得: P2P地震情報</a> / <a href="https://xml.kishou.go.jp/" target="_blank" rel="noopener noreferrer">地震・津波: 気象庁防災情報XML</a> / <a href="https://wolfx.jp/docs/open-api/" target="_blank" rel="noopener noreferrer">緊急地震速報取得: Wolfx</a> / <a href="https://www.jma.go.jp/bosai/map.html#contents=estimated_intensity_map" target="_blank" rel="noopener noreferrer">推計震度分布: 気象庁</a> / <a href="https://www.jma.go.jp/bosai/volcano/" target="_blank" rel="noopener noreferrer">火山: 気象庁 火山情報</a> / <a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener noreferrer">背景地図: 国土地理院</a> / <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-W09-v2_2.html" target="_blank" rel="noopener noreferrer">湖沼: 国土数値情報（2005年・MeteoScope加工）</a> / <a href="https://www.arcgis.com/home/item.html?id=dd9f222b9b61428abd2d26414c10928f&amp;sublayer=0" target="_blank" rel="noopener noreferrer">河川形状: ESRIジャパン株式会社・気象庁</a> / <a href="https://www.jma.go.jp/bosai/map.html#contents=hypo" target="_blank" rel="noopener noreferrer">活断層（気象庁・MeteoScope加工）</a> / <a href="https://gbank.gsj.jp/activefault/" target="_blank" rel="noopener noreferrer">活動セグメント: 産総研地質調査総合センター 活断層データベース（MeteoScope加工）</a> / <a href="https://earthquake.usgs.gov/arcgis/rest/services/eq/map_plateboundaries/MapServer" target="_blank" rel="noopener noreferrer">プレート境界: USGS</a> / <a href="https://www.usgs.gov/data/slab2-a-comprehensive-subduction-zone-geometry-model" target="_blank" rel="noopener noreferrer">プレート面・等深線: USGS Slab2</a> / MapLibre GL JS</div></details></div>
     </main>
 
     <div id="warning-modal" class="warning-modal" hidden>

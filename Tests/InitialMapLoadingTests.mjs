@@ -78,7 +78,8 @@ assert.match(html, /class="app-startup-retry"[^>]*hidden/);
 
 const startupPhotos = await readFile(new URL("../public/startup-photos.js", import.meta.url), "utf8");
 const photoFiles = await readdir(new URL("../public/startup-photos/", import.meta.url));
-assert.equal(photoFiles.filter((name) => /^photo-\d{3}\.webp$/u.test(name)).length, 65);
+assert.equal(photoFiles.filter((name) => /^photo-\d{3}\.webp$/u.test(name)).length, 64);
+assert.ok(!photoFiles.includes("photo-043.webp"), "アゲハチョウの写真は削除する");
 const startupStorage = new Map();
 function launchWithPhoto(landscape, date = "2027-01-15T03:00:00Z", photoMode = "random") {
   const preloads = [];
@@ -109,12 +110,12 @@ function launchWithPhoto(landscape, date = "2027-01-15T03:00:00Z", photoMode = "
 }
 for (const landscape of [false, true]) {
   const shownPhotos = new Set();
-  for (let launch = 0; launch < 65; launch += 1) {
+  for (let launch = 0; launch < 64; launch += 1) {
     const { preloads } = launchWithPhoto(landscape);
     const url = preloads[0].href;
     shownPhotos.add(url);
   }
-  assert.equal(shownPhotos.size, 65, "ランダム設定では全65枚を重複なく表示する");
+  assert.equal(shownPhotos.size, 64, "ランダム設定では全64枚を重複なく表示する");
 }
 const winterLandscape = new Set();
 for (let launch = 0; launch < 35; launch += 1) {
@@ -127,11 +128,11 @@ assert.equal(winterLandscape.size, 35);
 assert.ok([2, 22, 60].every(id => winterLandscape.has(id)), "冬の写真をすべて選べる");
 assert.ok(winterLandscape.has(3), "通年の写真も季節設定で表示する");
 const springPortrait = new Set();
-for (let launch = 0; launch < 51; launch += 1) {
+for (let launch = 0; launch < 50; launch += 1) {
   const url = launchWithPhoto(false, "2027-04-15T03:00:00Z", "seasonal").preloads[0].href;
   springPortrait.add(Number(url.match(/photo-(\d{3})\.webp$/u)?.[1]));
 }
-assert.equal(springPortrait.size, 51);
+assert.equal(springPortrait.size, 50);
 assert.ok([24, 47, 54].every(id => springPortrait.has(id)), "指定した3枚は春に表示する");
 assert.ok(springPortrait.has(1), "通年の写真も春に表示する");
 assert.ok(!springPortrait.has(34), "季節設定の春には夏の写真を表示しない");

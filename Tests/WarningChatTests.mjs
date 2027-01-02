@@ -370,7 +370,7 @@ assert.doesNotMatch(ui, /\.innerHTML|localStorage\.setItem|sessionStorage\.setIt
 assert.match(styles, /max-width: 420px/u);
 assert.doesNotMatch(styles, /box-shadow|linear-gradient|backdrop-filter/u);
 assert.match(privacy, /Cloudflare Workers AI/u);
-assert.match(consent, /2026-11-13/u);
+assert.match(consent, /LEGAL_CONSENT_VERSION = "2027-01-02"/u);
 const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
 assert.equal([...config.matchAll(/^\[ai\]$/gmu)].length, 1, "a single Workers AI binding is defined");
 assert.match(config, /\[ai\]\s+binding = "AI"/u);

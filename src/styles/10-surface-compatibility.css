@@ -979,10 +979,10 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
     translate: 0 0;
     scale: 1;
     /* Opacity on a glass surface or its parent creates a backdrop root. */
-    transition: translate 320ms cubic-bezier(.22, 1, .36, 1),
-      scale 320ms cubic-bezier(.22, 1, .36, 1), visibility 0s;
+    transition: translate 300ms cubic-bezier(.22, .75, .25, 1),
+      scale 300ms cubic-bezier(.22, .75, .25, 1), visibility 0s;
     transition-delay: 0ms;
-    transform-origin: right center;
+    transform-origin: center;
   }
 
   #map-area .map-weather-distribution-toggle,
@@ -996,8 +996,10 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
     visibility: hidden;
     pointer-events: none;
     translate: var(--control-travel) 0;
-    scale: .12;
-    transition-delay: 0ms, 0ms, 320ms;
+    scale: .72;
+    transition-duration: 220ms, 220ms, 0s;
+    transition-timing-function: cubic-bezier(.4, 0, .7, 1), cubic-bezier(.4, 0, .7, 1), linear;
+    transition-delay: 0ms, 0ms, 220ms;
   }
 
   .map-community-report-button {
@@ -1018,7 +1020,7 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
     top: calc(100% - var(--map-control-lower-bottom) - 44px);
     bottom: auto;
     max-height: max(44px, calc(var(--map-control-lower-bottom) + 32px));
-    transform-origin: top right;
+    transform-origin: calc(100% - 22px) 22px;
   }
 
   #map-area .map-left-controls,
@@ -1043,7 +1045,7 @@ html[data-theme="light"] .weather-distribution-toggle-choices button {
 
   .map-legend {
     max-height: max(44px, calc(var(--map-control-lower-bottom) + 32px));
-    transform-origin: top right;
+    transform-origin: calc(100% - 22px) 22px;
   }
 
   .map-legend.collapsed {

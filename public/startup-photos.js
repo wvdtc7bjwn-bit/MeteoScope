@@ -1,7 +1,7 @@
 (() => {
   // Match each photo to the screen shape so the subject survives cover cropping.
   const photos = Object.fromEntries(Array.from({ length: 65 }, (_, index) =>
-    [index + 1, `startup-photos/photo-${String(index + 1).padStart(3, "0")}.webp`]));
+    [index + 1, `startup-photos/photo-${String(index + 1).padStart(3, "0")}.webp`]).filter(([id]) => id !== 43));
   // Set the name shown for every startup photo.
   const defaultPhotoCredit = "Sakura Matsumoto";
   const landscapeIds = new Set([2, 3, 9, 10, 11, 12, 13, 15, 22, 23, 28, 29, 33, 36, 38, 40, 44, 46, 50, 55, 56, 57, 58, 60, 62, 65]);
@@ -12,7 +12,7 @@
   };
   // Classify only subjects with a clear seasonal cue. Untagged skies and views work year-round.
   const seasonalIds = {
-    spring: new Set([4, 20, 23, 24, 27, 30, 37, 39, 41, 43, 44, 47, 49, 53, 54, 57, 62, 63, 64]),
+    spring: new Set([4, 20, 23, 24, 27, 30, 37, 39, 41, 44, 47, 49, 53, 54, 57, 62, 63, 64]),
     summer: new Set([34, 38, 40]),
     autumn: new Set([5, 8, 14, 18, 25, 45, 50, 55]),
     winter: new Set([2, 22, 60])
