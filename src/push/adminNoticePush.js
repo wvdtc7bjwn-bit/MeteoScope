@@ -57,6 +57,21 @@ export function createAdminNoticePush(options = {}) {
 
     updateState({ busy: true, message: "通知を設定しています..." });
     try {
+      // Safari requires the permission prompt to follow the user's gesture.
+      const permission = Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
+      if (permission !== "granted") {
+        clearStoredState();
+        updateState({
+          busy: false,
+          enabled: false,
+          subscribed: false,
+          permission,
+          message: "通知の利用が許可されていません。"
+        });
+        return state;
+      }
       const config = await loadConfig({ force: true });
       if (!config.enabled || !config.publicKey) {
         clearStoredState();
@@ -66,19 +81,6 @@ export function createAdminNoticePush(options = {}) {
           subscribed: false,
           configured: false,
           message: buildConfigurationMessage(config)
-        });
-        return state;
-      }
-
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        clearStoredState();
-        updateState({
-          busy: false,
-          enabled: false,
-          subscribed: false,
-          permission,
-          message: "通知の利用が許可されていません。"
         });
         return state;
       }

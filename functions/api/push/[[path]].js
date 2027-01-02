@@ -624,9 +624,11 @@ async function sendEmptyPush(endpoint, env, preparedVapidKeys) {
   const timeout = setTimeout(() => controller.abort(), PUSH_REQUEST_TIMEOUT_MS);
   try {
     const token = await createVapidJwt(endpoint.origin, env, vapidKeys);
-    const response = await fetch(endpoint, {
+    const response = await fetch(endpoint.href, {
       method: "POST",
-      redirect: "error",
+      // Older Workers compatibility dates do not support redirect: "error".
+      // Never follow redirects with VAPID authorization attached.
+      redirect: "manual",
       headers: {
         "TTL": String(PUSH_TTL_SECONDS),
         "Urgency": "high",

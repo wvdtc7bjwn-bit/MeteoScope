@@ -52,7 +52,10 @@ try {
   const started = new Promise(resolve => { pushStarted = resolve; });
   const responseGate = new Promise(resolve => { release = resolve; });
   let sends = 0;
-  globalThis.fetch = async () => {
+  globalThis.fetch = async (url, options) => {
+    // Workers with the project's compatibility date reject redirect: "error".
+    assert.equal(typeof url, "string");
+    assert.equal(options.redirect, "manual");
     sends += 1;
     pushStarted();
     await responseGate;
